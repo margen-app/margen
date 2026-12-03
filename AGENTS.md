@@ -4,6 +4,7 @@ Read [Product context](docs/product.md) for the user problem and feature behavio
 Read [First-version plan](docs/first-version.md) for scope, proposed technology,
 and open decisions before making implementation assumptions. These documents
 describe plans. Check the repository before claiming a feature exists or works.
+For the 50% delivery, also read the [Sunday milestone](docs/sunday-milestone.md).
 
 - Keep reading and listening available when AI is unavailable. AI help starts
   when the reader requests it for a selected passage.

@@ -1,0 +1,26 @@
+# Xcode and Swift build output
+DerivedData/
+build/
+.build/
+*.xcarchive
+xcuserdata/
+*.xcuserstate
+.swiftpm/xcode/package.xcworkspace/xcuserdata/
+
+# Local environment, credentials, and signing files
+.env
+.env.*
+!.env.example
+!.env.*.example
+.dev.vars
+.dev.vars.*
+!.dev.vars.example
+!.dev.vars.*.example
+Secrets.xcconfig
+*.local.xcconfig
+*.p8
+*.p12
+*.mobileprovision
+
+# macOS
+.DS_Store

@@ -3,6 +3,7 @@
 The first build should demonstrate a complete reading session with the reader's
 own text. The proposed screens are a **Library**, a **Reader**, and a
 paragraph-help view with **Explícalo tú**, **Pista**, and **Claro**.
+See the [Sunday milestone](sunday-milestone.md) for the smaller 50% delivery.
 
 ## Build sequence
 

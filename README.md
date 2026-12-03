@@ -11,6 +11,8 @@ in your own words and return to the original at any point.
   and feature decisions.
 - [First-version plan](docs/first-version.md) covers scope, technical direction,
   validation, and open decisions.
+- [Sunday milestone](docs/sunday-milestone.md) defines the 50% demo, coding
+  assignments, and text-to-speech decision.
 - [Agent guidance](AGENTS.md) gives coding agents the same starting context.
 
 The repository currently contains planning documents. The app and its iPhone
