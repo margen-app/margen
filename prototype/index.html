@@ -1,0 +1,3205 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<title>Margen · Prototipo</title>
+<style>
+  :root {
+    --paper: #f6f1e7;
+    --paper-2: #fbf8f1;
+    --paper-3: #efe8da;
+    --ink: #221f19;
+    --ink-soft: #5d574c;
+    --ink-faint: #6f6759;
+    --line: #e3dac9;
+    --line-strong: #d3c7b1;
+    --accent: #1f5c4a;
+    --accent-ink: #17483a;
+    --accent-soft: #dfeae3;
+    --accent-wash: #f0f6f2;
+    --amber: #a96518;
+    --amber-soft: #fbeed8;
+    --amber-line: #eed6ae;
+    --danger: #9c3d2b;
+    --danger-soft: #f9e8e3;
+    --danger-line: #eccfc6;
+    --info-soft: #eef2f4;
+    --info-line: #d8e2e7;
+    --shadow-card: 0 1px 2px rgba(40, 33, 22, 0.04), 0 8px 24px rgba(40, 33, 22, 0.04);
+    --serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --radius: 18px;
+    --tap: 48px;
+  }
+
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    background: #e7dfd0;
+    color: var(--ink);
+    font-family: var(--sans);
+    line-height: 1.5;
+    overflow-x: hidden;
+  }
+  body.modal-open { overflow: hidden; }
+  body.launching { overflow: hidden; }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  button:disabled { cursor: not-allowed; }
+  a { color: var(--accent); }
+  h1, h2, h3, p, ul, ol, blockquote { margin: 0; }
+  ul, ol { padding: 0; list-style: none; }
+  ::selection { background: #d7e6dc; }
+
+  :focus-visible {
+    outline: 3px solid rgba(31, 92, 74, 0.45);
+    outline-offset: 2px;
+  }
+
+  .sr-only {
+    position: absolute;
+    width: 1px; height: 1px;
+    padding: 0; margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  .app {
+    position: relative;
+    width: 100%;
+    max-width: 430px;
+    min-height: 100dvh;
+    margin: 0 auto;
+    background: var(--paper);
+    box-shadow: 0 0 0 1px rgba(64, 54, 38, 0.06);
+    padding-bottom: calc(78px + env(safe-area-inset-bottom));
+  }
+  .app.is-reader { padding-bottom: calc(20px + env(safe-area-inset-bottom)); }
+
+  /* Top bar */
+  .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 30;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px clamp(16px, 4.4vw, 22px);
+    background: rgba(246, 241, 231, 0.92);
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
+    border-bottom: 1px solid rgba(227, 218, 201, 0.7);
+  }
+  .wordmark {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 7px;
+    min-height: 36px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    font-family: var(--serif);
+    font-size: 22px;
+    letter-spacing: -0.015em;
+    color: var(--ink);
+  }
+  .wordmark .dot {
+    width: 5px; height: 5px;
+    border-radius: 50%;
+    background: var(--accent);
+    align-self: center;
+  }
+  .proto-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 5px 9px;
+    border: 1px solid var(--line-strong);
+    border-radius: 999px;
+    background: var(--paper-2);
+    color: var(--ink-soft);
+    font-size: 10.5px;
+    font-weight: 650;
+    letter-spacing: 0.055em;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+  .proto-chip::before {
+    content: "";
+    width: 5px; height: 5px;
+    border-radius: 50%;
+    background: var(--amber);
+  }
+
+  .view {
+    padding: clamp(18px, 5vw, 26px) clamp(16px, 4.6vw, 22px) 24px;
+  }
+
+  /* Type */
+  .eyebrow {
+    color: var(--accent);
+    font-size: 11px;
+    font-weight: 750;
+    letter-spacing: 0.13em;
+    text-transform: uppercase;
+  }
+  .screen-title {
+    margin-top: 7px;
+    font-family: var(--serif);
+    font-size: clamp(27px, 8.2vw, 34px);
+    font-weight: 600;
+    line-height: 1.12;
+    letter-spacing: -0.018em;
+  }
+  .lede {
+    margin-top: 10px;
+    color: var(--ink-soft);
+    font-size: 15px;
+    line-height: 1.55;
+    max-width: 36ch;
+  }
+  .section-label {
+    margin: 24px 0 10px;
+    color: var(--ink-soft);
+    font-size: 11px;
+    font-weight: 750;
+    letter-spacing: 0.11em;
+    text-transform: uppercase;
+  }
+  .hint {
+    color: var(--ink-faint);
+    font-size: 12.5px;
+    line-height: 1.5;
+  }
+  .tiny {
+    color: var(--ink-faint);
+    font-size: 11.5px;
+    line-height: 1.45;
+  }
+
+  /* Buttons */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    width: 100%;
+    min-height: var(--tap);
+    padding: 12px 16px;
+    border-radius: 14px;
+    border: 1px solid transparent;
+    font-size: 15px;
+    font-weight: 650;
+    line-height: 1.25;
+    text-align: center;
+    transition: background-color 120ms ease, border-color 120ms ease, transform 120ms ease;
+  }
+  .btn:active { transform: scale(0.99); }
+  .btn-primary { background: var(--accent); color: #fffdf7; }
+  .btn-primary:hover { background: var(--accent-ink); }
+  .btn-primary:disabled { background: #a9b8b1; color: #f7f5ef; }
+  .btn-secondary {
+    background: var(--paper-2);
+    color: var(--ink);
+    border-color: var(--line-strong);
+  }
+  .btn-secondary:hover { border-color: #b9ab93; }
+  .btn-soft {
+    background: var(--accent-wash);
+    color: var(--accent-ink);
+    border-color: #cbded3;
+  }
+  .btn-ghost {
+    background: transparent;
+    color: var(--ink);
+    border-color: var(--line-strong);
+    border-style: dashed;
+  }
+  .text-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    min-height: 40px;
+    padding: 4px 2px;
+    border: 0;
+    background: transparent;
+    color: var(--accent);
+    font-size: 13px;
+    font-weight: 650;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    text-decoration-thickness: 1px;
+  }
+  .text-btn.danger { color: var(--danger); }
+  .btn-row { display: grid; gap: 9px; margin-top: 16px; }
+  .btn-row.two { grid-template-columns: 1fr 1fr; }
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    margin-top: 14px;
+  }
+  .actions .btn { width: auto; flex: 1 1 auto; min-width: 130px; }
+  .actions .text-btn { flex: 0 0 auto; }
+
+  /* Cards */
+  .card {
+    background: var(--paper-2);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: clamp(16px, 4.4vw, 20px);
+    box-shadow: var(--shadow-card);
+  }
+  .card + .card { margin-top: 12px; }
+
+  /* Resume */
+  .resume-card {
+    display: block;
+    width: 100%;
+    margin-top: 20px;
+    padding: 19px;
+    text-align: left;
+    background:
+      linear-gradient(145deg, rgba(223, 234, 227, 0.62), rgba(251, 248, 241, 0.2) 48%),
+      var(--paper-2);
+    border: 1px solid #cfdcd3;
+    border-radius: 20px;
+    box-shadow: var(--shadow-card);
+  }
+  .resume-card:hover { border-color: #b3c9bd; }
+  .resume-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .resume-kicker {
+    color: var(--accent-ink);
+    font-size: 10.5px;
+    font-weight: 800;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+  }
+  .progress-pill {
+    padding: 3px 8px;
+    border-radius: 999px;
+    background: rgba(31, 92, 74, 0.11);
+    color: var(--accent-ink);
+    font-size: 11px;
+    font-weight: 750;
+  }
+  .resume-title {
+    display: block;
+    margin-top: 8px;
+    font-family: var(--serif);
+    font-size: 23px;
+    font-weight: 600;
+    line-height: 1.18;
+    letter-spacing: -0.012em;
+  }
+  .resume-quote {
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    margin-top: 8px;
+    color: var(--ink-soft);
+    font-family: var(--serif);
+    font-size: 15px;
+    line-height: 1.45;
+  }
+  .resume-meta {
+    display: block;
+    margin-top: 10px;
+    color: var(--ink-faint);
+    font-size: 12px;
+  }
+  .resume-cta {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    width: fit-content;
+    min-height: 44px;
+    margin-top: 10px;
+    color: var(--accent-ink);
+    font-size: 14.5px;
+    font-weight: 750;
+  }
+  .resume-cta::after { content: "→"; }
+
+  /* Empty home */
+  .empty-card {
+    margin-top: 20px;
+    text-align: center;
+  }
+  .doc-illustration {
+    display: grid;
+    place-items: center;
+    width: 76px;
+    height: 76px;
+    margin: 2px auto 14px;
+    border-radius: 20px;
+    background: var(--paper-3);
+    color: var(--accent);
+  }
+  .empty-card h2 {
+    font-family: var(--serif);
+    font-size: 22px;
+    font-weight: 600;
+  }
+  .empty-card p {
+    margin-top: 7px;
+    color: var(--ink-soft);
+    font-size: 14px;
+    line-height: 1.55;
+  }
+  .empty-card .btn { margin-top: 16px; }
+  .empty-card .tiny { margin-top: 10px; }
+
+  /* Steps */
+  .steps {
+    display: grid;
+    gap: 0;
+    margin-top: 22px;
+    border-top: 1px solid var(--line);
+  }
+  .steps li {
+    display: grid;
+    grid-template-columns: 30px 1fr;
+    gap: 10px;
+    padding: 13px 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .step-num {
+    display: grid;
+    place-items: center;
+    width: 25px; height: 25px;
+    border: 1px solid var(--line-strong);
+    border-radius: 50%;
+    color: var(--ink-soft);
+    font-family: var(--serif);
+    font-size: 13px;
+    font-weight: 600;
+  }
+  .steps strong { font-size: 14px; font-weight: 700; }
+  .steps p { margin-top: 2px; color: var(--ink-soft); font-size: 12.5px; line-height: 1.45; }
+
+  /* Repaso teaser */
+  .teaser {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    margin-top: 12px;
+    padding: 14px 15px;
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    background: var(--paper-2);
+    text-align: left;
+  }
+  .teaser:hover { border-color: var(--line-strong); }
+  .teaser-icon {
+    display: grid;
+    place-items: center;
+    flex: 0 0 38px;
+    width: 38px; height: 38px;
+    border-radius: 12px;
+    background: var(--amber-soft);
+    color: var(--amber);
+  }
+  .teaser-main { flex: 1; min-width: 0; }
+  .teaser-main strong { display: block; font-size: 14px; }
+  .teaser-main > span { display: block; margin-top: 1px; color: var(--ink-soft); font-size: 12px; }
+  .teaser-arrow { color: var(--ink-faint); font-size: 20px; }
+  .chip-propuesta {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 7px;
+    margin-left: 5px;
+    border-radius: 999px;
+    background: var(--amber-soft);
+    color: #7c4a11;
+    font-size: 9.5px;
+    font-weight: 750;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    vertical-align: 1px;
+  }
+
+  /* Prototype footer */
+  .proto-footer {
+    margin-top: 26px;
+    padding-top: 15px;
+    border-top: 1px solid var(--line);
+  }
+  .proto-footer p { color: var(--ink-faint); font-size: 11.5px; line-height: 1.5; }
+  .proto-footer p + p { margin-top: 5px; }
+  .proto-footer .text-btn { margin-top: 8px; min-height: 38px; }
+
+  /* Notices */
+  .notice {
+    margin-bottom: 14px;
+    padding: 14px 15px;
+    border-radius: 15px;
+    border: 1px solid var(--line);
+    background: var(--paper-2);
+  }
+  .notice-kicker {
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 0.11em;
+    text-transform: uppercase;
+  }
+  .notice h2 {
+    margin-top: 5px;
+    font-family: var(--serif);
+    font-size: 19px;
+    font-weight: 600;
+    line-height: 1.25;
+  }
+  .notice p { margin-top: 5px; font-size: 13px; line-height: 1.5; color: var(--ink-soft); }
+  .notice .notice-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  .notice .notice-actions .btn { width: auto; min-height: 44px; padding: 9px 13px; font-size: 13.5px; }
+  .notice-success { background: var(--accent-wash); border-color: #cbded3; }
+  .notice-success .notice-kicker { color: var(--accent); }
+  .notice-error { background: var(--danger-soft); border-color: var(--danger-line); }
+  .notice-error .notice-kicker { color: var(--danger); }
+  .notice-info { background: var(--info-soft); border-color: var(--info-line); }
+  .notice-info .notice-kicker { color: #496779; }
+  .notice-warning { background: var(--amber-soft); border-color: var(--amber-line); }
+  .notice-warning .notice-kicker { color: #80500f; }
+
+  /* Library */
+  .import-card h2,
+  .library-docs h2 {
+    font-family: var(--serif);
+    font-size: 21px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+  }
+  .import-card > p {
+    margin-top: 6px;
+    color: var(--ink-soft);
+    font-size: 13.5px;
+    line-height: 1.5;
+  }
+  .import-card .btn { margin-top: 10px; }
+  .import-card .btn + .btn { margin-top: 8px; }
+  .or-divider {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 14px 0 12px;
+    color: var(--ink-faint);
+    font-size: 11px;
+    text-transform: lowercase;
+  }
+  .or-divider::before, .or-divider::after {
+    content: "";
+    flex: 1;
+    height: 1px;
+    background: var(--line);
+  }
+  .import-card .hint { margin-top: 9px; }
+  .import-card .text-btn { margin-top: 8px; }
+
+  .library-docs { margin-top: 24px; }
+  .library-docs .section-label { margin-top: 0; }
+  .doc-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    margin-top: 10px;
+    padding: 14px;
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    background: var(--paper-2);
+    text-align: left;
+    box-shadow: var(--shadow-card);
+  }
+  .doc-row:hover { border-color: var(--line-strong); }
+  .doc-icon {
+    display: grid;
+    place-items: center;
+    flex: 0 0 40px;
+    width: 40px; height: 48px;
+    border: 1px solid var(--line-strong);
+    border-radius: 8px;
+    background: #fffdf8;
+    color: var(--accent);
+  }
+  .doc-main { flex: 1; min-width: 0; }
+  .doc-title {
+    display: block;
+    font-family: var(--serif);
+    font-size: 16.5px;
+    font-weight: 600;
+    line-height: 1.25;
+  }
+  .doc-meta {
+    display: block;
+    margin-top: 2px;
+    color: var(--ink-faint);
+    font-size: 11.5px;
+  }
+  .doc-progress {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    margin-top: 7px;
+    color: var(--ink-soft);
+    font-size: 11px;
+  }
+  .mini-bar {
+    flex: 1;
+    max-width: 86px;
+    height: 4px;
+    border-radius: 999px;
+    background: var(--paper-3);
+    overflow: hidden;
+  }
+  .mini-bar span { display: block; height: 100%; background: var(--accent); border-radius: inherit; }
+  .doc-arrow { color: var(--ink-faint); font-size: 20px; }
+  .empty-docs {
+    margin-top: 10px;
+    padding: 18px;
+    border: 1px dashed var(--line-strong);
+    border-radius: 16px;
+    color: var(--ink-soft);
+    font-size: 13.5px;
+    text-align: center;
+  }
+
+  /* Reader */
+  .back-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    min-height: 44px;
+    padding: 0 2px;
+    border: 0;
+    background: transparent;
+    color: var(--accent);
+    font-size: 13.5px;
+    font-weight: 650;
+    margin-left: -2px;
+  }
+  .doc-head { margin-top: 4px; }
+  .doc-head h1 {
+    margin-top: 6px;
+    font-family: var(--serif);
+    font-size: clamp(25px, 7.6vw, 31px);
+    font-weight: 600;
+    line-height: 1.15;
+    letter-spacing: -0.015em;
+  }
+  .doc-meta-line {
+    margin-top: 6px;
+    color: var(--ink-faint);
+    font-size: 12px;
+  }
+  .progress-block {
+    margin-top: 16px;
+    padding: 12px 14px;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    background: var(--paper-2);
+  }
+  .progress-text {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    color: var(--ink-soft);
+    font-size: 11.5px;
+    font-weight: 650;
+  }
+  .progress-text .pct { color: var(--accent-ink); font-variant-numeric: tabular-nums; }
+  .bar {
+    height: 6px;
+    margin-top: 8px;
+    border-radius: 999px;
+    background: var(--paper-3);
+    overflow: hidden;
+  }
+  .bar span {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: var(--accent);
+    transition: width 240ms ease;
+  }
+  .progress-block .tiny { margin-top: 7px; }
+
+  .player-card {
+    margin-top: 14px;
+    padding: 15px;
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    background: var(--paper-2);
+  }
+  .play-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 9px;
+    width: 100%;
+    min-height: 50px;
+    padding: 11px 16px;
+    border: 0;
+    border-radius: 13px;
+    background: var(--ink);
+    color: #fffdf7;
+    font-size: 15px;
+    font-weight: 650;
+  }
+  .play-btn svg { width: 15px; height: 15px; fill: currentColor; }
+  .mode-switch {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 5px;
+    margin-top: 11px;
+    padding: 4px;
+    border-radius: 11px;
+    background: var(--paper-3);
+  }
+  .mode-switch button {
+    min-height: 44px;
+    padding: 6px 5px;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--ink-soft);
+    font-size: 12.5px;
+    font-weight: 650;
+  }
+  .mode-switch button[aria-pressed="true"] {
+    background: var(--paper-2);
+    color: var(--ink);
+    box-shadow: 0 1px 2px rgba(40, 33, 22, 0.1);
+  }
+  .mode-switch button:disabled { color: #a79f90; }
+  .mode-note {
+    margin-top: 8px;
+    color: var(--ink-faint);
+    font-size: 11.5px;
+    line-height: 1.45;
+  }
+  .speed-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-top: 11px;
+    padding-top: 11px;
+    border-top: 1px solid var(--line);
+  }
+  .speed-row > span { color: var(--ink-soft); font-size: 12px; font-weight: 650; }
+  .speed-chips { display: flex; gap: 4px; }
+  .speed-chips button {
+    min-width: 44px;
+    min-height: 44px;
+    padding: 4px 8px;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--ink-soft);
+    font-size: 11.5px;
+    font-weight: 650;
+  }
+  .speed-chips button[aria-pressed="true"] {
+    border-color: var(--line-strong);
+    background: var(--paper);
+    color: var(--ink);
+  }
+  .speech-status {
+    margin-top: 9px;
+    min-height: 18px;
+    color: var(--ink-soft);
+    font-size: 11.5px;
+    line-height: 1.45;
+  }
+  .speech-status strong { color: var(--accent-ink); font-weight: 700; }
+
+  .mini-settings {
+    margin-top: 12px;
+    padding: 4px 14px;
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    background: var(--paper-2);
+  }
+  .setting-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 11px 0;
+  }
+  .setting-row + .setting-row { border-top: 1px solid var(--line); }
+  .setting-label { min-width: 0; }
+  .setting-label strong { display: block; font-size: 13px; font-weight: 650; }
+  .setting-label small { display: block; margin-top: 1px; color: var(--ink-faint); font-size: 11px; line-height: 1.4; }
+  .select-mini {
+    flex: 0 0 auto;
+    min-height: 44px;
+    max-width: 52%;
+    padding: 7px 26px 7px 9px;
+    border: 1px solid var(--line-strong);
+    border-radius: 9px;
+    background-color: var(--paper);
+    background-image: linear-gradient(45deg, transparent 50%, var(--ink-soft) 50%), linear-gradient(135deg, var(--ink-soft) 50%, transparent 50%);
+    background-position: calc(100% - 14px) 50%, calc(100% - 9px) 50%;
+    background-size: 5px 5px, 5px 5px;
+    background-repeat: no-repeat;
+    color: var(--ink);
+    font-size: 12px;
+    -webkit-appearance: none;
+    appearance: none;
+  }
+  .switch { position: relative; flex: 0 0 52px; width: 52px; height: 44px; }
+  .switch input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; }
+  .switch span {
+    position: absolute;
+    inset: 8px 0;
+    border-radius: 999px;
+    background: #d9d0bf;
+    transition: background-color 140ms ease;
+    pointer-events: none;
+  }
+  .switch span::after {
+    content: "";
+    position: absolute;
+    top: 3px; left: 3px;
+    width: 22px; height: 22px;
+    border-radius: 50%;
+    background: #fffdf8;
+    box-shadow: 0 1px 2px rgba(30, 25, 18, 0.25);
+    transition: transform 140ms ease;
+  }
+  .switch input:checked + span { background: var(--accent); }
+  .switch input:checked + span::after { transform: translateX(24px); }
+  .switch input:focus-visible + span { outline: 3px solid rgba(31, 92, 74, 0.45); outline-offset: 2px; }
+
+  .reader-hint {
+    margin: 16px 2px 2px;
+    color: var(--ink-faint);
+    font-size: 12px;
+  }
+
+  .paragraph-list { margin-top: 10px; }
+  .paragraph {
+    position: relative;
+    display: block;
+    width: 100%;
+    padding: 13px 12px 13px 15px;
+    border: 0;
+    border-left: 3px solid transparent;
+    border-radius: 4px 12px 12px 4px;
+    background: transparent;
+    color: var(--ink);
+    font-family: var(--serif);
+    font-size: 17.5px;
+    line-height: 1.66;
+    text-align: left;
+    transition: background-color 120ms ease;
+  }
+  .paragraph:hover { background: rgba(239, 232, 218, 0.45); }
+  .paragraph .p-num {
+    display: inline-block;
+    margin-right: 4px;
+    color: var(--ink-faint);
+    font-family: var(--sans);
+    font-size: 10px;
+    font-weight: 750;
+    vertical-align: 2px;
+  }
+  .paragraph.is-active {
+    background: #f7efdc;
+    border-left-color: var(--accent);
+  }
+  .paragraph.is-active .p-num { color: var(--accent); }
+  .paragraph .word { border-radius: 2px; }
+  .paragraph .word.is-spoken { background: #cfe1d5; box-shadow: 0 0 0 1px #cfe1d5; }
+  .playing-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    margin-top: 8px;
+    color: var(--accent-ink);
+    font-family: var(--sans);
+    font-size: 10px;
+    font-weight: 750;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+  .playing-tag::before {
+    content: "";
+    width: 5px; height: 5px;
+    border-radius: 50%;
+    background: var(--accent);
+  }
+  .para-help {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin: 2px 0 4px 18px;
+  }
+  .help-cta {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    min-height: 44px;
+    padding: 9px 15px;
+    border: 1px solid #c6d9cd;
+    border-radius: 999px;
+    background: var(--accent-wash);
+    color: var(--accent-ink);
+    font-size: 13.5px;
+    font-weight: 700;
+  }
+  .help-cta:hover { background: #e2eee6; }
+  .help-cta svg { width: 15px; height: 15px; }
+  .para-help .tiny { font-size: 10.5px; }
+
+  /* Repaso */
+  .propuesta-banner {
+    display: flex;
+    gap: 9px;
+    margin-top: 16px;
+    padding: 12px 14px;
+    border: 1px solid var(--amber-line);
+    border-radius: 14px;
+    background: var(--amber-soft);
+    color: #6e4a14;
+    font-size: 12px;
+    line-height: 1.5;
+  }
+  .propuesta-banner strong { font-weight: 750; }
+  .section-card {
+    margin-top: 16px;
+    padding: 15px;
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    background: var(--paper-2);
+  }
+  .section-card-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .completion-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px 8px;
+    border-radius: 999px;
+    background: var(--accent-soft);
+    color: var(--accent-ink);
+    font-size: 10px;
+    font-weight: 750;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+  .section-card h2 {
+    margin-top: 7px;
+    font-family: var(--serif);
+    font-size: 19px;
+    font-weight: 600;
+    line-height: 1.25;
+  }
+  .section-card p { margin-top: 3px; color: var(--ink-soft); font-size: 12.5px; }
+  .section-card .text-btn { margin-top: 6px; min-height: 34px; font-size: 12.5px; }
+
+  .quiz-form { margin-top: 8px; }
+  .question {
+    margin-top: 14px;
+    padding: 16px;
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    background: var(--paper-2);
+  }
+  .question-legend {
+    display: flex;
+    gap: 8px;
+    font-family: var(--serif);
+    font-size: 17px;
+    font-weight: 600;
+    line-height: 1.35;
+  }
+  .q-num {
+    flex: 0 0 20px;
+    color: var(--ink-faint);
+    font-family: var(--sans);
+    font-size: 11px;
+    font-weight: 750;
+    padding-top: 4px;
+  }
+  .option {
+    position: relative;
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    min-height: 48px;
+    margin-top: 8px;
+    padding: 11px 12px;
+    border: 1px solid var(--line);
+    border-radius: 11px;
+    background: var(--paper);
+    font-size: 13.5px;
+    line-height: 1.4;
+    cursor: pointer;
+  }
+  .option:first-of-type { margin-top: 12px; }
+  .option input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+  .option .radio {
+    flex: 0 0 18px;
+    width: 18px; height: 18px;
+    margin-top: 1px;
+    border: 1.5px solid var(--line-strong);
+    border-radius: 50%;
+    background: var(--paper-2);
+    position: relative;
+  }
+  .option:has(input:checked) {
+    border-color: var(--accent);
+    background: var(--accent-wash);
+  }
+  .option:has(input:checked) .radio { border-color: var(--accent); }
+  .option:has(input:checked) .radio::after {
+    content: "";
+    position: absolute;
+    inset: 3px;
+    border-radius: 50%;
+    background: var(--accent);
+  }
+  .option:has(input:focus-visible) { outline: 3px solid rgba(31, 92, 74, 0.4); outline-offset: 2px; }
+  .option.is-correct { border-color: #8eb8a3; background: var(--accent-wash); }
+  .option.is-wrong { border-color: #d2a99f; background: var(--danger-soft); }
+  .option.is-correct .radio { border-color: var(--accent); background: var(--accent); }
+  .option.is-wrong .radio { border-color: var(--danger); background: var(--danger); }
+  .option.is-correct .radio::after,
+  .option.is-wrong .radio::after { content: ""; position: absolute; inset: 5px; background: #fff; border-radius: 2px; }
+  .quiz-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-top: 18px;
+  }
+  .quiz-bar .count { color: var(--ink-faint); font-size: 12px; }
+  .quiz-bar .btn { width: auto; flex: 1 1 190px; }
+
+  .quiz-result {
+    margin-top: 18px;
+    padding: 18px;
+    border: 1px solid #cbded3;
+    border-radius: 18px;
+    background: var(--accent-wash);
+  }
+  .score {
+    margin-top: 4px;
+    font-family: var(--serif);
+    font-size: 30px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+  }
+  .score small { font-family: var(--sans); font-size: 13px; font-weight: 600; color: var(--ink-soft); }
+  .result-copy { margin-top: 4px; font-size: 13px; line-height: 1.5; color: var(--ink-soft); }
+  .result-list { margin-top: 14px; display: grid; gap: 8px; }
+  .result-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 9px;
+    padding: 10px 0;
+    border-top: 1px solid #d4e3da;
+    font-size: 12.5px;
+    line-height: 1.45;
+  }
+  .result-mark {
+    flex: 0 0 18px;
+    display: grid;
+    place-items: center;
+    width: 18px; height: 18px;
+    border-radius: 50%;
+    color: #fff;
+    background: var(--accent);
+  }
+  .result-mark svg { width: 11px; height: 11px; display: block; }
+  .result-item.wrong .result-mark { background: var(--danger); }
+  .icon-check { width: 11px; height: 11px; flex: 0 0 11px; display: inline-block; vertical-align: -1px; }
+  .propuesta-dot {
+    flex: 0 0 7px;
+    width: 7px; height: 7px;
+    margin-top: 5px;
+    border-radius: 50%;
+    background: var(--amber);
+  }
+  .result-item p { margin-top: 2px; color: var(--ink-soft); }
+  .result-item .text-btn { min-height: 40px; padding: 2px 0; font-size: 12px; }
+  .result-actions { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 14px; }
+  .result-actions .btn { width: auto; flex: 1 1 130px; min-height: 44px; padding: 9px 13px; font-size: 13px; }
+
+  /* Tab bar */
+  .tabbar {
+    position: fixed;
+    bottom: 0;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 40;
+    display: flex;
+    width: min(100%, 430px);
+    padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
+    background: rgba(251, 248, 241, 0.95);
+    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
+    border-top: 1px solid var(--line);
+  }
+  .tabbar[hidden] { display: none; }
+  .tab {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    min-height: 52px;
+    padding: 4px 2px;
+    border: 0;
+    border-radius: 10px;
+    background: transparent;
+    color: var(--ink-faint);
+    font-size: 10.5px;
+    font-weight: 650;
+    letter-spacing: 0.01em;
+  }
+  .tab svg { width: 21px; height: 21px; }
+  .tab[aria-current="page"] { color: var(--accent-ink); }
+  .tab[aria-current="page"] svg { stroke-width: 2; }
+  .tab:active { background: var(--paper-3); }
+
+  /* Toast */
+  .toast {
+    position: fixed;
+    left: 50%;
+    bottom: calc(86px + env(safe-area-inset-bottom));
+    z-index: 90;
+    width: min(calc(100% - 32px), 398px);
+    transform: translate(-50%, 10px);
+    padding: 11px 14px;
+    border: 1px solid #c9d8cf;
+    border-radius: 12px;
+    background: #1f3d34;
+    color: #f7f4ec;
+    font-size: 12.5px;
+    line-height: 1.4;
+    text-align: center;
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity 160ms ease, transform 160ms ease, visibility 160ms;
+    pointer-events: none;
+  }
+  .toast.is-visible { opacity: 1; visibility: visible; transform: translate(-50%, 0); }
+
+  /* Sheet */
+  .sheet-layer {
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+  }
+  .sheet-layer[hidden] { display: none; }
+  .sheet-backdrop {
+    position: absolute;
+    inset: 0;
+    background: rgba(28, 24, 18, 0.5);
+    -webkit-backdrop-filter: blur(2px);
+    backdrop-filter: blur(2px);
+  }
+  .sheet {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    width: min(100%, 430px);
+    max-height: calc(100dvh - 10px);
+    border-radius: 22px 22px 0 0;
+    background: var(--paper);
+    box-shadow: 0 -18px 50px rgba(24, 20, 14, 0.22);
+    overflow: hidden;
+    animation: sheetIn 200ms cubic-bezier(0.2, 0.7, 0.3, 1);
+  }
+  @keyframes sheetIn {
+    from { transform: translateY(26px); opacity: 0.6; }
+    to { transform: translateY(0); opacity: 1; }
+  }
+  .sheet-grab {
+    flex: 0 0 auto;
+    width: 38px; height: 4px;
+    margin: 8px auto 2px;
+    border-radius: 999px;
+    background: var(--line-strong);
+  }
+  .sheet-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 6px 16px 12px;
+    border-bottom: 1px solid var(--line);
+  }
+  .sheet-head .eyebrow { font-size: 10px; }
+  .sheet-head h2 {
+    margin-top: 3px;
+    font-family: var(--serif);
+    font-size: 23px;
+    font-weight: 600;
+    line-height: 1.2;
+  }
+  .icon-btn {
+    display: grid;
+    place-items: center;
+    flex: 0 0 44px;
+    width: 44px; height: 44px;
+    margin-top: -2px;
+    border: 1px solid var(--line);
+    border-radius: 50%;
+    background: var(--paper-2);
+    color: var(--ink-soft);
+    font-size: 16px;
+    line-height: 1;
+  }
+  .icon-btn:hover { border-color: var(--line-strong); color: var(--ink); }
+  .sheet-scroll {
+    flex: 1 1 auto;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
+    padding: 14px 16px 18px;
+  }
+  .source-card {
+    padding: 12px 13px;
+    border: 1px solid var(--line);
+    border-radius: 13px;
+    background: var(--paper-2);
+  }
+  .source-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 4px 8px;
+    color: var(--ink-faint);
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+  .source-head span:last-child { letter-spacing: 0.01em; text-transform: none; font-weight: 500; }
+  .source-card blockquote {
+    margin-top: 7px;
+    color: var(--ink);
+    font-family: var(--serif);
+    font-size: 15px;
+    line-height: 1.55;
+  }
+  .mode-row {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+    margin-top: 12px;
+  }
+  .mode {
+    min-height: 54px;
+    padding: 7px 4px;
+    border: 1px solid var(--line);
+    border-radius: 11px;
+    background: var(--paper-2);
+    color: var(--ink);
+    text-align: center;
+  }
+  .mode:hover { border-color: var(--line-strong); }
+  .mode.is-active {
+    border-color: var(--accent);
+    background: var(--accent-wash);
+    box-shadow: inset 0 0 0 1px var(--accent);
+  }
+  .mode:disabled { opacity: 0.5; }
+  .mode-title { display: block; font-size: 12px; font-weight: 750; line-height: 1.2; }
+  .mode-sub { display: block; margin-top: 2px; color: var(--ink-faint); font-size: 9.5px; line-height: 1.25; }
+  .mode.is-active .mode-sub { color: var(--accent-ink); }
+
+  .offline-note {
+    display: flex;
+    gap: 8px;
+    margin-top: 11px;
+    padding: 9px 11px;
+    border: 1px solid var(--amber-line);
+    border-radius: 10px;
+    background: var(--amber-soft);
+    color: #6e4a14;
+    font-size: 11.5px;
+    line-height: 1.45;
+  }
+
+  .sheet-body { margin-top: 14px; }
+  .sheet-intro { color: var(--ink-soft); font-size: 13px; line-height: 1.5; }
+
+  .loading {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 9px;
+    padding: 22px 12px;
+    text-align: center;
+  }
+  .spinner {
+    width: 22px; height: 22px;
+    border: 2.5px solid var(--line-strong);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin 800ms linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .loading p { font-size: 13px; font-weight: 600; }
+  .loading .hint { font-weight: 400; }
+
+  .consent-card {
+    padding: 14px;
+    border: 1px solid var(--line-strong);
+    border-radius: 13px;
+    background: var(--paper-2);
+  }
+  .consent-card h3 {
+    font-family: var(--serif);
+    font-size: 18px;
+    font-weight: 600;
+  }
+  .consent-card p { margin-top: 6px; color: var(--ink-soft); font-size: 12.5px; line-height: 1.5; }
+  .consent-card p strong { color: var(--ink); }
+  .check {
+    display: flex;
+    align-items: flex-start;
+    gap: 9px;
+    min-height: 44px;
+    margin-top: 11px;
+    padding: 10px 11px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: var(--paper);
+    font-size: 12.5px;
+    line-height: 1.4;
+    cursor: pointer;
+  }
+  .check input { flex: 0 0 19px; width: 19px; height: 19px; margin: 0; accent-color: var(--accent); }
+  .consent-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 11px; }
+  .consent-actions .btn { width: auto; flex: 1 1 160px; min-height: 44px; padding: 9px 12px; font-size: 13px; }
+
+  .result-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+  .result-label {
+    color: var(--ink-faint);
+    font-size: 10px;
+    font-weight: 750;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+  .generated-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px 7px;
+    border-radius: 999px;
+    background: var(--amber-soft);
+    color: #7a4b10;
+    font-size: 9.5px;
+    font-weight: 750;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+  .result-text {
+    color: var(--ink);
+    font-family: var(--serif);
+    font-size: 16px;
+    line-height: 1.6;
+  }
+  .version-switch {
+    display: inline-flex;
+    padding: 3px;
+    border-radius: 9px;
+    background: var(--paper-3);
+  }
+  .version-switch button {
+    min-height: 40px;
+    padding: 4px 10px;
+    border: 0;
+    border-radius: 7px;
+    background: transparent;
+    color: var(--ink-soft);
+    font-size: 11px;
+    font-weight: 700;
+  }
+  .version-switch button[aria-pressed="true"] {
+    background: var(--paper-2);
+    color: var(--ink);
+    box-shadow: 0 1px 2px rgba(40, 33, 22, 0.1);
+  }
+  .original-view blockquote {
+    padding: 12px 13px;
+    border-left: 2px solid var(--line-strong);
+    background: var(--paper-2);
+    border-radius: 0 10px 10px 0;
+    font-family: var(--serif);
+    font-size: 15px;
+    line-height: 1.55;
+  }
+  .result-note { margin-top: 9px; color: var(--ink-faint); font-size: 11px; line-height: 1.5; }
+  .result-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
+  .result-actions .btn { width: auto; flex: 1 1 150px; min-height: 44px; padding: 9px 12px; font-size: 13px; }
+
+  .warning {
+    margin: 10px 0;
+    padding: 11px 12px;
+    border: 1px solid var(--amber-line);
+    border-radius: 11px;
+    background: var(--amber-soft);
+    color: #68450f;
+    font-size: 12px;
+    line-height: 1.5;
+  }
+  .warning strong { display: block; font-size: 11px; letter-spacing: 0.05em; text-transform: uppercase; margin-bottom: 3px; }
+
+  .explain-box textarea {
+    display: block;
+    width: 100%;
+    min-height: 112px;
+    margin-top: 9px;
+    padding: 11px 12px;
+    border: 1px solid var(--line-strong);
+    border-radius: 11px;
+    background: var(--paper-2);
+    font-family: var(--serif);
+    font-size: 15.5px;
+    line-height: 1.5;
+    resize: vertical;
+  }
+  .explain-box textarea:focus { outline: 3px solid rgba(31, 92, 74, 0.35); outline-offset: 1px; border-color: var(--accent); }
+  .field-error { margin-top: 7px; color: var(--danger); font-size: 12px; font-weight: 600; }
+  .explain-box .btn { margin-top: 10px; }
+  .explain-box .hint { margin-top: 8px; }
+
+  .feedback-summary {
+    font-family: var(--serif);
+    font-size: 16.5px;
+    line-height: 1.5;
+  }
+  .idea-group { margin-top: 13px; }
+  .idea-group h3 {
+    color: var(--ink-soft);
+    font-size: 10.5px;
+    font-weight: 750;
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+  }
+  .idea-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+  .idea-chip {
+    display: inline-flex;
+    align-items: flex-start;
+    gap: 5px;
+    padding: 5px 8px;
+    border-radius: 8px;
+    background: var(--accent-wash);
+    border: 1px solid #d2e2d8;
+    color: var(--accent-ink);
+    font-size: 11.5px;
+    line-height: 1.35;
+  }
+  .idea-chip.missing {
+    background: var(--paper-2);
+    border-color: var(--line);
+    color: var(--ink-soft);
+  }
+  .feedback-quote {
+    margin-top: 13px;
+    padding: 11px 12px;
+    border-left: 2px solid #c6d9cd;
+    border-radius: 0 9px 9px 0;
+    background: var(--paper-2);
+    font-family: var(--serif);
+    font-size: 14px;
+    line-height: 1.5;
+  }
+  .feedback-quote span {
+    display: block;
+    margin-bottom: 4px;
+    color: var(--ink-faint);
+    font-family: var(--sans);
+    font-size: 9.5px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+  .feedback-retry { margin-top: 13px; }
+  .feedback-retry label { color: var(--ink-soft); font-size: 11.5px; font-weight: 650; }
+  .feedback-retry textarea {
+    display: block;
+    width: 100%;
+    min-height: 74px;
+    margin-top: 6px;
+    padding: 9px 10px;
+    border: 1px solid var(--line);
+    border-radius: 9px;
+    background: var(--paper-2);
+    font-family: var(--serif);
+    font-size: 14.5px;
+    line-height: 1.5;
+    resize: vertical;
+  }
+  .feedback-retry .btn { margin-top: 8px; }
+
+  .sheet-foot {
+    flex: 0 0 auto;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px 10px;
+    padding: 9px 16px calc(10px + env(safe-area-inset-bottom));
+    border-top: 1px solid var(--line);
+    background: var(--paper);
+  }
+  .sheet-foot p { color: var(--ink-faint); font-size: 10.5px; line-height: 1.4; }
+  .sheet-foot .text-btn { min-height: 40px; font-size: 11px; }
+
+  /* Launch */
+  .launch {
+    position: fixed;
+    inset-block: 0;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 100;
+    display: grid;
+    place-items: center;
+    width: min(100%, 430px);
+    overflow: hidden;
+    background:
+      radial-gradient(120% 80% at 80% 8%, rgba(223, 234, 227, 0.85), transparent 55%),
+      radial-gradient(90% 60% at 10% 100%, rgba(251, 238, 216, 0.65), transparent 60%),
+      var(--paper);
+  }
+  .launch.is-hidden { visibility: hidden; opacity: 0; pointer-events: none; }
+  .launch-inner {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    padding: 24px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+  }
+  .margin-rule {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: clamp(48px, 16vw, 72px);
+    width: 1px;
+    background: linear-gradient(to bottom, transparent, rgba(31, 92, 74, 0.28) 16%, rgba(31, 92, 74, 0.28) 84%, transparent);
+    transform-origin: top;
+  }
+  .margin-rule::before {
+    content: "";
+    position: absolute;
+    top: 24%;
+    left: -3px;
+    width: 7px; height: 7px;
+    border-radius: 50%;
+    background: var(--accent);
+  }
+  .launch-content {
+    padding-left: clamp(40px, 14vw, 62px);
+  }
+  .launch-kicker {
+    color: var(--accent);
+    font-size: 10.5px;
+    font-weight: 750;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    opacity: 0;
+  }
+  .launch-word {
+    margin-top: 12px;
+    font-family: var(--serif);
+    font-size: clamp(58px, 20vw, 82px);
+    font-weight: 500;
+    line-height: 0.94;
+    letter-spacing: -0.035em;
+    opacity: 0;
+  }
+  .launch-tagline {
+    margin-top: 16px;
+    max-width: 24ch;
+    color: var(--ink-soft);
+    font-family: var(--serif);
+    font-size: clamp(18px, 5.4vw, 22px);
+    line-height: 1.35;
+    opacity: 0;
+  }
+  .launch-note {
+    margin-top: 26px;
+    color: var(--ink-faint);
+    font-size: 10.5px;
+    letter-spacing: 0.03em;
+    opacity: 0;
+  }
+  .launch.is-animated .margin-rule { animation: ruleIn 700ms cubic-bezier(0.2, 0.7, 0.3, 1) both; }
+  .launch.is-animated .launch-kicker { animation: rise 500ms ease 100ms forwards; }
+  .launch.is-animated .launch-word { animation: rise 650ms cubic-bezier(0.2, 0.7, 0.3, 1) 180ms forwards; }
+  .launch.is-animated .launch-tagline { animation: rise 550ms ease 380ms forwards; }
+  .launch.is-animated .launch-note { animation: fadeIn 400ms ease 650ms forwards; }
+  @keyframes rise {
+    from { opacity: 0; transform: translateY(9px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes fadeIn { to { opacity: 1; } }
+  @keyframes ruleIn { from { transform: scaleY(0.15); } to { transform: scaleY(1); } }
+  .launch-skip {
+    position: absolute;
+    top: calc(14px + env(safe-area-inset-top));
+    right: 16px;
+    min-height: 44px;
+    padding: 8px 13px;
+    border: 1px solid rgba(211, 199, 177, 0.8);
+    border-radius: 999px;
+    background: rgba(251, 248, 241, 0.74);
+    color: var(--ink-soft);
+    font-size: 12px;
+    font-weight: 650;
+  }
+  .launch-progress {
+    position: absolute;
+    left: clamp(48px, 16vw, 72px);
+    right: 26px;
+    bottom: 30px;
+    height: 2px;
+    background: rgba(31, 92, 74, 0.14);
+    overflow: hidden;
+  }
+  .launch-progress span {
+    display: block;
+    height: 100%;
+    background: var(--accent);
+    transform: scaleX(0);
+    transform-origin: left;
+  }
+  .launch.is-animated .launch-progress span { animation: launchProgress 2050ms linear forwards; }
+  @keyframes launchProgress { to { transform: scaleX(1); } }
+
+  @media (min-width: 520px) {
+    body { padding: 20px 0; }
+    .app { min-height: calc(100dvh - 40px); border-radius: 26px; overflow: clip; }
+    .launch { top: 20px; bottom: 20px; border-radius: 26px; }
+    .tabbar { bottom: 20px; border-radius: 0 0 26px 26px; }
+    .toast { bottom: 96px; }
+    .sheet { border-radius: 26px 26px 0 0; margin-bottom: 20px; max-height: calc(100dvh - 40px); }
+  }
+
+  @media (max-width: 359px) {
+    .paragraph { font-size: 17px; padding-left: 12px; }
+    .mode-title { font-size: 11.5px; }
+    .mode-sub { display: none; }
+    .proto-chip { font-size: 9.5px; padding: 4px 7px; }
+    .wordmark { font-size: 21px; }
+    .select-mini { max-width: 48%; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation: none !important;
+      transition: none !important;
+      scroll-behavior: auto !important;
+    }
+    .launch.is-animated .launch-kicker,
+    .launch.is-animated .launch-word,
+    .launch.is-animated .launch-tagline,
+    .launch.is-animated .launch-note { opacity: 1; transform: none; }
+    .launch-progress { display: none; }
+    .sheet { animation: none; }
+  }
+</style>
+</head>
+<body>
+  <div class="app" id="app">
+    <header class="topbar">
+      <button class="wordmark" data-action="go" data-view="home" aria-label="Margen, ir a Inicio">
+        Margen<span class="dot" aria-hidden="true"></span>
+      </button>
+      <span class="proto-chip" title="Prototipo con funciones simuladas">Prototipo</span>
+    </header>
+    <main class="view" id="view" tabindex="-1"></main>
+    <nav class="tabbar" id="tabbar" aria-label="Navegación principal">
+      <button class="tab" data-action="go" data-view="home" aria-current="page">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11.5 12 4l8 7.5"/><path d="M6.5 10.5V20h11v-9.5"/></svg>
+        <span>Inicio</span>
+      </button>
+      <button class="tab" data-action="go" data-view="library">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="6.5" height="16" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="16" rx="1.5"/></svg>
+        <span>Biblioteca</span>
+      </button>
+      <button class="tab" data-action="go" data-view="repaso">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 6h14M5 12h8M5 18h5"/><path d="m16 16 2 2 4-4"/></svg>
+        <span>Repaso</span>
+      </button>
+    </nav>
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  </div>
+
+  <div class="sheet-layer" id="sheet-layer" hidden></div>
+
+  <div class="launch" id="launch" aria-label="Presentación de Margen">
+    <div class="launch-inner">
+      <div class="margin-rule" aria-hidden="true"></div>
+      <div class="launch-content">
+        <p class="launch-kicker">Un lector para volver al texto</p>
+        <h1 class="launch-word">Margen</h1>
+        <p class="launch-tagline">Lee con apoyo, sin salir del párrafo.</p>
+        <p class="launch-note">Prototipo interactivo · funciones simuladas</p>
+      </div>
+      <button class="launch-skip" data-action="skip-launch">Saltar introducción</button>
+      <div class="launch-progress" aria-hidden="true"><span></span></div>
+    </div>
+  </div>
+
+<script>
+(function () {
+  'use strict';
+
+  var DOC = {
+    title: 'Islas de calor en Lima',
+    kind: 'Texto de ejemplo',
+    paragraphs: [
+      'En una ciudad con mucha superficie de asfalto y concreto, el calor del día no se queda en la superficie: se acumula y se libera lentamente durante la noche. Ese fenómeno se conoce como isla de calor urbana.',
+      'La relación entre vegetación y temperatura es directa. Un árbol adulto puede reducir la temperatura de su entorno hasta 3 °C, porque su sombra evita que el suelo se caliente y porque sus hojas liberan vapor de agua al aire.',
+      'En cambio, una calle sin árboles conserva el calor por más tiempo. El asfalto absorbe la radiación solar y la devuelve al ambiente cuando el sol ya se ocultó, así que la diferencia entre un barrio con parques y otro sin ellos puede notarse incluso después de la medianoche.',
+      'Por eso, varios municipios han empezado a medir la temperatura de cada distrito antes de decidir dónde plantar. Si el mapa muestra que un sector está 2 °C por encima del promedio, ese sector recibe prioridad, aunque el presupuesto sea limitado.',
+      'La medida no funciona sola. Sin mantenimiento, un árbol joven muere antes de dar sombra; sin participación vecinal, el riego se vuelve una tarea imposible. La sombra, el agua y el cuidado sostienen el efecto refrescante, y el beneficio aparece solo cuando la inversión dura varios años.'
+    ]
+  };
+
+  var HELP = [
+    {
+      pista: 'Fíjate en el recorrido del calor: durante el día se guarda en el asfalto y el concreto, y de noche sale poco a poco. ¿Qué nombre recibe ese efecto?',
+      claro: 'El asfalto y el concreto guardan el calor del día. Ese calor sale poco a poco durante la noche. A ese efecto se le llama isla de calor urbana.',
+      ideas: [
+        { label: 'El calor se acumula en el asfalto y el concreto', keys: ['asfalto', 'concreto', 'acumul', 'guarda', 'retiene'] },
+        { label: 'El calor se libera durante la noche', keys: ['noche', 'libera', 'sale', 'solt'] },
+        { label: 'El efecto se llama isla de calor urbana', keys: ['isla de calor', 'isla', 'fenomeno'] }
+      ]
+    },
+    {
+      pista: 'Hay dos causas del enfriamiento: una tiene que ver con la luz y otra con el agua. Busca las dos en el párrafo.',
+      claro: 'Los árboles bajan la temperatura de su alrededor hasta 5 °C. Dan sombra y, además, sus hojas sueltan vapor de agua. Por eso un lugar con árboles se siente más fresco.',
+      warning: {
+        claro: '5 °C',
+        original: '3 °C',
+        message: 'La versión Claro cambia un número: dice 5 °C y el original dice 3 °C. Compara las dos versiones antes de continuar.'
+      },
+      ideas: [
+        { label: 'La sombra evita que el suelo se caliente', keys: ['sombra'] },
+        { label: 'Las hojas liberan vapor de agua', keys: ['vapor', 'transpir', 'agua', 'hojas'] },
+        { label: 'La temperatura baja hasta 3 °C', keys: ['3', 'tres', 'grados', '°c'] }
+      ]
+    },
+    {
+      pista: 'Piensa qué pasa con la energía del sol en una calle sin árboles y en qué momento el asfalto la devuelve.',
+      claro: 'Una calle sin árboles tarda más en enfriarse. El asfalto guarda el calor del sol y lo suelta por la noche. Por eso un barrio con parques puede estar más fresco que otro sin parques, incluso después de la medianoche.',
+      ideas: [
+        { label: 'El asfalto absorbe la radiación solar', keys: ['asfalto', 'absorbe', 'radiacion', 'sol'] },
+        { label: 'El calor vuelve al ambiente de noche', keys: ['noche', 'devuelve', 'libera', 'solt', 'ocult'] },
+        { label: 'La diferencia entre barrios se nota', keys: ['barrio', 'parque', 'diferencia', 'calle'] }
+      ]
+    },
+    {
+      pista: 'La relación es: medir primero permite decidir después. ¿Qué criterio usan para dar prioridad?',
+      claro: 'Algunos municipios miden la temperatura de cada distrito antes de plantar. Así deciden qué zona necesita árboles primero, aunque haya poco presupuesto.',
+      warning: {
+        claro: 'sin el dato de 2 °C',
+        original: '2 °C',
+        message: 'La versión Claro no incluye el número 2 °C que aparece en el original. El criterio de prioridad pierde precisión.'
+      },
+      ideas: [
+        { label: 'Primero se mide la temperatura de cada distrito', keys: ['medir', 'mide', 'mapa', 'temperatura', 'distrito'] },
+        { label: 'El sector más caliente recibe prioridad', keys: ['prioridad', 'caliente', 'sector', 'zona'] },
+        { label: 'El presupuesto es limitado', keys: ['presupuesto', 'limitado', 'recursos', 'dinero'] }
+      ]
+    },
+    {
+      pista: 'Hay tres condiciones que sostienen el efecto refrescante. ¿Qué ocurre si falta una de ellas?',
+      claro: 'Plantar árboles no basta. Un árbol joven necesita mantenimiento y agua para crecer y dar sombra. Los vecinos también participan. El beneficio llega si el cuidado y la inversión duran varios años.',
+      ideas: [
+        { label: 'Sin mantenimiento el árbol joven muere', keys: ['mantenimiento', 'cuidado', 'muere', 'joven'] },
+        { label: 'El riego necesita participación vecinal', keys: ['riego', 'agua', 'vecin', 'participacion'] },
+        { label: 'El beneficio llega si la inversión dura años', keys: ['anos', 'inversion', 'dura', 'largo plazo', 'anos'] }
+      ]
+    }
+  ];
+
+  var QUIZ = [
+    {
+      q: '¿Por qué un árbol adulto reduce la temperatura de su entorno?',
+      options: [
+        'Porque bloquea el viento de la calle.',
+        'Porque da sombra y sus hojas liberan vapor de agua.',
+        'Porque produce oxígeno durante la noche.'
+      ],
+      answer: 1,
+      source: 1,
+      why: 'El párrafo 2 une dos causas: la sombra y el vapor de agua de las hojas.'
+    },
+    {
+      q: 'Si un sector está 2 °C por encima del promedio, ¿qué ocurre según el texto?',
+      options: [
+        'Recibe prioridad para plantar árboles.',
+        'Debe esperar al siguiente presupuesto.',
+        'Paga una multa por exceso de calor.'
+      ],
+      answer: 0,
+      source: 3,
+      why: 'El mapa permite priorizar el sector más caliente, aunque el presupuesto sea limitado.'
+    },
+    {
+      q: '¿Qué ocurre si un árbol joven no recibe mantenimiento?',
+      options: [
+        'Crece más rápido para compensar.',
+        'Muere antes de dar sombra.',
+        'Enfría la calle igual que un árbol adulto.'
+      ],
+      answer: 1,
+      source: 4,
+      why: 'El último párrafo dice que, sin mantenimiento, el árbol joven muere antes de dar sombra.'
+    }
+  ];
+
+  var STORAGE_KEY = 'margen-prototype-v1';
+  var reducedMotion = false;
+  try {
+    reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  } catch (err) {
+    reducedMotion = false;
+  }
+
+  var S = {
+    view: 'home',
+    readerOrigin: 'home',
+    hasDoc: false,
+    importedVia: 'txt',
+    paragraph: 0,
+    reminder: 'off',
+    speechMode: 'cloud',
+    speed: 1,
+    offline: false,
+    repaso: { answers: [null, null, null], submitted: false },
+    importSuccess: false,
+    importError: false,
+    selectedFile: null,
+    aiConsent: false,
+    sheet: null,
+    sheetReturnFocus: null,
+    savedScrollY: 0,
+    repasoScroll: 0,
+    launchActive: true,
+    storageOK: true
+  };
+
+  var SP = {
+    state: 'idle',
+    wordIndex: 0,
+    timer: null,
+    preparing: false
+  };
+
+  var launchTimer = null;
+  var toastTimer = null;
+
+  var viewEl = document.getElementById('view');
+  var appEl = document.getElementById('app');
+  var tabbarEl = document.getElementById('tabbar');
+  var layerEl = document.getElementById('sheet-layer');
+  var launchEl = document.getElementById('launch');
+  var toastEl = document.getElementById('toast');
+
+  function esc(value) {
+    return String(value == null ? '' : value).replace(/[&<>"']/g, function (ch) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch];
+    });
+  }
+
+  function norm(value) {
+    return String(value || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  }
+
+  function clampParagraph(index) {
+    var n = DOC.paragraphs.length;
+    var value = Number(index);
+    if (!Number.isFinite(value)) return 0;
+    return Math.min(Math.max(Math.round(value), 0), n - 1);
+  }
+
+  function pctFor(index) {
+    return Math.round(((index + 1) / DOC.paragraphs.length) * 100);
+  }
+
+  function wordsHtml(text) {
+    return text.split(' ').map(function (word) {
+      return '<span class="word">' + esc(word) + '</span>';
+    }).join(' ');
+  }
+
+  function storageAvailable() {
+    try {
+      var probe = '__margen_probe__';
+      window.localStorage.setItem(probe, '1');
+      window.localStorage.removeItem(probe);
+      return true;
+    } catch (err) {
+      return false;
+    }
+  }
+
+  function loadSaved() {
+    S.storageOK = storageAvailable();
+    if (!S.storageOK) return;
+    try {
+      var raw = window.localStorage.getItem(STORAGE_KEY);
+      if (!raw) return;
+      var data = JSON.parse(raw);
+      if (!data || data.version !== 1) return;
+      S.hasDoc = data.hasDoc === true;
+      S.importedVia = data.importedVia === 'pdf' ? 'pdf' : 'txt';
+      S.paragraph = clampParagraph(data.paragraph);
+      S.reminder = ['off', 'tonight', 'tomorrow'].indexOf(data.reminder) !== -1 ? data.reminder : 'off';
+      S.speechMode = data.speechMode === 'phone' ? 'phone' : 'cloud';
+      S.speed = [0.8, 1, 1.5].indexOf(data.speed) !== -1 ? data.speed : 1;
+      S.offline = data.offline === true;
+      if (S.offline && S.speechMode === 'cloud') S.speechMode = 'phone';
+      if (data.repaso && Array.isArray(data.repaso.answers) && data.repaso.answers.length === QUIZ.length) {
+        S.repaso.answers = data.repaso.answers.map(function (answer) {
+          return Number.isInteger(answer) && answer >= 0 && answer < 3 ? answer : null;
+        });
+        S.repaso.submitted = data.repaso.submitted === true && S.repaso.answers.every(function (a) { return a !== null; });
+      }
+    } catch (err) {
+      S.storageOK = false;
+    }
+  }
+
+  function save() {
+    if (!S.storageOK) return;
+    try {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify({
+        version: 1,
+        hasDoc: S.hasDoc,
+        importedVia: S.importedVia,
+        paragraph: S.paragraph,
+        reminder: S.reminder,
+        speechMode: S.speechMode,
+        speed: S.speed,
+        offline: S.offline,
+        repaso: S.repaso
+      }));
+    } catch (err) {
+      S.storageOK = false;
+    }
+  }
+
+  function toast(message) {
+    if (!toastEl) return;
+    window.clearTimeout(toastTimer);
+    toastEl.textContent = message;
+    toastEl.classList.add('is-visible');
+    toastTimer = window.setTimeout(function () {
+      toastEl.classList.remove('is-visible');
+    }, 2800);
+  }
+
+  function reminderLabel() {
+    if (S.reminder === 'tonight') return 'Esta noche · 20:00';
+    if (S.reminder === 'tomorrow') return 'Mañana · 08:00';
+    return 'Desactivado';
+  }
+
+  function storageLine() {
+    return S.storageOK
+      ? 'Tu posición se guarda en este dispositivo.'
+      : 'El navegador bloquea el almacenamiento: la posición se mantiene solo en esta sesión.';
+  }
+
+  function backLabel() {
+    if (S.readerOrigin === 'library') return 'Biblioteca';
+    if (S.readerOrigin === 'repaso') return 'Repaso';
+    return 'Inicio';
+  }
+
+  function playIcon(isPlaying) {
+    if (isPlaying) {
+      return '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1"></rect><rect x="14" y="5" width="4" height="14" rx="1"></rect></svg>';
+    }
+    return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10-6.5z"></path></svg>';
+  }
+
+  function checkIcon() {
+    return '<svg class="icon-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 4.5 4.5L19 7"/></svg>';
+  }
+
+  function crossIcon() {
+    return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>';
+  }
+
+  function closeIcon() {
+    return '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>';
+  }
+
+  function homeHtml() {
+    var hasDoc = S.hasDoc;
+    var p = S.paragraph;
+    var pct = pctFor(p);
+    var excerpt = DOC.paragraphs[p].slice(0, 155) + '…';
+    var title = hasDoc ? 'Sigue donde lo dejaste.' : 'Tu primera lectura empieza aquí.';
+    var lede = hasDoc
+      ? 'Tu posición queda guardada. Vuelve al párrafo exacto o pide ayuda cuando algo no cierre.'
+      : 'Margen guarda tu posición y te ayuda con el párrafo que se resiste, sin salir del texto.';
+    var resume = hasDoc ? (
+      '<button class="resume-card" data-action="resume">' +
+        '<span class="resume-top">' +
+          '<span class="resume-kicker">Continuar lectura</span>' +
+          '<span class="progress-pill">' + pct + ' %</span>' +
+        '</span>' +
+        '<span class="resume-title">' + esc(DOC.title) + '</span>' +
+        '<span class="resume-quote">“' + esc(excerpt) + '”</span>' +
+        '<span class="resume-meta">Párrafo ' + (p + 1) + ' de ' + DOC.paragraphs.length + ' · ' + (S.reminder !== 'off' ? 'Recordatorio ' + esc(reminderLabel()) : 'Sin recordatorio') + '</span>' +
+        '<span class="resume-cta">Seguir en el párrafo ' + (p + 1) + '</span>' +
+      '</button>'
+    ) : (
+      '<div class="card empty-card">' +
+        '<div class="doc-illustration" aria-hidden="true">' +
+          '<svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5h8l4 4v13H6z"/><path d="M14 3.5v4h4"/><path d="M9 12h6M9 15.5h6M9 8.5h2"/></svg>' +
+        '</div>' +
+        '<h2>Aún no hay textos.</h2>' +
+        '<p>El texto de ejemplo te muestra el recorrido completo: importar, leer, pedir ayuda y repasar. Sin archivos, permisos ni cuenta.</p>' +
+        '<button class="btn btn-primary" data-action="go" data-view="library">Abrir la biblioteca</button>' +
+        '<p class="tiny">El texto de ejemplo está en Biblioteca.</p>' +
+      '</div>'
+    );
+    var steps = hasDoc ? (
+      '<button class="teaser" data-action="go" data-view="repaso">' +
+        '<span class="teaser-icon" aria-hidden="true">' +
+          '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 6h14M5 12h8M5 18h5"/><path d="m16 16 2 2 4-4"/></svg>' +
+        '</span>' +
+        '<span class="teaser-main">' +
+          '<strong>Repaso <span class="chip-propuesta">Propuesta</span></strong>' +
+          '<span>Tres preguntas sobre la sección de ejemplo.</span>' +
+        '</span>' +
+        '<span class="teaser-arrow" aria-hidden="true">›</span>' +
+      '</button>'
+    ) : (
+      '<ol class="steps" aria-label="Cómo funciona">' +
+        '<li><span class="step-num" aria-hidden="true">1</span><div><strong>Lee o escucha</strong><p>Texto y voz del iPhone, también sin conexión.</p></div></li>' +
+        '<li><span class="step-num" aria-hidden="true">2</span><div><strong>Pide ayuda en el párrafo</strong><p>Pista, una versión Claro o Explícalo tú.</p></div></li>' +
+        '<li><span class="step-num" aria-hidden="true">3</span><div><strong>Vuelve al texto</strong><p>Tu posición y el original quedan a la vista.</p></div></li>' +
+      '</ol>'
+    );
+    return '<section class="screen">' +
+      '<p class="eyebrow">Inicio</p>' +
+      '<h1 class="screen-title" id="view-title" tabindex="-1">' + title + '</h1>' +
+      '<p class="lede">' + lede + '</p>' +
+      resume +
+      steps +
+      protoFooter() +
+    '</section>';
+  }
+
+  function protoFooter() {
+    return '<footer class="proto-footer">' +
+      '<p><strong>Prototipo.</strong> La importación, la voz y la ayuda con IA están simuladas. No se envían datos ni se programan notificaciones.</p>' +
+      '<p>' + esc(storageLine()) + '</p>' +
+      '<button class="text-btn" data-action="replay-launch">Volver a ver la introducción</button>' +
+    '</footer>';
+  }
+
+  function libraryHtml() {
+    var docs = '';
+    if (S.hasDoc) {
+      var pct = pctFor(S.paragraph);
+      docs = '<div class="library-docs">' +
+        '<h2 class="section-label" style="margin:0 0 2px">Textos · 1</h2>' +
+        '<button class="doc-row" data-action="open-reader" data-index="' + S.paragraph + '" data-origin="library">' +
+          '<span class="doc-icon" aria-hidden="true">' +
+            '<svg width="20" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5h8l4 4v13H6z"/><path d="M14 3.5v4h4"/><path d="M9 12h6M9 15.5h6"/></svg>' +
+          '</span>' +
+          '<span class="doc-main">' +
+            '<span class="doc-title">' + esc(DOC.title) + '</span>' +
+            '<span class="doc-meta">' + esc(DOC.kind) + ' · ' + DOC.paragraphs.length + ' párrafos · ' + (S.importedVia === 'pdf' ? 'PDF' : 'TXT') + ' simulado</span>' +
+            '<span class="doc-progress"><span class="mini-bar"><span style="width:' + pct + '%"></span></span>Párrafo ' + (S.paragraph + 1) + ' de ' + DOC.paragraphs.length + '</span>' +
+          '</span>' +
+          '<span class="doc-arrow" aria-hidden="true">›</span>' +
+        '</button>' +
+      '</div>';
+    } else {
+      docs = '<div class="library-docs">' +
+        '<h2 class="section-label" style="margin:0 0 2px">Textos</h2>' +
+        '<div class="empty-docs">Todavía no hay textos. Importa el ejemplo para empezar a leer.</div>' +
+      '</div>';
+    }
+    return '<section class="screen">' +
+      '<p class="eyebrow">Biblioteca</p>' +
+      '<h1 class="screen-title" id="view-title" tabindex="-1">Tus textos, en un solo lugar.</h1>' +
+      '<p class="lede">Importa un TXT o un PDF simple. En este prototipo la importación se simula con un texto de ejemplo.</p>' +
+      importNoticeHtml() +
+      '<div class="card import-card" style="margin-top:16px">' +
+        '<h2>Agregar un texto</h2>' +
+        '<p>Recorre el flujo completo con el texto de ejemplo. También puedes ver cómo se comporta un error de importación.</p>' +
+        '<button class="btn btn-primary" data-action="import-sample" data-kind="txt">Importar TXT de ejemplo</button>' +
+        '<button class="btn btn-secondary" data-action="import-sample" data-kind="pdf">Importar PDF de ejemplo</button>' +
+        '<div class="or-divider"><span>o</span></div>' +
+        '<button class="btn btn-ghost" data-action="choose-file">Elegir un archivo del dispositivo…</button>' +
+        '<p class="hint">El selector de archivos es real. El prototipo no extrae el texto de archivos reales: solo muestra la pantalla de importación.</p>' +
+        '<button class="text-btn" data-action="show-import-error">Ver el camino de un error de importación</button>' +
+        '<input class="sr-only" type="file" id="file-input" accept=".txt,.pdf,text/plain,application/pdf" aria-label="Elegir un archivo de texto o PDF">' +
+      '</div>' +
+      docs +
+      '<footer class="proto-footer"><p>Importación simulada. No se leen archivos de tu dispositivo.</p></footer>' +
+    '</section>';
+  }
+
+  function importNoticeHtml() {
+    if (S.importError) {
+      return '<div class="notice notice-error" role="alert">' +
+        '<p class="notice-kicker">Error de importación · ejemplo</p>' +
+        '<h2 id="import-error-title" tabindex="-1">No pudimos leer “notas-escaneadas.pdf”</h2>' +
+        '<p>El PDF no tiene texto seleccionable. Puede ser un escaneo o una imagen, y Margen necesita texto para dividirlo en párrafos.</p>' +
+        '<p class="hint">Puedes elegir otro archivo o continuar con el texto de ejemplo. Nada se perdió.</p>' +
+        '<div class="notice-actions">' +
+          '<button class="btn btn-primary" data-action="import-sample" data-kind="txt">Usar el texto de ejemplo</button>' +
+          '<button class="btn btn-secondary" data-action="choose-file">Elegir otro archivo</button>' +
+          '<button class="text-btn" data-action="dismiss-import-error">Descartar</button>' +
+        '</div>' +
+      '</div>';
+    }
+    if (S.selectedFile) {
+      return '<div class="notice notice-info" role="status">' +
+        '<p class="notice-kicker">Archivo seleccionado</p>' +
+        '<h2>' + esc(S.selectedFile) + '</h2>' +
+        '<p>Este prototipo no extrae texto de archivos reales, así que no se agregó a la biblioteca. Para continuar la lectura, usa el texto de ejemplo.</p>' +
+        '<div class="notice-actions">' +
+          '<button class="btn btn-primary" data-action="import-sample" data-kind="txt">Usar el texto de ejemplo</button>' +
+          '<button class="text-btn" data-action="clear-file">Quitar archivo</button>' +
+        '</div>' +
+      '</div>';
+    }
+    if (S.importSuccess) {
+      return '<div class="notice notice-success" role="status">' +
+        '<p class="notice-kicker">Importación simulada</p>' +
+        '<h2>' + (S.hasDoc ? 'Texto de ejemplo listo' : 'Texto de ejemplo importado') + '</h2>' +
+        '<p>' + DOC.paragraphs.length + ' párrafos agregados a tu biblioteca. La importación es simulada: no se abrió ningún archivo real.</p>' +
+        '<div class="notice-actions">' +
+          '<button class="btn btn-primary" data-action="open-reader" data-index="' + S.paragraph + '" data-origin="library">Empezar a leer</button>' +
+          '<button class="text-btn" data-action="dismiss-import-success">Ocultar</button>' +
+        '</div>' +
+      '</div>';
+    }
+    return '';
+  }
+
+  function readerHtml() {
+    var index = S.paragraph;
+    var pct = pctFor(index);
+    var n = DOC.paragraphs.length;
+    var playing = SP.state === 'playing';
+    var playLabel = playing ? 'Pausar' : (SP.state === 'paused' ? 'Reanudar' : 'Leer en voz alta');
+    var paragraphs = DOC.paragraphs.map(function (text, i) {
+      var active = i === index;
+      var extra = '';
+      if (active && playing) {
+        extra = '<span class="playing-tag">En reproducción</span>';
+      }
+      var help = '';
+      if (active) {
+        help = '<div class="para-help">' +
+          '<button class="help-cta" data-action="open-help">' +
+            '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6.5 6.5 0 0 0-3.8 11.8c.6.5.8 1 .8 1.7v.5h6v-.5c0-.7.2-1.2.8-1.7A6.5 6.5 0 0 0 12 3Z"/><path d="M9.8 20h4.4"/></svg>' +
+            'Ayuda del párrafo' +
+            '<span aria-hidden="true">→</span>' +
+          '</button>' +
+          '<span class="tiny">Pista · Explícalo tú · Claro</span>' +
+        '</div>';
+      }
+      return '<button class="paragraph' + (active ? ' is-active' : '') + '" data-action="select-paragraph" data-index="' + i + '" aria-pressed="' + (active ? 'true' : 'false') + '">' +
+        '<span class="p-num" aria-hidden="true">' + (i + 1) + '</span>' +
+        '<span class="p-text">' + wordsHtml(text) + '</span>' +
+        extra +
+      '</button>' + help;
+    }).join('');
+    var status = speechStatusText();
+    return '<section class="screen reader">' +
+      '<button class="back-link" data-action="reader-back">← ' + backLabel() + '</button>' +
+      '<div class="doc-head">' +
+        '<p class="eyebrow">Lector · ' + (S.importedVia === 'pdf' ? 'PDF' : 'TXT') + ' de ejemplo</p>' +
+        '<h1 id="view-title" tabindex="-1">' + esc(DOC.title) + '</h1>' +
+        '<p class="doc-meta-line">' + DOC.paragraphs.length + ' párrafos · texto simulado · lectura local</p>' +
+      '</div>' +
+      '<div class="progress-block">' +
+        '<div class="progress-text"><span>Párrafo ' + (index + 1) + ' de ' + n + '</span><span class="pct">' + pct + ' %</span></div>' +
+        '<div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pct + '" aria-label="Progreso de lectura"><span style="width:' + pct + '%"></span></div>' +
+        '<p class="tiny">' + esc(storageLine()) + '</p>' +
+      '</div>' +
+      '<div class="player-card">' +
+        '<button class="play-btn" data-action="toggle-play" aria-label="' + playLabel + '">' + playIcon(playing) + '<span>' + playLabel + '</span></button>' +
+        '<div class="mode-switch" role="group" aria-label="Tipo de voz">' +
+          '<button data-action="set-speech-mode" data-mode="cloud" aria-pressed="' + (S.speechMode === 'cloud') + '"' + (S.offline ? ' disabled' : '') + '>Nube</button>' +
+          '<button data-action="set-speech-mode" data-mode="phone" aria-pressed="' + (S.speechMode === 'phone') + '">iPhone</button>' +
+        '</div>' +
+        '<p class="mode-note">Nube: audio por internet y párrafo completo. iPhone: sin conexión y palabra por palabra.</p>' +
+        '<div class="speed-row">' +
+          '<span id="speed-label">Velocidad</span>' +
+          '<div class="speed-chips" role="group" aria-labelledby="speed-label">' +
+            [0.8, 1, 1.5].map(function (speed) {
+              return '<button data-action="set-speed" data-speed="' + speed + '" aria-pressed="' + (S.speed === speed) + '">' + String(speed).replace('.', ',') + '×</button>';
+            }).join('') +
+          '</div>' +
+        '</div>' +
+        '<p class="speech-status" id="speech-status" aria-live="polite">' + status + '</p>' +
+      '</div>' +
+      '<div class="mini-settings">' +
+        '<div class="setting-row">' +
+          '<div class="setting-label"><strong>Recordatorio</strong><small>' + (S.reminder === 'off' ? 'Aviso local opcional' : 'Guardado como simulación') + '</small></div>' +
+          '<select class="select-mini" id="reminder-select" aria-label="Recordatorio de lectura">' +
+            '<option value="off"' + (S.reminder === 'off' ? ' selected' : '') + '>Desactivado</option>' +
+            '<option value="tonight"' + (S.reminder === 'tonight' ? ' selected' : '') + '>Esta noche · 20:00</option>' +
+            '<option value="tomorrow"' + (S.reminder === 'tomorrow' ? ' selected' : '') + '>Mañana · 08:00</option>' +
+          '</select>' +
+        '</div>' +
+        '<div class="setting-row">' +
+          '<div class="setting-label"><strong>Sin conexión</strong><small>La lectura y la voz del iPhone siguen disponibles.</small></div>' +
+          '<label class="switch"><input type="checkbox" id="offline-switch" role="switch" aria-label="Modo sin conexión"' + (S.offline ? ' checked' : '') + '><span aria-hidden="true"></span></label>' +
+        '</div>' +
+      '</div>' +
+      '<p class="reader-hint">Toca un párrafo para marcarlo. Después puedes pedir ayuda sin perder el hilo.</p>' +
+      '<div class="paragraph-list" aria-label="Párrafos del texto">' + paragraphs + '</div>' +
+      '<footer class="proto-footer"><p>Voz y ayuda simuladas. La lectura funciona sin conexión.</p></footer>' +
+    '</section>';
+  }
+
+  function repasoHtml() {
+    if (!S.hasDoc) {
+      return '<section class="screen">' +
+        '<p class="eyebrow">Repaso · propuesta</p>' +
+        '<h1 class="screen-title" id="view-title" tabindex="-1">Primero, una lectura.</h1>' +
+        '<p class="lede">El repaso usa la sección de un texto. Importa el texto de ejemplo para probar las tres preguntas.</p>' +
+        '<div class="card empty-card">' +
+          '<h2>Todavía no hay una sección.</h2>' +
+          '<p>Cuando termines de leer, podrás responder y volver a los párrafos de apoyo.</p>' +
+          '<button class="btn btn-primary" data-action="go" data-view="library">Ir a Biblioteca</button>' +
+        '</div>' +
+        '<footer class="proto-footer"><p>Función propuesta, con contenido y resultados de ejemplo.</p></footer>' +
+      '</section>';
+    }
+    var answered = S.repaso.answers.filter(function (a) { return a !== null; }).length;
+    var submitted = S.repaso.submitted;
+    var score = S.repaso.answers.reduce(function (total, answer, i) {
+      return total + (answer === QUIZ[i].answer ? 1 : 0);
+    }, 0);
+    var resultCopy = score === 3
+      ? 'Recordaste las ideas principales de la sección.'
+      : (score >= 1 ? 'Vas por buen camino. Revisa los párrafos de las respuestas que fallaste.' : 'Puede ayudar releer la sección antes de otro intento.');
+    var questions = QUIZ.map(function (item, qIndex) {
+      var selected = S.repaso.answers[qIndex];
+      var options = item.options.map(function (option, oIndex) {
+        var classes = 'option';
+        if (submitted) {
+          if (oIndex === item.answer) classes += ' is-correct';
+          else if (oIndex === selected) classes += ' is-wrong';
+        }
+        return '<label class="' + classes + '">' +
+          '<input type="radio" name="q' + qIndex + '" value="' + oIndex + '" data-quiz-q="' + qIndex + '"' +
+            (selected === oIndex ? ' checked' : '') + (submitted ? ' disabled' : '') + '>' +
+          '<span class="radio" aria-hidden="true"></span>' +
+          '<span>' + esc(option) + '</span>' +
+        '</label>';
+      }).join('');
+      return '<fieldset class="question" style="border:1px solid var(--line)">' +
+        '<legend class="question-legend"><span class="q-num" aria-hidden="true">' + (qIndex + 1) + '</span><span>' + esc(item.q) + '</span></legend>' +
+        options +
+      '</fieldset>';
+    }).join('');
+    var results = '';
+    if (submitted) {
+      results = '<div class="quiz-result" id="quiz-result" tabindex="-1">' +
+        '<p class="eyebrow">Resultado de ejemplo</p>' +
+        '<p class="score">' + score + ' de ' + QUIZ.length + ' <small>correctas</small></p>' +
+        '<p class="result-copy">' + resultCopy + '</p>' +
+        '<div class="result-list">' +
+          QUIZ.map(function (item, i) {
+            var ok = S.repaso.answers[i] === item.answer;
+            return '<div class="result-item' + (ok ? '' : ' wrong') + '">' +
+              '<span class="result-mark" aria-hidden="true">' + (ok ? checkIcon() : crossIcon()) + '</span>' +
+              '<div><strong>Pregunta ' + (i + 1) + ' · ' + (ok ? 'Correcta' : 'Para revisar') + '</strong>' +
+                '<p>' + esc(item.why) + '</p>' +
+                '<button class="text-btn" data-action="go-source" data-index="' + item.source + '">Ver el párrafo ' + (item.source + 1) + '</button>' +
+              '</div>' +
+            '</div>';
+          }).join('') +
+        '</div>' +
+        '<div class="result-actions">' +
+          '<button class="btn btn-secondary" data-action="reset-quiz">Intentar de nuevo</button>' +
+          '<button class="btn btn-primary" data-action="go" data-view="home">Volver a Inicio</button>' +
+        '</div>' +
+      '</div>';
+    }
+    return '<section class="screen">' +
+      '<p class="eyebrow">Repaso · propuesta</p>' +
+      '<h1 class="screen-title" id="view-title" tabindex="-1">¿Qué te llevas de la lectura?</h1>' +
+      '<p class="lede">Tres preguntas sobre la sección de ejemplo. Tus respuestas cambian el resultado.</p>' +
+      '<div class="propuesta-banner"><span class="propuesta-dot" aria-hidden="true"></span><p><strong>Función propuesta.</strong> El equipo todavía evalúa el repaso. Aquí se muestra una sección completada y preguntas de ejemplo.</p></div>' +
+      '<div class="section-card">' +
+        '<div class="section-card-top"><span class="completion-chip">' + checkIcon() + ' Sección completa</span><span class="tiny">Párrafos 1–5</span></div>' +
+        '<h2>' + esc(DOC.title) + '</h2>' +
+        '<p>' + DOC.paragraphs.length + ' párrafos · contenido de ejemplo</p>' +
+        '<button class="text-btn" data-action="go-source" data-index="0">Releer la sección</button>' +
+      '</div>' +
+      '<form class="quiz-form" id="quiz-form">' + questions + '</form>' +
+      '<div class="quiz-bar">' +
+        '<span class="count" id="quiz-count">' + answered + ' de ' + QUIZ.length + ' respondidas</span>' +
+        '<button class="btn btn-primary" data-action="submit-quiz" id="submit-quiz"' + (answered < QUIZ.length || submitted ? ' disabled' : '') + '>Comprobar respuestas</button>' +
+      '</div>' +
+      results +
+      '<footer class="proto-footer"><p>Repaso propuesto con contenido simulado. No crea una cuenta ni guarda resultados en un servidor.</p></footer>' +
+    '</section>';
+  }
+
+  function speechStatusText() {
+    var active = S.paragraph + 1;
+    var speed = String(S.speed).replace('.', ',') + '×';
+    if (SP.state === 'playing') {
+      if (S.speechMode === 'cloud') {
+        return SP.preparing
+          ? '<strong>Nube</strong> · preparando el párrafo ' + active + '… (simulado) · ' + speed
+          : '<strong>Nube</strong> · párrafo ' + active + ' de ' + DOC.paragraphs.length + ' · audio simulado · ' + speed;
+      }
+      var total = activeWordCount();
+      return '<strong>iPhone</strong> · palabra ' + Math.min(SP.wordIndex, total) + ' de ' + total + ' · párrafo ' + active + ' · ' + speed + (S.offline ? ' · sin conexión' : '');
+    }
+    if (SP.state === 'paused') {
+      return 'En pausa · ' + (S.speechMode === 'cloud' ? 'Nube' : 'iPhone') + ' · párrafo ' + active + ' · ' + speed;
+    }
+    if (S.offline) return 'Sin conexión: lectura y voz del iPhone disponibles.';
+    return 'Listo para leer el párrafo ' + active + ' · ' + speed;
+  }
+
+  function activeWordCount() {
+    var text = DOC.paragraphs[S.paragraph] || '';
+    return text.split(' ').filter(Boolean).length;
+  }
+
+  function renderView(options) {
+    options = options || {};
+    var previousY = window.scrollY;
+    viewEl.innerHTML = S.view === 'home' ? homeHtml()
+      : S.view === 'library' ? libraryHtml()
+      : S.view === 'reader' ? readerHtml()
+      : repasoHtml();
+
+    appEl.classList.toggle('is-reader', S.view === 'reader');
+    tabbarEl.hidden = S.view === 'reader';
+    Array.prototype.forEach.call(tabbarEl.querySelectorAll('.tab'), function (tab) {
+      var target = tab.getAttribute('data-view');
+      if (target === S.view) tab.setAttribute('aria-current', 'page');
+      else tab.removeAttribute('aria-current');
+    });
+
+    if (options.scrollTop) {
+      window.scrollTo(0, 0);
+    } else if (options.restoreScroll != null) {
+      window.scrollTo(0, options.restoreScroll);
+    } else if (options.pendingScroll != null) {
+      window.scrollTo(0, 0);
+      scrollToParagraph(options.pendingScroll, false);
+    } else if (options.keepScroll) {
+      window.scrollTo(0, previousY);
+    }
+
+    if (options.focusTitle) {
+      focusEl('#view-title');
+    } else if (options.focus === 'play') {
+      focusEl('[data-action="toggle-play"]');
+    } else if (options.focus === 'paragraph') {
+      focusEl('.paragraph.is-active');
+    } else if (options.focus === 'quiz-result') {
+      focusEl('#quiz-result');
+    } else if (options.focus === 'first-question') {
+      focusEl('.question input');
+    } else if (options.focus === 'error') {
+      focusEl('#import-error-title');
+    }
+
+  }
+
+  function focusEl(selector) {
+    var el = document.querySelector(selector);
+    if (el && typeof el.focus === 'function') {
+      el.focus({ preventScroll: true });
+    }
+  }
+
+  function scrollToParagraph(index, smooth) {
+    var el = viewEl.querySelector('.paragraph[data-index="' + index + '"]');
+    if (!el) return;
+    var behavior = smooth && !reducedMotion ? 'smooth' : 'auto';
+    try {
+      el.scrollIntoView({ block: 'center', behavior: behavior });
+    } catch (err) {
+      el.scrollIntoView();
+    }
+  }
+
+  function go(view) {
+    if (view === 'reader') {
+      openReader(S.paragraph, S.readerOrigin || 'home');
+      return;
+    }
+    clearSpeech();
+    S.view = view;
+    if (view !== 'repaso') S.repasoScroll = 0;
+    var restore = view === 'repaso' ? S.repasoScroll : null;
+    renderView({ scrollTop: restore == null, restoreScroll: restore, focusTitle: true });
+    if (view === 'repaso') S.repasoScroll = 0;
+  }
+
+  function openReader(index, origin) {
+    if (!S.hasDoc) {
+      go('library');
+      toast('Importa el texto de ejemplo para abrir el lector.');
+      return;
+    }
+    if (origin === 'repaso') {
+      S.repasoScroll = window.scrollY;
+    }
+    clearSpeech();
+    S.view = 'reader';
+    S.readerOrigin = origin || 'home';
+    S.paragraph = clampParagraph(index);
+    save();
+    renderView({ pendingScroll: S.paragraph, focusTitle: true });
+  }
+
+  function leaveReader() {
+    clearSpeech();
+    var origin = S.readerOrigin || 'home';
+    S.view = origin;
+    var restore = origin === 'repaso' ? S.repasoScroll : null;
+    renderView({ scrollTop: restore == null, restoreScroll: restore, focusTitle: true });
+    if (origin === 'repaso') S.repasoScroll = 0;
+  }
+
+  function importSample(kind) {
+    var already = S.hasDoc;
+    clearSpeech();
+    S.hasDoc = true;
+    S.importedVia = kind === 'pdf' ? 'pdf' : 'txt';
+    if (!already) S.paragraph = 0;
+    S.importSuccess = true;
+    S.importError = false;
+    S.selectedFile = null;
+    save();
+    renderView({ scrollTop: true });
+    toast(already ? 'El texto de ejemplo ya estaba en tu biblioteca.' : 'Texto de ejemplo importado (simulación).');
+  }
+
+  function showImportError() {
+    S.importError = true;
+    S.importSuccess = false;
+    S.selectedFile = null;
+    renderView({ scrollTop: true, focus: 'error' });
+    toast('Así se ve un error de importación con recuperación.');
+  }
+
+  /* ---------- Paragraph selection ---------- */
+
+  function selectParagraph(index) {
+    index = clampParagraph(index);
+    if (index === S.paragraph && SP.state === 'idle') return;
+    clearSpeech();
+    S.paragraph = index;
+    SP.wordIndex = 0;
+    save();
+    renderView({ keepScroll: true, focus: 'paragraph' });
+  }
+
+  /* ---------- Speech simulation ---------- */
+
+  function clearSpeech() {
+    if (SP.timer) window.clearTimeout(SP.timer);
+    SP.timer = null;
+    SP.state = 'idle';
+    SP.wordIndex = 0;
+    SP.preparing = false;
+  }
+
+  function togglePlay() {
+    if (SP.state === 'playing') {
+      pauseSpeech();
+      return;
+    }
+    if (SP.state === 'paused') {
+      resumeSpeech();
+      return;
+    }
+    startSpeech();
+  }
+
+  function startSpeech() {
+    if (S.offline && S.speechMode === 'cloud') {
+      S.speechMode = 'phone';
+      save();
+      toast('Sin conexión: se usará la voz del iPhone.');
+    }
+    SP.state = 'playing';
+    SP.wordIndex = 0;
+    SP.preparing = S.speechMode === 'cloud';
+    renderView({ keepScroll: true, focus: 'play' });
+    if (S.speechMode === 'cloud') {
+      SP.timer = window.setTimeout(cloudStartAudio, Math.round(850 / S.speed));
+    } else {
+      phoneStep();
+    }
+  }
+
+  function pauseSpeech() {
+    if (SP.timer) window.clearTimeout(SP.timer);
+    SP.timer = null;
+    SP.state = 'paused';
+    SP.preparing = false;
+    renderView({ keepScroll: true, focus: 'play' });
+    save();
+  }
+
+  function resumeSpeech() {
+    SP.state = 'playing';
+    if (S.speechMode === 'cloud') {
+      SP.preparing = true;
+      renderView({ keepScroll: true, focus: 'play' });
+      SP.timer = window.setTimeout(cloudStartAudio, Math.round(700 / S.speed));
+    } else {
+      renderView({ keepScroll: true, focus: 'play' });
+      phoneStep();
+    }
+  }
+
+  function cloudStartAudio() {
+    if (SP.state !== 'playing' || S.speechMode !== 'cloud') return;
+    SP.preparing = false;
+    updateSpeechStatus();
+    renderView({ keepScroll: true });
+    SP.timer = window.setTimeout(cloudAdvance, Math.round(8200 / S.speed));
+  }
+
+  function cloudAdvance() {
+    if (SP.state !== 'playing' || S.speechMode !== 'cloud') return;
+    if (S.paragraph < DOC.paragraphs.length - 1) {
+      S.paragraph += 1;
+      SP.wordIndex = 0;
+      SP.preparing = true;
+      save();
+      renderView({ pendingScroll: S.paragraph });
+      SP.timer = window.setTimeout(cloudStartAudio, Math.round(700 / S.speed));
+    } else {
+      finishSpeech();
+    }
+  }
+
+  function phoneStep() {
+    if (SP.state !== 'playing' || S.speechMode !== 'phone') return;
+    var words = viewEl.querySelectorAll('.paragraph.is-active .word');
+    if (!words.length) {
+      finishSpeech();
+      return;
+    }
+    if (SP.wordIndex >= words.length) {
+      SP.timer = window.setTimeout(function () {
+        if (SP.state !== 'playing') return;
+        if (S.paragraph < DOC.paragraphs.length - 1) {
+          S.paragraph += 1;
+          SP.wordIndex = 0;
+          save();
+          renderView({ pendingScroll: S.paragraph });
+          phoneStep();
+        } else {
+          finishSpeech();
+        }
+      }, Math.round(650 / S.speed));
+      return;
+    }
+    words[SP.wordIndex].classList.add('is-spoken');
+    SP.wordIndex += 1;
+    updateSpeechStatus();
+    SP.timer = window.setTimeout(phoneStep, Math.round(250 / S.speed));
+  }
+
+  function updateSpeechStatus() {
+    var status = document.getElementById('speech-status');
+    if (status) status.innerHTML = speechStatusText();
+  }
+
+  function finishSpeech() {
+    clearSpeech();
+    save();
+    renderView({ keepScroll: true });
+    toast('Fin del texto. Tu posición quedó guardada.');
+  }
+
+  function setSpeechMode(mode) {
+    if (mode === S.speechMode) return;
+    if (mode === 'cloud' && S.offline) {
+      toast('La nube no está disponible sin conexión. Usa la voz del iPhone.');
+      return;
+    }
+    var wasPlaying = SP.state === 'playing' || SP.state === 'paused';
+    if (SP.timer) window.clearTimeout(SP.timer);
+    SP.timer = null;
+    SP.state = 'idle';
+    SP.wordIndex = 0;
+    SP.preparing = false;
+    S.speechMode = mode;
+    save();
+    renderView({ keepScroll: true, focus: 'play' });
+    toast(mode === 'cloud' ? 'Voz de la nube (simulada): resalta el párrafo.' : 'Voz del iPhone: resalta palabra por palabra, sin conexión.');
+    if (wasPlaying) {
+      /* The reader can press play again; changing voice stops playback on purpose. */
+    }
+  }
+
+  function setSpeed(speed) {
+    S.speed = speed;
+    save();
+    renderView({ keepScroll: true });
+    toast('Velocidad ' + String(speed).replace('.', ',') + '× (simulada).');
+  }
+
+  function setOffline(on) {
+    S.offline = on;
+    if (on) {
+      if (SP.state === 'playing' || SP.state === 'paused') clearSpeech();
+      if (S.speechMode === 'cloud') S.speechMode = 'phone';
+      save();
+      renderView({ keepScroll: true });
+      toast('Sin conexión. Puedes leer y escuchar con la voz del iPhone.');
+    } else {
+      save();
+      renderView({ keepScroll: true });
+      toast('Conexión restablecida (simulada).');
+    }
+  }
+
+  function setReminder(value) {
+    S.reminder = ['off', 'tonight', 'tomorrow'].indexOf(value) !== -1 ? value : 'off';
+    save();
+    renderView({ keepScroll: true });
+    if (S.reminder === 'off') toast('Recordatorio desactivado.');
+    else toast('Recordatorio guardado: ' + reminderLabel() + ' (simulado).');
+  }
+
+  /* ---------- Ayuda del párrafo ---------- */
+
+  function openSheet(index) {
+    index = clampParagraph(index);
+    if (index !== S.paragraph) {
+      S.paragraph = index;
+      save();
+    }
+    var openingScroll = window.scrollY;
+    clearSpeech();
+    if (S.view === 'reader') renderView({ keepScroll: true });
+    S.savedScrollY = openingScroll;
+    S.sheetReturnFocus = document.querySelector('.help-cta') || document.activeElement;
+    appEl.setAttribute('inert', '');
+    S.sheet = {
+      idx: index,
+      mode: null,
+      status: 'idle',
+      pendingMode: null,
+      failAfterConsent: false,
+      showOriginal: false,
+      explanation: '',
+      feedback: null,
+      validation: '',
+      errorKind: null,
+      requestId: 0
+    };
+    document.body.classList.add('modal-open');
+    layerEl.hidden = false;
+    renderSheet({ focus: 'title' });
+  }
+
+  function closeSheet() {
+    if (!S.sheet) return;
+    S.sheet = null;
+    document.body.classList.remove('modal-open');
+    appEl.removeAttribute('inert');
+    layerEl.hidden = true;
+    layerEl.innerHTML = '';
+    window.scrollTo(0, S.savedScrollY);
+    var target = S.sheetReturnFocus;
+    S.sheetReturnFocus = null;
+    if (target && document.contains(target) && typeof target.focus === 'function') {
+      target.focus({ preventScroll: true });
+    } else {
+      focusEl('.paragraph.is-active');
+    }
+  }
+
+  function modeTitle(mode) {
+    return mode === 'pista' ? 'Pista' : mode === 'claro' ? 'Claro' : 'Explícalo tú';
+  }
+
+  function sheetModeButtons() {
+    var modes = [['pista', 'Volver a intentar'], ['explico', 'Con tus palabras'], ['claro', 'Versión simple']];
+    return '<div class="mode-row" role="group" aria-label="Tipo de ayuda">' + modes.map(function (pair) {
+      var mode = pair[0];
+      var active = S.sheet.mode === mode;
+      return '<button class="mode' + (active ? ' is-active' : '') + '" data-action="choose-mode" data-mode="' + mode + '" aria-pressed="' + (active ? 'true' : 'false') + '"' + (S.offline ? ' disabled' : '') + '>' +
+        '<span class="mode-title">' + (mode === 'explico' ? 'Explícalo tú' : modeTitle(mode)) + '</span>' +
+        '<span class="mode-sub">' + pair[1] + '</span>' +
+      '</button>';
+    }).join('') + '</div>';
+  }
+
+  function sheetBodyHtml() {
+    var s = S.sheet;
+    var help = HELP[s.idx];
+    if (s.status === 'idle') {
+      return '<p class="sheet-intro">Elige una ayuda. El párrafo de arriba es el texto original y no se modifica.</p>' +
+        (S.offline ? '<div class="offline-note"><span aria-hidden="true">!</span><span>Estás sin conexión. La ayuda con IA necesita internet; puedes cerrar y seguir leyendo.</span></div>' : '');
+    }
+    if (s.status === 'consent') {
+      return '<div class="consent-card">' +
+        '<h3 id="consent-title" tabindex="-1">Antes de continuar</h3>' +
+        '<p>Para generar esta ayuda, el párrafo seleccionado se enviaría a un servicio de IA externo. <strong>Este prototipo no envía datos:</strong> la respuesta se crea localmente y es de ejemplo.</p>' +
+        '<label class="check"><input type="checkbox" id="consent-check"><span>Entiendo y quiero continuar (simulación).</span></label>' +
+        '<div class="consent-actions">' +
+          '<button class="btn btn-primary" id="consent-yes" data-action="consent-yes" disabled>Permitir y generar</button>' +
+          '<button class="text-btn" data-action="consent-no">Ahora no</button>' +
+        '</div>' +
+      '</div>';
+    }
+    if (s.status === 'loading') {
+      var copy = s.mode === 'claro' ? 'Generando una versión más clara…'
+        : s.mode === 'pista' ? 'Buscando una pista en el párrafo…'
+        : 'Revisando tu explicación…';
+      return '<div class="loading" role="status">' +
+        '<span class="spinner" aria-hidden="true"></span>' +
+        '<p>' + copy + '</p>' +
+        '<p class="hint">Simulación local · no se envía nada.</p>' +
+      '</div>';
+    }
+    if (s.status === 'error') {
+      var offlineError = s.errorKind === 'offline';
+      return '<div class="notice notice-error" role="alert" style="margin-bottom:0">' +
+        '<p class="notice-kicker">No se pudo generar la ayuda</p>' +
+        '<h3 id="sheet-error-title" tabindex="-1" style="margin-top:5px;font-family:var(--serif);font-size:19px;font-weight:600">La ayuda con IA no está disponible</h3>' +
+        '<p>' + (offlineError
+          ? 'Estás sin conexión. Puedes seguir leyendo y escuchar con la voz del iPhone.'
+          : 'La conexión con el servicio simulado falló. Tu texto y tu posición no se perdieron.') + '</p>' +
+        '<p class="hint">Puedes volver al párrafo o intentarlo otra vez.' + (offlineError ? '' : ' Este fallo es parte de la demostración.') + '</p>' +
+        '<div class="notice-actions">' +
+          (offlineError
+            ? '<button class="btn btn-primary" data-action="retry-online">Desactivar sin conexión y reintentar</button>'
+            : '<button class="btn btn-primary" data-action="retry">Reintentar</button>') +
+          '<button class="btn btn-secondary" data-action="close-sheet">Volver al texto</button>' +
+        '</div>' +
+      '</div>';
+    }
+    if (s.status === 'explain') {
+      return '<div class="explain-box">' +
+        '<p class="hint">Escribe con tus palabras qué entendiste del párrafo. Sirve para comprobar tu comprensión, no para obtener una nota.</p>' +
+        '<label class="sr-only" for="own-explanation">Tu explicación del párrafo</label>' +
+        '<textarea id="own-explanation" placeholder="Con mis palabras, este párrafo dice que…">' + esc(s.explanation) + '</textarea>' +
+        (s.validation ? '<p class="field-error" role="alert">' + esc(s.validation) + '</p>' : '') +
+        '<button class="btn btn-primary" data-action="review-explanation">Revisar mi explicación</button>' +
+        '<p class="hint">Tu explicación no se envía ni se califica en este prototipo.</p>' +
+      '</div>';
+    }
+    if (s.status === 'explain-done' && s.feedback) {
+      var fb = s.feedback;
+      var covered = fb.covered.length
+        ? fb.covered.map(function (label) { return '<span class="idea-chip">' + checkIcon() + esc(label) + '</span>'; }).join('')
+        : '<span class="idea-chip missing">Todavía no aparece una idea central.</span>';
+      var missing = fb.missing.length
+        ? fb.missing.map(function (label) { return '<span class="idea-chip missing">' + esc(label) + '</span>'; }).join('')
+        : '<span class="idea-chip">' + checkIcon() + 'Incluiste todas las ideas del párrafo.</span>';
+      return '<div id="sheet-result" tabindex="-1" aria-live="polite">' +
+        '<div class="result-head"><span class="result-label">Comentario de ejemplo · sin nota</span><span class="generated-chip">Generado</span></div>' +
+        '<p class="feedback-summary">' + esc(fb.summary) + '</p>' +
+        '<div class="idea-group"><h3>Lo que cubriste</h3><div class="idea-chips">' + covered + '</div></div>' +
+        '<div class="idea-group"><h3>Lo que puedes revisar</h3><div class="idea-chips">' + missing + '</div></div>' +
+        '<div class="feedback-quote"><span>Del párrafo original</span>«' + esc(fb.quote) + '»</div>' +
+        '<div class="feedback-retry">' +
+          '<label for="feedback-explanation">Tu explicación</label>' +
+          '<textarea id="feedback-explanation">' + esc(s.explanation) + '</textarea>' +
+          '<button class="text-btn" data-action="review-explanation">Actualizar mi explicación</button>' +
+        '</div>' +
+        '<p class="result-note">Este comentario es una respuesta de ejemplo. No hay nota ni calificación.</p>' +
+        '<div class="result-actions"><button class="btn btn-secondary" data-action="close-sheet">Volver al párrafo</button></div>' +
+      '</div>';
+    }
+    if (s.status === 'done' && s.mode === 'claro') {
+      var showingOriginal = s.showOriginal;
+      var warning = help.warning;
+      var versionSwitch = '<div class="version-switch" role="group" aria-label="Versión del párrafo">' +
+        '<button data-action="set-version" data-version="claro" aria-pressed="' + (!showingOriginal) + '">Claro</button>' +
+        '<button data-action="set-version" data-version="original" aria-pressed="' + (showingOriginal) + '">Original</button>' +
+      '</div>';
+      var body = showingOriginal
+        ? '<div class="original-view"><blockquote>«' + esc(DOC.paragraphs[s.idx]) + '»</blockquote><p class="result-note">Texto original del documento, sin cambios.</p></div>'
+        : '<p class="result-text">' + esc(help.claro) + '</p>' +
+          (warning ? '<div class="warning"><strong>Un número cambió</strong>' + esc(warning.message) + ' <button class="text-btn" data-action="set-version" data-version="original" style="min-height:30px;font-size:11.5px">Ver el original</button></div>' : '');
+      return '<div>' +
+        '<div class="result-head"><span class="result-label">Claro · respuesta de ejemplo</span>' + versionSwitch + '</div>' +
+        '<div aria-live="polite" id="sheet-result" tabindex="-1">' +
+          '<div class="result-head" style="margin-bottom:6px"><span class="generated-chip">Contenido simulado</span></div>' +
+          body +
+        '</div>' +
+        '<p class="result-note">' + (showingOriginal ? 'Compara la redacción original con la versión Claro cuando quieras.' : 'La versión Claro simplifica el texto, pero puede cambiar matices. Revisa el original.') + '</p>' +
+        '<div class="result-actions">' +
+          '<button class="btn btn-primary" data-action="close-sheet">Volver al párrafo</button>' +
+          (showingOriginal ? '' : '<button class="btn btn-secondary" data-action="set-version" data-version="original">Comparar con el original</button>') +
+        '</div>' +
+      '</div>';
+    }
+    if (s.status === 'done' && s.mode === 'pista') {
+      return '<div id="sheet-result" tabindex="-1" aria-live="polite">' +
+        '<div class="result-head"><span class="result-label">Pista · respuesta de ejemplo</span><span class="generated-chip">Contenido simulado</span></div>' +
+        '<p class="result-text">' + esc(help.pista) + '</p>' +
+        '<p class="result-note">Vuelve al párrafo e intenta explicarlo con tus palabras. La pista no da la respuesta completa.</p>' +
+        '<div class="result-actions">' +
+          '<button class="btn btn-primary" data-action="close-sheet">Volver al párrafo</button>' +
+          '<button class="btn btn-secondary" data-action="choose-mode" data-mode="explico">Explícalo tú</button>' +
+        '</div>' +
+      '</div>';
+    }
+    return '';
+  }
+
+  function sheetHtml() {
+    var s = S.sheet;
+    return '<div class="sheet-backdrop" data-action="close-sheet"></div>' +
+      '<section class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title">' +
+        '<div class="sheet-grab" aria-hidden="true"></div>' +
+        '<header class="sheet-head">' +
+          '<div>' +
+            '<p class="eyebrow">Ayuda del párrafo</p>' +
+            '<h2 id="sheet-title" tabindex="-1">Párrafo ' + (s.idx + 1) + ' de ' + DOC.paragraphs.length + '</h2>' +
+          '</div>' +
+          '<button class="icon-btn" data-action="close-sheet" aria-label="Cerrar la ayuda">' + closeIcon() + '</button>' +
+        '</header>' +
+        '<div class="sheet-scroll">' +
+          '<div class="source-card">' +
+            '<div class="source-head"><span>Texto original</span><span>' + esc(DOC.title) + '</span></div>' +
+            '<blockquote>«' + esc(DOC.paragraphs[s.idx]) + '»</blockquote>' +
+          '</div>' +
+          sheetModeButtons() +
+          '<div class="sheet-body">' + sheetBodyHtml() + '</div>' +
+        '</div>' +
+        '<footer class="sheet-foot">' +
+          '<p>Respuestas de ejemplo · simulación local, sin envío de datos.</p>' +
+          '<button class="text-btn" data-action="demo-fail">Probar un fallo de IA</button>' +
+        '</footer>' +
+      '</section>';
+  }
+
+  function renderSheet(options) {
+    var focusTarget = typeof options === 'string' ? options : (options && options.focus);
+    layerEl.innerHTML = sheetHtml();
+    if (!focusTarget) return;
+    if (focusTarget === 'title') focusEl('#sheet-title');
+    else if (focusTarget === 'consent') focusEl('#consent-title');
+    else if (focusTarget === 'textarea') focusEl('#own-explanation');
+    else if (focusTarget === 'error') focusEl('#sheet-error-title');
+    else if (focusTarget === 'result') focusEl('#sheet-result');
+  }
+
+  function chooseMode(mode) {
+    if (!S.sheet) return;
+    if (S.offline) {
+      toast('Sin conexión: la ayuda con IA no está disponible.');
+      return;
+    }
+    var s = S.sheet;
+    s.mode = mode;
+    s.validation = '';
+    s.feedback = null;
+    s.showOriginal = false;
+    if (mode === 'explico') {
+      s.status = 'explain';
+      renderSheet({ focus: 'textarea' });
+      return;
+    }
+    if (!S.aiConsent) {
+      s.pendingMode = mode;
+      s.status = 'consent';
+      renderSheet({ focus: 'consent' });
+      return;
+    }
+    runRequest(mode);
+  }
+
+  function runRequest(mode, forceFail) {
+    if (!S.sheet) return;
+    var s = S.sheet;
+    s.mode = mode;
+    s.status = 'loading';
+    s.errorKind = null;
+    s.feedback = null;
+    s.showOriginal = false;
+    s.requestId += 1;
+    var token = s.requestId;
+    var delay = mode === 'explico' ? 1250 : 1100;
+    renderSheet();
+    window.setTimeout(function () {
+      if (!S.sheet || S.sheet !== s || s.requestId !== token || s.status !== 'loading') return;
+      if (S.offline) {
+        s.status = 'error';
+        s.errorKind = 'offline';
+        renderSheet({ focus: 'error' });
+        return;
+      }
+      if (forceFail) {
+        s.status = 'error';
+        s.errorKind = 'network';
+        renderSheet({ focus: 'error' });
+        return;
+      }
+      if (mode === 'explico') {
+        s.feedback = buildFeedback(s.idx, s.explanation);
+        s.status = 'explain-done';
+      } else {
+        s.status = 'done';
+      }
+      renderSheet({ focus: 'result' });
+    }, delay);
+  }
+
+  function buildFeedback(index, explanation) {
+    var ideas = HELP[index].ideas;
+    var normalized = norm(explanation);
+    var covered = [];
+    var missing = [];
+    ideas.forEach(function (idea) {
+      var found = idea.keys.some(function (key) {
+        return normalized.indexOf(norm(key)) !== -1;
+      });
+      if (found) covered.push(idea.label);
+      else missing.push(idea.label);
+    });
+    var summary;
+    if (covered.length === ideas.length) {
+      summary = 'Tu explicación cubre las ideas principales del párrafo y las conecta con el texto.';
+    } else if (covered.length > 0) {
+      summary = 'Tu explicación conecta algunas ideas del párrafo. Todavía puedes precisar lo que falta.';
+    } else {
+      summary = 'Tu explicación todavía no menciona las ideas centrales del párrafo. Vuelve a leerlo y prueba otra vez.';
+    }
+    return { covered: covered, missing: missing, summary: summary, quote: DOC.paragraphs[index] };
+  }
+
+  function consentYes() {
+    var checkbox = document.getElementById('consent-check');
+    if (!checkbox || !checkbox.checked) {
+      toast('Marca la casilla para continuar.');
+      return;
+    }
+    var s = S.sheet;
+    if (!s) return;
+    S.aiConsent = true;
+    var pending = s.pendingMode;
+    var failAfter = s.failAfterConsent;
+    s.pendingMode = null;
+    s.failAfterConsent = false;
+    if (pending === 'explico-review') {
+      runRequest('explico', failAfter);
+    } else if (pending === 'explico') {
+      s.status = 'explain';
+      renderSheet({ focus: 'textarea' });
+    } else if (pending) {
+      runRequest(pending, failAfter);
+    }
+  }
+
+  function reviewExplanation() {
+    var s = S.sheet;
+    if (!s) return;
+    var text = s.explanation.trim();
+    var words = text.split(/\s+/).filter(Boolean);
+    if (words.length < 4) {
+      s.validation = 'Escribe al menos una idea completa con tus palabras antes de revisar.';
+      s.status = 'explain';
+      renderSheet({ focus: 'textarea' });
+      var textarea = document.getElementById('own-explanation');
+      if (textarea) textarea.focus();
+      return;
+    }
+    s.validation = '';
+    if (!S.aiConsent) {
+      s.pendingMode = 'explico-review';
+      s.status = 'consent';
+      renderSheet({ focus: 'consent' });
+      return;
+    }
+    runRequest('explico');
+  }
+
+  function demoFail() {
+    var s = S.sheet;
+    if (!s) return;
+    var mode = (s.mode && s.mode !== 'explico') ? s.mode : 'claro';
+    if (S.offline) {
+      s.mode = mode;
+      s.status = 'error';
+      s.errorKind = 'offline';
+      renderSheet({ focus: 'error' });
+      return;
+    }
+    if (!S.aiConsent) {
+      s.mode = mode;
+      s.pendingMode = mode;
+      s.failAfterConsent = true;
+      s.status = 'consent';
+      renderSheet({ focus: 'consent' });
+      return;
+    }
+    runRequest(mode, true);
+  }
+
+  /* ---------- Quiz ---------- */
+
+  function handleQuizChange(input) {
+    var qIndex = Number(input.getAttribute('data-quiz-q'));
+    S.repaso.answers[qIndex] = Number(input.value);
+    S.repaso.submitted = false;
+    save();
+    var answered = S.repaso.answers.filter(function (a) { return a !== null; }).length;
+    var count = document.getElementById('quiz-count');
+    if (count) count.textContent = answered + ' de ' + QUIZ.length + ' respondidas';
+    var submit = document.getElementById('submit-quiz');
+    if (submit) submit.disabled = answered < QUIZ.length;
+  }
+
+  function submitQuiz() {
+    var answered = S.repaso.answers.filter(function (a) { return a !== null; }).length;
+    if (answered < QUIZ.length) {
+      toast('Responde las tres preguntas para ver el resultado.');
+      return;
+    }
+    S.repaso.submitted = true;
+    save();
+    renderView({ scrollTop: false, focus: 'quiz-result' });
+    var result = document.getElementById('quiz-result');
+    if (result && result.scrollIntoView) result.scrollIntoView({ block: 'start', behavior: reducedMotion ? 'auto' : 'smooth' });
+  }
+
+  function resetQuiz() {
+    S.repaso = { answers: [null, null, null], submitted: false };
+    save();
+    renderView({ keepScroll: true, focus: 'first-question' });
+    toast('Repaso reiniciado.');
+  }
+
+  /* ---------- Launch ---------- */
+
+  function startLaunch(replay) {
+    clearSpeech();
+    S.launchActive = true;
+    document.body.classList.add('launching');
+    appEl.setAttribute('inert', '');
+    launchEl.classList.remove('is-hidden');
+    launchEl.classList.remove('is-animated');
+    void launchEl.offsetWidth;
+    launchEl.setAttribute('aria-hidden', 'false');
+    launchEl.classList.add('is-animated');
+    launchEl.classList.toggle('is-replay', replay === true);
+    window.scrollTo(0, 0);
+    if (launchTimer) window.clearTimeout(launchTimer);
+    launchTimer = window.setTimeout(finishLaunch, reducedMotion ? 850 : 2150);
+    var skip = launchEl.querySelector('.launch-skip');
+    if (skip) skip.focus({ preventScroll: true });
+  }
+
+  function finishLaunch() {
+    if (!S.launchActive) return;
+    if (launchTimer) window.clearTimeout(launchTimer);
+    launchTimer = null;
+    S.launchActive = false;
+    launchEl.classList.add('is-hidden');
+    launchEl.setAttribute('aria-hidden', 'true');
+    document.body.classList.remove('launching');
+    appEl.removeAttribute('inert');
+    if (S.view === 'reader') {
+      renderView({ keepScroll: true });
+    } else {
+      S.view = 'home';
+      renderView({ scrollTop: true, focusTitle: true });
+    }
+    save();
+  }
+
+  /* ---------- Events ---------- */
+
+  document.addEventListener('click', function (event) {
+    var el = event.target.closest('[data-action]');
+    if (!el) return;
+    var action = el.getAttribute('data-action');
+    if (action === 'skip-launch') { finishLaunch(); return; }
+    if (action === 'go') { go(el.getAttribute('data-view')); return; }
+    if (action === 'resume') { openReader(S.paragraph, 'home'); return; }
+    if (action === 'open-reader') {
+      openReader(Number(el.getAttribute('data-index') || 0), el.getAttribute('data-origin') || 'library');
+      return;
+    }
+    if (action === 'reader-back') { leaveReader(); return; }
+    if (action === 'import-sample') { importSample(el.getAttribute('data-kind')); return; }
+    if (action === 'show-import-error') { showImportError(); return; }
+    if (action === 'dismiss-import-error') { S.importError = false; renderView({ keepScroll: true }); return; }
+    if (action === 'dismiss-import-success') { S.importSuccess = false; renderView({ keepScroll: true }); return; }
+    if (action === 'clear-file') { S.selectedFile = null; renderView({ keepScroll: true }); return; }
+    if (action === 'choose-file') { var input = document.getElementById('file-input'); if (input) input.click(); return; }
+    if (action === 'select-paragraph') { selectParagraph(Number(el.getAttribute('data-index'))); return; }
+    if (action === 'open-help') { openSheet(S.paragraph); return; }
+    if (action === 'close-sheet') { closeSheet(); return; }
+    if (action === 'choose-mode') { chooseMode(el.getAttribute('data-mode')); return; }
+    if (action === 'consent-yes') { consentYes(); return; }
+    if (action === 'consent-no') {
+      if (S.sheet) { S.sheet.status = 'idle'; S.sheet.mode = null; S.sheet.pendingMode = null; S.sheet.failAfterConsent = false; renderSheet(); }
+      return;
+    }
+    if (action === 'retry') {
+      if (S.sheet) runRequest(S.sheet.mode || 'claro');
+      return;
+    }
+    if (action === 'retry-online') {
+      S.offline = false;
+      S.speechMode = 'phone';
+      save();
+      if (S.sheet) runRequest(S.sheet.mode || 'claro');
+      toast('Conexión restablecida (simulada).');
+      return;
+    }
+    if (action === 'demo-fail') { demoFail(); return; }
+    if (action === 'set-version') {
+      if (!S.sheet) return;
+      S.sheet.showOriginal = el.getAttribute('data-version') === 'original';
+      renderSheet({ focus: 'result' });
+      return;
+    }
+    if (action === 'review-explanation') {
+      var textarea = document.getElementById('own-explanation') || document.getElementById('feedback-explanation');
+      if (textarea) S.sheet.explanation = textarea.value;
+      reviewExplanation();
+      return;
+    }
+    if (action === 'toggle-play') { togglePlay(); return; }
+    if (action === 'set-speech-mode') { setSpeechMode(el.getAttribute('data-mode')); return; }
+    if (action === 'set-speed') { setSpeed(Number(el.getAttribute('data-speed'))); return; }
+    if (action === 'submit-quiz') { submitQuiz(); return; }
+    if (action === 'reset-quiz') { resetQuiz(); return; }
+    if (action === 'go-source') {
+      openReader(Number(el.getAttribute('data-index') || 0), 'repaso');
+      return;
+    }
+    if (action === 'replay-launch') { startLaunch(true); return; }
+  });
+
+  document.addEventListener('change', function (event) {
+    var el = event.target;
+    if (el.id === 'consent-check') {
+      var yes = document.getElementById('consent-yes');
+      if (yes) yes.disabled = !el.checked;
+      return;
+    }
+    if (el.id === 'file-input') {
+      var file = el.files && el.files[0];
+      if (!file) return;
+      S.selectedFile = file.name;
+      S.importError = false;
+      S.importSuccess = false;
+      renderView({ scrollTop: true });
+      toast('El prototipo no extrae texto de archivos reales.');
+      return;
+    }
+    if (el.id === 'reminder-select') { setReminder(el.value); return; }
+    if (el.id === 'offline-switch') { setOffline(el.checked); return; }
+    if (el.matches && el.matches('[data-quiz-q]')) { handleQuizChange(el); return; }
+  });
+
+  document.addEventListener('input', function (event) {
+    if (event.target.id === 'own-explanation' || event.target.id === 'feedback-explanation') {
+      if (S.sheet) S.sheet.explanation = event.target.value;
+    }
+  });
+
+  document.addEventListener('keydown', function (event) {
+    if (!S.sheet) return;
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      closeSheet();
+      return;
+    }
+    if (event.key !== 'Tab') return;
+    var sheet = layerEl.querySelector('.sheet');
+    if (!sheet) return;
+    var focusables = Array.prototype.filter.call(
+      sheet.querySelectorAll('button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'),
+      function (node) { return node.offsetParent !== null || node === document.activeElement; }
+    );
+    if (!focusables.length) return;
+    var first = focusables[0];
+    var last = focusables[focusables.length - 1];
+    if (focusables.indexOf(document.activeElement) === -1) {
+      event.preventDefault();
+      (event.shiftKey ? last : first).focus();
+      return;
+    }
+    if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first.focus();
+    }
+  });
+
+  /* ---------- Init ---------- */
+
+  loadSaved();
+  renderView({ scrollTop: true });
+  startLaunch(false);
+})();
+</script>
+</body>
+</html>
