@@ -19,10 +19,25 @@ struct ReaderAPI: Sendable {
         var errorDescription: String? { message }
     }
 
-    private let baseURL: URL?
+    private final class NoRedirects: NSObject, URLSessionTaskDelegate {
+        func urlSession(
+            _ session: URLSession,
+            task: URLSessionTask,
+            willPerformHTTPRedirection response: HTTPURLResponse,
+            newRequest request: URLRequest
+        ) async -> URLRequest? {
+            nil
+        }
+    }
 
-    init() {
-        let configuredURL = Bundle.main.object(forInfoDictionaryKey: "MargenAPIBaseURL") as? String
+    private let baseURL: URL?
+    private let session: URLSession
+
+    init(
+        configuredURL: String? = Bundle.main.object(forInfoDictionaryKey: "MargenAPIBaseURL") as? String,
+        session: URLSession = .shared
+    ) {
+        self.session = session
         let url = configuredURL.flatMap { URL(string: $0) }
         if let url, let host = url.host,
            url.scheme == "https" || (url.scheme == "http" && ["localhost", "127.0.0.1"].contains(host)) {
@@ -33,15 +48,23 @@ struct ReaderAPI: Sendable {
     }
 
     func clarify(_ paragraph: String) async throws -> String {
-        let data = try await post("claro", payload: Payload(paragraph: paragraph))
-        return try JSONDecoder().decode(Clarification.self, from: data).text
+        let data = try await post("claro", payload: Payload(paragraph: paragraph), delegate: NoRedirects())
+        guard let text = try? JSONDecoder().decode(Clarification.self, from: data).text,
+              !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            throw ServiceError(message: "El servidor no devolvió una versión clara. Inténtalo de nuevo.")
+        }
+        return text
     }
 
     func speech(_ paragraph: String, language: String) async throws -> Data {
         try await post("speech", payload: Payload(paragraph: paragraph, language: language))
     }
 
-    private func post(_ path: String, payload: Payload) async throws -> Data {
+    private func post(
+        _ path: String,
+        payload: Payload,
+        delegate: (any URLSessionTaskDelegate)? = nil
+    ) async throws -> Data {
         guard let baseURL else {
             throw ServiceError(message: "Configura la URL del servidor de Margen.")
         }
@@ -52,7 +75,7 @@ struct ReaderAPI: Sendable {
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.httpBody = try JSONEncoder().encode(payload)
 
-        let (data, response) = try await URLSession.shared.data(for: request)
+        let (data, response) = try await session.data(for: request, delegate: delegate)
         guard let response = response as? HTTPURLResponse else {
             throw ServiceError(message: "El servidor devolvió una respuesta inválida.")
         }

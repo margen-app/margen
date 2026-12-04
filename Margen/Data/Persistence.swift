@@ -13,6 +13,27 @@ final class ReadingDocument: NSManagedObject {
     var orderedParagraphs: [ReadingParagraph] {
         paragraphs.sorted { $0.position < $1.position }
     }
+
+    var resumableParagraphID: UUID? {
+        guard let lastParagraphID, containsParagraph(lastParagraphID) else { return nil }
+        return lastParagraphID
+    }
+
+    func savePosition(_ id: UUID) throws {
+        guard let context = managedObjectContext, lastParagraphID != id, containsParagraph(id) else { return }
+        let previousPosition = lastParagraphID
+        lastParagraphID = id
+        do {
+            try context.save()
+        } catch {
+            lastParagraphID = previousPosition
+            throw error
+        }
+    }
+
+    private func containsParagraph(_ id: UUID) -> Bool {
+        paragraphs.contains { $0.id == id }
+    }
 }
 
 @objc(ReadingParagraph)
@@ -43,7 +64,7 @@ final class Persistence: ObservableObject {
         }
     }
 
-    private static func makeModel() -> NSManagedObjectModel {
+    static func makeModel() -> NSManagedObjectModel {
         let document = NSEntityDescription()
         document.name = "ReadingDocument"
         document.managedObjectClassName = NSStringFromClass(ReadingDocument.self)

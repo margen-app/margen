@@ -33,7 +33,7 @@ struct LibraryView: View {
                             VStack(alignment: .leading, spacing: 4) {
                                 Text(document.title)
                                     .font(.headline)
-                                if document.lastParagraphID != nil {
+                                if document.resumableParagraphID != nil {
                                     Text("Continuar lectura")
                                         .font(.subheadline)
                                         .foregroundStyle(.secondary)

@@ -7,8 +7,7 @@ struct ParagraphHelpView: View {
 
     @State private var clarification: String?
     @State private var showsOriginal = true
-    @State private var requestID: UUID?
-    @State private var isLoading = false
+    @State private var request: Task<Void, Never>?
     @State private var errorMessage: String?
 
     var body: some View {
@@ -42,14 +41,10 @@ struct ParagraphHelpView: View {
                                 .font(.subheadline)
                         }
 
-                        if isLoading {
+                        if request != nil {
                             ProgressView("Preparando Claro…")
                         } else {
-                            Button(errorMessage == nil ? "Enviar y ver Claro" : "Reintentar Claro") {
-                                errorMessage = nil
-                                isLoading = true
-                                requestID = UUID()
-                            }
+                            Button(errorMessage == nil ? "Enviar y ver Claro" : "Reintentar Claro", action: requestClaro)
                             .buttonStyle(.borderedProminent)
                         }
                     }
@@ -66,13 +61,18 @@ struct ParagraphHelpView: View {
                 }
             }
         }
-        .task(id: requestID) { [requestID] in
-            guard let requestID else { return }
+        .onDisappear {
+            request?.cancel()
+            request = nil
+        }
+    }
+
+    private func requestClaro() {
+        guard request == nil else { return }
+        errorMessage = nil
+        request = Task { @MainActor in
             defer {
-                if self.requestID == requestID {
-                    isLoading = false
-                    self.requestID = nil
-                }
+                if !Task.isCancelled { request = nil }
             }
             do {
                 let result = try await client.clarify(paragraph)

@@ -7,7 +7,6 @@ struct ReaderView: View {
         let text: String
     }
 
-    @Environment(\.managedObjectContext) private var context
     @ObservedObject var document: ReadingDocument
     let client: ReaderAPI
 
@@ -21,7 +20,7 @@ struct ReaderView: View {
     init(document: ReadingDocument, client: ReaderAPI) {
         self.document = document
         self.client = client
-        _readingPosition = State(initialValue: document.lastParagraphID)
+        _readingPosition = State(initialValue: document.resumableParagraphID)
     }
 
     var body: some View {
@@ -146,12 +145,9 @@ struct ReaderView: View {
     }
 
     private func savePosition(_ id: UUID) {
-        guard document.lastParagraphID != id else { return }
-        document.lastParagraphID = id
         do {
-            try context.save()
+            try document.savePosition(id)
         } catch {
-            context.rollback()
             notice = "No se pudo guardar el avance. \(error.localizedDescription)"
         }
     }

@@ -30,12 +30,14 @@ struct DocumentImporter {
         }
     }
 
-    enum ImportError: LocalizedError {
-        case unsupportedFile, noText, unknownEncoding
+    enum ImportError: LocalizedError, Equatable {
+        case unsupportedFile, invalidPDF, lockedPDF, noText, unknownEncoding
 
         var errorDescription: String? {
             switch self {
             case .unsupportedFile: "Elige un archivo TXT o un PDF sencillo."
+            case .invalidPDF: "No se pudo abrir el PDF. Comprueba que el archivo esté completo."
+            case .lockedPDF: "El PDF está protegido. Importa una copia desbloqueada."
             case .noText: "El archivo no tiene texto seleccionable para importar."
             case .unknownEncoding: "Guarda el archivo de texto en UTF-8 o UTF-16 e inténtalo de nuevo."
             }
@@ -51,22 +53,11 @@ struct DocumentImporter {
         let original: String
         switch url.pathExtension.lowercased() {
         case "txt":
-            let data = try Data(contentsOf: url)
-            if data.starts(with: [0xFF, 0xFE]) || data.starts(with: [0xFE, 0xFF]) {
-                guard let text = String(data: data, encoding: .utf16) else {
-                    throw ImportError.unknownEncoding
-                }
-                original = text
-            } else {
-                guard let text = String(data: data, encoding: .utf8) else {
-                    throw ImportError.unknownEncoding
-                }
-                original = text
-            }
+            original = try decodePlainText(Data(contentsOf: url))
         case "pdf":
-            guard let pdf = PDFDocument(url: url), let text = pdf.string else {
-                throw ImportError.noText
-            }
+            guard let pdf = PDFDocument(url: url) else { throw ImportError.invalidPDF }
+            guard !pdf.isLocked else { throw ImportError.lockedPDF }
+            guard let text = pdf.string else { throw ImportError.noText }
             original = text
         default:
             throw ImportError.unsupportedFile
@@ -75,6 +66,8 @@ struct DocumentImporter {
         let normalized = original
             .replacingOccurrences(of: "\r\n", with: "\n")
             .replacingOccurrences(of: "\r", with: "\n")
+            .replacingOccurrences(of: "\u{2028}", with: "\n")
+            .replacingOccurrences(of: "\u{2029}", with: "\n\n")
             .replacingOccurrences(of: "\u{000C}", with: "\n\n")
         let paragraphs = splitParagraphs(normalized)
         guard !paragraphs.isEmpty else { throw ImportError.noText }
@@ -84,6 +77,19 @@ struct DocumentImporter {
             original: original,
             paragraphs: paragraphs
         )
+    }
+
+    private static func decodePlainText(_ data: Data) throws -> String {
+        let decoded: String?
+        if data.starts(with: [0xFF, 0xFE]) || data.starts(with: [0xFE, 0xFF]) {
+            decoded = String(data: data, encoding: .utf16)
+        } else if data.starts(with: [0xEF, 0xBB, 0xBF]) {
+            decoded = String(bytes: data.dropFirst(3), encoding: .utf8)
+        } else {
+            decoded = String(data: data, encoding: .utf8)
+        }
+        guard let decoded, !decoded.contains("\0") else { throw ImportError.unknownEncoding }
+        return decoded
     }
 
     private static func splitParagraphs(_ text: String) -> [String] {

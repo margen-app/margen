@@ -15,7 +15,18 @@
 		9D6C748F54F9D05EB8171872 /* LibraryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 659CC06F279977EC1686082B /* LibraryView.swift */; };
 		B7FAC75FE92A2B18E9E54260 /* ParagraphHelpView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E7308876D8F0E67BD5D394D /* ParagraphHelpView.swift */; };
 		F565EA5979F19F7651C17A1B /* ReaderView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 42F460B4E7AC8B45D7E40099 /* ReaderView.swift */; };
+		DA3E817AD94E41A880BC9701 /* ReaderFlowTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA3E817AD94E41A880BC9702 /* ReaderFlowTests.swift */; };
 /* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		DA3E817AD94E41A880BC9703 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 98F54143AB4E86B28C3AFEE0 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 0E8A3AD980EC179856012B7E /* Margen */;
+			remoteInfo = Margen;
+		};
+/* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
 		7AAD07AA6C08EF76837DA343 /* MargenApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MargenApp.swift; sourceTree = "<group>"; };
@@ -29,6 +40,8 @@
 		42F460B4E7AC8B45D7E40099 /* ReaderView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReaderView.swift; sourceTree = "<group>"; };
 		0112DAE3F84CB4DF5179BE01 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		38A007151ABE87CC01A5B6E9 /* Margen.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Margen.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		DA3E817AD94E41A880BC9702 /* ReaderFlowTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReaderFlowTests.swift; sourceTree = "<group>"; };
+		DA3E817AD94E41A880BC9704 /* MargenTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = MargenTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -36,8 +49,14 @@
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
-		7FEFA489E25E19BEF8A8A2A9 = {isa = PBXGroup; children = (13DC383B5E32270AF16099DF /* Margen */, FBDC4F23F93125BBEEAE800C /* Products */, ); sourceTree = "<group>"; };
-		FBDC4F23F93125BBEEAE800C /* Products */ = {isa = PBXGroup; children = (38A007151ABE87CC01A5B6E9 /* Margen.app */, ); name = Products; sourceTree = "<group>"; };
+		7FEFA489E25E19BEF8A8A2A9 = {isa = PBXGroup; children = (13DC383B5E32270AF16099DF /* Margen */, DA3E817AD94E41A880BC9705 /* MargenTests */, FBDC4F23F93125BBEEAE800C /* Products */, ); sourceTree = "<group>"; };
+		FBDC4F23F93125BBEEAE800C /* Products */ = {isa = PBXGroup; children = (38A007151ABE87CC01A5B6E9 /* Margen.app */, DA3E817AD94E41A880BC9704 /* MargenTests.xctest */, ); name = Products; sourceTree = "<group>"; };
+		DA3E817AD94E41A880BC9705 /* MargenTests */ = {
+			isa = PBXGroup;
+			children = (DA3E817AD94E41A880BC9702 /* ReaderFlowTests.swift */, );
+			path = MargenTests;
+			sourceTree = "<group>";
+		};
 		13DC383B5E32270AF16099DF /* Margen */ = {
 			isa = PBXGroup;
 			children = (
@@ -90,6 +109,17 @@
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
+		DA3E817AD94E41A880BC9706 /* MargenTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = DA3E817AD94E41A880BC9707 /* Build configuration list for MargenTests */;
+			buildPhases = (DA3E817AD94E41A880BC9708 /* Sources */, );
+			buildRules = ();
+			dependencies = (DA3E817AD94E41A880BC9709 /* PBXTargetDependency */, );
+			name = MargenTests;
+			productName = MargenTests;
+			productReference = DA3E817AD94E41A880BC9704 /* MargenTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
 		0E8A3AD980EC179856012B7E /* Margen */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = FF1EB33CB90090982057DE00 /* Build configuration list for PBXNativeTarget "Margen" */;
@@ -106,7 +136,13 @@
 /* Begin PBXProject section */
 		98F54143AB4E86B28C3AFEE0 /* Project object */ = {
 			isa = PBXProject;
-			attributes = {LastSwiftUpdateCheck = 1600; LastUpgradeCheck = 1600; };
+			attributes = {
+				LastSwiftUpdateCheck = 1600;
+				LastUpgradeCheck = 1600;
+				TargetAttributes = {
+					DA3E817AD94E41A880BC9706 = { TestTargetID = 0E8A3AD980EC179856012B7E; };
+				};
+			};
 			buildConfigurationList = AE9DBEB92A3A454136EF894A /* Build configuration list for PBXProject "Margen" */;
 			compatibilityVersion = "Xcode 14.0";
 			developmentRegion = es;
@@ -116,7 +152,7 @@
 			productRefGroup = FBDC4F23F93125BBEEAE800C /* Products */;
 			projectDirPath = "";
 			projectRoot = "";
-			targets = (0E8A3AD980EC179856012B7E /* Margen */, );
+			targets = (0E8A3AD980EC179856012B7E /* Margen */, DA3E817AD94E41A880BC9706 /* MargenTests */, );
 		};
 /* End PBXProject section */
 
@@ -125,6 +161,12 @@
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
+		DA3E817AD94E41A880BC9708 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (DA3E817AD94E41A880BC9701 /* ReaderFlowTests.swift in Sources */, );
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		BCE16DD0260827ECF338C787 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -143,7 +185,41 @@
 		};
 /* End PBXSourcesBuildPhase section */
 
+/* Begin PBXTargetDependency section */
+		DA3E817AD94E41A880BC9709 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 0E8A3AD980EC179856012B7E /* Margen */;
+			targetProxy = DA3E817AD94E41A880BC9703 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
 /* Begin XCBuildConfiguration section */
+		DA3E817AD94E41A880BC9710 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = app.margen.reader.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Margen.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Margen";
+			};
+			name = Debug;
+		};
+		DA3E817AD94E41A880BC9711 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = app.margen.reader.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Margen.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Margen";
+			};
+			name = Release;
+		};
 		89E1FD6268CC0F221A2BE178 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -206,6 +282,12 @@
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
+		DA3E817AD94E41A880BC9707 /* Build configuration list for MargenTests */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (DA3E817AD94E41A880BC9710 /* Debug */, DA3E817AD94E41A880BC9711 /* Release */, );
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
 		AE9DBEB92A3A454136EF894A /* Build configuration list for PBXProject "Margen" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (89E1FD6268CC0F221A2BE178 /* Debug */, E6DE6C99132752C914FEF632 /* Release */, );
