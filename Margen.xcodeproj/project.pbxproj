@@ -1,0 +1,224 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {};
+	objectVersion = 56;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		BCF682863C6BA8158BFC9E7D /* MargenApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7AAD07AA6C08EF76837DA343 /* MargenApp.swift */; };
+		9C589ECB18B78DBB90C33CC8 /* DocumentImporter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 45D082A4DA9A86A61FA99F43 /* DocumentImporter.swift */; };
+		EC607F3DA6304381BD7CE5CB /* Persistence.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3CE81DDE6C4EE85067D84879 /* Persistence.swift */; };
+		CE6AE3ACC6256BBE9F7FE223 /* ParagraphSpeech.swift in Sources */ = {isa = PBXBuildFile; fileRef = F18672B9BC38C685DF7D5450 /* ParagraphSpeech.swift */; };
+		440917DBC7CC4AA819403B6F /* ReaderAPI.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9763A83C0945CA3E3B1C776C /* ReaderAPI.swift */; };
+		1E03E8942E7222900A1239A2 /* ReadingReminder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E24A47FB7A106135A4578CC /* ReadingReminder.swift */; };
+		9D6C748F54F9D05EB8171872 /* LibraryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 659CC06F279977EC1686082B /* LibraryView.swift */; };
+		B7FAC75FE92A2B18E9E54260 /* ParagraphHelpView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E7308876D8F0E67BD5D394D /* ParagraphHelpView.swift */; };
+		F565EA5979F19F7651C17A1B /* ReaderView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 42F460B4E7AC8B45D7E40099 /* ReaderView.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		7AAD07AA6C08EF76837DA343 /* MargenApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MargenApp.swift; sourceTree = "<group>"; };
+		45D082A4DA9A86A61FA99F43 /* DocumentImporter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DocumentImporter.swift; sourceTree = "<group>"; };
+		3CE81DDE6C4EE85067D84879 /* Persistence.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Persistence.swift; sourceTree = "<group>"; };
+		F18672B9BC38C685DF7D5450 /* ParagraphSpeech.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ParagraphSpeech.swift; sourceTree = "<group>"; };
+		9763A83C0945CA3E3B1C776C /* ReaderAPI.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReaderAPI.swift; sourceTree = "<group>"; };
+		7E24A47FB7A106135A4578CC /* ReadingReminder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReadingReminder.swift; sourceTree = "<group>"; };
+		659CC06F279977EC1686082B /* LibraryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryView.swift; sourceTree = "<group>"; };
+		7E7308876D8F0E67BD5D394D /* ParagraphHelpView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ParagraphHelpView.swift; sourceTree = "<group>"; };
+		42F460B4E7AC8B45D7E40099 /* ReaderView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReaderView.swift; sourceTree = "<group>"; };
+		0112DAE3F84CB4DF5179BE01 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		38A007151ABE87CC01A5B6E9 /* Margen.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Margen.app; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		7561BFB015D8F536760CB671 /* Frameworks */ = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		7FEFA489E25E19BEF8A8A2A9 = {isa = PBXGroup; children = (13DC383B5E32270AF16099DF /* Margen */, FBDC4F23F93125BBEEAE800C /* Products */, ); sourceTree = "<group>"; };
+		FBDC4F23F93125BBEEAE800C /* Products */ = {isa = PBXGroup; children = (38A007151ABE87CC01A5B6E9 /* Margen.app */, ); name = Products; sourceTree = "<group>"; };
+		13DC383B5E32270AF16099DF /* Margen */ = {
+			isa = PBXGroup;
+			children = (
+				FC4A695F02A8A53A129DCB9A /* App */,
+				E5E429BCC9C2E4A41A3C7A4D /* Data */,
+				5CBD584046863BC7B753E57E /* Services */,
+				24BE61285E096FA817D4CDB0 /* Views */,
+			);
+			path = Margen;
+			sourceTree = "<group>";
+		};
+		FC4A695F02A8A53A129DCB9A /* App */ = {
+			isa = PBXGroup;
+			children = (
+				0112DAE3F84CB4DF5179BE01 /* Info.plist */,
+				7AAD07AA6C08EF76837DA343 /* MargenApp.swift */,
+			);
+			path = App;
+			sourceTree = "<group>";
+		};
+		E5E429BCC9C2E4A41A3C7A4D /* Data */ = {
+			isa = PBXGroup;
+			children = (
+				45D082A4DA9A86A61FA99F43 /* DocumentImporter.swift */,
+				3CE81DDE6C4EE85067D84879 /* Persistence.swift */,
+			);
+			path = Data;
+			sourceTree = "<group>";
+		};
+		5CBD584046863BC7B753E57E /* Services */ = {
+			isa = PBXGroup;
+			children = (
+				F18672B9BC38C685DF7D5450 /* ParagraphSpeech.swift */,
+				9763A83C0945CA3E3B1C776C /* ReaderAPI.swift */,
+				7E24A47FB7A106135A4578CC /* ReadingReminder.swift */,
+			);
+			path = Services;
+			sourceTree = "<group>";
+		};
+		24BE61285E096FA817D4CDB0 /* Views */ = {
+			isa = PBXGroup;
+			children = (
+				659CC06F279977EC1686082B /* LibraryView.swift */,
+				7E7308876D8F0E67BD5D394D /* ParagraphHelpView.swift */,
+				42F460B4E7AC8B45D7E40099 /* ReaderView.swift */,
+			);
+			path = Views;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		0E8A3AD980EC179856012B7E /* Margen */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = FF1EB33CB90090982057DE00 /* Build configuration list for PBXNativeTarget "Margen" */;
+			buildPhases = (BCE16DD0260827ECF338C787 /* Sources */, 7561BFB015D8F536760CB671 /* Frameworks */, 0189424A5A60FED329FA868E /* Resources */, );
+			buildRules = ();
+			dependencies = ();
+			name = Margen;
+			productName = Margen;
+			productReference = 38A007151ABE87CC01A5B6E9 /* Margen.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		98F54143AB4E86B28C3AFEE0 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {LastSwiftUpdateCheck = 1600; LastUpgradeCheck = 1600; };
+			buildConfigurationList = AE9DBEB92A3A454136EF894A /* Build configuration list for PBXProject "Margen" */;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = es;
+			hasScannedForEncodings = 0;
+			knownRegions = (es, en, Base, );
+			mainGroup = 7FEFA489E25E19BEF8A8A2A9;
+			productRefGroup = FBDC4F23F93125BBEEAE800C /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (0E8A3AD980EC179856012B7E /* Margen */, );
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		0189424A5A60FED329FA868E /* Resources */ = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		BCE16DD0260827ECF338C787 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				BCF682863C6BA8158BFC9E7D /* MargenApp.swift in Sources */,
+				9C589ECB18B78DBB90C33CC8 /* DocumentImporter.swift in Sources */,
+				EC607F3DA6304381BD7CE5CB /* Persistence.swift in Sources */,
+				CE6AE3ACC6256BBE9F7FE223 /* ParagraphSpeech.swift in Sources */,
+				440917DBC7CC4AA819403B6F /* ReaderAPI.swift in Sources */,
+				1E03E8942E7222900A1239A2 /* ReadingReminder.swift in Sources */,
+				9D6C748F54F9D05EB8171872 /* LibraryView.swift in Sources */,
+				B7FAC75FE92A2B18E9E54260 /* ParagraphHelpView.swift in Sources */,
+				F565EA5979F19F7651C17A1B /* ReaderView.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		89E1FD6268CC0F221A2BE178 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CLANG_ENABLE_MODULES = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				SDKROOT = iphoneos;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_TESTABILITY = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+			};
+			name = Debug;
+		};
+		E6DE6C99132752C914FEF632 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CLANG_ENABLE_MODULES = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				SDKROOT = iphoneos;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+			};
+			name = Release;
+		};
+		7082CC0B6FC1282FCEABD07A /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = Margen/App/Info.plist;
+				MARGEN_API_BASE_URL = "http://localhost:8787";
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = app.margen.reader;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		639A7CA24D39909E713B47F7 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = Margen/App/Info.plist;
+				MARGEN_API_BASE_URL = "http://localhost:8787";
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = app.margen.reader;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		AE9DBEB92A3A454136EF894A /* Build configuration list for PBXProject "Margen" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (89E1FD6268CC0F221A2BE178 /* Debug */, E6DE6C99132752C914FEF632 /* Release */, );
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		FF1EB33CB90090982057DE00 /* Build configuration list for PBXNativeTarget "Margen" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (7082CC0B6FC1282FCEABD07A /* Debug */, 639A7CA24D39909E713B47F7 /* Release */, );
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 98F54143AB4E86B28C3AFEE0 /* Project object */;
+}
