@@ -255,7 +255,7 @@ struct ParagraphHelpView: View {
                     .foregroundStyle(.secondary)
             }
             Button("Volver a intentar") {
-                feedback = nil
+                self.feedback = nil
                 consentsToExplanation = false
             }
             .buttonStyle(.bordered)
