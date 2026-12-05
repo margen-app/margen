@@ -151,7 +151,7 @@ struct RepasoView: View {
 
                 DisclosureGroup("Ver el texto que se enviará") {
                     VStack(alignment: .leading, spacing: 10) {
-                        ForEach(model.sectionParagraphs) { paragraph in
+                        ForEach(model.sectionParagraphs, id: \.id) { paragraph in
                             Text(paragraph.text)
                                 .font(.system(.caption, design: .serif))
                         }
