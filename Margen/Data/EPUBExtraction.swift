@@ -80,7 +80,7 @@ final class EPUBExtractionSession {
             return fallback ?? "Sección \(index + 1)"
         }
         let link = publication.readingOrder[index]
-        return tocTitles[normalizeHREF(link.href)]
+        return tocTitles[Self.normalizeHREF(link.href)]
             ?? link.title?.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty
             ?? fallback
             ?? "Sección \(index + 1)"
@@ -115,7 +115,7 @@ final class EPUBExtractionSession {
                   let rawText = textElement.text
             else { continue }
 
-            let text = normalizeBlock(rawText)
+            let text = Self.normalizeBlock(rawText)
             guard !text.isEmpty else { continue }
 
             let selector = textElement.locator.locations.otherLocations["cssSelector"]?.string ?? ""
