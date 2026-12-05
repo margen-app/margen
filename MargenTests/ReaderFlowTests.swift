@@ -1,4 +1,5 @@
 import CoreData
+import PDFKit
 import UIKit
 import XCTest
 @testable import Margen
@@ -47,10 +48,17 @@ final class ReaderFlowTests: XCTestCase {
         XCTAssertEqual(try DocumentImporter.read(selectable).paragraphs.map(\.text), ["Texto seleccionable"])
 
         let noText = directory.appendingPathComponent("ImageOnly.pdf")
-        try renderer.writePDF(to: noText) { context in
-            context.beginPage()
-            context.cgContext.fill(CGRect(x: 20, y: 20, width: 50, height: 50))
+        let imageBounds = CGRect(x: 0, y: 0, width: 50, height: 50)
+        let image = UIGraphicsImageRenderer(size: imageBounds.size).image { context in
+            UIColor.black.setFill()
+            context.fill(imageBounds)
         }
+        let imagePDF = UIGraphicsPDFRenderer(bounds: CGRect(x: 0, y: 0, width: 300, height: 300))
+        try imagePDF.writePDF(to: noText) { context in
+            context.beginPage()
+            image.draw(at: CGPoint(x: 20, y: 20))
+        }
+        XCTAssertEqual(try XCTUnwrap(PDFDocument(url: noText)).pageCount, 1)
         XCTAssertThrowsError(try DocumentImporter.read(noText)) {
             XCTAssertEqual($0 as? DocumentImporter.ImportError, .noText)
         }
