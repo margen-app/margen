@@ -3,6 +3,7 @@ DerivedData/
 build/
 .build/
 *.xcarchive
+*.xcresult
 xcuserdata/
 *.xcuserstate
 .swiftpm/xcode/package.xcworkspace/xcuserdata/
