@@ -49,16 +49,16 @@ final class ReviewAndAPITests: XCTestCase {
             XCTAssertEqual($0 as? ReviewValidationError, .foreignParagraph)
         }
 
-        var wrongQuote = reviewResponse(first: first)
-        wrongQuote.questions[0] = ReviewQuestionResponse(
-            prompt: wrongQuote.questions[0].prompt,
-            options: wrongQuote.questions[0].options,
+        var wrongQuote = valid.questions
+        wrongQuote[0] = ReviewQuestionResponse(
+            prompt: wrongQuote[0].prompt,
+            options: wrongQuote[0].options,
             correctIndex: 0,
             sourceParagraphId: first,
             sourceQuote: "Una cita que no existe",
             explanation: nil
         )
-        XCTAssertThrowsError(try ReviewValidator.validate(wrongQuote, section: section)) {
+        XCTAssertThrowsError(try ReviewValidator.validate(ReviewResponse(questions: wrongQuote), section: section)) {
             XCTAssertEqual($0 as? ReviewValidationError, .quoteNotInSource)
         }
 
