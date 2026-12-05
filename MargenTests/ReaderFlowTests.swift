@@ -15,7 +15,7 @@ final class ReaderFlowTests: XCTestCase {
         let imported = try DocumentImporter.read(url)
 
         XCTAssertEqual(imported.original, original)
-        XCTAssertEqual(imported.paragraphs, ["Árbol\nsegunda línea", "Párrafo dos", "Párrafo tres"])
+        XCTAssertEqual(imported.paragraphs.map(\.text), ["Árbol\nsegunda línea", "Párrafo dos", "Párrafo tres"])
     }
 
     func testRejectsBlankAndUnreadableText() throws {
@@ -44,7 +44,7 @@ final class ReaderFlowTests: XCTestCase {
                 withAttributes: [.font: UIFont.systemFont(ofSize: 16)]
             )
         }
-        XCTAssertEqual(try DocumentImporter.read(selectable).paragraphs, ["Texto seleccionable"])
+        XCTAssertEqual(try DocumentImporter.read(selectable).paragraphs.map(\.text), ["Texto seleccionable"])
 
         let noText = directory.appendingPathComponent("ImageOnly.pdf")
         try renderer.writePDF(to: noText) { context in
@@ -90,7 +90,7 @@ final class ReaderFlowTests: XCTestCase {
         let restored = try fetchDocument(in: reopened)
         XCTAssertEqual(restored.id, documentID)
         XCTAssertEqual(restored.originalText, original)
-        XCTAssertEqual(restored.orderedParagraphs.map(\.text), imported.paragraphs)
+        XCTAssertEqual(restored.orderedParagraphs.map(\.text), imported.paragraphs.map(\.text))
         XCTAssertEqual(restored.orderedParagraphs.map(\.id), savedParagraphIDs)
         XCTAssertEqual(restored.resumableParagraphID, savedParagraphIDs.last)
         restored.lastParagraphID = UUID()

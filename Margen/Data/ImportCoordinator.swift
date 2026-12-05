@@ -1,0 +1,161 @@
+import Combine
+import CoreData
+import Foundation
+
+/// Owns the in-flight import so a background chapter/page job can continue
+/// while the reader opens the first saved batch.
+@MainActor
+final class ImportCoordinator: ObservableObject {
+    struct Job: Identifiable {
+        let id = UUID()
+        var documentID: UUID? = nil
+        var title: String
+        var completed: Int
+        var total: Int
+        var state: ImportState
+        var errorMessage: String?
+
+        var fraction: Double {
+            guard total > 0 else { return 0 }
+            return min(1, Double(completed) / Double(total))
+        }
+
+    }
+
+    @Published private(set) var job: Job?
+    private var task: Task<Void, Never>?
+
+    var hasActiveJob: Bool { task != nil }
+
+    @discardableResult
+    func start(url: URL, context: NSManagedObjectContext) -> Bool {
+        guard !hasActiveJob else { return false }
+        guard let format = DocumentImporter.format(for: url) else {
+            job = Job(
+                title: url.lastPathComponent,
+                completed: 0,
+                total: 0,
+                state: .failed,
+                errorMessage: DocumentImporter.ImportError.unsupportedFile.localizedDescription
+            )
+            return false
+        }
+
+        let background = backgroundContext(from: context)
+        job = Job(
+            title: url.deletingPathExtension().lastPathComponent,
+            completed: 0,
+            total: 0,
+            state: .importing,
+            errorMessage: nil
+        )
+
+        task = Task.detached(priority: .userInitiated) { [weak self] in
+            let progress: @Sendable (ImportUpdate) async -> Void = { update in
+                await MainActor.run { self?.apply(update) }
+            }
+            do {
+                _ = try await ImportEngine.importDocument(
+                    from: url,
+                    format: format,
+                    into: background,
+                    progress: progress
+                )
+                await MainActor.run { self?.finishTask(error: nil, cancelled: false) }
+            } catch is CancellationError {
+                await MainActor.run {
+                    self?.finishTask(error: DocumentImporter.ImportError.cancelled.localizedDescription, cancelled: true)
+                }
+            } catch {
+                await MainActor.run {
+                    self?.finishTask(error: error.localizedDescription, cancelled: false)
+                }
+            }
+        }
+        return true
+    }
+
+    func resume(documentID: UUID, context: NSManagedObjectContext, title: String, completed: Int, total: Int) {
+        guard !hasActiveJob else { return }
+        let background = backgroundContext(from: context)
+        job = Job(
+            documentID: documentID,
+            title: title,
+            completed: completed,
+            total: total,
+            state: .importing,
+            errorMessage: nil
+        )
+
+        task = Task.detached(priority: .userInitiated) { [weak self] in
+            let progress: @Sendable (ImportUpdate) async -> Void = { update in
+                await MainActor.run { self?.apply(update) }
+            }
+            do {
+                try await ImportEngine.resume(
+                    documentID: documentID,
+                    into: background,
+                    progress: progress
+                )
+                await MainActor.run { self?.finishTask(error: nil, cancelled: false) }
+            } catch is CancellationError {
+                await MainActor.run {
+                    self?.finishTask(error: DocumentImporter.ImportError.cancelled.localizedDescription, cancelled: true)
+                }
+            } catch {
+                await MainActor.run {
+                    self?.finishTask(error: error.localizedDescription, cancelled: false)
+                }
+            }
+        }
+    }
+
+    func cancel() {
+        task?.cancel()
+    }
+
+    func clearFinished() {
+        guard !hasActiveJob else { return }
+        job = nil
+    }
+
+    func isImporting(documentID: UUID) -> Bool {
+        job?.documentID == documentID && job?.state == .importing
+    }
+
+    func progress(documentID: UUID) -> Job? {
+        guard job?.documentID == documentID else { return nil }
+        return job
+    }
+
+    private func apply(_ update: ImportUpdate) {
+        guard var job else { return }
+        job.documentID = update.documentID
+        job.title = update.title
+        job.completed = update.completed
+        job.total = update.total
+        job.state = update.state
+        job.errorMessage = update.error
+        self.job = job
+    }
+
+    private func finishTask(error: String?, cancelled: Bool) {
+        task = nil
+        guard var job else { return }
+        if let error {
+            job.state = cancelled ? .partial : .failed
+            job.errorMessage = error
+        } else if job.state != .ready {
+            job.state = .ready
+            job.errorMessage = nil
+        }
+        self.job = job
+    }
+
+    private func backgroundContext(from context: NSManagedObjectContext) -> NSManagedObjectContext {
+        let background = NSManagedObjectContext(concurrencyType: .privateQueueConcurrencyType)
+        background.persistentStoreCoordinator = context.persistentStoreCoordinator
+        background.mergePolicy = NSMergeByPropertyObjectTrumpMergePolicy
+        return background
+    }
+}

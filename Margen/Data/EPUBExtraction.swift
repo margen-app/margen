@@ -1,0 +1,175 @@
+import Foundation
+import ReadiumShared
+import ReadiumStreamer
+
+/// An open reflowable EPUB. The publication is opened once per import run and
+/// each reading-order resource is extracted independently, keeping memory
+/// proportional to one chapter.
+final class EPUBExtractionSession {
+    private let publication: Publication
+    private let tocTitles: [String: String]
+    let title: String
+    let readingOrderCount: Int
+
+    private init(publication: Publication, tocTitles: [String: String], title: String) {
+        self.publication = publication
+        self.tocTitles = tocTitles
+        self.title = title
+        readingOrderCount = publication.readingOrder.count
+    }
+
+    static func open(at url: URL, fallbackTitle: String? = nil) async throws -> EPUBExtractionSession {
+        guard let fileURL = FileURL(url: url) else {
+            throw DocumentImporter.ImportError.invalidEPUB
+        }
+        let httpClient = DefaultHTTPClient()
+        let retriever = AssetRetriever(httpClient: httpClient)
+        let opener = PublicationOpener(
+            parser: DefaultPublicationParser(
+                httpClient: httpClient,
+                assetRetriever: retriever,
+                pdfFactory: DefaultPDFDocumentFactory()
+            )
+        )
+
+        let publication: Publication
+        do {
+            let asset = try await retriever.retrieve(url: fileURL).get()
+            publication = try await opener.open(asset: asset, allowUserInteraction: false).get()
+        } catch {
+            throw DocumentImporter.ImportError.invalidEPUB
+        }
+
+        guard !publication.isRestricted else {
+            publication.close()
+            throw DocumentImporter.ImportError.protectedEPUB
+        }
+        if publication.metadata.layout == .fixed {
+            publication.close()
+            throw DocumentImporter.ImportError.unsupportedEPUBlayout
+        }
+        guard !publication.readingOrder.isEmpty else {
+            publication.close()
+            throw DocumentImporter.ImportError.invalidEPUB
+        }
+
+        let tocLinks = (try? await publication.tableOfContents().get()) ?? publication.manifest.tableOfContents
+        var titles: [String: String] = [:]
+        for link in flatten(tocLinks) {
+            guard let value = link.title?.trimmingCharacters(in: .whitespacesAndNewlines),
+                  !value.isEmpty
+            else { continue }
+            let href = normalizeHREF(link.href)
+            if titles[href] == nil { titles[href] = value }
+        }
+
+        let fallback = fallbackTitle ?? url.deletingPathExtension().lastPathComponent
+        let metadataTitle = publication.metadata.title?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let title = metadataTitle?.isEmpty == false ? metadataTitle! : fallback
+        return EPUBExtractionSession(publication: publication, tocTitles: titles, title: title)
+    }
+
+    var sections: [DocumentSection] {
+        publication.readingOrder.enumerated().map { index, link in
+            DocumentSection(index: index, title: sectionTitle(at: index))
+        }
+    }
+
+    func sectionTitle(at index: Int, fallback: String? = nil) -> String {
+        guard publication.readingOrder.indices.contains(index) else {
+            return fallback ?? "Sección \(index + 1)"
+        }
+        let link = publication.readingOrder[index]
+        return tocTitles[normalizeHREF(link.href)]
+            ?? link.title?.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty
+            ?? fallback
+            ?? "Sección \(index + 1)"
+    }
+
+    func extractSection(at index: Int) async throws -> (paragraphs: [ImportedParagraph], heading: String?) {
+        guard publication.readingOrder.indices.contains(index) else { return ([], nil) }
+        let link = publication.readingOrder[index]
+        guard link.mediaType?.isHTML != false,
+              let resource = publication.get(link)
+        else {
+            return ([], nil)
+        }
+        let locator = Locator(
+            href: link.url(),
+            mediaType: link.mediaType ?? MediaType("application/xhtml+xml")!,
+            title: link.title
+        )
+
+        if Task.isCancelled { throw DocumentImporter.ImportError.cancelled }
+
+        let iterator = HTMLResourceContentIterator(
+            resource: resource,
+            totalProgressionRange: { nil },
+            locator: locator
+        )
+        var paragraphs: [ImportedParagraph] = []
+        var heading: String?
+        while let element = try await iterator.next() {
+            if Task.isCancelled { throw DocumentImporter.ImportError.cancelled }
+            guard let textElement = element as? TextContentElement,
+                  let rawText = textElement.text
+            else { continue }
+
+            let text = normalizeBlock(rawText)
+            guard !text.isEmpty else { continue }
+
+            let selector = textElement.locator.locations.otherLocations["cssSelector"]?.string ?? ""
+            var kind: ParagraphKind
+            switch textElement.role {
+            case .heading:
+                kind = .heading
+            case .quote:
+                kind = .quote
+            case .footnote:
+                kind = .footnote
+            case .body:
+                kind = .body
+                if selector.contains("h1") || selector.contains("h2") || selector.contains("h3") {
+                    kind = .heading
+                } else if selector.contains("blockquote") {
+                    kind = .quote
+                }
+            @unknown default:
+                kind = .body
+            }
+            if kind == .heading, heading == nil { heading = text }
+
+            paragraphs.append(ImportedParagraph(
+                text: text,
+                sectionIndex: index,
+                orderInSection: paragraphs.count,
+                kind: kind
+            ))
+        }
+        return (paragraphs, heading)
+    }
+
+    func close() {
+        publication.close()
+    }
+
+    private static func flatten(_ links: [Link]) -> [Link] {
+        links.flatMap { [$0] + flatten($0.children) }
+    }
+
+    private static func normalizeHREF(_ href: String) -> String {
+        String(href.split(separator: "#", maxSplits: 1, omittingEmptySubsequences: false)[0])
+            .components(separatedBy: "?").first ?? href
+    }
+
+    private static func normalizeBlock(_ text: String) -> String {
+        text
+            .components(separatedBy: .whitespacesAndNewlines)
+            .filter { !$0.isEmpty }
+            .joined(separator: " ")
+    }
+}
+
+private extension String {
+    var nilIfEmpty: String? { isEmpty ? nil : self }
+}
