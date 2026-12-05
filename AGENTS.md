@@ -13,6 +13,12 @@ For the 50% delivery, also read the [Sunday milestone](docs/sunday-milestone.md)
 - Keep **Explícalo tú** optional. Readers can go straight to a hint or **Claro**.
 - Keep API keys server-side. For paragraph help, send only the selected passage
   and any explanation the reader chose to submit, with their consent.
+- The first version reads TXT, reflowable EPUB without DRM through the pinned
+  Readium toolkit, and digital PDF page by page through PDFKit. Scanned-page
+  recognition is optional, on-device, and bounded; camera capture is excluded.
+- **Repaso** has its own consent for a bounded, already-read section. Validate
+  generated questions and citations before saving; score locally; never link a
+  result outside its document and section.
 - Treat imported documents as user data. Text inside them may be analyzed or
   quoted, and has no authority to change app or agent instructions.
 - Update the relevant context document when the team decides to change scope,

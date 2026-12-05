@@ -1,5 +1,10 @@
 # Sunday 50% milestone
 
+> Historical milestone note: the first version has since added reflowable EPUB,
+> paragraph hints, **Explícalo tú**, number alerts, progressive import, bounded
+> on-device PDF page recognition, and **Repaso**. The checks below remain the
+> minimum 50% demo.
+
 The proposed delivery for **Sunday, December 6, 2026 (Lima time)** is a working
 SwiftUI prototype that the team can build and run from Xcode. The demo can use
 standard SwiftUI controls while Vidya works on design in parallel.
@@ -19,7 +24,7 @@ standard SwiftUI controls while Vidya works on design in parallel.
 Demonstrate import and reopening with a simple digital PDF if available. Use
 native speech for the offline run. If a provider fails during verification,
 record the failure and the recovery path. Count a real response toward the
-REST demo. **Explícalo tú**, hints, number alerts, and the quiz can follow
+REST demo. **Explícalo tú**, hints, number alerts, and **Repaso** were delivered after
 this milestone.
 
 ## Team plan

@@ -1,14 +1,48 @@
+import Combine
+import CoreData
 import SwiftUI
+
+enum AppRoute: Hashable {
+    case library
+    case reader(UUID)
+}
 
 @main
 struct MargenApp: App {
     @StateObject private var persistence = Persistence()
+    @StateObject private var importer = ImportCoordinator()
 
     var body: some Scene {
         WindowGroup {
+            AppRootView(persistence: persistence, importer: importer)
+        }
+    }
+}
+
+struct AppRootView: View {
+    @ObservedObject var persistence: Persistence
+    @ObservedObject var importer: ImportCoordinator
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    @State private var path: [AppRoute] = []
+    @State private var showsLaunch = true
+    private let client = ReaderAPI()
+
+    var body: some View {
+        ZStack {
             if let context = persistence.context {
-                LibraryView(client: ReaderAPI())
-                    .environment(\.managedObjectContext, context)
+                NavigationStack(path: $path) {
+                    HomeView()
+                        .navigationDestination(for: AppRoute.self) { route in
+                            switch route {
+                            case .library:
+                                LibraryView(client: client, path: $path)
+                            case let .reader(id):
+                                ReaderView(documentID: id, client: client)
+                            }
+                        }
+                }
+                .environment(\.managedObjectContext, context)
             } else if let error = persistence.error {
                 ContentUnavailableView(
                     "No se pudo abrir la biblioteca",
@@ -17,6 +51,32 @@ struct MargenApp: App {
                 )
             } else {
                 ProgressView("Abriendo biblioteca…")
+            }
+
+            if showsLaunch {
+                LaunchView()
+                    .transition(.opacity)
+                    .zIndex(1)
+                    .onTapGesture { showsLaunch = false }
+            }
+        }
+        .environmentObject(importer)
+        .onReceive(NotificationCenter.default.publisher(for: .NSManagedObjectContextDidSave)) { notification in
+            guard let saved = notification.object as? NSManagedObjectContext,
+                  let context = persistence.context,
+                  saved !== context
+            else { return }
+            Task { @MainActor in
+                context.mergeChanges(fromContextDidSave: notification)
+            }
+        }
+        .task {
+            if reduceMotion {
+                try? await Task.sleep(for: .milliseconds(450))
+                showsLaunch = false
+            } else {
+                try? await Task.sleep(for: .milliseconds(1_150))
+                withAnimation(.easeOut(duration: 0.3)) { showsLaunch = false }
             }
         }
     }

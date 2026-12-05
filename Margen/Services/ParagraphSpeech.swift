@@ -3,25 +3,82 @@ import Combine
 import Foundation
 import NaturalLanguage
 
+/// Splits a consented paragraph into consecutive Deepgram-sized requests. The
+/// chunks are fetched one at a time, after the previous one finishes playing,
+/// so no later passage is prefetched or sent without the reader asking.
+enum SpeechChunker {
+    static let deepgramLimit = 1_800
+
+    static func chunks(_ text: String, limit: Int = deepgramLimit) -> [String] {
+        let words = text.split(whereSeparator: { $0.isWhitespace }).map(String.init)
+        guard !words.isEmpty else { return [] }
+        let limit = max(1, limit)
+        var chunks: [String] = []
+        var current = ""
+
+        for word in words {
+            let candidate = current.isEmpty ? word : current + " " + word
+            if candidate.count <= limit {
+                current = candidate
+                continue
+            }
+            if !current.isEmpty {
+                chunks.append(current)
+                current = ""
+            }
+            if word.count <= limit {
+                current = word
+            } else {
+                var remainder = word
+                while remainder.count > limit {
+                    let split = remainder.index(remainder.startIndex, offsetBy: limit)
+                    chunks.append(String(remainder[..<split]))
+                    remainder = String(remainder[split...])
+                }
+                current = remainder
+            }
+        }
+        if !current.isEmpty { chunks.append(current) }
+        return chunks
+    }
+}
+
 @MainActor
 final class ParagraphSpeech: NSObject, ObservableObject {
+    enum Mode: Equatable {
+        case none
+        case onDevice
+        case cloud
+    }
+
     @Published private(set) var paragraphID: UUID?
     @Published private(set) var wordRange: NSRange?
     @Published private(set) var isLoading = false
+    @Published private(set) var isPlaying = false
+    @Published private(set) var mode: Mode = .none
+    @Published private(set) var speed: Double = 1.0
     @Published var errorMessage: String?
 
     private let synthesizer = AVSpeechSynthesizer()
     private var utteranceID: ObjectIdentifier?
+    private var localText: String = ""
     private var player: AVAudioPlayer?
-    private var cloudRequest: Task<Void, Never>?
+    private var cloudTask: Task<Void, Never>?
+    private var chunkContinuation: CheckedContinuation<Bool, Never>?
+    private var generation = 0
 
     override init() {
         super.init()
         synthesizer.delegate = self
     }
 
+    var isPaused: Bool {
+        paragraphID != nil && !isPlaying && !isLoading
+    }
+
     func playOnDevice(id: UUID, text: String) {
         stop()
+        errorMessage = nil
         do {
             try activateAudio()
         } catch {
@@ -31,43 +88,153 @@ final class ParagraphSpeech: NSObject, ObservableObject {
 
         let utterance = AVSpeechUtterance(string: text)
         utterance.voice = AVSpeechSynthesisVoice(language: language(for: text) == "en" ? "en-US" : "es-ES")
+        utterance.rate = speechRate(for: speed)
         utteranceID = ObjectIdentifier(utterance)
+        localText = text
         paragraphID = id
+        mode = .onDevice
+        wordRange = nil
+        isPlaying = true
         synthesizer.speak(utterance)
     }
 
     func playDeepgram(id: UUID, text: String, client: ReaderAPI) {
         stop()
+        errorMessage = nil
+        generation += 1
+        let requestGeneration = generation
         paragraphID = id
+        mode = .cloud
         isLoading = true
-        cloudRequest = Task { [weak self] in
+        let chunks = SpeechChunker.chunks(text)
+        guard !chunks.isEmpty else {
+            stop()
+            errorMessage = "No hay texto para reproducir."
+            return
+        }
+
+        cloudTask = Task { [weak self] in
             guard let self else { return }
             do {
-                let data = try await client.speech(text, language: language(for: text))
-                try Task.checkCancellation()
-                try activateAudio()
-                let player = try AVAudioPlayer(data: data)
-                self.player = player
-                player.delegate = self
-                guard player.play() else { throw AudioError.playbackFailed }
-                isLoading = false
-                cloudRequest = nil
+                for (index, chunk) in chunks.enumerated() {
+                    try Task.checkCancellation()
+                    guard self.generation == requestGeneration else { return }
+                    let data = try await client.speech(chunk, language: self.language(for: text))
+                    try Task.checkCancellation()
+                    guard self.generation == requestGeneration else { return }
+
+                    let player = try AVAudioPlayer(data: data)
+                    player.enableRate = true
+                    player.rate = Float(self.speed)
+                    player.prepareToPlay()
+                    self.player = player
+                    player.delegate = self
+                    if index == 0 { self.isLoading = false }
+                    let finished = await self.playAndWait(player)
+                    guard finished else {
+                        if self.generation == requestGeneration { self.stop() }
+                        return
+                    }
+                    guard self.generation == requestGeneration else { return }
+                }
+                guard self.generation == requestGeneration else { return }
+                self.stop()
+            } catch is CancellationError {
+                return
             } catch {
-                guard !Task.isCancelled else { return }
-                stop()
-                errorMessage = error.localizedDescription
+                guard self.generation == requestGeneration, !Task.isCancelled else { return }
+                self.stop()
+                self.errorMessage = error.localizedDescription
             }
         }
     }
 
+    func pause() {
+        guard paragraphID != nil, !isLoading else { return }
+        switch mode {
+        case .onDevice:
+            if synthesizer.pauseSpeaking(at: .immediate) {
+                isPlaying = false
+            }
+        case .cloud:
+            if let player {
+                player.pause()
+                isPlaying = false
+            }
+        case .none:
+            break
+        }
+    }
+
+    func resume() {
+        guard paragraphID != nil, !isLoading else { return }
+        switch mode {
+        case .onDevice:
+            if synthesizer.continueSpeaking() {
+                isPlaying = true
+            }
+        case .cloud:
+            if player?.play() == true {
+                isPlaying = true
+            }
+        case .none:
+            break
+        }
+    }
+
+    func setSpeed(_ value: Double) {
+        let clamped = min(1.75, max(0.6, value))
+        guard clamped != speed else { return }
+        speed = clamped
+        switch mode {
+        case .cloud:
+            player?.enableRate = true
+            player?.rate = Float(clamped)
+        case .onDevice:
+            guard isPlaying, let id = paragraphID, !localText.isEmpty else { return }
+            playOnDevice(id: id, text: localText)
+        case .none:
+            break
+        }
+    }
+
     func stop() {
-        cloudRequest?.cancel()
-        cloudRequest = nil
+        generation += 1
+        cloudTask?.cancel()
+        cloudTask = nil
         utteranceID = nil
         synthesizer.stopSpeaking(at: .immediate)
         player?.stop()
         player = nil
-        resetPlayback()
+        resumeChunk(false)
+        if paragraphID != nil {
+            try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+        }
+        paragraphID = nil
+        wordRange = nil
+        isLoading = false
+        isPlaying = false
+        mode = .none
+        localText = ""
+    }
+
+    private func playAndWait(_ player: AVAudioPlayer) async -> Bool {
+        await withCheckedContinuation { continuation in
+            chunkContinuation = continuation
+            guard player.play() else {
+                resumeChunk(false)
+                return
+            }
+            isPlaying = true
+        }
+    }
+
+    private func resumeChunk(_ success: Bool) {
+        isPlaying = false
+        player = nil
+        let continuation = chunkContinuation
+        chunkContinuation = nil
+        continuation?.resume(returning: success)
     }
 
     private func activateAudio() throws {
@@ -76,23 +243,13 @@ final class ParagraphSpeech: NSObject, ObservableObject {
         try session.setActive(true)
     }
 
-    private func resetPlayback() {
-        if paragraphID != nil {
-            try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
-        }
-        paragraphID = nil
-        wordRange = nil
-        isLoading = false
-    }
-
     private func language(for text: String) -> String {
         NLLanguageRecognizer.dominantLanguage(for: text) == .english ? "en" : "es"
     }
 
-    private enum AudioError: LocalizedError {
-        case playbackFailed
-
-        var errorDescription: String? { "No se pudo reproducir el audio." }
+    private func speechRate(for speed: Double) -> Float {
+        let rate = AVSpeechUtteranceDefaultSpeechRate * Float(speed)
+        return min(AVSpeechUtteranceMaximumSpeechRate, max(AVSpeechUtteranceMinimumSpeechRate, rate))
     }
 }
 
@@ -128,15 +285,15 @@ extension ParagraphSpeech: AVSpeechSynthesizerDelegate, AVAudioPlayerDelegate {
     private nonisolated func finishPlayer(_ id: ObjectIdentifier, succeeded: Bool) {
         Task { @MainActor [weak self] in
             guard let self, let player = self.player, ObjectIdentifier(player) == id else { return }
-            stop()
-            if !succeeded { errorMessage = AudioError.playbackFailed.localizedDescription }
+            if !succeeded { self.errorMessage = "No se pudo reproducir el audio." }
+            self.resumeChunk(succeeded)
         }
     }
 
     private nonisolated func finishUtterance(_ id: ObjectIdentifier) {
         Task { @MainActor [weak self] in
             guard let self, self.utteranceID == id else { return }
-            stop()
+            self.stop()
         }
     }
 }

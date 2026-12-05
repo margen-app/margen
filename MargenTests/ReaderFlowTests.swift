@@ -1,4 +1,5 @@
 import CoreData
+import PDFKit
 import UIKit
 import XCTest
 @testable import Margen
@@ -15,7 +16,7 @@ final class ReaderFlowTests: XCTestCase {
         let imported = try DocumentImporter.read(url)
 
         XCTAssertEqual(imported.original, original)
-        XCTAssertEqual(imported.paragraphs, ["Árbol\nsegunda línea", "Párrafo dos", "Párrafo tres"])
+        XCTAssertEqual(imported.paragraphs.map(\.text), ["Árbol\nsegunda línea", "Párrafo dos", "Párrafo tres"])
     }
 
     func testRejectsBlankAndUnreadableText() throws {
@@ -44,13 +45,20 @@ final class ReaderFlowTests: XCTestCase {
                 withAttributes: [.font: UIFont.systemFont(ofSize: 16)]
             )
         }
-        XCTAssertEqual(try DocumentImporter.read(selectable).paragraphs, ["Texto seleccionable"])
+        XCTAssertEqual(try DocumentImporter.read(selectable).paragraphs.map(\.text), ["Texto seleccionable"])
 
         let noText = directory.appendingPathComponent("ImageOnly.pdf")
-        try renderer.writePDF(to: noText) { context in
-            context.beginPage()
-            context.cgContext.fill(CGRect(x: 20, y: 20, width: 50, height: 50))
+        let imageBounds = CGRect(x: 0, y: 0, width: 50, height: 50)
+        let image = UIGraphicsImageRenderer(size: imageBounds.size).image { context in
+            UIColor.black.setFill()
+            context.fill(imageBounds)
         }
+        let imagePDF = UIGraphicsPDFRenderer(bounds: CGRect(x: 0, y: 0, width: 300, height: 300))
+        try imagePDF.writePDF(to: noText) { context in
+            context.beginPage()
+            image.draw(at: CGPoint(x: 20, y: 20))
+        }
+        XCTAssertEqual(try XCTUnwrap(PDFDocument(url: noText)).pageCount, 1)
         XCTAssertThrowsError(try DocumentImporter.read(noText)) {
             XCTAssertEqual($0 as? DocumentImporter.ImportError, .noText)
         }
@@ -90,7 +98,7 @@ final class ReaderFlowTests: XCTestCase {
         let restored = try fetchDocument(in: reopened)
         XCTAssertEqual(restored.id, documentID)
         XCTAssertEqual(restored.originalText, original)
-        XCTAssertEqual(restored.orderedParagraphs.map(\.text), imported.paragraphs)
+        XCTAssertEqual(restored.orderedParagraphs.map(\.text), imported.paragraphs.map(\.text))
         XCTAssertEqual(restored.orderedParagraphs.map(\.id), savedParagraphIDs)
         XCTAssertEqual(restored.resumableParagraphID, savedParagraphIDs.last)
         restored.lastParagraphID = UUID()

@@ -1,9 +1,11 @@
 # Product context
 
-Margen is a proposed iPhone reader that helps people get through difficult
+Margen is an iPhone reader that helps people get through difficult
 reading and check what they understood. Readers bring their own texts, such as
 class notes, study guides, research papers, articles, and books. The first
-version targets plain text and simple digital PDFs.
+version supports plain text, reflowable EPUB without DRM, and simple digital
+PDFs. Pages without selectable text can be recognized on the device in small,
+optional batches.
 
 ## Problem and audience
 
@@ -23,35 +25,43 @@ the answer against the source, and keep going from the same paragraph.
 The reader decides when to switch between reading, listening, and asking for
 help.
 
-1. **Import.** Open a supported file and find it again in your library.
-2. **Read or listen.** Follow the text at your own pace or use text-to-speech.
+1. **Open Margen.** A short launch animation leads into **Inicio**. Resume
+   your latest document or open **Biblioteca** to choose or import a file.
+2. **Read or listen.** Open a document in **Lector** and follow the text at
+   your own pace or use text-to-speech.
    Deepgram marks the active paragraph and native speech highlights words.
    Reopen the document at your saved position.
-3. **Ask for help.** Tap the paragraph that made you lose the thread. Try
+3. **Ask for help.** Open the menu on the paragraph that made you lose the
+   thread. Try
    **Explícalo tú**, ask for a hint, or open **Claro**.
 4. **Check and continue.** Return to the original paragraph and keep reading.
-5. **Review a section.** A proposed mini quiz would let you answer questions
-   after reading and revisit the source passages for anything you missed.
+5. **Review a section.** **Repaso** lets readers answer three questions about a
+   bounded section they already read and revisit the exact source passage for
+   anything they missed.
 
 ## Feature behavior
 
-The planned experience centers on three views. The **Library** imports files
-and reopens them at the saved position. The **Reader** shows the source and
-playback controls. The **Paragraph help** view keeps the selected passage in
-reach and offers three ways to get unstuck.
+The core design has four destinations. **Inicio** gives readers a shortcut to
+their latest document. **Biblioteca** lists imported files and handles import.
+**Lector** displays the open document and playback controls. **Ayuda del
+párrafo** is a sheet that keeps the selected passage in reach. The launch
+animation is a transition into **Inicio**. **Repaso** is a sheet opened from
+**Lector** for the section already read.
 
 | Feature | What the reader can do | Scope |
 | --- | --- | --- |
-| Library and progress | Import `.txt` or a simple digital PDF and resume at the last saved position. | First version |
-| Read aloud | Choose Deepgram for cloud audio with an active-paragraph indicator or listen offline with the iPhone voice and word highlighting. Playback speed is planned. | First version |
+| Launch and home | See a brief launch animation, then continue the latest document from **Inicio** or open **Biblioteca**. | First-version design |
+| Library and progress | Import `.txt`, reflowable EPUB without DRM, or a simple digital PDF and resume at the last saved position. EPUB is read by chapter and PDF by page. | First version |
+| Scanned PDF pages | On demand, recognize text from a small group of already imported pages without selectable text, preview it, and keep it or discard it. No camera. | Best effort, first version |
+| Read aloud | Choose Deepgram for cloud audio with an active-paragraph indicator or listen offline with the iPhone voice and word highlighting. Pause, resume, stop, and speed controls are available. | First version |
 | **Explícalo tú** | Check your understanding in your own words. The AI describes what you covered and what you missed, quoting the passage. You can skip this step. | First version |
 | **Pista** | Get a hint about which idea or relationship to look for, then take another pass at the paragraph. | First version |
 | **Original / Claro** | Read a simpler version when dense language gets in the way and switch back to the source to check its wording. | First version |
 | Number alerts | See a warning when a rewrite changes or drops a number. Compare the two versions to check the meaning. | First version |
-| Reading reminder | Set an optional local reminder to return to a text. | Proposed for the course build |
+| Reading reminder | Set an optional local reminder to return to a text. | First version |
 | **Clave / Ejemplo** | Identify the main idea or see a concrete example of an abstract idea. | Later |
 | Review marks | Revisit the paragraphs where you asked for help so you know where to focus a second reading. | Later |
-| Mini quiz | Pick a completed section, try to recall what you read, and return to the source passages for anything you missed. | Proposed extension. Timing and answer format are open. |
+| **Repaso** | Pick a bounded section you already read, answer three multiple-choice questions, and open the exact source paragraph for anything you missed. Attempts are saved locally and readable offline. | First version |
 
 ## Reader control and source fidelity
 
@@ -60,11 +70,14 @@ Paragraph help starts when the reader selects a passage and requests it.
 directly, ask for help after an attempt, or go straight back to reading.
 
 Keep the imported text intact and label AI-generated content. For
-**Explícalo tú**, feedback should quote the selected paragraph. A verbatim quote
-lets readers inspect the source, and a number alert flags a specific
-discrepancy. Readers can switch back to **Original** at any point to check
-meaning and context. When AI is unavailable, the reader can keep reading and
-listening.
+**Explícalo tú**, feedback should quote the selected paragraph. Verbatim quotes
+are checked against the passage; citations that do not match are discarded. A
+number alert flags added or missing figures in **Claro**. Readers can switch
+back to **Original** at any point to check meaning and context. When AI is
+unavailable, the reader can keep reading and listening. AI requests are
+per-action: only the selected paragraph, or the reader-selected section for
+**Repaso**, leaves the device after explicit consent. The iPhone keeps the
+source file, paragraphs, reading position, and saved reviews locally.
 
 ## Product objectives
 

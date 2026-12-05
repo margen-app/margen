@@ -1,0 +1,68 @@
+name: Margen CI
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Node REST tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Run deterministic provider tests
+        run: node --test backend/test/*.test.mjs
+
+  ios:
+    name: iOS simulator build and XCTest
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Show Xcode version
+        run: xcodebuild -version
+
+      - name: Resolve Swift packages
+        run: xcodebuild -resolvePackageDependencies -project Margen.xcodeproj -scheme Margen
+
+      - name: Pick an available iPhone simulator
+        id: simulator
+        run: |
+          UDID=$(python3 - <<'PY'
+          import json, subprocess
+          data = json.loads(subprocess.check_output(["xcrun", "simctl", "list", "devices", "available", "-j"]))
+          candidates = [device for runtime in data["devices"].values() for device in runtime if device.get("isAvailable")]
+          iphones = [device for device in candidates if device["name"].startswith("iPhone")]
+          if not iphones:
+              raise SystemExit("No iPhone simulator is available")
+          print(iphones[0]["udid"])
+          PY
+          )
+          echo "udid=$UDID" >> "$GITHUB_OUTPUT"
+
+      - name: Build and test on iOS simulator
+        run: |
+          xcodebuild test \
+            -project Margen.xcodeproj \
+            -scheme Margen \
+            -destination "platform=iOS Simulator,id=${{ steps.simulator.outputs.udid }}" \
+            -resultBundlePath TestResults.xcresult \
+            ARCHS="$(uname -m)" \
+            ONLY_ACTIVE_ARCH=YES \
+            CODE_SIGNING_ALLOWED=NO
+
+      - name: Upload XCTest result bundle
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Margen-XCTest-${{ github.sha }}
+          path: TestResults.xcresult
+          if-no-files-found: warn
