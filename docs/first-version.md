@@ -1,9 +1,31 @@
 # First-version plan
 
-The first build should demonstrate a complete reading session with the reader's
-own text. The proposed screens are a **Library**, a **Reader**, and a
-paragraph-help view with **Explícalo tú**, **Pista**, and **Claro**.
-See the [Sunday milestone](sunday-milestone.md) for the smaller 50% delivery.
+The first version demonstrates a complete reading session with the reader's own
+text. The design includes **Inicio**, **Biblioteca**, **Lector**, the
+**Ayuda del párrafo** sheet with **Explícalo tú**, **Pista**, and **Claro**, and
+**Repaso** for a section already read. A short launch animation leads into
+**Inicio**. The supported inputs are TXT, reflowable EPUB without DRM, and simple
+digital PDFs. Scanned PDF pages are an optional, bounded, on-device addition.
+See the [Sunday milestone](sunday-milestone.md) for the earlier 50% delivery.
+
+## Design handoff
+
+Use the clickable prototype in `prototype/index.html` as the navigation and
+state reference. The SwiftUI branch implements the same flow with system
+controls: launch, **Inicio**, **Biblioteca**, **Lector**, paragraph help, and
+**Repaso**. The prototype remains a design artifact, not the product.
+
+- Prototype two paths with the same sample document. For a new reader, open
+  **Inicio**, go to **Biblioteca**, import a document, and read it. For a
+  returning reader, open **Inicio** and resume directly in **Lector**.
+- Show paragraph help from consent through loading to the generated result,
+  switching back to **Original**, and retrying a failed request. Include
+  optional **Pista** and **Explícalo tú** in the sheet.
+- Share the launch motion as a short reference with its start and end states,
+  timing, and any assets needed for implementation. Show a static alternative
+  for Reduce Motion. Let the reader continue as soon as **Inicio** is ready.
+- Keep **Repaso** separate from paragraph help: it has its own section
+  consent, three questions, local scoring, and saved attempts.
 
 ## Course context
 
@@ -34,23 +56,25 @@ requirements for any reused material.
 
 ## Build sequence
 
-Start with reading and saved progress. Add each kind of help after the reader
-can reliably return to the original.
+The reading path comes first; each kind of help follows once the reader can
+reliably return to the original.
 
-1. Import a `.txt` file, split it into paragraphs, and save reading position.
-2. Add simple digital PDF import and read-aloud with highlighting and speed.
-3. Connect **Claro** to the REST endpoint and let readers switch back to the
-   original paragraph.
-4. Add **Explícalo tú**, hints, and number alerts. Include the optional local
-   reading reminder if confirmed for the course build.
-5. Test the flow with representative files and a small group of readers.
+1. Import TXT, reflowable EPUB, and digital PDF; preserve the source file,
+   stable paragraph identity, and saved position.
+2. Add read-aloud with Deepgram or the iPhone voice, pause/resume, speed, and
+   truthful paragraph or word highlighting.
+3. Connect **Claro**, **Pista**, and **Explícalo tú** to the REST endpoint, with
+   per-action consent and a way back to **Original**.
+4. Add the local reading reminder and **Repaso** over a reader-selected section.
+5. Test with representative files, deterministic provider mocks, and a small
+   group of readers.
 
-The first version focuses on plain text and simple PDFs with selectable text.
-EPUB, scanned PDF OCR, a book catalog, whole-document summaries, gesture-based
-text transformations, advanced voice controls, background audio, and timers are
-outside this build. The section mini quiz is a proposed extension from the
-later product discussion. See the [product context](product.md) for the purpose
-and scope of each feature.
+The build excludes camera capture and OCR with the camera, a book catalog,
+accounts, cloud sync, whole-document summaries, a PDF editor, manuscript OCR,
+background audio, and visual polish. Scanned PDF OCR is limited to small groups
+of already imported pages and is always optional. EPUB must be reflowable and
+without DRM. See the [product context](product.md) for the purpose and scope of
+each feature.
 
 ## Proposed implementation
 
@@ -59,20 +83,24 @@ uses a REST service.
 
 | Area | Direction |
 | --- | --- |
-| App | Swift and SwiftUI for iPhone. The core flow has no Family Controls dependency. |
-| Local data | Core Data for imported documents, original paragraphs, reading position, and saved help or explanation attempts. |
-| Speech | Deepgram Aura through REST, with `AVAudioPlayer` and an active paragraph indicator. Offline speech uses `AVSpeechSynthesizer` and its word-range callback. |
-| PDF import | PDFKit for text extraction from simple digital PDFs. Complex layouts can produce unreliable reading order. |
+| App | Swift and SwiftUI for iPhone, iOS 17 or later. The core flow has no Family Controls dependency. |
+| Local data | Core Data for imported documents, sections, paragraphs, reading position, and saved **Repaso** attempts. The schema migrates the v1 store. |
+| EPUB | Readium Swift Toolkit 3.11.1 (pinned, SwiftPM), reflowable without DRM. Chapters are imported one reading-order resource at a time. |
+| PDF import | PDFKit page by page for digital PDFs. Pages without selectable text are tracked; optional Vision OCR handles a bounded group on the device. |
+| Speech | Deepgram Aura through REST with `AVAudioPlayer`, active-paragraph indication, and consecutive chunks of the consented paragraph. Offline speech uses `AVSpeechSynthesizer` with word-range highlighting. |
 | Notifications | `UserNotifications` for the optional local reading reminder. |
-| AI help | Swift app → project REST backend → DeepSeek through an OpenAI-compatible chat-completions endpoint. Keep provider credentials on the backend. |
+| AI help | Swift app → project REST backend → any configured OpenAI-compatible chat-completions endpoint serving a DeepSeek model. Keep the URL, model, and key on the server. |
+| Review | **Repaso** sends only the chosen, already-read section after its own consent; the app validates the returned questions and citations before saving and scores locally. |
 
-The proposed data model keeps source paragraphs distinct from generated help
-and any saved explanation attempts. Agree on stable document and paragraph IDs
-before integrating import, playback, progress, and paragraph help. The Sunday
-prototype needs a document, its ordered paragraphs, and the last-read paragraph.
+The data model keeps source paragraphs distinct from generated help and saved
+review attempts. Document and paragraph IDs are stable across reopening and
+resuming an interrupted import. Generated **Claro**, **Pista**, and
+**Explícalo tú** text stays in the help sheet; the source paragraph is never
+overwritten.
 
-For paragraph help, the planned request contains the help mode, the selected
-paragraph, and the explanation the reader chooses to submit when applicable.
+For paragraph help, the request contains the selected paragraph, and the
+explanation the reader chooses to submit when applicable. Each mode is a
+separate, consent-bound action.
 Explain that the text goes to an external service and get consent before
 sending it. Treat the selected text as document content throughout the request.
 Check that quoted text appears in the source and flag changed or missing
@@ -85,13 +113,19 @@ for failed help requests.
 Use your own, public-domain, or appropriately licensed texts for the demo.
 The end-to-end and usability checks are the proposed week 7 targets.
 
-- **Technical smoke test.** In Xcode, import a text file and a simple PDF,
-  save and restore progress after relaunch, verify speech highlighting in
-  Spanish and English on an iPhone, and complete one real REST request. Repeat
-  reading and native playback offline.
-- **End-to-end test.** Complete import, reading, listening, help, and resuming
-  progress without a crash on three files spanning `.txt` and single-column
-  digital PDFs.
+- **Automated checks.** Run `node --test backend/test/*.test.mjs` for the REST
+  contract with deterministic provider mocks. Build and run XCTest on an iOS
+  simulator with `xcodebuild test -project Margen.xcodeproj -scheme Margen
+  -destination 'platform=iOS Simulator,name=iPhone 16'`; the GitHub Actions
+  workflow `Margen CI` also runs both. Upload the `.xcresult` bundle.
+- **Technical smoke test.** Import TXT, reflowable EPUB, and a digital PDF;
+  save and restore progress after relaunch; verify speech highlighting in
+  Spanish and English; complete one real REST request when credentials are
+  available. Repeat reading and native playback offline.
+- **Long-file check.** Open a long EPUB and a roughly 200-page digital PDF on an
+  iPhone. Record time to the first readable batch, memory during import, and
+  OCR time per page. Jump through the table of contents, cancel OCR, and reopen
+  at the saved position.
 - **Usability test.** The proposal targets at least four of five participants
   importing a text, requesting help, and returning to the original without
   assistance. Observe which help options they use and whether feedback matches
@@ -102,11 +136,10 @@ The end-to-end and usability checks are the proposed week 7 targets.
 Track these decisions here as the team confirms them. The Sunday document
 records proposed roles and the demo plan.
 
-- Confirm course approval, the delivery schedule, and whether the proposed
-  native tools and backend satisfy the course rubric. Confirm whether the
-  local reminder belongs in the course build.
+- Confirm course approval, the delivery schedule, and whether the native tools
+  and backend satisfy the course rubric.
 - Choose a backend host for a device demo after reviewing access, cost, quotas,
-  and how submitted text is handled.
+  and how submitted text is handled. Provider credentials remain server-side.
 - Confirm the final project name and choose a repository license.
-- Decide when to build the section mini quiz and choose its answer format and
-  feedback behavior.
+- Run the usability test and decide whether **Repaso** should stay in the first
+  release after readers try it.

@@ -1,85 +1,161 @@
 # Development setup
 
-The starter has one iPhone app target in SwiftUI and a local REST server. Use
-Xcode 16 or later on macOS and an iOS 17 or later simulator. The REST server
-uses Node.js 22 or later and the built-in HTTP and fetch APIs.
+Margen has one iPhone app target in SwiftUI and a local REST server. Use Xcode 16
+or later on macOS and an iOS 17 or later simulator. The REST server uses Node.js
+22 or later and only its built-in HTTP and fetch APIs.
 
 ## Run locally
 
-Start with the local reading flow, then configure the providers you want to
-test.
-
-1. Open the project from the repository root with
-   `open Margen.xcodeproj`. Select the shared **Margen** scheme and run it on
-   an iPhone simulator.
-2. Put a UTF-8 TXT file with a blank line between paragraphs in Files. You can
-   drag the file onto the simulator to make it available there. Import it from
-   **Biblioteca**. Try a digital, single-column PDF to check PDFKit import.
-3. Copy `backend/.env.example` to `backend/.env`. Set
-   `DEEPSEEK_API_KEY` for **Claro** and `DEEPGRAM_API_KEY` for cloud speech.
-   You can configure the two providers independently.
+1. Open the project from the repository root with `open Margen.xcodeproj`.
+   Select the shared **Margen** scheme and run it on an iPhone simulator. Xcode
+   resolves the pinned **Readium Swift Toolkit 3.11.1** package on first use.
+2. In **Biblioteca**, import one of:
+   - a UTF-8 TXT file with blank lines between paragraphs,
+   - a reflowable EPUB without DRM, or
+   - a simple, single-column digital PDF.
+   Drag a file onto the simulator to make it available in Files. Long documents
+   start with the first chapter or page batch and continue importing in the
+   background. The reader can open the available text immediately.
+3. Copy `backend/.env.example` to `backend/.env`. Set `DEEPSEEK_API_KEY` for
+   **Claro**, **Pista**, **Explícalo tú**, and **Repaso**, and
+   `DEEPGRAM_API_KEY` for cloud speech. The two providers are independent.
 4. From the repository root, run
    `node --env-file=backend/.env backend/server.mjs`.
    Check the local server with `curl http://localhost:8787/health`.
 
-The server defaults to DeepSeek's OpenAI-compatible API and the
-`deepseek-v4-flash` model. To use another OpenAI-compatible endpoint that
-serves a DeepSeek model, set `DEEPSEEK_BASE_URL` to the API base URL, which
-may include a version path such as `/v1`. Set `DEEPSEEK_MODEL` to the
-model name expected by that endpoint. The server appends
-`/chat/completions`. Deepgram voices for Spanish and English are
+The server talks to any OpenAI-compatible chat-completions endpoint. Set
+`DEEPSEEK_BASE_URL` to the HTTPS API base URL, which may include a version path
+such as `/v1`; the server appends `/chat/completions`. Set `DEEPSEEK_MODEL` to
+the exact model identifier expected by that endpoint. The server uses the
+standard chat-completions payload and does not add provider-specific options.
+It never exposes the key to the app. Deepgram voices for Spanish and English are
 configurable in the same environment file.
 [DeepSeek API](https://api-docs.deepseek.com/)
 [Deepgram voices](https://developers.deepgram.com/docs/tts-models)
+[Readium Swift Toolkit](https://github.com/readium/swift-toolkit)
 
 On a physical iPhone, select your signing team in **Signing & Capabilities**.
 If needed, give the target a unique bundle identifier. For REST on an iPhone,
-point the `MARGEN_API_BASE_URL` build setting at a reachable HTTPS instance
-of the backend. The starter server listens on loopback for local development.
-An externally reachable server needs access and usage controls before the
-team exposes paid provider routes.
+point the `MARGEN_API_BASE_URL` build setting at a reachable HTTPS instance of
+the backend. The starter server listens on loopback for local development. An
+externally reachable server needs access and usage controls before the team
+exposes paid provider routes.
 
 ## Code map
 
-The two screens are **Biblioteca** and the reader. The help sheet completes
-the three-view flow. Each view, service, and data model lives in its own folder.
-
 | Location | Responsibility |
 | --- | --- |
-| [Views](../Margen/Views) | Files picker, reader and playback controls, and **Original / Claro** help sheet. |
-| [Persistence](../Margen/Data/Persistence.swift) | Core Data entities, stable document and paragraph IDs, and the last-read paragraph. |
-| [Document importer](../Margen/Data/DocumentImporter.swift) | TXT decoding, PDFKit extraction, and splitting text at blank lines while retaining the full extracted text. |
-| [Reader API](../Margen/Services/ReaderAPI.swift) | App-side REST client configured by the Xcode build setting. |
-| [Speech](../Margen/Services/ParagraphSpeech.swift) | Deepgram MP3 playback and native speech with word highlighting. |
+| [App](../Margen/App/MargenApp.swift) | Launch transition, **Inicio** routing, and the shared navigation stack. |
+| [Views](../Margen/Views) | **Inicio**, **Biblioteca**, reader, paragraph help, **Repaso**, imported-page OCR, and a single-page PDF preview. |
+| [Reader view model](../Margen/Views/ReaderViewModel.swift) | Bounded paragraph windows, saved position, section jumps, and import refresh. |
+| [Persistence](../Margen/Data/Persistence.swift) | Core Data model v2, explicit migration from the reproduced v1 schema, document/paragraph identity, and saved reviews. |
+| [Document importer](../Margen/Data/DocumentImporter.swift) | TXT decoding, PDF page text extraction, paragraph splitting, and legacy import helper. |
+| [Import engine](../Margen/Data/ImportEngine.swift) | Progressive TXT/PDF/EPUB import, per-batch saves, cursor/resume, and cancellation. |
+| [EPUB extraction](../Margen/Data/EPUBExtraction.swift) | Readium opening and one-reading-order-resource-at-a-time text extraction. |
+| [OCR](../Margen/Data/ScannedPageOCR.swift) | Bounded, on-device Vision recognition for PDF pages without selectable text. |
+| [Review models](../Margen/Data/ReviewModels.swift) | Review/answer payloads, question and citation validation, saved-review validation, and number audit. |
+| [Reader API](../Margen/Services/ReaderAPI.swift) | App-side REST client with request limits, consent-bound payloads, and response validation. |
+| [Speech](../Margen/Services/ParagraphSpeech.swift) | Deepgram MP3 chunks, pause/resume/speed/cancel, and native speech with word highlighting. |
 | [Reminders](../Margen/Services/ReadingReminder.swift) | Optional local notification to return to the document in 24 hours. |
-| [REST server](../backend/server.mjs) | Validation, provider authentication, and forwarding the selected passage. |
+| [REST server](../backend/server.mjs) | Node entry point. |
+| [REST routes](../backend/app.mjs) | Validation, provider adapters, timeouts, response checks, and audio forwarding. |
 
-The server returns JSON from `POST /v1/claro` and MP3 audio from
-`POST /v1/speech`. The **Claro** request sends only the chosen paragraph.
-The speech request adds the detected voice language. Both actions ask before
-sending the passage. Keep provider credentials in the server's environment.
+The server exposes:
+
+| Route | Request | Response |
+| --- | --- | --- |
+| `GET /health` | — | `{"status":"ok"}` |
+| `POST /v1/claro` | `{"paragraph":"..."}` | `{"text":"..."}` |
+| `POST /v1/pista` | `{"paragraph":"..."}` | `{"hint":"..."}` |
+| `POST /v1/explica` | `{"paragraph":"...","explanation":"..."}` | strengths, gaps, and verified quotes |
+| `POST /v1/repaso` | `{"title":"...","paragraphs":[{"id":"...","text":"..."}]}` | three validated questions |
+| `POST /v1/speech` | `{"paragraph":"...","language":"es"}` | MP3 audio |
+
+Each AI request carries only the reader-selected paragraph, explanation, or
+already-read section. The reader consents at the action. The app treats the
+imported text as data and never sends a whole document.
+
+To demonstrate the REST path without the app, with the server running:
+
+```sh
+curl -s http://localhost:8787/health
+curl -s -X POST http://localhost:8787/v1/pista \
+  -H 'Content-Type: application/json' \
+  -d '{"paragraph":"La fotosíntesis convierte la luz en energía química."}'
+```
+
+The second request returns 503 until a provider key is configured; that is the
+intended failure state, not a missing route. Core Data is demonstrated in the
+app by importing a document, moving to a later paragraph, and reopening after
+relaunch; the XCTest suite also reopens a SQLite store and migrates a v1 store.
+
+## Automated checks
+
+The backend tests use deterministic provider mocks and do not call real
+services:
+
+```sh
+node --test backend/test/*.test.mjs
+```
+
+The iOS build and XCTest check runs on macOS:
+
+```sh
+xcodebuild -resolvePackageDependencies -project Margen.xcodeproj -scheme Margen
+xcodebuild test \
+  -project Margen.xcodeproj \
+  -scheme Margen \
+  -destination 'platform=iOS Simulator,name=iPhone 16' \
+  -resultBundlePath TestResults.xcresult
+```
+
+The [Margen CI workflow](../.github/workflows/ios.yml) runs the Node suite on
+Ubuntu and the simulator build/test on a macOS runner. It selects an available
+iPhone simulator dynamically and uploads `TestResults.xcresult` as the test
+artifact. No provider credentials are needed for CI.
+
+The XCTest suite covers TXT, digital PDF, and EPUB import; stable IDs; progressive
+resume; the reproduced v1 schema migration; reader windowing and saved position;
+Claro/Pista/Explícito request bodies; network failure mapping; review validation
+and saved attempts; citation and number checks; and Deepgram chunking. Speech
+session transitions that require audio hardware remain a simulator/device check.
+
+This repository is developed on Linux in the current environment, which has no
+Xcode, Apple SDK, Swift compiler, or simulator. A successful Node run or a
+syntax check there does not establish that the iOS target compiles. Use the CI
+workflow or a Mac for the app.
 
 ## Smoke checks
 
-Use your own, public-domain, or appropriately licensed text. These checks
-cover the minimum course-demo path after setup.
+Use your own, public-domain, or appropriately licensed text. These checks cover
+the course-demo path after setup.
 
-1. Import a TXT file and a simple PDF. Scroll to a later paragraph, quit
-   Margen, and reopen the document. Check that the reader resumes there.
-2. Use **Escuchar en el iPhone** with the backend stopped. Check that a Spanish
+1. Import a TXT file, a reflowable EPUB, and a digital PDF. Scroll to a later
+   paragraph, quit Margen, and reopen the document. Check that the reader
+   resumes there.
+2. While a long import is running, open the first available text, cancel, and
+   resume from **Biblioteca**. Confirm that chapter/page order and paragraph IDs
+   stay stable.
+3. Open a scanned PDF. Use the bounded OCR action on a small page group,
+   preview, save, and reopen. Confirm that pages still unread are clearly
+   listed and no other pages were processed.
+4. Use **Escuchar en el iPhone** with the backend stopped. Check that a Spanish
    passage plays and highlights words. Try an English passage on an iPhone.
-3. Use **Escuchar con Deepgram**. Confirm the prompt, wait for audio, and
-   check that the selected paragraph indicates playback. Try stopping while
-   audio is loading.
-4. Open **Entender este párrafo** and tap **Enviar y ver Claro**. Verify that
-   DeepSeek returns a labeled rewrite. Switch to **Original** and compare
-   it with the imported text. Stop the server and check the failure and retry.
-5. In the reader's bell menu, schedule a local reminder and remove it. On a
+5. Use **Escuchar con Deepgram**. Confirm the prompt, wait for audio, and check
+   pause, resume, speed, and stop while loading and while playing.
+6. Open **Entender este párrafo**. Try **Explícalo tú**, a hint, and **Claro**.
+   Verify that generated content is labeled, citations match the paragraph,
+   and number changes are flagged. Stop the server and check failure and retry.
+7. Open **Repaso** from the reader. Choose a section already read, consent
+   separately, generate three questions, answer, and open a source paragraph.
+   Reopen the saved attempt offline.
+8. In the reader's bell menu, schedule a local reminder and remove it. On a
    device, verify the notification permission flow and delivery.
 
 For the report, research the native tools that the app uses and include
 official references. Core Data and REST are required separately.
 [Course context](first-version.md#course-context)
 [Apple PDFKit](https://developer.apple.com/documentation/pdfkit)
+[Apple Vision](https://developer.apple.com/documentation/vision)
 [Apple AVFoundation](https://developer.apple.com/documentation/avfoundation)
 [Apple UserNotifications](https://developer.apple.com/documentation/usernotifications)
