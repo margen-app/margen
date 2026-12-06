@@ -482,7 +482,7 @@ final class RepasoViewModel: ObservableObject {
             defer { generationTask = nil }
             do {
                 let generated = try await client.review(
-                    title: section.title,
+                    title: "Sección de lectura",
                     paragraphs: requestParagraphs
                 )
                 try Task.checkCancellation()
@@ -582,11 +582,6 @@ final class RepasoViewModel: ObservableObject {
 
     func retryQuestions() {
         answers = Array(repeating: nil, count: questions.count)
-        if let context, let session = activeSession {
-            session.answersData = nil
-            session.completedAt = nil
-            try? context.save()
-        }
         phase = .quiz
     }
 

@@ -31,6 +31,12 @@ final class ReviewAndAPITests: XCTestCase {
             chunks.joined(separator: " ").split(whereSeparator: { $0.isWhitespace }),
             text.split(whereSeparator: { $0.isWhitespace })
         )
+
+        let multibyte = String(repeating: "👩🏾‍🔬", count: 1_000)
+        let multibyteChunks = SpeechChunker.chunks(multibyte)
+        XCTAssertGreaterThan(multibyteChunks.count, 1)
+        XCTAssertTrue(multibyteChunks.allSatisfy { $0.utf16.count <= SpeechChunker.deepgramLimit })
+        XCTAssertEqual(multibyteChunks.joined(), multibyte)
     }
 
     func testReviewValidatorAcceptsGroundedQuestionsAndRejectsInvalidOnes() throws {
@@ -328,6 +334,15 @@ final class ReviewAndAPITests: XCTestCase {
         XCTAssertEqual(session.answers, [0, 1, 2] as [Int?])
         XCTAssertEqual(session.score, 3)
         XCTAssertEqual(session.document?.id, Optional(documentID))
+
+        let model = RepasoViewModel()
+        model.start(context: context, documentID: documentID, currentParagraphID: secondID, client: ReaderAPI())
+        model.open(session)
+        XCTAssertEqual(model.phase, .results)
+        model.retryQuestions()
+        XCTAssertEqual(model.phase, .quiz)
+        XCTAssertEqual(session.score, 3)
+        XCTAssertTrue(session.isCompleted)
 
         let documentRequest = NSFetchRequest<ReadingDocument>(entityName: "ReadingDocument")
         let document = try XCTUnwrap(context.fetch(documentRequest).first)

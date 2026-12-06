@@ -185,7 +185,7 @@ struct ReaderAPI: Sendable {
         guard paragraphs.count <= Self.maxReviewParagraphs else {
             throw ReaderAPIError.tooLong("La sección tiene demasiados párrafos para un repaso.")
         }
-        let characters = paragraphs.reduce(0) { $0 + $1.text.count }
+        let characters = paragraphs.reduce(0) { $0 + $1.text.utf16.count }
         guard characters <= Self.maxReviewCharacters else {
             throw ReaderAPIError.tooLong("La sección es demasiado larga para un repaso.")
         }

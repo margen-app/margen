@@ -175,8 +175,10 @@ enum SavedReviewValidator {
 
         let texts = Dictionary(uniqueKeysWithValues: paragraphs.map { ($0.id, $0.text) })
         for question in questions {
-            guard let text = texts[question.sourceParagraphID],
-                  ReviewValidator.normalize(text).contains(ReviewValidator.normalize(question.sourceQuote))
+            let quote = ReviewValidator.normalize(question.sourceQuote)
+            guard question.options.indices.contains(question.correctIndex), !quote.isEmpty,
+                  let text = texts[question.sourceParagraphID],
+                  ReviewValidator.normalize(text).contains(quote)
             else { return false }
         }
         return true
