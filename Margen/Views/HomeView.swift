@@ -6,7 +6,10 @@ struct HomeView: View {
 
     @EnvironmentObject private var importer: ImportCoordinator
 
-    init() {
+    private let onOpenLibrary: () -> Void
+
+    init(onOpenLibrary: @escaping () -> Void) {
+        self.onOpenLibrary = onOpenLibrary
         let request = NSFetchRequest<ReadingDocument>(entityName: "ReadingDocument")
         request.sortDescriptors = [
             NSSortDescriptor(key: "lastOpenedAt", ascending: false),
@@ -22,7 +25,9 @@ struct HomeView: View {
 
                 if let latest = documents.first {
                     LatestDocumentCard(document: latest)
-                    NavigationLink(value: AppRoute.library) {
+                    Button {
+                        onOpenLibrary()
+                    } label: {
                         Label("Abrir Biblioteca", systemImage: "books.vertical")
                             .frame(maxWidth: .infinity)
                     }
@@ -33,8 +38,8 @@ struct HomeView: View {
                     } description: {
                         Text("Importa un TXT, un EPUB refluible o un PDF digital para empezar.")
                     } actions: {
-                        NavigationLink(value: AppRoute.library) {
-                            Text("Abrir Biblioteca")
+                        Button("Abrir Biblioteca") {
+                            onOpenLibrary()
                         }
                         .buttonStyle(.borderedProminent)
                     }
@@ -85,7 +90,7 @@ private struct LatestDocumentCard: View {
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
 
-            NavigationLink(value: AppRoute.reader(document.id)) {
+            NavigationLink(value: HomeRoute.reader(document.id)) {
                 VStack(alignment: .leading, spacing: 6) {
                     Text(document.title)
                         .font(.title3.weight(.semibold))

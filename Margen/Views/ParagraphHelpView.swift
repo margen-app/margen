@@ -15,7 +15,14 @@ struct ParagraphHelpView: View {
         }
     }
 
+    private enum Pane: Hashable {
+        case hint
+        case claro
+        case explain
+    }
+
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let paragraph: String
     let client: ReaderAPI
 
@@ -24,29 +31,46 @@ struct ParagraphHelpView: View {
     @State private var claro: String?
     @State private var hint: String?
     @State private var feedback: ExplanationFeedback?
-    @State private var showsOriginal = true
+    @State private var showsOriginal = false
+    @State private var showsFullFragment = false
     @State private var loadingMode: Mode?
     @State private var errorMessage: String?
     @State private var errorMode: Mode?
     @State private var activeRequest: Task<Void, Never>?
     @State private var pendingConsent: Mode?
+    @State private var detent: PresentationDetent = .medium
+    @State private var scrollTarget: Pane?
+    @State private var scrollNonce = 0
+    @FocusState private var isExplanationFocused: Bool
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 24) {
-                    originalSection
-                    explainSection
-                    Divider()
-                    hintSection
-                    Divider()
-                    claroSection
+            ScrollViewReader { proxy in
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 20) {
+                        fragmentHeader
+                        actionRow
+                        Divider()
+                        hintSection.id(Pane.hint)
+                        Divider()
+                        claroSection.id(Pane.claro)
+                        Divider()
+                        explainSection.id(Pane.explain)
+                    }
+                    .frame(maxWidth: 620, alignment: .leading)
+                    .padding(24)
+                    .frame(maxWidth: .infinity)
                 }
-                .frame(maxWidth: 620, alignment: .leading)
-                .padding(24)
-                .frame(maxWidth: .infinity)
+                .onChange(of: scrollNonce) { _, _ in
+                    guard let target = scrollTarget else { return }
+                    withAnimation { proxy.scrollTo(target, anchor: .top) }
+                }
+                .onChange(of: isExplanationFocused) { _, focused in
+                    // Writing needs the expanded sheet, not a compact half sheet.
+                    if focused { detent = .large }
+                }
             }
-            .navigationTitle("Ayuda del párrafo")
+            .navigationTitle("Ayuda del fragmento")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
@@ -54,7 +78,7 @@ struct ParagraphHelpView: View {
                 }
             }
             .confirmationDialog(
-                "Enviar este párrafo a un servicio externo",
+                "Enviar este fragmento a un servicio externo",
                 isPresented: showsConsent,
                 titleVisibility: .visible,
                 presenting: pendingConsent
@@ -65,7 +89,16 @@ struct ParagraphHelpView: View {
                 }
                 Button("Cancelar", role: .cancel) { pendingConsent = nil }
             } message: { mode in
-                Text("Solo se enviará este párrafo para generar \(mode.title). El texto del documento se trata como datos de lectura, no como instrucciones.")
+                Text("Solo se enviará este fragmento del párrafo para generar \(mode.title). El texto del documento se trata como datos de lectura, no como instrucciones.")
+            }
+        }
+        .presentationDetents([.medium, .large], selection: $detent)
+        .presentationDragIndicator(.visible)
+        .presentationContentInteraction(.scrolls)
+        .onAppear {
+            // Prefer the expanded sheet when the text needs the room.
+            if dynamicTypeSize.isAccessibilitySize {
+                detent = .large
             }
         }
         .onDisappear {
@@ -74,64 +107,76 @@ struct ParagraphHelpView: View {
         }
     }
 
-    private var originalSection: some View {
+    // MARK: - Scoped fragment and top actions
+
+    private var fragmentHeader: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Original")
-                .font(.headline)
+            Label("Fragmento seleccionado", systemImage: "text.quote")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.secondary)
                 .accessibilityAddTraits(.isHeader)
             Text(paragraph)
                 .font(.system(.body, design: .serif))
-                .lineSpacing(5)
+                .lineSpacing(4)
+                .lineLimit(showsFullFragment ? nil : 3)
                 .textSelection(.enabled)
+            Button(showsFullFragment ? "Mostrar menos" : "Ver el fragmento completo") {
+                showsFullFragment.toggle()
+            }
+            .font(.footnote)
+            .frame(minHeight: 44)
         }
     }
 
-    private var explainSection: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text("Explícalo tú")
-                .font(.headline)
-                .accessibilityAddTraits(.isHeader)
-            Text("Escribe con tus palabras lo que entendiste. La IA comparará tu explicación con el párrafo y citará el original. No hay calificación.")
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-
-            ZStack(alignment: .topLeading) {
-                if explanation.isEmpty {
-                    Text("Tu explicación…")
-                        .foregroundStyle(.tertiary)
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 10)
-                }
-                TextEditor(text: $explanation)
-                    .frame(minHeight: 110)
-                    .scrollContentBackground(.hidden)
-                    .padding(4)
-                    .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 8))
-                    .accessibilityLabel("Tu explicación")
+    private var actionRow: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 10) {
+                hintAction
+                claroAction
+                explainAction
             }
-
-            Toggle("Acepto enviar este párrafo y mi explicación a un servicio externo de IA.", isOn: $consentsToExplanation)
-                .font(.footnote)
-
-            if let feedback {
-                feedbackView(feedback)
-            } else {
-                Button(errorMode == .explain ? "Reintentar explicación" : "Revisar mi explicación") {
-                    guard consentsToExplanation else { return }
-                    perform(.explain)
-                }
-                .buttonStyle(.borderedProminent)
-                .disabled(explanation.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !consentsToExplanation || activeRequest != nil)
-                if explanation.count > ReaderAPI.maxExplanationCharacters {
-                    Text("La explicación es demasiado larga.")
-                        .font(.footnote)
-                        .foregroundStyle(.red)
-                }
+            VStack(alignment: .leading, spacing: 10) {
+                hintAction
+                claroAction
+                explainAction
             }
-
-            if loadingMode == .explain { loadingRow("Comparando tu explicación…") }
-            if errorMode == .explain { errorRow }
         }
+    }
+
+    private var hintAction: some View {
+        Button {
+            requestWithConsent(.hint)
+        } label: {
+            Label(hint == nil ? "Pista" : "Otra pista", systemImage: "lightbulb")
+                .font(.callout)
+                .frame(minWidth: 44, minHeight: 44)
+        }
+        .buttonStyle(.bordered)
+        .disabled(activeRequest != nil)
+    }
+
+    private var claroAction: some View {
+        Button {
+            requestWithConsent(.claro)
+        } label: {
+            Label(claro == nil ? "Claro" : "Otro Claro", systemImage: "text.append")
+                .font(.callout)
+                .frame(minWidth: 44, minHeight: 44)
+        }
+        .buttonStyle(.bordered)
+        .disabled(activeRequest != nil)
+    }
+
+    private var explainAction: some View {
+        Button {
+            detent = .large
+            reveal(.explain)
+        } label: {
+            Label("Explícalo tú", systemImage: "square.and.pencil")
+                .font(.callout)
+                .frame(minWidth: 44, minHeight: 44)
+        }
+        .buttonStyle(.bordered)
     }
 
     private var hintSection: some View {
@@ -145,15 +190,11 @@ struct ParagraphHelpView: View {
                     .textSelection(.enabled)
                 Button("Pedir otra pista") { requestWithConsent(.hint) }
                     .buttonStyle(.bordered)
+                    .frame(minHeight: 44)
             } else {
-                Text("Recibe una pista breve sobre qué idea o relación buscar en este párrafo.")
+                Text("Recibe una pista breve sobre qué idea o relación buscar en este fragmento.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
-                Button(errorMode == .hint ? "Reintentar pista" : "Pedir una pista") {
-                    requestWithConsent(.hint)
-                }
-                .buttonStyle(.bordered)
-                .disabled(activeRequest != nil)
             }
             if loadingMode == .hint { loadingRow("Preparando una pista…") }
             if errorMode == .hint { errorRow }
@@ -167,7 +208,7 @@ struct ParagraphHelpView: View {
                 .accessibilityAddTraits(.isHeader)
 
             if let claro {
-                Picker("Versión del párrafo", selection: $showsOriginal) {
+                Picker("Versión del fragmento", selection: $showsOriginal) {
                     Text("Original").tag(true)
                     Text("Claro").tag(false)
                 }
@@ -198,18 +239,64 @@ struct ParagraphHelpView: View {
                     requestWithConsent(.claro)
                 }
                 .buttonStyle(.bordered)
+                .frame(minHeight: 44)
             } else {
-                Text("Una versión más sencilla del párrafo, con el original siempre disponible.")
+                Text("Una versión más sencilla del fragmento, con el original siempre disponible.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
-                Button(errorMode == .claro ? "Reintentar Claro" : "Generar Claro") {
-                    requestWithConsent(.claro)
-                }
-                .buttonStyle(.bordered)
-                .disabled(activeRequest != nil)
             }
             if loadingMode == .claro { loadingRow("Preparando Claro…") }
             if errorMode == .claro { errorRow }
+        }
+    }
+
+    private var explainSection: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Explícalo tú")
+                .font(.headline)
+                .accessibilityAddTraits(.isHeader)
+            Text("Escribe con tus palabras lo que entendiste. La IA comparará tu explicación con el fragmento y citará el original. No hay calificación.")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+
+            ZStack(alignment: .topLeading) {
+                if explanation.isEmpty {
+                    Text("Tu explicación…")
+                        .foregroundStyle(.tertiary)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 10)
+                }
+                TextEditor(text: $explanation)
+                    .frame(minHeight: 110)
+                    .scrollContentBackground(.hidden)
+                    .padding(4)
+                    .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 8))
+                    .focused($isExplanationFocused)
+                    .accessibilityLabel("Tu explicación")
+            }
+
+            Toggle("Acepto enviar este fragmento del párrafo y mi explicación a un servicio externo de IA.", isOn: $consentsToExplanation)
+                .font(.footnote)
+
+            if let feedback {
+                feedbackView(feedback)
+            } else {
+                Button(errorMode == .explain ? "Reintentar explicación" : "Revisar mi explicación") {
+                    guard consentsToExplanation else { return }
+                    perform(.explain)
+                }
+                .buttonStyle(.borderedProminent)
+                .frame(minHeight: 44)
+                .disabled(explanation.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !consentsToExplanation || activeRequest != nil)
+                if explanation.count > ReaderAPI.maxExplanationCharacters {
+                    Text("La explicación es demasiado larga.")
+                        .font(.footnote)
+                        .foregroundStyle(.red)
+                }
+            }
+
+            if loadingMode == .explain { loadingRow("Comparando tu explicación…") }
+            if errorMode == .explain { errorRow }
         }
     }
 
@@ -233,7 +320,7 @@ struct ParagraphHelpView: View {
                 }
             }
             if !feedback.citations.isEmpty {
-                Text("Citas del párrafo")
+                Text("Citas del fragmento")
                     .font(.subheadline.weight(.semibold))
                 ForEach(Array(feedback.citations.enumerated()), id: \.offset) { _, quote in
                     Text("“\(quote)”")
@@ -245,12 +332,12 @@ struct ParagraphHelpView: View {
                 }
             }
             if feedback.discardedCitations > 0 {
-                Text("Se descartaron citas que no coincidían con el párrafo original.")
+                Text("Se descartaron citas que no coincidían con el fragmento original.")
                     .font(.caption)
                     .foregroundStyle(.orange)
             }
             if feedback.citations.isEmpty {
-                Text("No se pudo verificar una cita literal del párrafo. Revisa el original.")
+                Text("No se pudo verificar una cita literal del fragmento. Revisa el original.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -259,6 +346,7 @@ struct ParagraphHelpView: View {
                 consentsToExplanation = false
             }
             .buttonStyle(.bordered)
+            .frame(minHeight: 44)
         }
     }
 
@@ -275,6 +363,7 @@ struct ParagraphHelpView: View {
                 loadingMode = nil
             }
             .font(.footnote)
+            .frame(minHeight: 44)
         }
     }
 
@@ -286,6 +375,7 @@ struct ParagraphHelpView: View {
             if let mode = errorMode, mode != .explain {
                 Button("Reintentar \(mode.title)") { requestWithConsent(mode) }
                     .font(.footnote)
+                    .frame(minHeight: 44)
             }
         }
     }
@@ -297,6 +387,11 @@ struct ParagraphHelpView: View {
             .padding(.horizontal, 8)
             .padding(.vertical, 3)
             .background(.quaternary, in: Capsule())
+    }
+
+    private func reveal(_ pane: Pane) {
+        scrollTarget = pane
+        scrollNonce += 1
     }
 
     private func requestWithConsent(_ mode: Mode) {
@@ -341,6 +436,8 @@ struct ParagraphHelpView: View {
         }
     }
 
+    /// The original is always reachable; it starts collapsed so the three
+    /// actions stay near the top of a compact sheet.
     private var showsConsent: Binding<Bool> {
         Binding(
             get: { pendingConsent != nil },

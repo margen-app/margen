@@ -6,14 +6,28 @@ import Foundation
 /// SwiftUI collection or one Core Data relationship traversal.
 @MainActor
 final class ReaderViewModel: ObservableObject {
+    struct BlockScrollRequest: Equatable {
+        let blockID: ReadingBlockID
+        private let sequence = UUID()
+
+        init(blockID: ReadingBlockID) {
+            self.blockID = blockID
+        }
+    }
+
     static let windowSize = 40
     static let maxResident = 240
 
     @Published private(set) var document: ReadingDocument?
     @Published private(set) var paragraphs: [ReadingParagraph] = []
     @Published private(set) var sections: [DocumentSection] = []
+    /// Parent paragraph anchor: the saved position, section context, Repaso, and
+    /// citations keep using it. It is updated by scroll and by block paging.
     @Published var currentParagraphID: UUID?
-    @Published private(set) var scrollTarget: UUID?
+    /// Display cursor for the visible block. It always belongs to
+    /// `currentParagraphID`; one setter keeps both from drifting apart.
+    @Published private(set) var currentBlockID: ReadingBlockID?
+    @Published private(set) var blockScrollRequest: BlockScrollRequest?
     @Published private(set) var isLoading = false
     @Published private(set) var hasMoreAfter = false
     @Published private(set) var hasMoreBefore = false
@@ -24,6 +38,7 @@ final class ReaderViewModel: ObservableObject {
     private var documentID: UUID?
     private var hasStarted = false
     private var knownMissingPages: Set<Int> = []
+    private var blocksByParagraph: [UUID: [ReadingBlock]] = [:]
 
     func start(
         context: NSManagedObjectContext,
@@ -51,7 +66,6 @@ final class ReaderViewModel: ObservableObject {
             ?? firstParagraph(in: context, document: document)?.id
         if let target, let paragraph = fetchParagraph(context: context, id: target, document: document) {
             currentParagraphID = target
-            scrollTarget = target
             loadWindow(around: paragraph, context: context, document: document)
         } else {
             loadFirstWindow(context: context, document: document)
@@ -59,16 +73,79 @@ final class ReaderViewModel: ObservableObject {
         if sections.isEmpty {
             deriveSections()
         }
+        syncBlockCursor()
+        requestScrollToCurrentBlock()
+    }
+
+    /// Segments one loaded paragraph for display. Only paragraphs already in the
+    /// reader window are segmented, and results are cached per stable parent ID.
+    func displayBlocks(for paragraph: ReadingParagraph) -> [ReadingBlock] {
+        if let cached = blocksByParagraph[paragraph.id] { return cached }
+        let blocks = ReadingBlockSegmenter.blocks(
+            for: paragraph.text,
+            paragraphID: paragraph.id
+        )
+        blocksByParagraph[paragraph.id] = blocks
+        return blocks
     }
 
     func didScroll(to id: UUID) {
-        // SwiftUI updates the binding before notifying the reader of the change.
-        currentParagraphID = id
-        guard let document else { return }
-        do {
-            try document.savePosition(id)
-        } catch {
-            errorMessage = "No se pudo guardar el avance. \(error.localizedDescription)"
+        guard let blockID = currentBlockID?.paragraphID == id ? currentBlockID : firstBlockID(in: id)
+        else { return }
+        didScroll(to: blockID)
+    }
+
+    func didScroll(to blockID: ReadingBlockID) {
+        guard let paragraph = paragraphs.first(where: { $0.id == blockID.paragraphID }),
+              displayBlocks(for: paragraph).indices.contains(blockID.index) else { return }
+        currentBlockID = blockID
+        currentParagraphID = blockID.paragraphID
+        saveCurrentPosition()
+    }
+
+    // MARK: - Block paging
+
+    var canMoveToPreviousBlock: Bool {
+        guard let currentBlockID,
+              paragraphs.contains(where: { $0.id == currentBlockID.paragraphID })
+        else { return false }
+        return previousBlockID(before: currentBlockID) != nil || hasMoreBefore
+    }
+
+    var canMoveToNextBlock: Bool {
+        guard let currentBlockID,
+              paragraphs.contains(where: { $0.id == currentBlockID.paragraphID })
+        else { return false }
+        return nextBlockID(after: currentBlockID) != nil || hasMoreAfter
+    }
+
+    /// Moves one displayed block forward, loading the next bounded window when
+    /// the resident window ends. The originating paragraph stays resident.
+    func moveToNextBlock() {
+        guard let current = currentBlockID else { return }
+        if let next = nextBlockID(after: current) {
+            selectBlock(next)
+            return
+        }
+        guard hasMoreAfter else { return }
+        loadMoreAfter()
+        if let next = nextBlockID(after: current) {
+            selectBlock(next)
+        }
+    }
+
+    /// Moves one displayed block back, loading the previous bounded window when
+    /// the resident window begins. The originating paragraph stays resident.
+    func moveToPreviousBlock() {
+        guard let current = currentBlockID else { return }
+        if let previous = previousBlockID(before: current) {
+            selectBlock(previous)
+            return
+        }
+        guard hasMoreBefore else { return }
+        loadMoreBefore()
+        if let previous = previousBlockID(before: current) {
+            selectBlock(previous)
         }
     }
 
@@ -83,7 +160,9 @@ final class ReaderViewModel: ObservableObject {
             hasMoreAfter = fetched.count > Self.windowSize
             if fetched.count > Self.windowSize { fetched.removeLast() }
             paragraphs.append(contentsOf: fetched)
-            trimFromFront()
+            trimFrontKeepingAnchor()
+            pruneBlockCache()
+            syncBlockCursor()
         } catch {
             errorMessage = error.localizedDescription
         }
@@ -100,7 +179,12 @@ final class ReaderViewModel: ObservableObject {
             hasMoreBefore = fetched.count > Self.windowSize
             if fetched.count > Self.windowSize { fetched.removeLast() }
             paragraphs.insert(contentsOf: fetched.reversed(), at: 0)
-            trimFromBack()
+            trimBackKeepingAnchor()
+            pruneBlockCache()
+            syncBlockCursor()
+            // Prepending shifts the layout; return to the same block instead of
+            // letting the current fragment jump.
+            requestScrollToCurrentBlock()
         } catch {
             errorMessage = error.localizedDescription
         }
@@ -117,9 +201,7 @@ final class ReaderViewModel: ObservableObject {
                 : "Esa sección no tiene texto disponible."
             return
         }
-        currentParagraphID = paragraph.id
-        scrollTarget = paragraph.id
-        loadWindow(around: paragraph, context: context, document: document)
+        focusParagraph(paragraph, context: context, document: document)
     }
 
     func jump(to paragraphID: UUID, allowForeign: Bool = false) {
@@ -128,9 +210,7 @@ final class ReaderViewModel: ObservableObject {
             errorMessage = allowForeign ? "Este párrafo no pertenece al documento." : "No se encontró el párrafo."
             return
         }
-        currentParagraphID = paragraph.id
-        scrollTarget = paragraph.id
-        loadWindow(around: paragraph, context: context, document: document)
+        focusParagraph(paragraph, context: context, document: document)
     }
 
     func reloadDocument() {
@@ -157,6 +237,9 @@ final class ReaderViewModel: ObservableObject {
             hasMoreAfter = (try? context.fetch(request).first) != nil
         }
         tailVersion += 1
+        blocksByParagraph.removeAll()
+        syncBlockCursor()
+        if recognizedPages { requestScrollToCurrentBlock() }
     }
 
     var currentSectionIndex: Int? {
@@ -165,6 +248,18 @@ final class ReaderViewModel: ObservableObject {
             return Int(paragraph.sectionIndex)
         }
         return paragraphs.last.map { Int($0.sectionIndex) }
+    }
+
+    /// Compact section or page cue above the text. The document title already
+    /// appears in the navigation bar, so a plain-text book shows no extra line.
+    var sectionContextLabel: String? {
+        guard let index = currentSectionIndex else { return nil }
+        let title = sections.first { $0.index == index }?.title
+        if format == .pdf {
+            return title ?? "Página \(index + 1)"
+        }
+        guard let title, !title.isEmpty, title != document?.title else { return nil }
+        return title
     }
 
     var readSections: [DocumentSection] {
@@ -209,6 +304,7 @@ final class ReaderViewModel: ObservableObject {
             if fetched.count > Self.windowSize { fetched.removeLast() }
             hasMoreBefore = start > 0
             paragraphs = fetched
+            pruneBlockCache()
             if sections.isEmpty { deriveSections() }
         } catch {
             errorMessage = error.localizedDescription
@@ -224,9 +320,9 @@ final class ReaderViewModel: ObservableObject {
             hasMoreAfter = fetched.count > Self.windowSize
             if fetched.count > Self.windowSize { fetched.removeLast() }
             paragraphs = fetched
+            pruneBlockCache()
             if let first = fetched.first {
                 currentParagraphID = first.id
-                scrollTarget = first.id
             }
             if sections.isEmpty { deriveSections() }
         } catch {
@@ -268,16 +364,118 @@ final class ReaderViewModel: ObservableObject {
         return request
     }
 
-    private func trimFromFront() {
-        guard paragraphs.count > Self.maxResident else { return }
-        paragraphs.removeFirst(paragraphs.count - Self.maxResident)
+    private func trimFrontKeepingAnchor() {
+        let overflow = paragraphs.count - Self.maxResident
+        guard overflow > 0 else { return }
+        var removable = overflow
+        if let anchorID = currentBlockID?.paragraphID ?? currentParagraphID,
+           let anchorIndex = paragraphs.firstIndex(where: { $0.id == anchorID }) {
+            removable = min(removable, anchorIndex)
+        }
+        guard removable > 0 else { return }
+        paragraphs.removeFirst(removable)
         hasMoreBefore = true
     }
 
-    private func trimFromBack() {
-        guard paragraphs.count > Self.maxResident else { return }
-        paragraphs.removeLast(paragraphs.count - Self.maxResident)
+    private func trimBackKeepingAnchor() {
+        let overflow = paragraphs.count - Self.maxResident
+        guard overflow > 0 else { return }
+        var removable = overflow
+        if let anchorID = currentBlockID?.paragraphID ?? currentParagraphID,
+           let anchorIndex = paragraphs.firstIndex(where: { $0.id == anchorID }) {
+            removable = min(removable, paragraphs.count - 1 - anchorIndex)
+        }
+        guard removable > 0 else { return }
+        paragraphs.removeLast(removable)
         hasMoreAfter = true
+    }
+
+    /// Keeps the cursor on a real block after a window or import change. The
+    /// first block of the anchor paragraph, or of the first resident paragraph,
+    /// is the allowed fallback.
+    private func syncBlockCursor() {
+        if let blockID = currentBlockID,
+           let paragraph = paragraphs.first(where: { $0.id == blockID.paragraphID }),
+           blockID.index < displayBlocks(for: paragraph).count {
+            return
+        }
+        if let currentParagraphID, let first = firstBlockID(in: currentParagraphID) {
+            currentBlockID = first
+            return
+        }
+        for paragraph in paragraphs {
+            if let first = displayBlocks(for: paragraph).first {
+                currentBlockID = first.id
+                currentParagraphID = first.id.paragraphID
+                return
+            }
+        }
+        currentBlockID = nil
+    }
+
+    private func focusParagraph(
+        _ paragraph: ReadingParagraph,
+        context: NSManagedObjectContext,
+        document: ReadingDocument
+    ) {
+        currentParagraphID = paragraph.id
+        loadWindow(around: paragraph, context: context, document: document)
+        currentBlockID = firstBlockID(in: paragraph.id)
+        requestScrollToCurrentBlock()
+    }
+
+    private func selectBlock(_ id: ReadingBlockID) {
+        didScroll(to: id)
+        requestScrollToCurrentBlock()
+    }
+
+    private func requestScrollToCurrentBlock() {
+        guard let currentBlockID else { return }
+        blockScrollRequest = BlockScrollRequest(blockID: currentBlockID)
+    }
+
+    private func saveCurrentPosition() {
+        guard let document, let currentParagraphID else { return }
+        do {
+            try document.savePosition(currentParagraphID)
+        } catch {
+            errorMessage = "No se pudo guardar el avance. \(error.localizedDescription)"
+        }
+    }
+
+    private func firstBlockID(in paragraphID: UUID) -> ReadingBlockID? {
+        guard let paragraph = paragraphs.first(where: { $0.id == paragraphID }) else { return nil }
+        return displayBlocks(for: paragraph).first?.id
+    }
+
+    private func nextBlockID(after id: ReadingBlockID) -> ReadingBlockID? {
+        guard let start = paragraphs.firstIndex(where: { $0.id == id.paragraphID }) else { return nil }
+        let blocks = displayBlocks(for: paragraphs[start])
+        if id.index + 1 < blocks.count {
+            return blocks[id.index + 1].id
+        }
+        for paragraph in paragraphs.dropFirst(start + 1) {
+            if let first = displayBlocks(for: paragraph).first { return first.id }
+        }
+        return nil
+    }
+
+    private func previousBlockID(before id: ReadingBlockID) -> ReadingBlockID? {
+        guard let start = paragraphs.firstIndex(where: { $0.id == id.paragraphID }) else { return nil }
+        let blocks = displayBlocks(for: paragraphs[start])
+        if id.index > 0, id.index <= blocks.count {
+            return blocks[id.index - 1].id
+        }
+        for paragraph in paragraphs[..<start].reversed() {
+            if let last = displayBlocks(for: paragraph).last { return last.id }
+        }
+        return nil
+    }
+
+    /// Keeps the display cache within the current reader window.
+    private func pruneBlockCache() {
+        let ids = Set(paragraphs.map(\.id))
+        blocksByParagraph = blocksByParagraph.filter { ids.contains($0.key) }
     }
 
     private func deriveSections() {
