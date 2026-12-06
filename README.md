@@ -51,13 +51,15 @@ environment cannot compile the iOS target; use CI or a Mac for that check.
 
 ## Where the project stands
 
-This branch implements the first version: launch and **Inicio**, **Biblioteca**,
-**Lector**, paragraph help, playback controls, reminders, and **Repaso**. EPUB is
-opened through Readium by reading-order resource; PDF text is extracted by page;
-Vision can recognize a small group of already imported pages that lack
-selectable text. Camera capture, accounts, cloud sync, background audio, a PDF
-editor, and visual polish are outside this build. The web prototype remains a
-reference.
+This branch implements the first version: three bottom tabs (**Inicio**,
+**Biblioteca**, **Repaso**), a reader with bounded display blocks and
+**Anterior**/**Siguiente** fragment controls for long paragraphs, a compact
+paragraph help sheet, playback controls, reminders, and saved repaso
+attempts. EPUB is opened through Readium by reading-order resource; PDF text is
+extracted by page; Vision can recognize a small group of already imported pages
+that lack selectable text. Camera capture, accounts, cloud sync, background
+audio, a PDF editor, and visual polish are outside this build. The web prototype
+remains a reference.
 
 Margen is proposed for Cibertec's Desarrollo de Aplicaciones Móviles II course.
 The intended release is open source, and the license is still open. The earlier
