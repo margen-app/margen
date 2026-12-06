@@ -115,7 +115,7 @@ struct ReaderView: View {
                     if model.hasMoreBefore {
                         Button("Cargar párrafos anteriores") { model.loadMoreBefore() }
                             .font(.footnote)
-                            .frame(minHeight: 44, maxWidth: .infinity)
+                            .frame(maxWidth: .infinity, minHeight: 44)
                     }
 
                     ForEach(model.paragraphs, id: \.id) { paragraph in
@@ -128,7 +128,7 @@ struct ReaderView: View {
                     if model.hasMoreAfter {
                         Button("Cargar más") { model.loadMoreAfter() }
                             .font(.footnote)
-                            .frame(minHeight: 44, maxWidth: .infinity)
+                            .frame(maxWidth: .infinity, minHeight: 44)
                             .id("tail-\(model.tailVersion)")
                     }
 
