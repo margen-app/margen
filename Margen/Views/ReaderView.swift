@@ -8,6 +8,13 @@ struct ReaderView: View {
         let text: String
     }
 
+    /// The last playback the reader asked for, so a failed request can be
+    /// retried on the exact same fragment and through the same consent.
+    private struct SpeechRequest {
+        let passage: Passage
+        let cloud: Bool
+    }
+
     let documentID: UUID
     let initialParagraphID: UUID?
     let client: ReaderAPI
@@ -31,6 +38,7 @@ struct ReaderView: View {
     @State private var showsPDFPage = false
     @State private var citationTarget: RepasoCitation?
     @State private var helpReturnBlockID: ReadingBlockID?
+    @State private var lastSpeechRequest: SpeechRequest?
     @AccessibilityFocusState private var helpReturnFocus: Bool
 
     init(
@@ -79,7 +87,7 @@ struct ReaderView: View {
         }
         .onDisappear { speech.stop() }
         .toolbar(.hidden, for: .tabBar)
-        .alert("Margen", isPresented: showsNotice) {
+        .alert("Aviso", isPresented: showsNotice) {
             Button("Aceptar", role: .cancel) { clearNotice() }
         } message: {
             Text(noticeText ?? "")
@@ -101,39 +109,37 @@ struct ReaderView: View {
     }
 
     private func reader(_ document: ReadingDocument) -> some View {
-        VStack(spacing: 0) {
-            sectionContextBar
-            ScrollViewReader { proxy in
-                ScrollView {
-                    LazyVStack(alignment: .leading, spacing: 22) {
-                        if model.hasMoreBefore {
-                            Button("Cargar párrafos anteriores") { model.loadMoreBefore() }
-                                .font(.footnote)
-                                .frame(maxWidth: .infinity)
-                        }
-
-                        ForEach(model.paragraphs, id: \.id) { paragraph in
-                            ForEach(model.displayBlocks(for: paragraph)) { block in
-                                blockView(block, paragraph: paragraph)
-                                    .id(block.id)
-                            }
-                        }
-
-                        if model.hasMoreAfter {
-                            Button("Cargar más") { model.loadMoreAfter() }
-                                .font(.footnote)
-                                .frame(maxWidth: .infinity)
-                                .id("tail-\(model.tailVersion)")
-                        }
-
-                        footer(document)
+        ScrollViewReader { proxy in
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 22) {
+                    if model.hasMoreBefore {
+                        Button("Cargar párrafos anteriores") { model.loadMoreBefore() }
+                            .font(.footnote)
+                            .frame(minHeight: 44, maxWidth: .infinity)
                     }
-                    .scrollTargetLayout()
-                    .frame(maxWidth: 680, alignment: .leading)
-                    .padding(.horizontal, 22)
-                    .padding(.vertical, 18)
-                    .frame(maxWidth: .infinity)
+
+                    ForEach(model.paragraphs, id: \.id) { paragraph in
+                        ForEach(model.displayBlocks(for: paragraph)) { block in
+                            blockView(block, paragraph: paragraph)
+                                .id(block.id)
+                        }
+                    }
+
+                    if model.hasMoreAfter {
+                        Button("Cargar más") { model.loadMoreAfter() }
+                            .font(.footnote)
+                            .frame(minHeight: 44, maxWidth: .infinity)
+                            .id("tail-\(model.tailVersion)")
+                    }
+
+                    footer(document)
                 }
+                .scrollTargetLayout()
+                .frame(maxWidth: 680, alignment: .leading)
+                .padding(.horizontal, 22)
+                .padding(.vertical, 18)
+                .frame(maxWidth: .infinity)
+            }
                 .scrollPosition(id: $visibleBlockID, anchor: .top)
                 .onChange(of: visibleBlockID) { _, id in
                     if let id { model.didScroll(to: id) }
@@ -145,7 +151,6 @@ struct ReaderView: View {
                     proxy.scrollTo(scrollRequest.blockID, anchor: .top)
                 }
             }
-        }
         .navigationTitle(document.title)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -156,30 +161,33 @@ struct ReaderView: View {
                     Button("Repaso", systemImage: "checkmark.circle") { showsRepaso = true }
                         .disabled(model.currentParagraphID == nil)
                 }
-                if model.format == .pdf {
-                    Button("Página del PDF", systemImage: "doc.text.magnifyingglass") {
-                        showsPDFPage = true
+                // Secondary actions live in one labeled overflow so the top
+                // bar stays calm at narrow widths.
+                Menu {
+                    if model.format == .pdf {
+                        Button("Ver página del PDF", systemImage: "doc.text.magnifyingglass") {
+                            showsPDFPage = true
+                        }
+                        .disabled(model.sourceURL == nil)
+                        Divider()
                     }
-                    .disabled(model.sourceURL == nil)
-                }
-                Menu("Recordatorio", systemImage: "bell") {
-                    Button("En 24 horas", systemImage: "bell.badge", action: scheduleReminder)
+                    Section("Recordatorio") {
+                        Button("En 24 horas", systemImage: "bell.badge", action: scheduleReminder)
+                            .disabled(isSchedulingReminder)
+                        Button("Quitar recordatorio", systemImage: "bell.slash") {
+                            ReadingReminder.cancel(for: document.id)
+                            notice = "Recordatorio eliminado."
+                        }
                         .disabled(isSchedulingReminder)
-                    Button("Quitar recordatorio", systemImage: "bell.slash") {
-                        ReadingReminder.cancel(for: document.id)
-                        notice = "Recordatorio eliminado."
                     }
-                    .disabled(isSchedulingReminder)
+                } label: {
+                    Label("Más opciones", systemImage: "ellipsis.circle")
                 }
+                .accessibilityLabel("Más opciones")
             }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            VStack(spacing: 0) {
-                if model.currentBlockID != nil {
-                    fragmentPager
-                }
-                playerBar
-            }
+            readerControls
         }
         .sheet(item: $helpPassage, onDismiss: restoreHelpFocus) { passage in
             ParagraphHelpView(paragraph: passage.text, client: client)
@@ -225,35 +233,20 @@ struct ReaderView: View {
         }
     }
 
-    @ViewBuilder
-    private var sectionContextBar: some View {
-        if let context = model.sectionContextLabel {
-            HStack(spacing: 8) {
-                Image(systemName: model.format == .pdf ? "doc.text" : "text.book.closed")
-                Text(context)
-                Spacer(minLength: 0)
-            }
-            .font(.caption)
-            .foregroundStyle(.secondary)
-            .padding(.horizontal, 22)
-            .padding(.vertical, 7)
-            .frame(maxWidth: .infinity)
-            .background(.bar)
-            .accessibilityElement(children: .combine)
-            .accessibilityAddTraits(.isHeader)
-        }
-    }
-
+    /// One reading block with its text and its two actions. Text extraction
+    /// lives in the equatable child so a spoken word only rebuilds the block
+    /// that is actually speaking, not every loaded block on screen.
     private func blockView(_ block: ReadingBlock, paragraph: ReadingParagraph) -> some View {
         let isSpeaking = speech.activeBlockID == block.id
         let isCurrent = model.currentBlockID == block.id
         return VStack(alignment: .leading, spacing: 6) {
-            Text(highlightedText(block.text, range: isSpeaking ? speech.wordRange : nil))
-                .font(font(for: paragraph))
-                .lineSpacing(5)
-                .textSelection(.enabled)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .accessibilityAddTraits(headingTraits(paragraph.kind))
+            ReaderBlockText(
+                text: block.text,
+                highlight: isSpeaking ? speech.wordRange : nil,
+                font: font(for: paragraph)
+            )
+            .equatable()
+            .accessibilityAddTraits(headingTraits(paragraph.kind))
 
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 10) {
@@ -269,23 +262,22 @@ struct ReaderView: View {
                 }
             }
         }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 8)
-        // The current fragment is marked by a shape and a text label, never by
-        // color alone. Audio state keeps its own label.
-        .overlay(alignment: .leading) {
-            if isCurrent {
-                RoundedRectangle(cornerRadius: 2)
-                    .fill(Color.accentColor)
-                    .frame(width: 3)
-                    .padding(.vertical, 6)
-                    .accessibilityHidden(true)
-            }
-        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 10)
+        // The current fragment keeps a quiet neutral fill plus its text label;
+        // the speaking block keeps a clearly stronger accent fill, a status
+        // label and the word highlight. State never relies on color alone and
+        // no one-sided stripe stands in for the treatment.
         .background(
-            RoundedRectangle(cornerRadius: 10)
-                .fill(isSpeaking ? Color.accentColor.opacity(0.08) : Color.clear)
+            RoundedRectangle(cornerRadius: MargenTheme.cardRadius, style: .continuous)
+                .fill(blockFill(isCurrent: isCurrent, isSpeaking: isSpeaking))
         )
+    }
+
+    private func blockFill(isCurrent: Bool, isSpeaking: Bool) -> Color {
+        if isSpeaking { return MargenTheme.accent.opacity(0.14) }
+        if isCurrent { return Color.primary.opacity(0.05) }
+        return .clear
     }
 
     @ViewBuilder
@@ -294,8 +286,8 @@ struct ReaderView: View {
             HStack(spacing: 8) {
                 if isSpeaking {
                     Label(
-                        speech.isLoading ? "Preparando audio" : (speech.isPlaying ? "En reproducción" : "En pausa"),
-                        systemImage: "speaker.wave.2"
+                        speechStateLabel,
+                        systemImage: speech.isLoading ? "hourglass" : (speech.isPlaying ? "speaker.wave.2.fill" : "speaker.pause")
                     )
                 }
                 if isCurrent {
@@ -308,14 +300,21 @@ struct ReaderView: View {
         }
     }
 
+    private var speechStateLabel: String {
+        if speech.isLoading { return "Preparando audio" }
+        return speech.isPlaying ? "En reproducción" : "En pausa"
+    }
+
     private func listenMenu(_ block: ReadingBlock, paragraph: ReadingParagraph) -> some View {
         Menu {
             Button("Voz del iPhone", systemImage: "speaker.wave.2") {
                 savePosition(paragraph.id)
+                lastSpeechRequest = SpeechRequest(passage: Passage(id: block.id, text: block.text), cloud: false)
                 speech.playOnDevice(id: block.id, text: block.text)
             }
             Button("Deepgram (nube)", systemImage: "waveform") {
                 savePosition(paragraph.id)
+                lastSpeechRequest = SpeechRequest(passage: Passage(id: block.id, text: block.text), cloud: true)
                 cloudPassage = Passage(id: block.id, text: block.text)
             }
         } label: {
@@ -325,7 +324,7 @@ struct ReaderView: View {
                 .contentShape(Rectangle())
         }
         .menuStyle(.button)
-        .buttonStyle(.bordered)
+        .buttonStyle(.borderless)
         .accessibilityLabel("Escuchar este fragmento")
         .accessibilityHint("Elige la voz del iPhone o Deepgram")
     }
@@ -343,7 +342,7 @@ struct ReaderView: View {
                 .frame(minWidth: 44, minHeight: 44)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.bordered)
+        .buttonStyle(.borderless)
         .accessibilityLabel("Entender este fragmento")
 
         if block.id == helpReturnBlockID {
@@ -380,6 +379,7 @@ struct ReaderView: View {
                     if importer.job?.documentID == document.id {
                         Button("Cancelar importación", role: .destructive) { importer.cancel() }
                             .font(.footnote)
+                            .frame(minHeight: 44)
                     }
                 }
             } else if document.importState == .partial || document.importState == .failed {
@@ -396,7 +396,8 @@ struct ReaderView: View {
                             total: Int(document.importTotal)
                         )
                     }
-                    .font(.footnote)
+                    .font(.footnote.weight(.semibold))
+                    .frame(minHeight: 44)
                 }
             }
 
@@ -414,6 +415,7 @@ struct ReaderView: View {
                         showsScannedPages = true
                     }
                     .font(.footnote)
+                    .frame(minHeight: 44)
                 }
             }
         }
@@ -421,85 +423,189 @@ struct ReaderView: View {
         .padding(.top, 8)
     }
 
-    /// Compact fragment pager near the bottom safe area. It sits above the playback
-/// bar and inside `safeAreaInset`, so neither the home indicator, the keyboard,
-/// nor the player can cover text or the last fragment.
-    private var fragmentPager: some View {
-        HStack(spacing: 10) {
-            Button {
-                model.moveToPreviousBlock()
-            } label: {
-                Label("Anterior", systemImage: "chevron.up")
-                    .font(.callout)
-                    .frame(maxWidth: .infinity, minHeight: 44)
-                    .contentShape(Rectangle())
+    /// The single coherent bottom control area: one surface, one divider per
+    /// row. Audio errors appear here instead of a global alert so the failed,
+    /// preparing, playing and paused states stay easy to tell apart, and the
+    /// pager keeps Anterior/Siguiente reachable without gestures. It sits
+    /// inside `safeAreaInset`, so neither the home indicator, the keyboard,
+    /// nor the player can cover text or the last fragment.
+    @ViewBuilder
+    private var readerControls: some View {
+        VStack(spacing: 0) {
+            if let error = speech.errorMessage {
+                speechErrorRow(error)
+                Divider()
             }
-            .buttonStyle(.bordered)
-            .disabled(!model.canMoveToPreviousBlock)
-            .accessibilityLabel("Fragmento anterior")
-            .accessibilityHint(model.canMoveToPreviousBlock
-                ? "Retrocede un fragmento"
-                : "Inicio del documento")
-
-            Button {
-                model.moveToNextBlock()
-            } label: {
-                Label("Siguiente", systemImage: "chevron.down")
-                    .font(.callout)
-                    .frame(maxWidth: .infinity, minHeight: 44)
-                    .contentShape(Rectangle())
+            if speech.activeBlockID != nil || speech.isLoading {
+                playerBar
+                if model.currentBlockID != nil {
+                    Divider()
+                }
             }
-            .buttonStyle(.bordered)
-            .disabled(!model.canMoveToNextBlock)
-            .accessibilityLabel("Fragmento siguiente")
-            .accessibilityHint(model.canMoveToNextBlock
-                ? "Avanza un fragmento"
-                : "Final del documento")
+            if model.currentBlockID != nil {
+                fragmentPager
+            }
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 8)
         .background(.bar)
         .overlay(alignment: .top) { Divider() }
     }
 
+    /// Chapter or page cue for orientation, without repeating the document
+    /// title already shown inline in the navigation bar.
+    @ViewBuilder
+    private var sectionCue: some View {
+        if let context = model.sectionContextLabel {
+            HStack(spacing: 6) {
+                Image(systemName: model.format == .pdf ? "doc.text" : "text.book.closed")
+                Text(context)
+                    .lineLimit(1)
+                Spacer(minLength: 0)
+            }
+            .font(.caption2)
+            .foregroundStyle(.secondary)
+            .padding(.horizontal, 16)
+            .padding(.top, 8)
+            .accessibilityElement(children: .combine)
+        }
+    }
+
+    private var fragmentPager: some View {
+        VStack(spacing: 0) {
+            sectionCue
+            HStack(spacing: 10) {
+                Button {
+                    model.moveToPreviousBlock()
+                } label: {
+                    Label("Anterior", systemImage: "chevron.up")
+                        .font(.callout)
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.bordered)
+                .disabled(!model.canMoveToPreviousBlock)
+                .accessibilityLabel("Fragmento anterior")
+                .accessibilityHint(model.canMoveToPreviousBlock
+                    ? "Retrocede un fragmento"
+                    : "Inicio del documento")
+
+                Button {
+                    model.moveToNextBlock()
+                } label: {
+                    Label("Siguiente", systemImage: "chevron.down")
+                        .font(.callout)
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.bordered)
+                .disabled(!model.canMoveToNextBlock)
+                .accessibilityLabel("Fragmento siguiente")
+                .accessibilityHint(model.canMoveToNextBlock
+                    ? "Avanza un fragmento"
+                    : "Final del documento")
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 8)
+        }
+    }
+
+    /// Preparing, speaking, paused and stopped each read at a glance; a failed
+    /// request moves to `speechErrorRow` with retry. Controls stay at or above
+    /// 44 pt for larger text and one-hand reach.
     @ViewBuilder
     private var playerBar: some View {
-        if speech.activeBlockID != nil || speech.isLoading {
-            HStack(spacing: 12) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(speech.isLoading ? "Preparando audio…" : (speech.isPlaying ? "Reproduciendo" : "En pausa"))
-                        .font(.subheadline.weight(.medium))
-                    Text(speech.mode == .cloud ? "Deepgram" : "Voz del iPhone")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-                Spacer()
-                Button {
-                    speech.isPlaying ? speech.pause() : speech.resume()
-                } label: {
-                    Image(systemName: speech.isPlaying ? "pause.fill" : "play.fill")
-                }
-                .disabled(speech.isLoading)
-                .accessibilityLabel(speech.isPlaying ? "Pausar" : "Reanudar")
-
-                Menu {
-                    ForEach([0.75, 1.0, 1.25, 1.5], id: \.self) { value in
-                        Button(speedLabel(value)) { speech.setSpeed(value) }
-                    }
-                } label: {
-                    Text(speedLabel(speech.speed))
-                        .font(.subheadline)
-                }
-                .accessibilityLabel("Velocidad de reproducción")
-
-                Button("Detener", systemImage: "stop.fill") { speech.stop() }
-                    .labelStyle(.iconOnly)
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(speechStateTitle)
+                    .font(.subheadline.weight(.semibold))
+                Text(speech.mode == .cloud ? "Deepgram" : "Voz del iPhone")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
             }
-            .padding(.horizontal, 20)
-            .padding(.vertical, 10)
-            .background(.bar)
-            .overlay(alignment: .top) { Divider() }
+            Spacer(minLength: 8)
+
+            Button {
+                speech.isPlaying ? speech.pause() : speech.resume()
+            } label: {
+                Image(systemName: speech.isPlaying ? "pause.fill" : "play.fill")
+                    .font(.title3)
+            }
+            .disabled(speech.isLoading)
+            .frame(minWidth: 44, minHeight: 44)
+            .contentShape(Rectangle())
+            .accessibilityLabel(speech.isPlaying ? "Pausar" : "Reanudar")
+
+            Menu {
+                ForEach([0.75, 1.0, 1.25, 1.5], id: \.self) { value in
+                    Button {
+                        speech.setSpeed(value)
+                    } label: {
+                        if speech.speed == value {
+                            Label(speedLabel(value), systemImage: "checkmark")
+                        } else {
+                            Text(speedLabel(value))
+                        }
+                    }
+                }
+            } label: {
+                Label(speedLabel(speech.speed), systemImage: "speedometer")
+                    .font(.subheadline)
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
+            }
+            .accessibilityLabel("Velocidad de reproducción")
+            .accessibilityValue(speedLabel(speech.speed))
+
+            Button {
+                speech.stop()
+            } label: {
+                Image(systemName: "stop.fill")
+                    .font(.title3)
+            }
+            .frame(minWidth: 44, minHeight: 44)
+            .contentShape(Rectangle())
+            .accessibilityLabel("Detener")
         }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 8)
+    }
+
+    /// A failed request is its own state: what failed, the cause, and the
+    /// next action. Cloud retries pass through the same explicit consent.
+    private func speechErrorRow(_ message: String) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Label("No se pudo reproducir el audio", systemImage: "exclamationmark.triangle")
+                .font(.footnote.weight(.semibold))
+            Text(message)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            HStack(spacing: MargenTheme.Spacing.l) {
+                if let request = lastSpeechRequest {
+                    Button("Reintentar") { retrySpeech(request) }
+                        .font(.footnote.weight(.semibold))
+                        .frame(minHeight: 44)
+                }
+                Button("Cerrar") { speech.errorMessage = nil }
+                    .font(.footnote)
+                    .frame(minHeight: 44)
+                Spacer(minLength: 0)
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 8)
+    }
+
+    private func retrySpeech(_ request: SpeechRequest) {
+        speech.errorMessage = nil
+        if request.cloud {
+            cloudPassage = request.passage
+        } else {
+            speech.playOnDevice(id: request.passage.id, text: request.passage.text)
+        }
+    }
+
+    private var speechStateTitle: String {
+        if speech.isLoading { return "Preparando audio…" }
+        return speech.isPlaying ? "Reproduciendo" : "En pausa"
     }
 
     private var tableOfContents: some View {
@@ -512,12 +618,16 @@ struct ReaderView: View {
                     HStack {
                         Text(section.title)
                             .foregroundStyle(.primary)
+                            .multilineTextAlignment(.leading)
                         Spacer()
                         if section.index == model.currentSectionIndex {
-                            Image(systemName: "bookmark.fill")
-                                .foregroundStyle(Color.accentColor)
+                            Label("Actual", systemImage: "bookmark.fill")
+                                .labelStyle(.iconOnly)
+                                .foregroundStyle(MargenTheme.accent)
+                                .accessibilityLabel("Sección actual")
                         }
                     }
+                    .frame(minHeight: 44)
                 }
             }
             .navigationTitle("Índice")
@@ -541,16 +651,6 @@ struct ReaderView: View {
 
     private func headingTraits(_ kind: ParagraphKind) -> AccessibilityTraits {
         kind == .heading ? .isHeader : []
-    }
-
-    private func highlightedText(_ text: String, range: NSRange?) -> AttributedString {
-        guard let range, let word = Range(range, in: text) else { return AttributedString(text) }
-        var activeWord = AttributedString(String(text[word]))
-        activeWord.backgroundColor = Color.accentColor.opacity(0.22)
-        var passage = AttributedString(String(text[..<word.lowerBound]))
-        passage.append(activeWord)
-        passage.append(AttributedString(String(text[word.upperBound...])))
-        return passage
     }
 
     private func savePosition(_ id: UUID) {
@@ -605,7 +705,7 @@ struct ReaderView: View {
     }
 
     private var noticeText: String? {
-        notice ?? model.errorMessage ?? speech.errorMessage
+        notice ?? model.errorMessage
     }
 
     private var showsNotice: Binding<Bool> {
@@ -618,10 +718,43 @@ struct ReaderView: View {
     private func clearNotice() {
         notice = nil
         model.clearError()
-        speech.errorMessage = nil
     }
 
     private var showsCloudConsent: Binding<Bool> {
         Binding(get: { cloudPassage != nil }, set: { if !$0 { cloudPassage = nil } })
+    }
+}
+
+/// The exact text of one reading block, with the spoken-word highlight only
+/// while that block is speaking. Marking it `Equatable` lets SwiftUI skip the
+/// unchanged blocks on each word boundary, so scrolling stays smooth while a
+/// long passage is being read aloud.
+private struct ReaderBlockText: View, Equatable {
+    let text: String
+    let highlight: NSRange?
+    let font: Font
+
+    static func == (lhs: ReaderBlockText, rhs: ReaderBlockText) -> Bool {
+        lhs.text == rhs.text && lhs.highlight == rhs.highlight && lhs.font == rhs.font
+    }
+
+    var body: some View {
+        Text(attributed)
+            .font(font)
+            .lineSpacing(5)
+            .textSelection(.enabled)
+            .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var attributed: AttributedString {
+        guard let highlight, let word = Range(highlight, in: text) else {
+            return AttributedString(text)
+        }
+        var activeWord = AttributedString(String(text[word]))
+        activeWord.backgroundColor = MargenTheme.accent.opacity(0.22)
+        var passage = AttributedString(String(text[..<word.lowerBound]))
+        passage.append(activeWord)
+        passage.append(AttributedString(String(text[word.upperBound...])))
+        return passage
     }
 }

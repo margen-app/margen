@@ -47,7 +47,7 @@ struct ParagraphHelpView: View {
         NavigationStack {
             ScrollViewReader { proxy in
                 ScrollView {
-                    VStack(alignment: .leading, spacing: 20) {
+                    VStack(alignment: .leading, spacing: MargenTheme.Spacing.l) {
                         fragmentHeader
                         actionRow
                         Divider()
@@ -58,7 +58,8 @@ struct ParagraphHelpView: View {
                         explainSection.id(Pane.explain)
                     }
                     .frame(maxWidth: 620, alignment: .leading)
-                    .padding(24)
+                    .padding(.horizontal, MargenTheme.contentMargin)
+                    .padding(.vertical, MargenTheme.Spacing.xl)
                     .frame(maxWidth: .infinity)
                 }
                 .onChange(of: scrollNonce) { _, _ in
@@ -109,8 +110,9 @@ struct ParagraphHelpView: View {
 
     // MARK: - Scoped fragment and top actions
 
+    /// First glance: which fragment this sheet acts on, and what help exists.
     private var fragmentHeader: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: MargenTheme.Spacing.s) {
             Label("Fragmento seleccionado", systemImage: "text.quote")
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(.secondary)
@@ -128,6 +130,9 @@ struct ParagraphHelpView: View {
         }
     }
 
+    /// The single place to ask for each kind of help. The labels carry the
+    /// state ("Otra pista" once a hint exists), and all three stay reachable
+    /// even after one result is shown.
     private var actionRow: some View {
         ViewThatFits(in: .horizontal) {
             HStack(spacing: 10) {
@@ -188,10 +193,7 @@ struct ParagraphHelpView: View {
                 generatedLabel("Pista generada por IA")
                 Text(hint)
                     .textSelection(.enabled)
-                Button("Pedir otra pista") { requestWithConsent(.hint) }
-                    .buttonStyle(.bordered)
-                    .frame(minHeight: 44)
-            } else {
+            } else if loadingMode != .hint {
                 Text("Recibe una pista breve sobre qué idea o relación buscar en este fragmento.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
@@ -213,6 +215,7 @@ struct ParagraphHelpView: View {
                     Text("Claro").tag(false)
                 }
                 .pickerStyle(.segmented)
+                .accessibilityValue(showsOriginal ? "Original" : "Claro")
 
                 if showsOriginal {
                     Text(paragraph)
@@ -234,13 +237,7 @@ struct ParagraphHelpView: View {
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
-
-                Button("Generar otra versión") {
-                    requestWithConsent(.claro)
-                }
-                .buttonStyle(.bordered)
-                .frame(minHeight: 44)
-            } else {
+            } else if loadingMode != .claro {
                 Text("Una versión más sencilla del fragmento, con el original siempre disponible.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
@@ -275,7 +272,7 @@ struct ParagraphHelpView: View {
                     .accessibilityLabel("Tu explicación")
             }
 
-            Toggle("Acepto enviar este fragmento del párrafo y mi explicación a un servicio externo de IA.", isOn: $consentsToExplanation)
+            Toggle("Acepto enviar este fragmento y mi explicación a un servicio externo de IA.", isOn: $consentsToExplanation)
                 .font(.footnote)
 
             if let feedback {
@@ -323,12 +320,19 @@ struct ParagraphHelpView: View {
                 Text("Citas del fragmento")
                     .font(.subheadline.weight(.semibold))
                 ForEach(Array(feedback.citations.enumerated()), id: \.offset) { _, quote in
-                    Text("“\(quote)”")
-                        .font(.system(.callout, design: .serif))
-                        .padding(.leading, 10)
-                        .overlay(alignment: .leading) {
-                            Rectangle().fill(Color.accentColor).frame(width: 3)
-                        }
+                    HStack(alignment: .top, spacing: 8) {
+                        Image(systemName: "text.quote")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                        Text("“\(quote)”")
+                            .font(.system(.callout, design: .serif))
+                    }
+                    .padding(MargenTheme.Spacing.m)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(
+                        RoundedRectangle(cornerRadius: MargenTheme.cardRadius, style: .continuous)
+                            .fill(.quaternary)
+                    )
                 }
             }
             if feedback.discardedCitations > 0 {
@@ -341,7 +345,7 @@ struct ParagraphHelpView: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
-            Button("Volver a intentar") {
+            Button("Escribir otra explicación") {
                 self.feedback = nil
                 consentsToExplanation = false
             }
