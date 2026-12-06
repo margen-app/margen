@@ -95,6 +95,7 @@ struct RepasoView: View {
                 } else {
                     Text("Secciones leídas")
                         .font(.headline)
+                        .accessibilityAddTraits(.isHeader)
                     VStack(spacing: 0) {
                         ForEach(model.readableSections) { section in
                             Button {
@@ -114,7 +115,8 @@ struct RepasoView: View {
                                         .font(.caption)
                                         .foregroundStyle(.tertiary)
                                 }
-                                .padding(.vertical, 10)
+                                .frame(minHeight: 44)
+                                .padding(.vertical, 8)
                             }
                             .buttonStyle(.plain)
                             if section.index != model.readableSections.last?.index {
@@ -128,6 +130,7 @@ struct RepasoView: View {
                     Divider()
                     Text("Repasos guardados")
                         .font(.headline)
+                        .accessibilityAddTraits(.isHeader)
                     VStack(spacing: 0) {
                         ForEach(model.savedSessions, id: \.objectID) { session in
                             Button {
@@ -146,7 +149,8 @@ struct RepasoView: View {
                                         .font(.caption)
                                         .foregroundStyle(.tertiary)
                                 }
-                                .padding(.vertical, 10)
+                                .frame(minHeight: 44)
+                                .padding(.vertical, 8)
                             }
                             .buttonStyle(.plain)
                         }
@@ -200,10 +204,12 @@ struct RepasoView: View {
                     model.generate()
                 }
                 .buttonStyle(.borderedProminent)
+                .frame(minHeight: 44)
                 .disabled(!model.consentGiven || model.sectionProblem != nil)
 
                 Button("Elegir otra sección") { model.backToSections() }
                     .buttonStyle(.bordered)
+                    .frame(minHeight: 44)
             }
             .frame(maxWidth: 620, alignment: .leading)
             .padding(22)
@@ -237,30 +243,13 @@ struct RepasoView: View {
 
                 ForEach(Array(model.questions.enumerated()), id: \.element.id) { index, question in
                     VStack(alignment: .leading, spacing: 10) {
-                        Text("Pregunta \(index + 1)")
+                        Text("Pregunta \(index + 1) de \(model.questions.count)")
                             .font(.caption.weight(.semibold))
                             .foregroundStyle(.secondary)
                         Text(question.prompt)
                             .font(.headline)
                         ForEach(question.options.indices, id: \.self) { optionIndex in
-                            Button {
-                                model.answers[index] = optionIndex
-                            } label: {
-                                HStack(alignment: .top, spacing: 8) {
-                                    Image(systemName: model.answers[index] == optionIndex ? "largecircle.fill.circle" : "circle")
-                                        .foregroundStyle(model.answers[index] == optionIndex ? Color.accentColor : Color.secondary)
-                                    Text(question.options[optionIndex])
-                                        .foregroundStyle(.primary)
-                                        .multilineTextAlignment(.leading)
-                                    Spacer()
-                                }
-                                .padding(10)
-                                .background(
-                                    RoundedRectangle(cornerRadius: 8)
-                                        .fill(model.answers[index] == optionIndex ? Color.accentColor.opacity(0.1) : Color.clear)
-                                )
-                            }
-                            .buttonStyle(.plain)
+                            quizOption(index: index, optionIndex: optionIndex, option: question.options[optionIndex])
                         }
                     }
                     .padding(.bottom, 6)
@@ -269,12 +258,51 @@ struct RepasoView: View {
 
                 Button("Comprobar respuestas") { model.submit() }
                     .buttonStyle(.borderedProminent)
+                    .frame(minHeight: 44)
                     .disabled(model.answers.contains { $0 == nil })
+                if model.answers.contains(where: { $0 == nil }) {
+                    Text("Responde todas las preguntas para comprobar tus respuestas.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
             }
             .frame(maxWidth: 620, alignment: .leading)
-            .padding(22)
+            .padding(.horizontal, MargenTheme.contentMargin)
+            .padding(.vertical, MargenTheme.Spacing.xl)
             .frame(maxWidth: .infinity)
         }
+    }
+
+    /// One comfortably tappable option row. Selection shows as a filled radio
+    /// and is exposed to VoiceOver, so it never relies on color alone.
+    private func quizOption(index: Int, optionIndex: Int, option: String) -> some View {
+        let isSelected = model.answers[index] == optionIndex
+        return Button {
+            model.answers[index] = optionIndex
+        } label: {
+            HStack(alignment: .top, spacing: 10) {
+                Image(systemName: isSelected ? "largecircle.fill.circle" : "circle")
+                    .foregroundStyle(isSelected ? MargenTheme.accent : Color.secondary)
+                Text(option)
+                    .foregroundStyle(.primary)
+                    .multilineTextAlignment(.leading)
+                Spacer(minLength: 0)
+            }
+            .padding(12)
+            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+            .background(
+                RoundedRectangle(cornerRadius: MargenTheme.cardRadius, style: .continuous)
+                    .fill(isSelected ? MargenTheme.accent.opacity(0.10) : Color.clear)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: MargenTheme.cardRadius, style: .continuous)
+                    .strokeBorder(isSelected ? MargenTheme.accent.opacity(0.4) : Color.clear, lineWidth: 1)
+            )
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(option)
+        .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
     }
 
     private var resultsView: some View {
@@ -293,7 +321,7 @@ struct RepasoView: View {
                     VStack(alignment: .leading, spacing: 8) {
                         Label(
                             correct ? "Correcta" : "Por revisar",
-                            systemImage: correct ? "checkmark.circle" : "circle.dashed"
+                            systemImage: correct ? "checkmark.circle.fill" : "xmark.circle"
                         )
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(correct ? Color.green : Color.orange)
@@ -314,12 +342,19 @@ struct RepasoView: View {
                                 .font(.subheadline)
                         }
 
-                        Text("“\(question.sourceQuote)”")
-                            .font(.system(.callout, design: .serif))
-                            .padding(.leading, 10)
-                            .overlay(alignment: .leading) {
-                                Rectangle().fill(Color.accentColor).frame(width: 3)
-                            }
+                        HStack(alignment: .top, spacing: 8) {
+                            Image(systemName: "text.quote")
+                                .font(.footnote)
+                                .foregroundStyle(.secondary)
+                            Text("“\(question.sourceQuote)”")
+                                .font(.system(.callout, design: .serif))
+                        }
+                        .padding(MargenTheme.Spacing.m)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(
+                            RoundedRectangle(cornerRadius: MargenTheme.cardRadius, style: .continuous)
+                                .fill(.quaternary)
+                        )
 
                         if let explanation = question.explanation, !explanation.isEmpty {
                             Text(explanation)
@@ -327,10 +362,13 @@ struct RepasoView: View {
                                 .foregroundStyle(.secondary)
                         }
 
-                        Button("Ver párrafo") {
+                        Button {
                             onOpenCitation(question.sourceParagraphID)
+                        } label: {
+                            Label("Ver párrafo", systemImage: "arrow.up.left.and.arrow.down.right")
                         }
-                        .font(.footnote)
+                        .font(.footnote.weight(.semibold))
+                        .frame(minHeight: 44)
                     }
                     .padding(.bottom, 6)
                     Divider()
@@ -340,9 +378,11 @@ struct RepasoView: View {
                     model.retryQuestions()
                 }
                 .buttonStyle(.bordered)
+                .frame(minHeight: 44)
             }
             .frame(maxWidth: 620, alignment: .leading)
-            .padding(22)
+            .padding(.horizontal, MargenTheme.contentMargin)
+            .padding(.vertical, MargenTheme.Spacing.xl)
             .frame(maxWidth: .infinity)
         }
     }
