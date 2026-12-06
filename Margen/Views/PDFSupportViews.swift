@@ -61,7 +61,7 @@ struct ScannedPagesView: View {
         VStack(alignment: .leading, spacing: 14) {
             Label("Reconocimiento en el dispositivo", systemImage: "text.viewfinder")
                 .font(.headline)
-            Text("Se procesarán \(pages.count) página(s): \(pageList). El OCR usa Vision sin conexión y no envía imágenes a un servidor. Puedes cancelar o detenerte después de este grupo.")
+            Text("Se procesarán \(pages.count) página(s): \(pageList(pages)). El OCR usa Vision sin conexión y no envía imágenes a un servidor. Puedes cancelar o detenerte después de este grupo.")
                 .font(.footnote)
                 .foregroundStyle(.secondary)
             Button("Reconocer texto") { recognize() }
@@ -108,7 +108,7 @@ struct ScannedPagesView: View {
                 }
             }
             if !silentPages.isEmpty {
-                Label("Sin texto reconocido en la página \(pageList(silentPages)).", systemImage: "text.viewfinder")
+                Label("Páginas sin texto reconocido: \(pageList(silentPages))", systemImage: "text.viewfinder")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
@@ -182,7 +182,7 @@ struct ScannedPagesView: View {
         }
     }
 
-    private var pageList: String {
+    private func pageList(_ pages: [Int]) -> String {
         pages.map { String($0 + 1) }.joined(separator: ", ")
     }
 }
