@@ -28,7 +28,7 @@ the server.
 
 ```sh
 cp backend/.env.example backend/.env
-# Fill in DEEPSEEK_API_KEY and DEEPGRAM_API_KEY in backend/.env.
+# Set the AI provider URL, model, and key, and add the Deepgram key.
 node --env-file=backend/.env backend/server.mjs
 ```
 
