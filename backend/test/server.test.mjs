@@ -82,6 +82,21 @@ test('provider credentials are required and never echoed', async (t) => {
   assert.equal(called, false);
 });
 
+test('a missing inference endpoint or model prevents an upstream request', async (t) => {
+  for (const field of ['DEEPSEEK_BASE_URL', 'DEEPSEEK_MODEL']) {
+    let calls = 0;
+    const base = await start(t, {
+      env: { ...ENV, [field]: '' },
+      fetchImpl: async () => {
+        calls++;
+        return chatResponse({ text: 'Unexpected call.' });
+      },
+    });
+    assert.equal((await post(base, '/v1/claro', { paragraph: 'Texto local.' })).status, 503);
+    assert.equal(calls, 0);
+  }
+});
+
 test('input validation rejects malformed and oversized requests', async (t) => {
   const base = await start(t);
 
@@ -204,6 +219,22 @@ test('Repaso validates and returns three grounded questions', async (t) => {
   const body = await response.json();
   assert.equal(body.questions.length, 3);
   assert.equal(body.questions[0].sourceParagraphId, input.first);
+});
+
+test('Repaso accepts a multibyte section within the character limit', async (t) => {
+  const input = reviewInput();
+  const quote = 'La fotosíntesis convierte la luz';
+  const paragraphs = Array.from({ length: 40 }, (_, index) => ({
+    id: index === 0 ? input.first : crypto.randomUUID(),
+    text: index === 0 ? quote.padEnd(590, '文') : '文'.repeat(590),
+  }));
+  assert.ok(Buffer.byteLength(JSON.stringify({ paragraphs })) > 65_536);
+  const base = await start(t, {
+    fetchImpl: async () => chatResponse(validQuestions(input.first)),
+  });
+  const response = await post(base, '/v1/repaso', { title: 'Sección de lectura', paragraphs });
+  assert.equal(response.status, 200);
+  assert.equal((await response.json()).questions.length, 3);
 });
 
 test('Repaso refuses short sections before calling the provider', async (t) => {
