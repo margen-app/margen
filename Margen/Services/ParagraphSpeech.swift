@@ -12,13 +12,13 @@ enum SpeechChunker {
     static func chunks(_ text: String, limit: Int = deepgramLimit) -> [String] {
         let words = text.split(whereSeparator: { $0.isWhitespace }).map(String.init)
         guard !words.isEmpty else { return [] }
-        let limit = max(1, limit)
+        let limit = max(2, limit)
         var chunks: [String] = []
         var current = ""
 
         for word in words {
             let candidate = current.isEmpty ? word : current + " " + word
-            if candidate.count <= limit {
+            if candidate.utf16.count <= limit {
                 current = candidate
                 continue
             }
@@ -26,16 +26,20 @@ enum SpeechChunker {
                 chunks.append(current)
                 current = ""
             }
-            if word.count <= limit {
+            if word.utf16.count <= limit {
                 current = word
             } else {
-                var remainder = word
-                while remainder.count > limit {
-                    let split = remainder.index(remainder.startIndex, offsetBy: limit)
-                    chunks.append(String(remainder[..<split]))
-                    remainder = String(remainder[split...])
+                var size = 0
+                for scalar in word.unicodeScalars {
+                    let scalarSize = scalar.value > 0xFFFF ? 2 : 1
+                    if size + scalarSize > limit {
+                        chunks.append(current)
+                        current = ""
+                        size = 0
+                    }
+                    current.unicodeScalars.append(scalar)
+                    size += scalarSize
                 }
-                current = remainder
             }
         }
         if !current.isEmpty { chunks.append(current) }
@@ -119,17 +123,19 @@ final class ParagraphSpeech: NSObject, ObservableObject {
                 for (index, chunk) in chunks.enumerated() {
                     try Task.checkCancellation()
                     guard self.generation == requestGeneration else { return }
+                    self.isLoading = true
                     let data = try await client.speech(chunk, language: self.language(for: text))
                     try Task.checkCancellation()
                     guard self.generation == requestGeneration else { return }
 
                     let player = try AVAudioPlayer(data: data)
+                    if index == 0 { try self.activateAudio() }
                     player.enableRate = true
                     player.rate = Float(self.speed)
                     player.prepareToPlay()
                     self.player = player
                     player.delegate = self
-                    if index == 0 { self.isLoading = false }
+                    self.isLoading = false
                     let finished = await self.playAndWait(player)
                     guard finished else {
                         if self.generation == requestGeneration { self.stop() }
@@ -222,6 +228,7 @@ final class ParagraphSpeech: NSObject, ObservableObject {
         await withCheckedContinuation { continuation in
             chunkContinuation = continuation
             guard player.play() else {
+                errorMessage = "No se pudo reproducir el audio."
                 resumeChunk(false)
                 return
             }

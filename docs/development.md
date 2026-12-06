@@ -25,8 +25,9 @@ or later on macOS and an iOS 17 or later simulator. The REST server uses Node.js
 
 The server talks to any OpenAI-compatible chat-completions endpoint. Set
 `DEEPSEEK_BASE_URL` to the HTTPS API base URL, which may include a version path
-such as `/v1`; the server appends `/chat/completions`. Set `DEEPSEEK_MODEL` to
-the exact model identifier expected by that endpoint. The server uses the
+such as `/v1`. The server appends `/chat/completions`. Set `DEEPSEEK_MODEL` to
+the exact model identifier expected by that endpoint. Paragraph help and
+**Repaso** require the base URL, model, and API key. The server uses the
 standard chat-completions payload and does not add provider-specific options.
 It never exposes the key to the app. Deepgram voices for Spanish and English are
 configurable in the same environment file.

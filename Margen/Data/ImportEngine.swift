@@ -38,6 +38,7 @@ enum ImportEngine {
         batchSize: Int = 5,
         progress: @escaping @Sendable (ImportUpdate) async -> Void
     ) async throws -> UUID {
+        try Task.checkCancellation()
         let documentID = UUID()
         let sourceAccess = sourceURL.startAccessingSecurityScopedResource()
         defer {
@@ -58,9 +59,11 @@ enum ImportEngine {
         let storedURL = DocumentStorage.sourceURL(relativePath: relativePath)
 
         do {
+            try Task.checkCancellation()
             switch format {
             case .txt:
                 let imported = try DocumentImporter.read(storedURL)
+                try Task.checkCancellation()
                 let title = Self.displayTitle(for: sourceName)
                 let job = try await createJob(
                     id: documentID,
@@ -76,6 +79,7 @@ enum ImportEngine {
                     context: context
                 )
                 await progress(update(job, completed: 0, state: .importing, error: nil))
+                try Task.checkCancellation()
                 try await persist(
                     job: job,
                     seeds: imported.paragraphs,
@@ -156,9 +160,23 @@ enum ImportEngine {
         }
 
         do {
+            try Task.checkCancellation()
             switch job.format {
             case .txt:
-                try await mark(documentID: documentID, state: .ready, error: nil, context: context)
+                if job.cursor < job.total {
+                    let imported = try DocumentImporter.read(storedURL)
+                    try Task.checkCancellation()
+                    try await persist(
+                        job: job,
+                        seeds: imported.paragraphs,
+                        sectionTitle: nil,
+                        cursor: job.total,
+                        state: .ready,
+                        context: context
+                    )
+                } else {
+                    try await mark(documentID: documentID, state: .ready, error: nil, context: context)
+                }
                 await progress(update(job, completed: job.total, state: .ready, error: nil))
             case .pdf:
                 await progress(update(job, completed: job.cursor, state: .importing, error: nil))

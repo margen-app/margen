@@ -2,6 +2,8 @@ import { createServer } from 'node:http';
 import { TextDecoder } from 'node:util';
 
 const MAX_BODY_BYTES = 65_536;
+// Allow a full review of JSON-escaped UTF-16 text, plus its paragraph IDs.
+const MAX_REVIEW_BODY_BYTES = 160 * 1_024;
 const MAX_PARAGRAPH_CHARS = 8_000;
 const MAX_EXPLANATION_CHARS = 4_000;
 const MAX_REVIEW_PARAGRAPHS = 40;
@@ -42,19 +44,20 @@ function normalizeText(value) {
 
 function loadConfig(env) {
   let base;
-  try {
-    base = new URL(env.DEEPSEEK_BASE_URL || 'https://api.deepseek.com');
-  } catch {
-    throw new Error('DEEPSEEK_BASE_URL must be a valid URL.');
+  if (env.DEEPSEEK_BASE_URL?.trim()) {
+    try {
+      base = new URL(env.DEEPSEEK_BASE_URL);
+    } catch {
+      throw new Error('DEEPSEEK_BASE_URL must be a valid URL.');
+    }
+    if (base.protocol !== 'https:' || base.search || base.hash || base.username || base.password) {
+      throw new Error('DEEPSEEK_BASE_URL must be an HTTPS API base URL.');
+    }
   }
-  if (base.protocol !== 'https:' || base.search || base.hash || base.username || base.password) {
-    throw new Error('DEEPSEEK_BASE_URL must be an HTTPS API base URL.');
-  }
-  const chatURL = `${base.href.replace(/\/$/, '')}/chat/completions`;
   return {
-    chatURL,
+    chatURL: base ? `${base.href.replace(/\/$/, '')}/chat/completions` : null,
     apiKey: env.DEEPSEEK_API_KEY || '',
-    model: env.DEEPSEEK_MODEL || 'deepseek-chat',
+    model: env.DEEPSEEK_MODEL?.trim() || '',
     deepgramKey: env.DEEPGRAM_API_KEY || '',
     voices: new Map([
       ['es', env.DEEPGRAM_VOICE_ES || 'aura-2-sirio-es'],
@@ -81,7 +84,7 @@ function extractJSON(content) {
 
 function provider(config, fetchImpl) {
   async function chatJSON({ system, user, maxTokens }) {
-    if (!config.apiKey) {
+    if (!config.chatURL || !config.apiKey || !config.model) {
       throw new RequestError(503, 'Configura el proveedor de IA en el servidor.');
     }
 
@@ -376,7 +379,7 @@ async function speak({ paragraph, language }, response, services) {
   send(response, 200, audio, 'audio/mpeg');
 }
 
-async function readInput(request) {
+async function readInput(request, maxBodyBytes) {
   const type = (request.headers['content-type'] || '').split(';')[0].trim().toLowerCase();
   if (type !== 'application/json') {
     throw new RequestError(415, 'Envía la solicitud en formato JSON.');
@@ -386,7 +389,7 @@ async function readInput(request) {
   const chunks = [];
   for await (const chunk of request.iterator({ destroyOnReturn: false })) {
     size += chunk.length;
-    if (size > MAX_BODY_BYTES) {
+    if (size > maxBodyBytes) {
       request.resume();
       throw new RequestError(413, 'La solicitud es demasiado grande.');
     }
@@ -448,7 +451,8 @@ export function createMargenServer({ fetchImpl = globalThis.fetch, env = process
       const route = routes.get(pathname);
       if (!route) throw new RequestError(404, 'Ruta desconocida.');
       if (request.method !== 'POST') throw new RequestError(405, 'Usa POST para esta ruta.');
-      await route(await readInput(request), response);
+      const maxBodyBytes = pathname === '/v1/repaso' ? MAX_REVIEW_BODY_BYTES : MAX_BODY_BYTES;
+      await route(await readInput(request, maxBodyBytes), response);
     } catch (error) {
       if (error instanceof RequestError) {
         send(response, error.status, error.code
