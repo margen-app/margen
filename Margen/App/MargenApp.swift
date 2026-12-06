@@ -58,11 +58,14 @@ struct AppRootView: View {
             } else {
                 ProgressView("Abriendo biblioteca…")
             }
-
+        }
+        // One shared owner sets the warm accent for every control, tab, and
+        // sheet; views otherwise keep native semantic system colors.
+        .tint(MargenTheme.accent)
+        .overlay(alignment: .center) {
             if showsLaunch {
                 LaunchView()
                     .transition(.opacity)
-                    .zIndex(1)
                     .onTapGesture { showsLaunch = false }
             }
         }
