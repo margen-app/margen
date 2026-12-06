@@ -20,30 +20,20 @@ struct HomeView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 24) {
-                header
-
+            VStack(alignment: .leading, spacing: MargenTheme.Spacing.xl) {
+                // The large title owns the screen name; the content below
+                // carries the purpose without repeating the wordmark.
                 if let latest = documents.first {
-                    LatestDocumentCard(document: latest)
+                    continueReadingCard(latest)
                     Button {
                         onOpenLibrary()
                     } label: {
-                        Label("Abrir Biblioteca", systemImage: "books.vertical")
-                            .frame(maxWidth: .infinity)
+                        Label("Ir a Biblioteca", systemImage: "books.vertical")
                     }
                     .buttonStyle(.bordered)
+                    .frame(minHeight: 44)
                 } else {
-                    ContentUnavailableView {
-                        Label("Tu biblioteca está vacía", systemImage: "books.vertical")
-                    } description: {
-                        Text("Importa un TXT, un EPUB refluible o un PDF digital para empezar.")
-                    } actions: {
-                        Button("Abrir Biblioteca") {
-                            onOpenLibrary()
-                        }
-                        .buttonStyle(.borderedProminent)
-                    }
-                    .frame(maxWidth: .infinity)
+                    emptyLibrary
                 }
 
                 if let job = importer.job, job.state == .importing {
@@ -51,73 +41,134 @@ struct HomeView: View {
                 }
             }
             .frame(maxWidth: 620, alignment: .leading)
-            .padding(24)
+            .padding(.horizontal, MargenTheme.contentMargin)
+            .padding(.vertical, MargenTheme.Spacing.xl)
             .frame(maxWidth: .infinity)
         }
         .navigationTitle("Inicio")
     }
 
-    private var header: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text("Margen")
-                .font(.system(.largeTitle, design: .serif).weight(.semibold))
-                .accessibilityAddTraits(.isHeader)
-            Text("Retoma donde dejaste la lectura o elige un texto nuevo.")
-                .foregroundStyle(.secondary)
+    /// The dominant, reachable action: a real latest document with its title,
+    /// the saved place when it is reliably known, and one clear Continuar
+    /// label. State is named in words; no percentage is invented.
+    private func continueReadingCard(_ document: ReadingDocument) -> some View {
+        NavigationLink(value: HomeRoute.reader(document.id)) {
+            VStack(alignment: .leading, spacing: MargenTheme.Spacing.m) {
+                Label("Continuar leyendo", systemImage: "book")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                Text(document.title)
+                    .font(.system(.title2, design: .serif).weight(.semibold))
+                    .foregroundStyle(.primary)
+                    .multilineTextAlignment(.leading)
+                Text(subtitle(for: document))
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                HStack(spacing: MargenTheme.Spacing.s) {
+                    Text("Continuar")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(MargenTheme.accent)
+                    Image(systemName: "arrow.forward")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(MargenTheme.accent)
+                    Spacer(minLength: 0)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(MargenTheme.Spacing.l)
+            .background(
+                RoundedRectangle(cornerRadius: MargenTheme.cardRadius, style: .continuous)
+                    .fill(MargenTheme.accent.opacity(0.10))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: MargenTheme.cardRadius, style: .continuous)
+                    .strokeBorder(MargenTheme.accent.opacity(0.28), lineWidth: 1)
+            )
         }
+        .buttonStyle(.plain)
+        .frame(minHeight: 44)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("Continuar leyendo: \(document.title). \(subtitle(for: document))")
+    }
+
+    private var emptyLibrary: some View {
+        ContentUnavailableView {
+            Label("Tu biblioteca está vacía", systemImage: "books.vertical")
+        } description: {
+            Text("Importa un archivo desde Biblioteca para empezar a leer.")
+        } actions: {
+            Button("Ir a Biblioteca") {
+                onOpenLibrary()
+            }
+            .buttonStyle(.borderedProminent)
+        }
+        .frame(maxWidth: .infinity)
     }
 
     private func importBanner(_ job: ImportCoordinator.Job) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: MargenTheme.Spacing.s) {
             Text(job.title)
-                .font(.headline)
-            ProgressView(value: job.fraction)
-            Text("Importando \(job.completed) de \(job.total)…")
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-        }
-        .padding()
-        .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 12))
-    }
-}
-
-private struct LatestDocumentCard: View {
-    @ObservedObject var document: ReadingDocument
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Label("Continuar leyendo", systemImage: "bookmark")
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-
-            NavigationLink(value: HomeRoute.reader(document.id)) {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(document.title)
-                        .font(.title3.weight(.semibold))
-                        .foregroundStyle(.primary)
-                        .multilineTextAlignment(.leading)
-                    Text(subtitle)
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding()
-                .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 12))
+                .font(.subheadline.weight(.semibold))
+            if job.total > 0 {
+                ProgressView(value: job.fraction)
+                Text("Importando \(job.completed) de \(job.total)…")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            } else {
+                ProgressView()
+                Text("Preparando el archivo…")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
             }
-            .buttonStyle(.plain)
         }
+        .padding(MargenTheme.Spacing.l)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(
+            RoundedRectangle(cornerRadius: MargenTheme.cardRadius, style: .continuous)
+                .fill(.quaternary)
+        )
+        .accessibilityElement(children: .combine)
     }
 
-    private var subtitle: String {
-        var parts = [document.format.displayName]
-        if document.resumableParagraphID != nil {
-            parts.append("Guardado")
-        }
+    /// Distinguishes saved reading (with its place when known), a not-started
+    /// document, and an incomplete import — without a fake percentage.
+    private func subtitle(for document: ReadingDocument) -> String {
         if document.importState == .importing {
-            parts.append("Importando \(document.importCursor) de \(document.importTotal)")
-        } else if document.importState == .partial {
-            parts.append("Importación incompleta")
+            return "Importando \(document.importCursor) de \(document.importTotal)"
         }
-        return parts.joined(separator: " · ")
+        if document.importState == .partial {
+            return "Importación incompleta"
+        }
+        if document.importState == .failed {
+            return "Importación con error"
+        }
+        if document.resumableParagraphID != nil {
+            if let place = savedPlace(for: document) {
+                return "Guardado · \(place)"
+            }
+            return "Guardado"
+        }
+        return "Sin empezar"
+    }
+
+    /// Chapter or page of the saved position, only when it is actually
+    /// reachable from the saved paragraph.
+    private func savedPlace(for document: ReadingDocument) -> String? {
+        guard let id = document.resumableParagraphID,
+              let context = document.managedObjectContext else { return nil }
+        let request = NSFetchRequest<ReadingParagraph>(entityName: "ReadingParagraph")
+        request.predicate = NSPredicate(format: "id == %@ AND document == %@", id as CVarArg, document)
+        request.fetchLimit = 1
+        guard let paragraph = try? context.fetch(request).first else { return nil }
+        if document.format == .pdf {
+            return "Página \(paragraph.sectionIndex + 1)"
+        }
+        if let title = paragraph.sectionTitle, !title.isEmpty {
+            return title
+        }
+        if document.format == .epub {
+            return "Capítulo \(paragraph.sectionIndex + 1)"
+        }
+        return nil
     }
 }

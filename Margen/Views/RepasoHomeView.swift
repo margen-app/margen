@@ -2,7 +2,8 @@ import CoreData
 import SwiftUI
 
 /// Root of the **Repaso** tab. It picks a real document and saved attempts;
-/// generation, consent, and scoring stay in `RepasoView`.
+/// generation, consent, and scoring stay in `RepasoView`. The next step sits
+/// in one prominent card above the quieter chooser and history.
 struct RepasoHomeView: View {
     @FetchRequest private var documents: FetchedResults<ReadingDocument>
     @FetchRequest private var sessions: FetchedResults<ReviewSession>
@@ -29,14 +30,12 @@ struct RepasoHomeView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 24) {
-                header
-
+            VStack(alignment: .leading, spacing: MargenTheme.Spacing.xl) {
                 if documents.isEmpty {
                     emptyLibrary
                 } else {
                     if let recent = mostRecentlyRead {
-                        recentCard(recent)
+                        nextStepCard(recent)
                     } else {
                         noReadCard
                     }
@@ -45,28 +44,18 @@ struct RepasoHomeView: View {
                 }
             }
             .frame(maxWidth: 620, alignment: .leading)
-            .padding(22)
+            .padding(.horizontal, MargenTheme.contentMargin)
+            .padding(.vertical, MargenTheme.Spacing.xl)
             .frame(maxWidth: .infinity)
         }
         .navigationTitle("Repaso")
-    }
-
-    private var header: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text("¿Qué te llevas de la lectura?")
-                .font(.system(.title2, design: .serif).weight(.semibold))
-                .accessibilityAddTraits(.isHeader)
-            Text("Elige una sección que ya leíste. El repaso tiene su propio consentimiento y se guarda en este iPhone.")
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-        }
     }
 
     private var emptyLibrary: some View {
         ContentUnavailableView {
             Label("Primero, una lectura", systemImage: "text.book.closed")
         } description: {
-            Text("El repaso usa la sección de un texto. Importa un archivo en Biblioteca para empezar.")
+            Text("El repaso usa la sección de un texto que ya leíste. Importa un archivo en Biblioteca para empezar.")
         } actions: {
             Button("Ir a Biblioteca") { onOpenLibrary() }
                 .buttonStyle(.borderedProminent)
@@ -74,22 +63,25 @@ struct RepasoHomeView: View {
         .frame(maxWidth: .infinity)
     }
 
-    private func recentCard(_ document: ReadingDocument) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Label("Continuar con", systemImage: "bookmark")
-                .font(.subheadline)
+    /// The next step, visually apart from the history below.
+    private func nextStepCard(_ document: ReadingDocument) -> some View {
+        VStack(alignment: .leading, spacing: MargenTheme.Spacing.m) {
+            Label("Siguiente repaso", systemImage: "checkmark.circle")
+                .font(.footnote.weight(.semibold))
                 .foregroundStyle(.secondary)
             Text(document.title)
-                .font(.title3.weight(.semibold))
+                .font(.system(.title3, design: .serif).weight(.semibold))
+                .multilineTextAlignment(.leading)
             Text(subtitle(document))
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
 
-            HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: MargenTheme.Spacing.s) {
                 Button {
                     openRepaso(document, session: nil)
                 } label: {
                     Label("Repasar una sección", systemImage: "checkmark.circle")
+                        .frame(maxWidth: .infinity, minHeight: 44)
                 }
                 .buttonStyle(.borderedProminent)
 
@@ -97,45 +89,63 @@ struct RepasoHomeView: View {
                     onOpenReader(document.id, document.resumableParagraphID)
                 } label: {
                     Label("Continuar lectura", systemImage: "book")
+                        .frame(maxWidth: .infinity, minHeight: 44)
                 }
                 .buttonStyle(.bordered)
             }
         }
-        .padding()
+        .padding(MargenTheme.Spacing.l)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 12))
+        .background(
+            RoundedRectangle(cornerRadius: MargenTheme.cardRadius, style: .continuous)
+                .fill(.quaternary)
+        )
     }
 
     private var noReadCard: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: MargenTheme.Spacing.m) {
             Label("Aún no hay una sección leída", systemImage: "text.book.closed")
                 .font(.headline)
             Text("Abre un texto y lee un tramo. Después podrás repasar solo esa parte.")
                 .font(.footnote)
                 .foregroundStyle(.secondary)
-            HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: MargenTheme.Spacing.s) {
                 if let first = documents.first {
-                    Button("Abrir \(first.title)") {
+                    Button {
                         onOpenReader(first.id, nil)
+                    } label: {
+                        Label("Abrir \(first.title)", systemImage: "book")
+                            .lineLimit(2)
+                            .multilineTextAlignment(.leading)
+                            .frame(maxWidth: .infinity, minHeight: 44)
                     }
                     .buttonStyle(.borderedProminent)
                 }
-                Button("Ir a Biblioteca") { onOpenLibrary() }
-                    .buttonStyle(.bordered)
+                Button {
+                    onOpenLibrary()
+                } label: {
+                    Label("Ir a Biblioteca", systemImage: "books.vertical")
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                }
+                .buttonStyle(.bordered)
             }
         }
-        .padding()
+        .padding(MargenTheme.Spacing.l)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 12))
+        .background(
+            RoundedRectangle(cornerRadius: MargenTheme.cardRadius, style: .continuous)
+                .fill(.quaternary)
+        )
     }
 
     private var documentList: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: MargenTheme.Spacing.s) {
             Text("Elegir un texto")
                 .font(.headline)
+                .accessibilityAddTraits(.isHeader)
             VStack(spacing: 0) {
                 ForEach(documents, id: \.objectID) { document in
-                    HStack(spacing: 12) {
+                    HStack(spacing: MargenTheme.Spacing.m) {
                         Button {
                             openRepaso(document, session: nil)
                         } label: {
@@ -148,16 +158,21 @@ struct RepasoHomeView: View {
                                     .foregroundStyle(.secondary)
                             }
                             .frame(maxWidth: .infinity, alignment: .leading)
+                            .frame(minHeight: 44)
                         }
                         .buttonStyle(.plain)
+                        .accessibilityHint("Repasar una sección de este texto")
 
-                        Button("Leer") {
+                        Button {
                             onOpenReader(document.id, document.resumableParagraphID)
+                        } label: {
+                            Label("Leer", systemImage: "book")
                         }
                         .buttonStyle(.bordered)
                         .controlSize(.small)
+                        .frame(minHeight: 44)
                     }
-                    .padding(.vertical, 10)
+                    .padding(.vertical, 8)
 
                     if document.objectID != documents.last?.objectID {
                         Divider()
@@ -168,9 +183,10 @@ struct RepasoHomeView: View {
     }
 
     private var savedAttempts: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: MargenTheme.Spacing.s) {
             Text("Repasos guardados")
                 .font(.headline)
+                .accessibilityAddTraits(.isHeader)
 
             if sessions.isEmpty {
                 Text("Todavía no hay repasos guardados. Completa uno y podrás abrirlo sin conexión.")
@@ -183,10 +199,11 @@ struct RepasoHomeView: View {
                             Button {
                                 openRepaso(document, session: session)
                             } label: {
-                                HStack(spacing: 12) {
+                                HStack(spacing: MargenTheme.Spacing.m) {
                                     VStack(alignment: .leading, spacing: 3) {
                                         Text(document.title)
                                             .foregroundStyle(.primary)
+                                            .multilineTextAlignment(.leading)
                                         Text(session.sectionTitle)
                                             .font(.caption)
                                             .foregroundStyle(.secondary)
@@ -199,9 +216,14 @@ struct RepasoHomeView: View {
                                         .font(.caption)
                                         .foregroundStyle(.tertiary)
                                 }
-                                .padding(.vertical, 10)
+                                .frame(minHeight: 44)
+                                .padding(.vertical, 8)
                             }
                             .buttonStyle(.plain)
+
+                            if session.objectID != sessions.last?.objectID {
+                                Divider()
+                            }
                         }
                     }
                 }

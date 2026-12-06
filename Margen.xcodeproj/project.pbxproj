@@ -32,6 +32,8 @@
 		B2C0DE001122334455667788 /* ReaderDisplayBlocks.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2C0DE001122334455667788 /* ReaderDisplayBlocks.swift */; };
 		B3C0DE001122334455667788 /* RepasoHomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A3C0DE001122334455667788 /* RepasoHomeView.swift */; };
 		B4C0DE001122334455667788 /* ReaderNavigationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A4C0DE001122334455667788 /* ReaderNavigationTests.swift */; };
+		B5C0DE001122334455667788 /* AppTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = A5C0DE001122334455667788 /* AppTheme.swift */; };
+		B6C0DE001122334455667788 /* LibraryDeletionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6C0DE001122334455667788 /* LibraryDeletionTests.swift */; };
 		92E7CEB5B53447AAAA30701B /* ImportAndMigrationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0426D05583F64274A19D58D6 /* ImportAndMigrationTests.swift */; };
 		574504B0A22145CF8C36BEA5 /* ReviewAndAPITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C5377A9E5E84402EB1026007 /* ReviewAndAPITests.swift */; };
 		794E0D85F02348D49FDC86A7 /* ReadiumShared in Frameworks */ = {isa = PBXBuildFile; productRef = 00D7F0553574484C85196390 /* ReadiumShared */; };
@@ -80,6 +82,8 @@
 		A2C0DE001122334455667788 /* ReaderDisplayBlocks.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReaderDisplayBlocks.swift; sourceTree = "<group>"; };
 		A3C0DE001122334455667788 /* RepasoHomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RepasoHomeView.swift; sourceTree = "<group>"; };
 		A4C0DE001122334455667788 /* ReaderNavigationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReaderNavigationTests.swift; sourceTree = "<group>"; };
+		A5C0DE001122334455667788 /* AppTheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppTheme.swift; sourceTree = "<group>"; };
+		A6C0DE001122334455667788 /* LibraryDeletionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryDeletionTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -96,6 +100,7 @@
 				0426D05583F64274A19D58D6 /* ImportAndMigrationTests.swift */,
 				C5377A9E5E84402EB1026007 /* ReviewAndAPITests.swift */,
 				A4C0DE001122334455667788 /* ReaderNavigationTests.swift */,
+				A6C0DE001122334455667788 /* LibraryDeletionTests.swift */,
 			);
 			path = MargenTests;
 			sourceTree = "<group>";
@@ -116,6 +121,7 @@
 			children = (
 				0112DAE3F84CB4DF5179BE01 /* Info.plist */,
 				7AAD07AA6C08EF76837DA343 /* MargenApp.swift */,
+				A5C0DE001122334455667788 /* AppTheme.swift */,
 				A1C0DE001122334455667788 /* AppNavigation.swift */,
 			);
 			path = App;
@@ -253,7 +259,7 @@
 		DA3E817AD94E41A880BC9708 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
-			files = (DA3E817AD94E41A880BC9701 /* ReaderFlowTests.swift in Sources */, 92E7CEB5B53447AAAA30701B /* ImportAndMigrationTests.swift in Sources */, 574504B0A22145CF8C36BEA5 /* ReviewAndAPITests.swift in Sources */, B4C0DE001122334455667788 /* ReaderNavigationTests.swift in Sources */, );
+			files = (DA3E817AD94E41A880BC9701 /* ReaderFlowTests.swift in Sources */, 92E7CEB5B53447AAAA30701B /* ImportAndMigrationTests.swift in Sources */, 574504B0A22145CF8C36BEA5 /* ReviewAndAPITests.swift in Sources */, B4C0DE001122334455667788 /* ReaderNavigationTests.swift in Sources */, B6C0DE001122334455667788 /* LibraryDeletionTests.swift in Sources */, );
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		BCE16DD0260827ECF338C787 /* Sources */ = {
@@ -284,6 +290,7 @@
 				B1C0DE001122334455667788 /* AppNavigation.swift in Sources */,
 				B2C0DE001122334455667788 /* ReaderDisplayBlocks.swift in Sources */,
 				B3C0DE001122334455667788 /* RepasoHomeView.swift in Sources */,
+				B5C0DE001122334455667788 /* AppTheme.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

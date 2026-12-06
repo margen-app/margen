@@ -14,6 +14,9 @@ final class ImportCoordinator: ObservableObject {
         var total: Int
         var state: ImportState
         var errorMessage: String?
+        /// Presentation-only: the job ended because the reader cancelled it,
+        /// so the sheet can show Cancelado apart from a real interruption.
+        var wasCancelled = false
 
         var fraction: Double {
             guard total > 0 else { return 0 }
@@ -145,9 +148,11 @@ final class ImportCoordinator: ObservableObject {
         if let error {
             job.state = cancelled ? .partial : .failed
             job.errorMessage = error
+            job.wasCancelled = cancelled
         } else if job.state != .ready {
             job.state = .ready
             job.errorMessage = nil
+            job.wasCancelled = false
         }
         self.job = job
     }

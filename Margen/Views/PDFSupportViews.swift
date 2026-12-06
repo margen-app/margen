@@ -61,11 +61,12 @@ struct ScannedPagesView: View {
         VStack(alignment: .leading, spacing: 14) {
             Label("Reconocimiento en el dispositivo", systemImage: "text.viewfinder")
                 .font(.headline)
-            Text("Se procesarán \(pages.count) página(s): \(pageList). El OCR usa Vision sin conexión y no envía imágenes a un servidor. Puedes cancelar o detenerte después de este grupo.")
+            Text("Se procesarán \(pages.count) página(s): \(pageList(pages)). El OCR usa Vision sin conexión y no envía imágenes a un servidor. Puedes cancelar o detenerte después de este grupo.")
                 .font(.footnote)
                 .foregroundStyle(.secondary)
             Button("Reconocer texto") { recognize() }
                 .buttonStyle(.borderedProminent)
+                .frame(minHeight: 44)
             Text("El texto reconocido puede tener errores. Revísalo antes de guardarlo.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
@@ -84,11 +85,15 @@ struct ScannedPagesView: View {
                 phase = .ready
             }
             .buttonStyle(.bordered)
+            .frame(minHeight: 44)
         }
     }
 
     private func previewView(_ results: [Int: [String]]) -> some View {
-        VStack(alignment: .leading, spacing: 16) {
+        let silentPages = pages.filter { page in
+            (results[page] ?? []).isEmpty
+        }
+        return VStack(alignment: .leading, spacing: 16) {
             Label("Texto reconocido", systemImage: "checkmark.circle")
                 .font(.headline)
             ForEach(results.keys.sorted(), id: \.self) { page in
@@ -102,13 +107,20 @@ struct ScannedPagesView: View {
                     }
                 }
             }
+            if !silentPages.isEmpty {
+                Label("Páginas sin texto reconocido: \(pageList(silentPages))", systemImage: "text.viewfinder")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
             HStack {
                 Button("Guardar texto") { save(results) }
                     .buttonStyle(.borderedProminent)
+                    .frame(minHeight: 44)
                 Button("Descartar", role: .destructive) {
                     phase = .ready
                 }
                 .buttonStyle(.bordered)
+                .frame(minHeight: 44)
             }
         }
     }
@@ -119,8 +131,10 @@ struct ScannedPagesView: View {
                 .foregroundStyle(.red)
             Button("Reintentar") { recognize() }
                 .buttonStyle(.bordered)
+                .frame(minHeight: 44)
             Button("Cerrar") { dismiss() }
                 .buttonStyle(.bordered)
+                .frame(minHeight: 44)
         }
     }
 
@@ -168,7 +182,7 @@ struct ScannedPagesView: View {
         }
     }
 
-    private var pageList: String {
+    private func pageList(_ pages: [Int]) -> String {
         pages.map { String($0 + 1) }.joined(separator: ", ")
     }
 }
@@ -190,6 +204,7 @@ struct PDFPageImageView: View {
                             .resizable()
                             .scaledToFit()
                             .frame(maxWidth: .infinity)
+                            .accessibilityLabel("Página \(pageIndex + 1) del PDF")
                     }
                 } else if let errorMessage {
                     ContentUnavailableView("No se pudo abrir la página", systemImage: "doc.questionmark", description: Text(errorMessage))
@@ -202,6 +217,7 @@ struct PDFPageImageView: View {
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Cerrar") { dismiss() }
+                        .accessibilityLabel("Cerrar vista previa")
                 }
             }
         }

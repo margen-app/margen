@@ -47,7 +47,8 @@ exposes paid provider routes.
 | Location | Responsibility |
 | --- | --- |
 | [App](../Margen/App/MargenApp.swift) | Launch transition, the three-tab shell, and one navigation stack per tab. |
-| [Views](../Margen/Views) | **Inicio**, **Biblioteca**, the **Repaso** tab root, reader, paragraph help, imported-page OCR, and a single-page PDF preview. |
+| [Theme](../Margen/App/AppTheme.swift) | Single owner of the shared warm accent, the reading-paper color, and the spacing scale. |
+| [Views](../Margen/Views) | **Inicio**, **Biblioteca** (with a confirm-then-commit deletion), the **Repaso** tab root, reader, paragraph help, imported-page OCR, and a single-page PDF preview. |
 | [Reader view model](../Margen/Views/ReaderViewModel.swift) | Bounded paragraph windows, saved position, section jumps, display-block segmentation, and import refresh. |
 | [Persistence](../Margen/Data/Persistence.swift) | Core Data model v2, explicit migration from the reproduced v1 schema, document/paragraph identity, and saved reviews. |
 | [Document importer](../Margen/Data/DocumentImporter.swift) | TXT decoding, PDF page text extraction, paragraph splitting, and legacy import helper. |
