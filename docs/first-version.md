@@ -1,9 +1,9 @@
 # First-version plan
 
 The first version demonstrates a complete reading session with the reader's own
-text. The design includes **Inicio**, **Biblioteca**, **Lector**, the
-**Ayuda del párrafo** sheet with **Explícalo tú**, **Pista**, and **Claro**, and
-**Repaso** for a section already read. A short launch animation leads into
+text. The design includes three bottom tabs—**Inicio**, **Biblioteca**, and
+**Repaso**—plus **Lector** and the **Ayuda del fragmento** sheet with
+**Explícalo tú**, **Pista**, and **Claro**. A short launch animation leads into
 **Inicio**. The supported inputs are TXT, reflowable EPUB without DRM, and simple
 digital PDFs. Scanned PDF pages are an optional, bounded, on-device addition.
 See the [Sunday milestone](sunday-milestone.md) for the earlier 50% delivery.
@@ -18,14 +18,34 @@ controls: launch, **Inicio**, **Biblioteca**, **Lector**, paragraph help, and
 - Prototype two paths with the same sample document. For a new reader, open
   **Inicio**, go to **Biblioteca**, import a document, and read it. For a
   returning reader, open **Inicio** and resume directly in **Lector**.
-- Show paragraph help from consent through loading to the generated result,
-  switching back to **Original**, and retrying a failed request. Include
-  optional **Pista** and **Explícalo tú** in the sheet.
+- Mirror the prototype's three bottom tabs with separate native navigation
+  stacks. Opening **Biblioteca** from **Inicio** switches tabs; opening or
+  resuming a document hides the tab bar in **Lector**; going back returns to the
+  tab that opened it.
 - Share the launch motion as a short reference with its start and end states,
   timing, and any assets needed for implementation. Show a static alternative
   for Reduce Motion. Let the reader continue as soon as **Inicio** is ready.
-- Keep **Repaso** separate from paragraph help: it has its own section
-  consent, three questions, local scoring, and saved attempts.
+- Show paragraph help from consent through loading to the generated result,
+  switching back to **Original**, and retrying a failed request. Include
+  optional **Pista** and **Explícalo tú** in the sheet. The sheet opens for one
+  displayed reading block, so help and audio use exactly that block. Present it
+  as a compact sheet with a visible grabber that expands when a choice or the
+  explanation editor needs room; at accessibility text sizes it opens expanded.
+- Split large imported paragraphs into bounded display blocks that favor
+  sentence breaks, then whitespace, with a safe fallback for unbroken text.
+  Joining the blocks must reconstruct the original paragraph exactly; the
+  stored paragraph and saved position are never rewritten.
+- Put **Anterior** and **Siguiente** in one compact reader control near the
+  bottom safe area to move one displayed block at a time, within a paragraph and
+  across paragraphs. It loads the existing bounded window at its edges, disables
+  cleanly at the document ends, and keeps the parent paragraph as the saved,
+  section, and Repaso anchor.
+- Keep **Repaso** in its own tab, separate from paragraph help: it has its own
+  section consent, three questions, local scoring, and saved attempts. It offers
+  the most recently read document or a document picker. Opening a citation
+  pushes a source-only **Lector** inside **Repaso**, and going back restores the
+  same quiz or result. The **Repaso** sheet opened from the reader uses the same
+  citation route, so it also returns to the same result.
 
 ## Course context
 
@@ -87,7 +107,7 @@ uses a REST service.
 | Local data | Core Data for imported documents, sections, paragraphs, reading position, and saved **Repaso** attempts. The schema migrates the v1 store. |
 | EPUB | Readium Swift Toolkit 3.11.1 (pinned, SwiftPM), reflowable without DRM. Chapters are imported one reading-order resource at a time. |
 | PDF import | PDFKit page by page for digital PDFs. Pages without selectable text are tracked; optional Vision OCR handles a bounded group on the device. |
-| Speech | Deepgram Aura through REST with `AVAudioPlayer`, active-paragraph indication, and consecutive chunks of the consented paragraph. Offline speech uses `AVSpeechSynthesizer` with word-range highlighting. |
+| Speech | Deepgram Aura through REST with `AVAudioPlayer`, active-block indication, and consecutive chunks of the consented display block. Offline speech uses `AVSpeechSynthesizer` with word-range highlighting. |
 | Notifications | `UserNotifications` for the optional local reading reminder. |
 | AI help | Swift app → project REST backend → any configured OpenAI-compatible chat-completions endpoint serving a DeepSeek model. Keep the URL, model, and key on the server. |
 | Review | **Repaso** sends only the chosen, already-read section after its own consent; the app validates the returned questions and citations before saving and scores locally. |
@@ -96,14 +116,16 @@ The data model keeps source paragraphs distinct from generated help and saved
 review attempts. Document and paragraph IDs are stable across reopening and
 resuming an interrupted import. Generated **Claro**, **Pista**, and
 **Explícalo tú** text stays in the help sheet; the source paragraph is never
-overwritten.
+overwritten. Display-block segmentation is presentation-only: block IDs combine
+the parent paragraph UUID with a range or index, and no schema change is needed
+to read a long paragraph in pieces.
 
-For paragraph help, the request contains the selected paragraph, and the
+For paragraph help, the request contains the selected reading block, and the
 explanation the reader chooses to submit when applicable. Each mode is a
 separate, consent-bound action.
 Explain that the text goes to an external service and get consent before
 sending it. Treat the selected text as document content throughout the request.
-Check that quoted text appears in the source and flag changed or missing
+Check that quoted text appears in the block and flag changed or missing
 numbers in rewrites. AI feedback and rewrites can still change the meaning.
 Keep reading and native speech available during AI outages, with a retry path
 for failed help requests.

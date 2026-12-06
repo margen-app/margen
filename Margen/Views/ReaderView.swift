@@ -4,18 +4,23 @@ import SwiftUI
 
 struct ReaderView: View {
     private struct Passage: Identifiable {
-        let id: UUID
+        let id: ReadingBlockID
         let text: String
     }
 
     let documentID: UUID
+    let initialParagraphID: UUID?
     let client: ReaderAPI
+    /// A citation reader opened above Repaso never offers the Repaso shortcut
+    /// again, so the same result stays one Back away.
+    let showsRepasoShortcut: Bool
 
     @Environment(\.managedObjectContext) private var context
     @EnvironmentObject private var importer: ImportCoordinator
     @StateObject private var model = ReaderViewModel()
     @StateObject private var speech = ParagraphSpeech()
 
+    @State private var visibleBlockID: ReadingBlockID?
     @State private var helpPassage: Passage?
     @State private var cloudPassage: Passage?
     @State private var notice: String?
@@ -24,6 +29,21 @@ struct ReaderView: View {
     @State private var showsRepaso = false
     @State private var showsScannedPages = false
     @State private var showsPDFPage = false
+    @State private var citationTarget: RepasoCitation?
+    @State private var helpReturnBlockID: ReadingBlockID?
+    @AccessibilityFocusState private var helpReturnFocus: Bool
+
+    init(
+        documentID: UUID,
+        initialParagraphID: UUID? = nil,
+        client: ReaderAPI,
+        showsRepasoShortcut: Bool = true
+    ) {
+        self.documentID = documentID
+        self.initialParagraphID = initialParagraphID
+        self.client = client
+        self.showsRepasoShortcut = showsRepasoShortcut
+    }
 
     var body: some View {
         Group {
@@ -40,7 +60,11 @@ struct ReaderView: View {
             }
         }
         .task {
-            model.start(context: context, documentID: documentID)
+            model.start(
+                context: context,
+                documentID: documentID,
+                initialParagraphID: initialParagraphID
+            )
         }
         .onReceive(NotificationCenter.default.publisher(for: .NSManagedObjectContextDidSave)) { notification in
             guard let saved = notification.object as? NSManagedObjectContext, saved !== context else { return }
@@ -54,6 +78,7 @@ struct ReaderView: View {
             model.reloadDocument()
         }
         .onDisappear { speech.stop() }
+        .toolbar(.hidden, for: .tabBar)
         .alert("Margen", isPresented: showsNotice) {
             Button("Aceptar", role: .cancel) { clearNotice() }
         } message: {
@@ -71,48 +96,54 @@ struct ReaderView: View {
             }
             Button("Cancelar", role: .cancel) { cloudPassage = nil }
         } message: { _ in
-            Text("Se enviará solo este párrafo a Deepgram para generar el audio. Si es largo, se enviará en fragmentos consecutivos.")
+            Text("Se enviará solo este fragmento a Deepgram para generar el audio.")
         }
     }
 
     private func reader(_ document: ReadingDocument) -> some View {
-        ScrollViewReader { proxy in
-            ScrollView {
-                LazyVStack(alignment: .leading, spacing: 24) {
-                    if model.hasMoreBefore {
-                        Button("Cargar párrafos anteriores") { model.loadMoreBefore() }
-                            .font(.footnote)
-                            .frame(maxWidth: .infinity)
-                    }
+        VStack(spacing: 0) {
+            sectionContextBar
+            ScrollViewReader { proxy in
+                ScrollView {
+                    LazyVStack(alignment: .leading, spacing: 22) {
+                        if model.hasMoreBefore {
+                            Button("Cargar párrafos anteriores") { model.loadMoreBefore() }
+                                .font(.footnote)
+                                .frame(maxWidth: .infinity)
+                        }
 
-                    ForEach(model.paragraphs, id: \.id) { paragraph in
-                        paragraphRow(paragraph)
-                            .id(paragraph.id)
-                    }
+                        ForEach(model.paragraphs, id: \.id) { paragraph in
+                            ForEach(model.displayBlocks(for: paragraph)) { block in
+                                blockView(block, paragraph: paragraph)
+                                    .id(block.id)
+                            }
+                        }
 
-                    if model.hasMoreAfter {
-                        Button("Cargar más") { model.loadMoreAfter() }
-                            .font(.footnote)
-                            .frame(maxWidth: .infinity)
-                            .id("tail-\(model.tailVersion)")
-                    }
+                        if model.hasMoreAfter {
+                            Button("Cargar más") { model.loadMoreAfter() }
+                                .font(.footnote)
+                                .frame(maxWidth: .infinity)
+                                .id("tail-\(model.tailVersion)")
+                        }
 
-                    footer(document)
+                        footer(document)
+                    }
+                    .scrollTargetLayout()
+                    .frame(maxWidth: 680, alignment: .leading)
+                    .padding(.horizontal, 22)
+                    .padding(.vertical, 18)
+                    .frame(maxWidth: .infinity)
                 }
-                .scrollTargetLayout()
-                .frame(maxWidth: 680, alignment: .leading)
-                .padding(.horizontal, 22)
-                .padding(.vertical, 18)
-                .frame(maxWidth: .infinity)
-            }
-            .scrollPosition(id: $model.currentParagraphID, anchor: .top)
-            .onChange(of: model.currentParagraphID) { _, id in
-                if let id { model.didScroll(to: id) }
-            }
-            .task(id: model.scrollTarget) {
-                guard let id = model.scrollTarget else { return }
-                try? await Task.sleep(for: .milliseconds(60))
-                proxy.scrollTo(id, anchor: .top)
+                .scrollPosition(id: $visibleBlockID, anchor: .top)
+                .onChange(of: visibleBlockID) { _, id in
+                    if let id { model.didScroll(to: id) }
+                }
+                .task(id: model.blockScrollRequest) {
+                    guard let scrollRequest = model.blockScrollRequest else { return }
+                    try? await Task.sleep(for: .milliseconds(60))
+                    guard !Task.isCancelled else { return }
+                    proxy.scrollTo(scrollRequest.blockID, anchor: .top)
+                }
             }
         }
         .navigationTitle(document.title)
@@ -121,8 +152,10 @@ struct ReaderView: View {
             ToolbarItemGroup(placement: .topBarTrailing) {
                 Button("Índice", systemImage: "list.bullet") { showsTOC = true }
                     .disabled(model.sections.isEmpty)
-                Button("Repaso", systemImage: "checkmark.circle") { showsRepaso = true }
-                    .disabled(model.currentParagraphID == nil)
+                if showsRepasoShortcut {
+                    Button("Repaso", systemImage: "checkmark.circle") { showsRepaso = true }
+                        .disabled(model.currentParagraphID == nil)
+                }
                 if model.format == .pdf {
                     Button("Página del PDF", systemImage: "doc.text.magnifyingglass") {
                         showsPDFPage = true
@@ -141,22 +174,39 @@ struct ReaderView: View {
             }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            playerBar
+            VStack(spacing: 0) {
+                if model.currentBlockID != nil {
+                    fragmentPager
+                }
+                playerBar
+            }
         }
-        .sheet(item: $helpPassage) { passage in
+        .sheet(item: $helpPassage, onDismiss: restoreHelpFocus) { passage in
             ParagraphHelpView(paragraph: passage.text, client: client)
         }
         .sheet(isPresented: $showsTOC) {
             tableOfContents
         }
-        .sheet(isPresented: $showsRepaso) {
-            RepasoView(
-                documentID: document.id,
-                client: client,
-                currentParagraphID: model.currentParagraphID
-            ) { paragraphID in
-                model.jump(to: paragraphID, allowForeign: true)
-                showsRepaso = false
+        .sheet(isPresented: $showsRepaso, onDismiss: { citationTarget = nil }) {
+            NavigationStack {
+                RepasoView(
+                    documentID: document.id,
+                    client: client,
+                    currentParagraphID: model.currentParagraphID
+                ) { paragraphID in
+                    citationTarget = RepasoRouting.citation(
+                        documentID: document.id,
+                        sourceParagraphID: paragraphID
+                    )
+                }
+                .navigationDestination(item: $citationTarget) { citation in
+                    ReaderView(
+                        documentID: citation.documentID,
+                        initialParagraphID: citation.paragraphID,
+                        client: client,
+                        showsRepasoShortcut: false
+                    )
+                }
             }
         }
         .sheet(isPresented: $showsScannedPages) {
@@ -175,49 +225,132 @@ struct ReaderView: View {
         }
     }
 
-    private func paragraphRow(_ paragraph: ReadingParagraph) -> some View {
-        let isSpeaking = speech.paragraphID == paragraph.id
+    @ViewBuilder
+    private var sectionContextBar: some View {
+        if let context = model.sectionContextLabel {
+            HStack(spacing: 8) {
+                Image(systemName: model.format == .pdf ? "doc.text" : "text.book.closed")
+                Text(context)
+                Spacer(minLength: 0)
+            }
+            .font(.caption)
+            .foregroundStyle(.secondary)
+            .padding(.horizontal, 22)
+            .padding(.vertical, 7)
+            .frame(maxWidth: .infinity)
+            .background(.bar)
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(.isHeader)
+        }
+    }
+
+    private func blockView(_ block: ReadingBlock, paragraph: ReadingParagraph) -> some View {
+        let isSpeaking = speech.activeBlockID == block.id
+        let isCurrent = model.currentBlockID == block.id
         return VStack(alignment: .leading, spacing: 6) {
-            Text(highlightedText(paragraph.text, range: isSpeaking ? speech.wordRange : nil))
+            Text(highlightedText(block.text, range: isSpeaking ? speech.wordRange : nil))
                 .font(font(for: paragraph))
                 .lineSpacing(5)
                 .textSelection(.enabled)
                 .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityAddTraits(headingTraits(paragraph.kind))
 
-            HStack(spacing: 12) {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 10) {
+                    blockStatus(isCurrent: isCurrent, isSpeaking: isSpeaking)
+                    Spacer(minLength: 8)
+                    listenMenu(block, paragraph: paragraph)
+                    understandButton(block, paragraph: paragraph)
+                }
+                VStack(alignment: .leading, spacing: 8) {
+                    blockStatus(isCurrent: isCurrent, isSpeaking: isSpeaking)
+                    listenMenu(block, paragraph: paragraph)
+                    understandButton(block, paragraph: paragraph)
+                }
+            }
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 8)
+        // The current fragment is marked by a shape and a text label, never by
+        // color alone. Audio state keeps its own label.
+        .overlay(alignment: .leading) {
+            if isCurrent {
+                RoundedRectangle(cornerRadius: 2)
+                    .fill(Color.accentColor)
+                    .frame(width: 3)
+                    .padding(.vertical, 6)
+                    .accessibilityHidden(true)
+            }
+        }
+        .background(
+            RoundedRectangle(cornerRadius: 10)
+                .fill(isSpeaking ? Color.accentColor.opacity(0.08) : Color.clear)
+        )
+    }
+
+    @ViewBuilder
+    private func blockStatus(isCurrent: Bool, isSpeaking: Bool) -> some View {
+        if isCurrent || isSpeaking {
+            HStack(spacing: 8) {
                 if isSpeaking {
                     Label(
                         speech.isLoading ? "Preparando audio" : (speech.isPlaying ? "En reproducción" : "En pausa"),
                         systemImage: "speaker.wave.2"
                     )
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
                 }
-                Spacer()
-                Menu("Opciones del párrafo", systemImage: "ellipsis.circle") {
-                    Button("Entender este párrafo", systemImage: "text.bubble") {
-                        savePosition(paragraph.id)
-                        helpPassage = Passage(id: paragraph.id, text: paragraph.text)
-                    }
-                    Button("Escuchar con Deepgram", systemImage: "waveform") {
-                        savePosition(paragraph.id)
-                        cloudPassage = Passage(id: paragraph.id, text: paragraph.text)
-                    }
-                    Button("Escuchar en el iPhone", systemImage: "speaker.wave.2") {
-                        savePosition(paragraph.id)
-                        speech.playOnDevice(id: paragraph.id, text: paragraph.text)
-                    }
+                if isCurrent {
+                    Label("Fragmento actual", systemImage: "text.line.first.and.arrowtriangle.forward")
                 }
-                .accessibilityLabel("Opciones del párrafo \(paragraph.position + 1)")
-                .frame(minWidth: 44, minHeight: 44, alignment: .trailing)
             }
-            .font(.subheadline)
+            .font(.caption)
+            .foregroundStyle(.secondary)
+            .accessibilityElement(children: .combine)
         }
-        .padding(10)
-        .background(
-            RoundedRectangle(cornerRadius: 10)
-                .fill(isSpeaking ? Color.accentColor.opacity(0.08) : Color.clear)
-        )
+    }
+
+    private func listenMenu(_ block: ReadingBlock, paragraph: ReadingParagraph) -> some View {
+        Menu {
+            Button("Voz del iPhone", systemImage: "speaker.wave.2") {
+                savePosition(paragraph.id)
+                speech.playOnDevice(id: block.id, text: block.text)
+            }
+            Button("Deepgram (nube)", systemImage: "waveform") {
+                savePosition(paragraph.id)
+                cloudPassage = Passage(id: block.id, text: block.text)
+            }
+        } label: {
+            Label("Escuchar", systemImage: "speaker.wave.2")
+                .font(.callout)
+                .frame(minWidth: 44, minHeight: 44)
+                .contentShape(Rectangle())
+        }
+        .menuStyle(.button)
+        .buttonStyle(.bordered)
+        .accessibilityLabel("Escuchar este fragmento")
+        .accessibilityHint("Elige la voz del iPhone o Deepgram")
+    }
+
+    @ViewBuilder
+    private func understandButton(_ block: ReadingBlock, paragraph: ReadingParagraph) -> some View {
+        let button = Button {
+            savePosition(paragraph.id)
+            helpReturnFocus = false
+            helpReturnBlockID = block.id
+            helpPassage = Passage(id: block.id, text: block.text)
+        } label: {
+            Label("Entender", systemImage: "text.bubble")
+                .font(.callout)
+                .frame(minWidth: 44, minHeight: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.bordered)
+        .accessibilityLabel("Entender este fragmento")
+
+        if block.id == helpReturnBlockID {
+            button.accessibilityFocused($helpReturnFocus)
+        } else {
+            button
+        }
     }
 
     @ViewBuilder
@@ -288,9 +421,50 @@ struct ReaderView: View {
         .padding(.top, 8)
     }
 
+    /// Compact fragment pager near the bottom safe area. It sits above the playback
+/// bar and inside `safeAreaInset`, so neither the home indicator, the keyboard,
+/// nor the player can cover text or the last fragment.
+    private var fragmentPager: some View {
+        HStack(spacing: 10) {
+            Button {
+                model.moveToPreviousBlock()
+            } label: {
+                Label("Anterior", systemImage: "chevron.up")
+                    .font(.callout)
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.bordered)
+            .disabled(!model.canMoveToPreviousBlock)
+            .accessibilityLabel("Fragmento anterior")
+            .accessibilityHint(model.canMoveToPreviousBlock
+                ? "Retrocede un fragmento"
+                : "Inicio del documento")
+
+            Button {
+                model.moveToNextBlock()
+            } label: {
+                Label("Siguiente", systemImage: "chevron.down")
+                    .font(.callout)
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.bordered)
+            .disabled(!model.canMoveToNextBlock)
+            .accessibilityLabel("Fragmento siguiente")
+            .accessibilityHint(model.canMoveToNextBlock
+                ? "Avanza un fragmento"
+                : "Final del documento")
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 8)
+        .background(.bar)
+        .overlay(alignment: .top) { Divider() }
+    }
+
     @ViewBuilder
     private var playerBar: some View {
-        if speech.paragraphID != nil || speech.isLoading {
+        if speech.activeBlockID != nil || speech.isLoading {
             HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(speech.isLoading ? "Preparando audio…" : (speech.isPlaying ? "Reproduciendo" : "En pausa"))
@@ -365,6 +539,10 @@ struct ReaderView: View {
         }
     }
 
+    private func headingTraits(_ kind: ParagraphKind) -> AccessibilityTraits {
+        kind == .heading ? .isHeader : []
+    }
+
     private func highlightedText(_ text: String, range: NSRange?) -> AttributedString {
         guard let range, let word = Range(range, in: text) else { return AttributedString(text) }
         var activeWord = AttributedString(String(text[word]))
@@ -381,6 +559,16 @@ struct ReaderView: View {
             try document.savePosition(id)
         } catch {
             notice = "No se pudo guardar el avance. \(error.localizedDescription)"
+        }
+    }
+
+    /// Returns VoiceOver to the action that opened the help sheet, on the same
+    /// active block, once the sheet has finished dismissing.
+    private func restoreHelpFocus() {
+        guard helpReturnBlockID != nil else { return }
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(350))
+            helpReturnFocus = true
         }
     }
 

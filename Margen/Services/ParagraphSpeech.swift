@@ -55,7 +55,7 @@ final class ParagraphSpeech: NSObject, ObservableObject {
         case cloud
     }
 
-    @Published private(set) var paragraphID: UUID?
+    @Published private(set) var activeBlockID: ReadingBlockID?
     @Published private(set) var wordRange: NSRange?
     @Published private(set) var isLoading = false
     @Published private(set) var isPlaying = false
@@ -77,10 +77,10 @@ final class ParagraphSpeech: NSObject, ObservableObject {
     }
 
     var isPaused: Bool {
-        paragraphID != nil && !isPlaying && !isLoading
+        activeBlockID != nil && !isPlaying && !isLoading
     }
 
-    func playOnDevice(id: UUID, text: String) {
+    func playOnDevice(id: ReadingBlockID, text: String) {
         stop()
         errorMessage = nil
         do {
@@ -95,19 +95,19 @@ final class ParagraphSpeech: NSObject, ObservableObject {
         utterance.rate = speechRate(for: speed)
         utteranceID = ObjectIdentifier(utterance)
         localText = text
-        paragraphID = id
+        activeBlockID = id
         mode = .onDevice
         wordRange = nil
         isPlaying = true
         synthesizer.speak(utterance)
     }
 
-    func playDeepgram(id: UUID, text: String, client: ReaderAPI) {
+    func playDeepgram(id: ReadingBlockID, text: String, client: ReaderAPI) {
         stop()
         errorMessage = nil
         generation += 1
         let requestGeneration = generation
-        paragraphID = id
+        activeBlockID = id
         mode = .cloud
         isLoading = true
         let chunks = SpeechChunker.chunks(text)
@@ -156,7 +156,7 @@ final class ParagraphSpeech: NSObject, ObservableObject {
     }
 
     func pause() {
-        guard paragraphID != nil, !isLoading else { return }
+        guard activeBlockID != nil, !isLoading else { return }
         switch mode {
         case .onDevice:
             if synthesizer.pauseSpeaking(at: .immediate) {
@@ -173,7 +173,7 @@ final class ParagraphSpeech: NSObject, ObservableObject {
     }
 
     func resume() {
-        guard paragraphID != nil, !isLoading else { return }
+        guard activeBlockID != nil, !isLoading else { return }
         switch mode {
         case .onDevice:
             if synthesizer.continueSpeaking() {
@@ -197,7 +197,7 @@ final class ParagraphSpeech: NSObject, ObservableObject {
             player?.enableRate = true
             player?.rate = Float(clamped)
         case .onDevice:
-            guard isPlaying, let id = paragraphID, !localText.isEmpty else { return }
+            guard isPlaying, let id = activeBlockID, !localText.isEmpty else { return }
             playOnDevice(id: id, text: localText)
         case .none:
             break
@@ -213,10 +213,10 @@ final class ParagraphSpeech: NSObject, ObservableObject {
         player?.stop()
         player = nil
         resumeChunk(false)
-        if paragraphID != nil {
+        if activeBlockID != nil {
             try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
         }
-        paragraphID = nil
+        activeBlockID = nil
         wordRange = nil
         isLoading = false
         isPlaying = false

@@ -46,9 +46,9 @@ exposes paid provider routes.
 
 | Location | Responsibility |
 | --- | --- |
-| [App](../Margen/App/MargenApp.swift) | Launch transition, **Inicio** routing, and the shared navigation stack. |
-| [Views](../Margen/Views) | **Inicio**, **Biblioteca**, reader, paragraph help, **Repaso**, imported-page OCR, and a single-page PDF preview. |
-| [Reader view model](../Margen/Views/ReaderViewModel.swift) | Bounded paragraph windows, saved position, section jumps, and import refresh. |
+| [App](../Margen/App/MargenApp.swift) | Launch transition, the three-tab shell, and one navigation stack per tab. |
+| [Views](../Margen/Views) | **Inicio**, **Biblioteca**, the **Repaso** tab root, reader, paragraph help, imported-page OCR, and a single-page PDF preview. |
+| [Reader view model](../Margen/Views/ReaderViewModel.swift) | Bounded paragraph windows, saved position, section jumps, display-block segmentation, and import refresh. |
 | [Persistence](../Margen/Data/Persistence.swift) | Core Data model v2, explicit migration from the reproduced v1 schema, document/paragraph identity, and saved reviews. |
 | [Document importer](../Margen/Data/DocumentImporter.swift) | TXT decoding, PDF page text extraction, paragraph splitting, and legacy import helper. |
 | [Import engine](../Margen/Data/ImportEngine.swift) | Progressive TXT/PDF/EPUB import, per-batch saves, cursor/resume, and cancellation. |
@@ -56,7 +56,7 @@ exposes paid provider routes.
 | [OCR](../Margen/Data/ScannedPageOCR.swift) | Bounded, on-device Vision recognition for PDF pages without selectable text. |
 | [Review models](../Margen/Data/ReviewModels.swift) | Review/answer payloads, question and citation validation, saved-review validation, and number audit. |
 | [Reader API](../Margen/Services/ReaderAPI.swift) | App-side REST client with request limits, consent-bound payloads, and response validation. |
-| [Speech](../Margen/Services/ParagraphSpeech.swift) | Deepgram MP3 chunks, pause/resume/speed/cancel, and native speech with word highlighting. |
+| [Speech](../Margen/Services/ParagraphSpeech.swift) | Deepgram MP3 chunks, pause/resume/speed/cancel, and native speech with word highlighting inside the selected display block. |
 | [Reminders](../Margen/Services/ReadingReminder.swift) | Optional local notification to return to the document in 24 hours. |
 | [REST server](../backend/server.mjs) | Node entry point. |
 | [REST routes](../backend/app.mjs) | Validation, provider adapters, timeouts, response checks, and audio forwarding. |
@@ -72,9 +72,11 @@ The server exposes:
 | `POST /v1/repaso` | `{"title":"...","paragraphs":[{"id":"...","text":"..."}]}` | three validated questions |
 | `POST /v1/speech` | `{"paragraph":"...","language":"es"}` | MP3 audio |
 
-Each AI request carries only the reader-selected paragraph, explanation, or
+Each AI request carries only the reader-selected reading block, explanation, or
 already-read section. The reader consents at the action. The app treats the
-imported text as data and never sends a whole document.
+imported text as data and never sends a whole document. Long paragraphs are
+split only for display; the original paragraph, saved position, and citations
+keep their identity.
 
 To demonstrate the REST path without the app, with the server running:
 
@@ -117,9 +119,12 @@ artifact. No provider credentials are needed for CI.
 
 The XCTest suite covers TXT, digital PDF, and EPUB import; stable IDs; progressive
 resume; the reproduced v1 schema migration; reader windowing and saved position;
-Claro/Pista/Explícito request bodies; network failure mapping; review validation
-and saved attempts; citation and number checks; and Deepgram chunking. Speech
-session transitions that require audio hardware remain a simulator/device check.
+display-block segmentation and exact reconstruction; block paging within a
+paragraph, across paragraphs, and across window edges; tab and citation routes
+and their shared citation context; Claro/Pista/Explícito request bodies; network
+failure mapping; review validation and saved attempts; citation and number
+checks; and Deepgram chunking. Speech session transitions that require audio
+hardware remain a simulator/device check.
 
 This repository is developed on Linux in the current environment, which has no
 Xcode, Apple SDK, Swift compiler, or simulator. A successful Node run or a
@@ -140,17 +145,29 @@ the course-demo path after setup.
 3. Open a scanned PDF. Use the bounded OCR action on a small page group,
    preview, save, and reopen. Confirm that pages still unread are clearly
    listed and no other pages were processed.
-4. Use **Escuchar en el iPhone** with the backend stopped. Check that a Spanish
-   passage plays and highlights words. Try an English passage on an iPhone.
-5. Use **Escuchar con Deepgram**. Confirm the prompt, wait for audio, and check
-   pause, resume, speed, and stop while loading and while playing.
-6. Open **Entender este párrafo**. Try **Explícalo tú**, a hint, and **Claro**.
-   Verify that generated content is labeled, citations match the paragraph,
-   and number changes are flagged. Stop the server and check failure and retry.
-7. Open **Repaso** from the reader. Choose a section already read, consent
-   separately, generate three questions, answer, and open a source paragraph.
-   Reopen the saved attempt offline.
-8. In the reader's bell menu, schedule a local reminder and remove it. On a
+4. Use **Escuchar** on one displayed block with the backend stopped and choose
+   **Voz del iPhone**. Check that a Spanish passage plays and highlights words
+   only inside that block. Try an English passage on an iPhone.
+5. Choose **Deepgram (nube)** from the same **Escuchar** control. Confirm the
+   prompt, wait for audio, and check pause, resume, speed, and stop while
+   loading and while playing. Only the playing block is marked.
+6. Use **Entender** on a displayed block. Confirm the compact sheet names that
+   fragment, that **Pista**, **Claro**, and **Explícalo tú** are near the top,
+   and that it expands when you write. Try each option. Verify that generated
+   content is labeled, citations match the block, and number changes are
+   flagged. Stop the server and check failure and retry. Close the sheet and
+   confirm the same fragment and its action are still in place.
+7. Use **Anterior** and **Siguiente** to move within a long paragraph and across
+   paragraphs. Confirm that the first fragment disables **Anterior**, the last
+   disables **Siguiente**, and paging past a window edge keeps the current
+   fragment visible.
+8. Open **Repaso** from the reader for the current section. Then use the
+   **Repaso** tab to pick a real document, consent separately, generate three
+   questions, answer, and open a source citation. Confirm that going back
+   restores the same quiz or result and that the tab's document did not change.
+   Repeat from the reader's **Repaso** sheet and confirm **Back** returns to the
+   same result there. Reopen the saved attempt offline from the tab.
+9. In the reader's bell menu, schedule a local reminder and remove it. On a
    device, verify the notification permission flow and delivery.
 
 For the report, research the native tools that the app uses and include

@@ -2,11 +2,6 @@ import Combine
 import CoreData
 import SwiftUI
 
-enum AppRoute: Hashable {
-    case library
-    case reader(UUID)
-}
-
 @main
 struct MargenApp: App {
     @StateObject private var persistence = Persistence()
@@ -24,23 +19,34 @@ struct AppRootView: View {
     @ObservedObject var importer: ImportCoordinator
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    @State private var path: [AppRoute] = []
+    @State private var selectedTab: AppTab = .inicio
+    @State private var homePath: [HomeRoute] = []
+    @State private var libraryPath: [LibraryRoute] = []
+    @State private var repasoPath: [RepasoRoute] = []
     @State private var showsLaunch = true
     private let client = ReaderAPI()
 
     var body: some View {
         ZStack {
             if let context = persistence.context {
-                NavigationStack(path: $path) {
-                    HomeView()
-                        .navigationDestination(for: AppRoute.self) { route in
-                            switch route {
-                            case .library:
-                                LibraryView(client: client, path: $path)
-                            case let .reader(id):
-                                ReaderView(documentID: id, client: client)
-                            }
+                TabView(selection: $selectedTab) {
+                    homeStack
+                        .tabItem {
+                            Label(AppTab.inicio.title, systemImage: AppTab.inicio.systemImage)
                         }
+                        .tag(AppTab.inicio)
+
+                    libraryStack
+                        .tabItem {
+                            Label(AppTab.biblioteca.title, systemImage: AppTab.biblioteca.systemImage)
+                        }
+                        .tag(AppTab.biblioteca)
+
+                    repasoStack
+                        .tabItem {
+                            Label(AppTab.repaso.title, systemImage: AppTab.repaso.systemImage)
+                        }
+                        .tag(AppTab.repaso)
                 }
                 .environment(\.managedObjectContext, context)
             } else if let error = persistence.error {
@@ -77,6 +83,68 @@ struct AppRootView: View {
             } else {
                 try? await Task.sleep(for: .milliseconds(1_150))
                 withAnimation(.easeOut(duration: 0.3)) { showsLaunch = false }
+            }
+        }
+    }
+
+    private var homeStack: some View {
+        NavigationStack(path: $homePath) {
+            HomeView(onOpenLibrary: { selectedTab = .biblioteca })
+                .navigationDestination(for: HomeRoute.self) { route in
+                    switch route {
+                    case let .reader(id):
+                        ReaderView(documentID: id, client: client)
+                    }
+                }
+        }
+    }
+
+    private var libraryStack: some View {
+        NavigationStack(path: $libraryPath) {
+            LibraryView(client: client, path: $libraryPath)
+                .navigationDestination(for: LibraryRoute.self) { route in
+                    switch route {
+                    case let .reader(id):
+                        ReaderView(documentID: id, client: client)
+                    }
+                }
+        }
+    }
+
+    private var repasoStack: some View {
+        NavigationStack(path: $repasoPath) {
+            RepasoHomeView(
+                onOpenLibrary: { selectedTab = .biblioteca },
+                onOpenRepaso: { repasoPath.append($0) },
+                onOpenReader: { documentID, paragraphID in
+                    repasoPath.append(.reader(documentID: documentID, paragraphID: paragraphID))
+                }
+            )
+            .navigationDestination(for: RepasoRoute.self) { route in
+                switch route {
+                case let .repaso(documentID, currentParagraphID, initialSessionID):
+                    RepasoView(
+                        documentID: documentID,
+                        client: client,
+                        currentParagraphID: currentParagraphID,
+                        initialSessionID: initialSessionID,
+                        showsCloseButton: false
+                    ) { paragraphID in
+                        repasoPath.append(
+                            RepasoRouting.citationRoute(
+                                documentID: documentID,
+                                sourceParagraphID: paragraphID
+                            )
+                        )
+                    }
+                case let .reader(documentID, paragraphID):
+                    ReaderView(
+                        documentID: documentID,
+                        initialParagraphID: paragraphID,
+                        client: client,
+                        showsRepasoShortcut: false
+                    )
+                }
             }
         }
     }

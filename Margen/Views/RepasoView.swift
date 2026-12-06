@@ -6,38 +6,56 @@ struct RepasoView: View {
     let documentID: UUID
     let client: ReaderAPI
     let currentParagraphID: UUID?
-    let onOpenParagraph: (UUID) -> Void
+    let initialSessionID: UUID?
+    let showsCloseButton: Bool
+    let onOpenCitation: (UUID) -> Void
 
     @Environment(\.managedObjectContext) private var context
     @Environment(\.dismiss) private var dismiss
     @StateObject private var model = RepasoViewModel()
 
+    init(
+        documentID: UUID,
+        client: ReaderAPI,
+        currentParagraphID: UUID?,
+        initialSessionID: UUID? = nil,
+        showsCloseButton: Bool = true,
+        onOpenCitation: @escaping (UUID) -> Void
+    ) {
+        self.documentID = documentID
+        self.client = client
+        self.currentParagraphID = currentParagraphID
+        self.initialSessionID = initialSessionID
+        self.showsCloseButton = showsCloseButton
+        self.onOpenCitation = onOpenCitation
+    }
+
     var body: some View {
-        NavigationStack {
-            Group {
-                switch model.phase {
-                case .choose:
-                    chooseView
-                case .consent:
-                    consentView
-                case .generating:
-                    generatingView
-                case .quiz:
-                    quizView
-                case .results:
-                    resultsView
-                }
+        Group {
+            switch model.phase {
+            case .choose:
+                chooseView
+            case .consent:
+                consentView
+            case .generating:
+                generatingView
+            case .quiz:
+                quizView
+            case .results:
+                resultsView
             }
-            .navigationTitle("Repaso")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
+        }
+        .navigationTitle("Repaso")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            if showsCloseButton {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cerrar") { dismiss() }
                 }
-                if model.phase != .choose {
-                    ToolbarItem(placement: .primaryAction) {
-                        Button("Nuevo") { model.reset() }
-                    }
+            }
+            if model.phase != .choose {
+                ToolbarItem(placement: .primaryAction) {
+                    Button("Nuevo") { model.reset() }
                 }
             }
         }
@@ -48,6 +66,9 @@ struct RepasoView: View {
                 currentParagraphID: currentParagraphID,
                 client: client
             )
+            if let initialSessionID {
+                model.openSession(id: initialSessionID)
+            }
         }
         .onDisappear { model.cancelGeneration() }
     }
@@ -307,8 +328,7 @@ struct RepasoView: View {
                         }
 
                         Button("Ver párrafo") {
-                            onOpenParagraph(question.sourceParagraphID)
-                            dismiss()
+                            onOpenCitation(question.sourceParagraphID)
                         }
                         .font(.footnote)
                     }
@@ -372,6 +392,7 @@ final class RepasoViewModel: ObservableObject {
     private var currentPosition: Int64?
     private var generationTask: Task<Void, Never>?
     private var started = false
+    private var openedInitialSession = false
 
     var sectionParagraphCount: Int { sectionParagraphs.count }
     var sectionCharacterCount: Int { sectionParagraphs.reduce(0) { $0 + $1.text.count } }
@@ -554,6 +575,20 @@ final class RepasoViewModel: ObservableObject {
             ? savedAnswers
             : Array(repeating: nil, count: stored.count)
         phase = session.isCompleted && answers.count == stored.count ? .results : .quiz
+    }
+
+    func openSession(id: UUID) {
+        guard !openedInitialSession, let context, let document else { return }
+        openedInitialSession = true
+        let request = NSFetchRequest<ReviewSession>(entityName: "ReviewSession")
+        request.predicate = NSPredicate(
+            format: "id == %@ AND document == %@",
+            id as CVarArg,
+            document
+        )
+        request.fetchLimit = 1
+        guard let session = try? context.fetch(request).first else { return }
+        open(session)
     }
 
     func cancelGeneration() {

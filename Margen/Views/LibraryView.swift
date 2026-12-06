@@ -9,7 +9,7 @@ struct LibraryView: View {
     private var documents: FetchedResults<ReadingDocument>
 
     let client: ReaderAPI
-    @Binding var path: [AppRoute]
+    @Binding var path: [LibraryRoute]
     @State private var isChoosingFile = false
     @State private var showsImport = false
     @State private var errorMessage: String?
@@ -85,7 +85,7 @@ struct LibraryView: View {
     }
 
     private func documentRow(_ document: ReadingDocument) -> some View {
-        NavigationLink(value: AppRoute.reader(document.id)) {
+        NavigationLink(value: LibraryRoute.reader(document.id)) {
             VStack(alignment: .leading, spacing: 5) {
                 Text(document.title)
                     .font(.headline)
