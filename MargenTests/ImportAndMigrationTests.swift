@@ -30,6 +30,35 @@ final class ImportAndMigrationTests: XCTestCase {
     }
 
     @MainActor
+    func testCancelledTextImportResumesWithoutLosingItsParagraphs() async throws {
+        let directory = try temporaryDirectory()
+        let url = directory.appendingPathComponent("Cancel.txt")
+        try Data("Primero.\n\nSegundo.".utf8).write(to: url)
+        let container = try await makeStore()
+        let context = container.viewContext
+        let task = Task {
+            try await ImportEngine.importDocument(from: url, format: .txt, into: context) { update in
+                if update.completed == 0 { withUnsafeCurrentTask { $0?.cancel() } }
+            }
+        }
+        do {
+            _ = try await task.value
+            XCTFail("Expected the import to be cancelled before saving paragraphs")
+        } catch is CancellationError {
+            // Continue the same document rather than importing a duplicate.
+        }
+        let request = NSFetchRequest<ReadingDocument>(entityName: "ReadingDocument")
+        let document = try XCTUnwrap(context.fetch(request).first)
+        XCTAssertEqual(document.importState, .partial)
+        XCTAssertTrue(document.orderedParagraphs.isEmpty)
+
+        try await ImportEngine.resume(documentID: document.id, into: context, progress: { _ in })
+        XCTAssertEqual(document.importState, .ready)
+        XCTAssertEqual(document.orderedParagraphs.map(\.text), ["Primero.", "Segundo."])
+        XCTAssertEqual(try context.count(for: request), 1)
+    }
+
+    @MainActor
     func testDigitalPDFImportsByPageAndTracksMissingText() async throws {
         let directory = try temporaryDirectory()
         let url = directory.appendingPathComponent("Digital.pdf")
@@ -56,6 +85,14 @@ final class ImportAndMigrationTests: XCTestCase {
         XCTAssertTrue(document.orderedParagraphs[0].text.contains("página 1"))
         XCTAssertTrue(document.orderedParagraphs[1].text.contains("página 3"))
         XCTAssertEqual(document.originalText, "")
+
+        let model = ReaderViewModel()
+        model.start(context: container.viewContext, documentID: id)
+        let anchor = model.currentParagraphID
+        try await ScannedPageOCR.save([1: ["Texto reconocido."]], documentID: id, into: container.viewContext)
+        model.reloadDocument()
+        XCTAssertEqual(model.paragraphs.map(\.sectionIndex), [0, 1, 2])
+        XCTAssertEqual(model.currentParagraphID, anchor)
     }
 
     @MainActor

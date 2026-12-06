@@ -37,6 +37,7 @@ final class EPUBExtractionSession {
             let asset = try await retriever.retrieve(url: fileURL).get()
             publication = try await opener.open(asset: asset, allowUserInteraction: false).get()
         } catch {
+            try Task.checkCancellation()
             throw DocumentImporter.ImportError.invalidEPUB
         }
 
@@ -100,7 +101,7 @@ final class EPUBExtractionSession {
             title: link.title
         )
 
-        if Task.isCancelled { throw DocumentImporter.ImportError.cancelled }
+        try Task.checkCancellation()
 
         let iterator = HTMLResourceContentIterator(
             resource: resource,
@@ -110,7 +111,7 @@ final class EPUBExtractionSession {
         var paragraphs: [ImportedParagraph] = []
         var heading: String?
         while let element = try await iterator.next() {
-            if Task.isCancelled { throw DocumentImporter.ImportError.cancelled }
+            try Task.checkCancellation()
             guard let textElement = element as? TextContentElement,
                   let rawText = textElement.text
             else { continue }

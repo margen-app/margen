@@ -23,6 +23,7 @@ final class ReaderViewModel: ObservableObject {
     private weak var context: NSManagedObjectContext?
     private var documentID: UUID?
     private var hasStarted = false
+    private var knownMissingPages: Set<Int> = []
 
     func start(
         context: NSManagedObjectContext,
@@ -43,6 +44,7 @@ final class ReaderViewModel: ObservableObject {
         self.document = document
         document.recordOpened()
         sections = document.sections
+        knownMissingPages = Set(document.missingPages)
 
         let target = initialParagraphID
             ?? document.resumableParagraphID
@@ -136,8 +138,14 @@ final class ReaderViewModel: ObservableObject {
         guard let document = fetchDocument(context: context, id: documentID) else { return }
         self.document = document
         sections = document.sections
+        let missingPages = Set(document.missingPages)
+        let recognizedPages = !knownMissingPages.isSubset(of: missingPages)
+        knownMissingPages = missingPages
         if paragraphs.isEmpty, document.paragraphCount > 0 {
             loadFirstWindow(context: context, document: document)
+        } else if recognizedPages, let anchorID = currentParagraphID ?? paragraphs.first?.id,
+                  let anchor = fetchParagraph(context: context, id: anchorID, document: document) {
+            loadWindow(around: anchor, context: context, document: document)
         } else if let last = paragraphs.last {
             let request = paragraphRequest(document: document, ascending: true)
             request.predicate = NSPredicate(
