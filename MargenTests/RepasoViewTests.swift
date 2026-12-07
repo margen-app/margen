@@ -522,7 +522,8 @@ final class RepasoViewTests: XCTestCase {
 
     private static func title(of button: UIButton) -> String {
         if let title = button.configuration?.title, !title.isEmpty { return title }
-        return String(button.configuration?.attributedTitle.characters ?? AttributedString("").characters)
+        if let title = button.configuration?.attributedTitle { return String(title.characters) }
+        return ""
     }
 
     private func settle(seconds: TimeInterval) async {
