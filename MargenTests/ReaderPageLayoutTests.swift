@@ -1,6 +1,7 @@
 import XCTest
 @testable import Margen
 
+@MainActor
 final class ReaderPageLayoutTests: XCTestCase {
     private func item(
         _ text: String,
@@ -83,7 +84,7 @@ final class ReaderPageLayoutTests: XCTestCase {
             pageHeight: 560
         )
         XCTAssertGreaterThan(height, 120)
-        XCTAssertLessThanOrEqual(height, ReaderPageLayout.imageHeightCap)
+        XCTAssertLessThanOrEqual(height, ReaderPageLayout.imageHeightCap + 2 * ReaderPageLayout.blockVerticalInset)
         _ = imageItem
     }
 
@@ -92,6 +93,41 @@ final class ReaderPageLayoutTests: XCTestCase {
         let items = [item("Hola.")]
         XCTAssertTrue(ReaderPageLayout.pages(for: items, width: 0, height: 560).isEmpty)
         XCTAssertTrue(ReaderPageLayout.pages(for: items, width: 340, height: 0).isEmpty)
+    }
+
+    func testMultiItemPagesNeverBudgetBeyondTheUsableHeight() {
+        let paragraphID = UUID()
+        let items = (0..<40).map { index in
+            item(String(repeating: sentence(), count: 2), paragraphID: paragraphID, index: index)
+        }
+
+        let pages = ReaderPageLayout.pages(for: items, width: 402, height: 700)
+        let usable = 700 - ReaderPageLayout.topInset - ReaderPageLayout.bottomInset
+
+        XCTAssertGreaterThan(pages.count, 1)
+        for page in pages {
+            guard page.items.count > 1 else { continue }
+            let used = page.items.reduce(CGFloat(0)) { $0 + $1.leadingGap + $1.estimatedHeight }
+            XCTAssertLessThanOrEqual(
+                used, usable + 0.5,
+                "A multi-item page budgeted beyond the insets the page view actually draws: \(used)"
+            )
+        }
+    }
+
+    func testItemHeightMeasuresAtTheDrawnContentWidth() {
+        let text = String(repeating: sentence(), count: 4)
+        let width: CGFloat = 402
+        let pages = ReaderPageLayout.pages(for: [item(text)], width: width, height: 700)
+        let height = pages.first?.estimatedHeight ?? 0
+        let drawnHeight = ReaderPageLayout.itemHeight(
+            kind: .body, text: text, width: width - 2 * ReaderPageLayout.textWidthInset, pageHeight: 700
+        )
+        let fullWidthHeight = ReaderPageLayout.itemHeight(
+            kind: .body, text: text, width: width, pageHeight: 700
+        )
+        XCTAssertEqual(height, drawnHeight, accuracy: 1)
+        XCTAssertGreaterThan(height, fullWidthHeight)
     }
 
     func testEstimationIsDeterministic() {

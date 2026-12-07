@@ -54,6 +54,9 @@ final class StoredImageView: UIView {
         addSubview(imageView)
         addSubview(spinner)
         addSubview(vectorLabel)
+        imageView.translatesAutoresizingMaskIntoConstraints = false
+        spinner.translatesAutoresizingMaskIntoConstraints = false
+        vectorLabel.translatesAutoresizingMaskIntoConstraints = false
 
         layer.cornerRadius = MargenTheme.cardRadius
         layer.cornerCurve = .continuous
@@ -139,6 +142,10 @@ final class StoredImageView: UIView {
             equalTo: imageView.widthAnchor,
             multiplier: ratio
         )
+        // One point below required so a page's height cap can win when a very
+        // tall figure would overflow the fixed page; scroll rows have no
+        // competing constraint and still self-size to the ratio.
+        constraint.priority = UILayoutPriority(999)
         constraint.isActive = true
         aspectConstraint = constraint
     }
@@ -482,12 +489,16 @@ final class ReaderBlockContentView: UIView {
         layer.cornerCurve = .continuous
     }
 
-    func updateSpeech(wordRange: NSRange?, speechState: (label: String, symbol: String)?) {
+    func updateSpeech(
+        wordRange: NSRange?,
+        speechState: (label: String, symbol: String)?,
+        showsInlineStatus: Bool = true
+    ) {
         guard let block, kind != .image else { return }
         let speaking = speechState != nil
         isShowingSpeech = speaking
         textView.render(text: block.text, kind: kind, highlight: speaking ? wordRange : nil)
-        statusRow.isHidden = !speaking
+        statusRow.isHidden = !speaking || !showsInlineStatus
         if let speechState {
             statusIcon.image = UIImage(systemName: speechState.symbol)
             statusLabel.text = speechState.label

@@ -806,7 +806,11 @@ private final class ResultsScreen: RepasoScrollScreen {
 // MARK: - Shared UIKit helpers (file-private)
 
 /// Scrollable single-column content, matching the former 620 pt layout with
-/// per-screen insets.
+/// per-screen insets. The column width is computed from the visible viewport
+/// (`frameLayoutGuide`): the content guide's width is defined by the content
+/// itself, so pinning the column to it degenerates — the equality breaks and
+/// the column falls back to intrinsic text widths (narrow columns on short
+/// screens, horizontally overflowing ones on long text).
 private class RepasoScrollScreen: UIScrollView {
     let contentStack: UIStackView
 
@@ -822,11 +826,12 @@ private class RepasoScrollScreen: UIScrollView {
         addSubview(contentStack)
 
         let fillWidth = contentStack.widthAnchor.constraint(
-            equalTo: contentLayoutGuide.widthAnchor,
+            equalTo: frameLayoutGuide.widthAnchor,
             constant: -2 * horizontalInset
         )
         fillWidth.priority = .defaultHigh
         NSLayoutConstraint.activate([
+            contentLayoutGuide.widthAnchor.constraint(equalTo: frameLayoutGuide.widthAnchor),
             contentStack.topAnchor.constraint(equalTo: contentLayoutGuide.topAnchor, constant: verticalInset),
             contentStack.bottomAnchor.constraint(equalTo: contentLayoutGuide.bottomAnchor, constant: -verticalInset),
             contentStack.leadingAnchor.constraint(greaterThanOrEqualTo: contentLayoutGuide.leadingAnchor, constant: horizontalInset),

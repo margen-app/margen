@@ -74,6 +74,10 @@ final class ReaderViewController: UIViewController {
     private var lastScrollSignature: ScrollSignature?
     private var lastHandledScrollRequest: ReaderViewModel.BlockScrollRequest?
     private var lastShownModelError: String?
+    /// Section count the toolbar last rendered. An import in progress can
+    /// grow `model.sections` without the title ever changing, and the Índice
+    /// button must wake up when it does.
+    private var lastToolbarSectionCount: Int?
 
     // Views
     private let containerView = UIView()
@@ -172,6 +176,10 @@ final class ReaderViewController: UIViewController {
         // The single coherent bottom control area: playback, an error, or the
         // page indicator. It hides entirely when there is nothing to control.
         bottomBar.translatesAutoresizingMaskIntoConstraints = false
+        // The container is placed with constraints below; leaving its
+        // autoresizing mask in place pins it to its zero initial frame, which
+        // collapses the whole reading surface in every display mode.
+        containerView.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(containerView)
         view.addSubview(bottomBar)
 
@@ -293,7 +301,8 @@ final class ReaderViewController: UIViewController {
     // MARK: - Rendering
 
     private func modelDidChange() {
-        if navigationItem.title != model.document?.title {
+        if navigationItem.title != model.document?.title
+            || lastToolbarSectionCount != model.sections.count {
             navigationItem.title = model.document?.title
             renderToolbar()
         }
@@ -375,12 +384,14 @@ final class ReaderViewController: UIViewController {
             scrollToRequestedBlock()
         } else {
             recomposePagesIfChanged()
+            realignPagesWithAnchor()
         }
     }
 
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
         recomposePagesIfChanged()
+        fitFooterToContent()
     }
 
     /// Composes pages again only when the resident window or the page
@@ -403,7 +414,18 @@ final class ReaderViewController: UIViewController {
             return
         }
         pages = ReaderPageLayout.pages(for: items, width: pager.bounds.width, height: pager.bounds.height)
-        pager.recompose(items: items, anchor: { [weak self] in self?.targetPageIndex() })
+        pager.recompose(pages: pages, anchor: targetPageIndex())
+    }
+
+    /// A section jump or citation can move the reading anchor inside the
+    /// resident window: the composed pages stay identical, so the page
+    /// signature keeps them and the pager has to follow the anchor itself.
+    private func realignPagesWithAnchor() {
+        guard displayMode == .page, !pages.isEmpty,
+              let target = targetPageIndex(),
+              target != visiblePageIndex else { return }
+        pager.setPage(target)
+        handlePageChange(target)
     }
 
     /// The footer after the text: import state, recoverable imports, and the
@@ -425,6 +447,25 @@ final class ReaderViewController: UIViewController {
             importer: AppServices.importer,
             context: AppServices.context
         )
+        fitFooterToContent()
+    }
+
+    /// `tableFooterView` never self-sizes; fit the footer to its autolayout
+    /// height at the current table width so the import progress, recoverable
+    /// imports, and the OCR entry are actually on screen instead of clipped
+    /// inside a zero-height footer.
+    private func fitFooterToContent() {
+        guard !footerView.isHidden, tableView.bounds.width > 1 else { return }
+        let size = footerView.systemLayoutSizeFitting(
+            CGSize(width: tableView.bounds.width, height: 0),
+            withHorizontalFittingPriority: .required,
+            verticalFittingPriority: .fittingSizeLevel
+        )
+        let current = footerView.frame.size
+        guard abs(current.height - size.height) > 0.5
+                || abs(current.width - tableView.bounds.width) > 0.5 else { return }
+        footerView.frame = CGRect(origin: .zero, size: CGSize(width: tableView.bounds.width, height: size.height))
+        tableView.tableFooterView = footerView
     }
 
     private func reloadVisibleBlocks() {
@@ -460,6 +501,7 @@ final class ReaderViewController: UIViewController {
     // MARK: - Toolbar
 
     private func renderToolbar() {
+        lastToolbarSectionCount = model.sections.count
         var items: [UIBarButtonItem] = []
 
         let modeSymbol = displayMode == .scroll ? "rectangle.split.2x1" : "text.justify.leading"
@@ -996,6 +1038,11 @@ extension ReaderViewController: UITableViewDelegate {
               scrollView.bounds.height > 0
         else { return }
         let topOffset = scrollView.contentOffset.y + tableView.adjustedContentInset.top + 1
+        let distanceToEnd = tableView.contentSize.height + tableView.adjustedContentInset.bottom
+            - scrollView.contentOffset.y - tableView.bounds.height
+        if distanceToEnd < 120 {
+            model.loadMoreAfter()
+        }
         guard let indexPath = tableView.indexPathForRow(at: CGPoint(x: 0, y: topOffset)),
               let item = blockItem(at: indexPath),
               item.id != lastReportedTopBlock else { return }
@@ -1029,6 +1076,10 @@ final class ReaderBlockCell: UITableViewCell {
         contentView.backgroundColor = .clear
         isAccessibilityElement = false
         contentView.addSubview(content)
+        // Without this, the content's zero-frame autoresizing constraints
+        // (width 0, height 0, minY 0) fight the pins below and every row
+        // self-sizes to a sliver with no visible text.
+        content.translatesAutoresizingMaskIntoConstraints = false
         NSLayoutConstraint.activate([
             content.topAnchor.constraint(equalTo: contentView.topAnchor, constant: 20),
             content.leadingAnchor.constraint(equalTo: contentView.leadingAnchor),
@@ -1145,14 +1196,12 @@ final class PagedReaderView: UIView {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("Programmatic UI only") }
 
-    /// Recomposes pages for the current window, then returns to the page
-    /// holding `anchor()`'s block.
-    func recompose(items: [ReaderDisplayItem], anchor: () -> Int?) {
+    /// Displays the composed pages for the current window and reading anchor.
+    func recompose(pages: [ReaderPage], anchor: Int?) {
         let width = bounds.width
         let height = bounds.height
         guard width > 40, height > 80 else { return }
 
-        let pages = ReaderPageLayout.pages(for: items, width: width, height: height)
         pageViews.forEach { $0.removeFromSuperview() }
         pageViews = pages.enumerated().map { index, page in
             let view = ReaderPageContentView(page: page)
@@ -1171,7 +1220,7 @@ final class PagedReaderView: UIView {
         scrollView.contentSize = CGSize(width: width * CGFloat(pages.count), height: height)
 
         suppressPageCallback = true
-        if let target = anchor() {
+        if let target = anchor {
             setPage(target)
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.08) { [weak self] in
@@ -1244,9 +1293,8 @@ final class ReaderPageContentView: UIView {
 
     init(page: ReaderPage) {
         super.init(frame: .zero)
-        var previousParagraphID: UUID?
         var lastView: UIView?
-        for (itemIndex, item) in page.items.enumerated() {
+        for item in page.items {
             let content = ReaderBlockContentView()
             content.translatesAutoresizingMaskIntoConstraints = false
             addSubview(content)
@@ -1291,23 +1339,33 @@ final class ReaderPageContentView: UIView {
             } else {
                 topConstraint = content.topAnchor.constraint(
                     equalTo: topAnchor,
-                    constant: 16 + (itemIndex == 0 ? 0 : item.leadingGap)
+                    constant: ReaderPageLayout.topInset
                 )
             }
             NSLayoutConstraint.activate([
                 topConstraint,
-                content.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 26),
-                content.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -26),
+                content.leadingAnchor.constraint(equalTo: leadingAnchor, constant: ReaderPageLayout.contentInset),
+                content.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -ReaderPageLayout.contentInset),
             ])
             if item.kind == .image {
-                content.widthAnchor.constraint(equalTo: widthAnchor, constant: -52).isActive = true
+                // A figure never outgrows the estimated budget the page was
+                // composed with; the aspect-fit drawing letterboxes the rest.
+                content.heightAnchor.constraint(
+                    lessThanOrEqualToConstant: item.estimatedHeight
+                ).isActive = true
+            } else {
+                content.heightAnchor.constraint(equalToConstant: item.estimatedHeight).isActive = true
             }
-            previousParagraphID = item.block.paragraphID
             lastView = content
         }
-        _ = previousParagraphID
         if let lastView {
-            lastView.bottomAnchor.constraint(lessThanOrEqualTo: bottomAnchor, constant: -12).isActive = true
+            let bottom = lastView.bottomAnchor.constraint(
+                lessThanOrEqualTo: bottomAnchor,
+                constant: -ReaderPageLayout.bottomInset
+            )
+            // A single exceptionally tall block retains its text height.
+            bottom.priority = .defaultHigh
+            bottom.isActive = true
         }
     }
 
@@ -1322,7 +1380,11 @@ final class ReaderPageContentView: UIView {
         for (view, id) in contentViews {
             let speaking = id == activeBlockID
             if speaking || view.isShowingSpeech {
-                view.updateSpeech(wordRange: speaking ? wordRange : nil, speechState: speaking ? state : nil)
+                view.updateSpeech(
+                    wordRange: speaking ? wordRange : nil,
+                    speechState: speaking ? state : nil,
+                    showsInlineStatus: false
+                )
             }
         }
     }

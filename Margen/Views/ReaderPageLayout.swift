@@ -40,21 +40,31 @@ struct ReaderPage: Identifiable, Hashable {
 enum ReaderPageLayout {
     static let paragraphGap: CGFloat = 20
     static let blockGap: CGFloat = 6
+    /// Page-level insets `ReaderPageContentView` applies: 26 pt on each side,
+    /// 16 pt above the first block, 12 pt kept below the last one.
+    static let contentInset: CGFloat = 26
+    static let topInset: CGFloat = 16
+    static let bottomInset: CGFloat = 12
+    /// What `ReaderBlockContentView` adds inside each block.
+    static let blockInset: CGFloat = 12
+    static let blockVerticalInset: CGFloat = 2
+    /// The width the text really draws at and the height it really fits in;
+    /// estimates use these, never the raw page size.
+    static var textWidthInset: CGFloat { contentInset + blockInset }
     /// Estimated images never fill a whole page on their own.
     static let imageHeightFactor: CGFloat = 0.42
     static let imageHeightCap: CGFloat = 320
-    /// Upward bias applied to every estimated text height.
-    static let safetyFactor: CGFloat = 1.04
-
+    @MainActor
     static func pages(
         for items: [ReaderDisplayItem],
         width: CGFloat,
         height: CGFloat
     ) -> [ReaderPage] {
-        guard width > 40, height > 80 else { return [] }
-        let contentWidth = width
-        let usableHeight = max(120, height)
+        let contentWidth = width - 2 * textWidthInset
+        let usableHeight = height - topInset - bottomInset
+        guard contentWidth > 40, usableHeight > 80 else { return [] }
 
+        let measurementView = BlockTextView()
         var pages: [ReaderPage] = []
         var current: [ReaderPageItem] = []
         var used: CGFloat = 0
@@ -78,7 +88,8 @@ enum ReaderPageLayout {
                 kind: item.kind,
                 text: item.block.text,
                 width: contentWidth,
-                pageHeight: usableHeight
+                pageHeight: usableHeight,
+                measurementView: measurementView
             )
             let cost = gap + height
 
@@ -109,34 +120,23 @@ enum ReaderPageLayout {
         return pages
     }
 
-    /// Estimated drawn height of one display block.
+    /// Height of the complete block, including its vertical padding.
+    @MainActor
     static func itemHeight(
         kind: ParagraphKind,
         text: String,
         width: CGFloat,
-        pageHeight: CGFloat
+        pageHeight: CGFloat,
+        measurementView: BlockTextView? = nil
     ) -> CGFloat {
+        let padding = 2 * blockVerticalInset
         if kind == .image {
-            return min(imageHeightCap, max(120, pageHeight * imageHeightFactor))
+            return min(imageHeightCap, max(120, pageHeight * imageHeightFactor), pageHeight - padding) + padding
         }
-        return ceil(textBoundingHeight(text: text, kind: kind, width: width) * safetyFactor)
-    }
-
-    private static func textBoundingHeight(text: String, kind: ParagraphKind, width: CGFloat) -> CGFloat {
-        guard !text.isEmpty else { return 0 }
-        let paragraphStyle = NSMutableParagraphStyle()
-        paragraphStyle.lineSpacing = 5
-        let attributes: [NSAttributedString.Key: Any] = [
-            .font: uiFont(for: kind),
-            .paragraphStyle: paragraphStyle,
-        ]
-        let bounding = (text as NSString).boundingRect(
-            with: CGSize(width: width, height: .greatestFiniteMagnitude),
-            options: [.usesLineFragmentOrigin, .usesFontLeading],
-            attributes: attributes,
-            context: nil
-        )
-        return bounding.height
+        let textView = measurementView ?? BlockTextView()
+        textView.render(text: text, kind: kind, highlight: nil)
+        let size = textView.sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude))
+        return ceil(size.height) + padding
     }
 
     /// The UIKit counterpart of the reader's SwiftUI serif fonts, including

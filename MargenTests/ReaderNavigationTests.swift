@@ -345,6 +345,92 @@ final class ReaderNavigationTests: XCTestCase {
         XCTAssertEqual(model.currentBlockID, ReadingBlockID(paragraphID: chapterStart.id, index: 0))
     }
 
+    // MARK: - Índice sections state
+
+    @MainActor
+    func testReloadDocumentKeepsDerivedSectionsForLegacyBooks() async throws {
+        let container = Persistence.makeContainer(inMemory: true)
+        try await Persistence.load(container)
+        let context = container.viewContext
+
+        // A book imported before sections were persisted: its chapters exist
+        // only as paragraph section titles, so the reader derives them.
+        let document = makeDocument(in: context, title: "Libro previo")
+        document.sectionsData = nil
+        let first = addParagraph(to: document, position: 0, text: "Del capítulo uno.", sectionIndex: 0, in: context)
+        first.sectionTitle = "Del capítulo uno."
+        let second = addParagraph(to: document, position: 1, text: "Del capítulo dos.", sectionIndex: 1, in: context)
+        second.sectionTitle = "Del capítulo dos."
+        try context.save()
+
+        let model = ReaderViewModel()
+        model.start(context: context, documentID: document.id)
+        XCTAssertEqual(
+            model.sections.map(\.title),
+            ["Del capítulo uno.", "Del capítulo dos."],
+            "Legacy paragraph titles should feed the derived sections."
+        )
+
+        // Every reload (a save from another context, an import update) must
+        // keep the derived index instead of collapsing it back to empty.
+        model.reloadDocument()
+        XCTAssertEqual(model.sections.count, 2, "reloadDocument wiped the derived sections of a legacy book.")
+    }
+
+    @MainActor
+    func testReloadDocumentPicksUpSectionsPersistedByAnOngoingImport() async throws {
+        let container = Persistence.makeContainer(inMemory: true)
+        try await Persistence.load(container)
+        let context = container.viewContext
+
+        let document = makeDocument(in: context, title: "Importación en curso")
+        document.sectionsData = nil
+        document.importStateRaw = ImportState.importing.rawValue
+        document.importCursor = 0
+        document.importTotal = 2
+        document.paragraphCount = 0
+        try context.save()
+
+        let model = ReaderViewModel()
+        model.start(context: context, documentID: document.id)
+        XCTAssertTrue(model.sections.isEmpty, "An import without sections must not invent them.")
+
+        // The engine persists a new batch with its sections on a background
+        // context; the merged save reaches the open reader.
+        let background = container.newBackgroundContext()
+        try await background.perform {
+            let request = NSFetchRequest<ReadingDocument>(entityName: "ReadingDocument")
+            request.predicate = NSPredicate(format: "id == %@", document.id as CVarArg)
+            request.fetchLimit = 1
+            let stored = try background.fetch(request).first
+            var position = Int64(0)
+            for order in 0..<5 {
+                let paragraph = ReadingParagraph(context: background)
+                paragraph.id = UUID()
+                paragraph.position = position
+                paragraph.text = "Primer tramo del capítulo uno, párrafo \(order)."
+                paragraph.sectionIndex = 0
+                paragraph.orderInSection = Int64(order)
+                paragraph.sectionTitle = "Capítulo uno"
+                paragraph.kindRaw = ParagraphKind.body.rawValue
+                paragraph.document = stored
+                position += 1
+            }
+            stored?.paragraphCount = position
+            stored?.importCursor = 1
+            stored?.sectionsData = try? JSONEncoder().encode([
+                DocumentSection(index: 0, title: "Capítulo uno"),
+                DocumentSection(index: 1, title: "Capítulo dos"),
+            ])
+            try background.save()
+        }
+        context.refreshAllObjects()
+
+        model.reloadDocument()
+        XCTAssertEqual(model.sections.map(\.title), ["Capítulo uno", "Capítulo dos"])
+        XCTAssertFalse(model.paragraphs.isEmpty, "The first imported batch never became resident.")
+    }
+
     func testCitationContextIsSharedByBothRepasoEntryPoints() {
         let documentID = UUID()
         let paragraphID = UUID()
