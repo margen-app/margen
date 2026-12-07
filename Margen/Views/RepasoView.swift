@@ -508,6 +508,9 @@ final class RepasoViewModel: ObservableObject {
             var selected: [ReviewRequestParagraph] = []
             for paragraph in paragraphs {
                 let size = paragraph.text.utf16.count
+                // Image paragraphs store a file path, not readable text, so
+                // they never become review material.
+                if paragraph.kind == .image { continue }
                 if paragraph.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { continue }
                 guard size <= remaining, size <= ReaderAPI.maxParagraphCharacters else { break }
                 remaining -= size

@@ -263,6 +263,7 @@ enum DocumentRemoval {
         // Irreversible cleanup only after the removal is committed.
         ReadingReminder.cancel(for: documentID)
         DocumentStorage.deleteSource(relativePath: relativePath)
+        DocumentStorage.deleteImages(documentID: documentID)
         return .deleted
     }
 }
