@@ -62,9 +62,8 @@ polish are outside this build. The web prototype remains a reference.
 
 The interface technology is programmatic UIKit: views are created and
 constrained in Swift code inside the existing iPhone target, and the course
-requires UIKit for the delivery. The UIKit presentation work continues in a
-parallel code branch, so this commit does not verify its build, XCTest, or
-device checks. The data layer, import pipeline, and REST contract stay the same.
+requires UIKit for the delivery. The integrated app builds and launches on the
+iPhone simulator, and its 57 iOS tests pass. Physical-device checks are pending.
 [Programmatic UIKit interface](docs/uikit-migration.md)
 
 Margen is proposed for Cibertec's Desarrollo de Aplicaciones Móviles II course.

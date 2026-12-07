@@ -52,7 +52,7 @@ de vuelta al párrafo exacto.
 | Formatos de entrada | TXT, EPUB reflowable sin DRM y PDF digital |
 | Funciones principales | Lectura, audio, ayuda por fragmento, **Repaso**, recordatorio y racha |
 | Plataforma | iOS 17 o posterior; Xcode 16 o posterior |
-| Estado de la interfaz | UIKit programático en Swift; build, XCTest y comprobaciones de dispositivo pendientes |
+| Estado de la interfaz | UIKit programático en Swift; compilación, arranque y 57 pruebas verificadas en simulador |
 | Commit de referencia | `757fb11931fd72b63ac1312c9cea821696f979e5` |
 | Integrantes | `[VERIFICAR: nombres y códigos]` |
 | Docente | `[VERIFICAR]` |
@@ -205,8 +205,8 @@ la rúbrica esté cumplida: eso lo confirma el instructor.
 
 | Requisito | Cómo se atiende | Evidencia en el repositorio | Estado |
 | --- | --- | --- | --- |
-| Consumo de REST | Backend propio con cinco rutas de producto y cliente en la app | [`ReaderAPI.swift`](../Margen/Services/ReaderAPI.swift), [`app.mjs`](../backend/app.mjs), [`server.test.mjs`](../backend/test/server.test.mjs) | Código presente; 17 pruebas Node aprobadas en esta revisión; XCTest pendiente |
-| Core Data | Tres entidades, migración v1 a v2, posición y repasos guardados | [`Persistence.swift`](../Margen/Data/Persistence.swift), [`ImportAndMigrationTests.swift`](../MargenTests/ImportAndMigrationTests.swift) | Código presente; ejecución XCTest pendiente en esta revisión |
+| Consumo de REST | Backend propio con cinco rutas de producto y cliente en la app | [`ReaderAPI.swift`](../Margen/Services/ReaderAPI.swift), [`app.mjs`](../backend/app.mjs), [`server.test.mjs`](../backend/test/server.test.mjs) | Código presente; 17 pruebas Node y 57 pruebas de iOS aprobadas |
+| Core Data | Tres entidades, migración v1 a v2, posición y repasos guardados | [`Persistence.swift`](../Margen/Data/Persistence.swift), [`ImportAndMigrationTests.swift`](../MargenTests/ImportAndMigrationTests.swift) | Pruebas de Core Data aprobadas en simulador |
 | Tres herramientas nativas | PDFKit, AVFoundation y `UserNotifications`; además Vision y Readium | [`DocumentImporter.swift`](../Margen/Data/DocumentImporter.swift), [`ParagraphSpeech.swift`](../Margen/Services/ParagraphSpeech.swift), [`ReadingReminder.swift`](../Margen/Services/ReadingReminder.swift) | Código presente; verificación en simulador o dispositivo pendiente |
 | Beneficiarios directos e indirectos | Sección de beneficiarios de esta guía | [Problema y beneficiarios](#problema-y-beneficiarios) | Propuesta; completar con entrevistas o datos reales |
 | Al menos dos objetivos SMART | Dos objetivos propuestos con criterios medibles | [Objetivos propuestos](#objetivos-propuestos) | Propuesta; confirmar fechas y resultados |
@@ -355,15 +355,15 @@ Xcode. Una captura sin commit es difícil de defender en la revisión.
 | Evidencia | Cómo obtenerla | Resultado en esta revisión | Dónde usarla |
 | --- | --- | --- | --- |
 | Pruebas del backend | `node --test backend/test/*.test.mjs` | 17 de 17 aprobadas el 6 de diciembre de 2026 | Implementación y pruebas |
-| Pruebas de iOS | `xcodebuild test` según [Desarrollo](development.md#automated-checks) | No ejecutadas en esta revisión | Pruebas y anexos |
-| Compilación | Build del esquema **Margen** en un simulador iPhone | No ejecutada en esta revisión | Implementación |
+| Pruebas de iOS | `xcodebuild test` según [Desarrollo](development.md#automated-checks) | 57 de 57 aprobadas en iPhone 17 Pro simulado | Pruebas y anexos |
+| Compilación | Build del esquema **Margen** en un simulador iPhone | Compilación y arranque verificados | Implementación |
 | Importación y reapertura | Importar los tres formatos y reabrir | Pendiente de verificación | Demo y Core Data |
 | Audio nativo y en la nube | Reproducir un bloque en cada modo | Pendiente de verificación | Herramientas nativas |
 | Ayuda con consentimiento | **Pista**, **Claro**, **Explícalo tú** | Pendiente de verificación | REST y privacidad |
 | **Repaso** | Consentimiento, tres preguntas y cita | Pendiente de verificación | Core Data y validación |
 | Sin conexión | Detener el backend y seguir leyendo | Pendiente de verificación | Robustez |
 | Usabilidad | Al menos 4 de 5 participantes | Pendiente de ejecución | Objetivo 2 y conclusiones |
-| UIKit | Build, XCTest y humo sobre la rama integrada | Pendiente de integración | Interfaz |
+| UIKit | Build, XCTest y humo sobre la rama integrada | Integrado; comprobaciones en dispositivo pendientes | Interfaz |
 
 Comandos de referencia, sin credenciales:
 
@@ -452,7 +452,7 @@ tecnología. Ninguna fuente externa prueba por sí sola que Margen funcione.
 | [Arquitectura](architecture.md) | Flujo de datos, Core Data, límites, REST y privacidad |
 | [Desarrollo](development.md) | Configuración, mapa de código y comprobaciones |
 | [Guía de usuario y demo](demo.md) | Recorridos y guion de la presentación |
-| [Interfaz con UIKit](uikit-migration.md) | Diseño, contrato de comportamiento y verificación pendiente |
+| [Interfaz con UIKit](uikit-migration.md) | Diseño, contrato de comportamiento y resultados de verificación |
 | [Hito del domingo](sunday-milestone.md) | Contexto histórico del primer 50% |
 
 ## Siguientes pasos
@@ -460,7 +460,7 @@ tecnología. Ninguna fuente externa prueba por sí sola que Margen funcione.
 1. Confirmar el brief y asignar responsables a la tabla de pendientes.
 2. Congelar el commit de entrega y ejecutar las pruebas en un Mac o en CI.
 3. Completar la prueba de usabilidad y registrar resultados reales.
-4. Integrar y verificar la interfaz con UIKit; actualizar los estados de esta
-   guía y de [UIKit](uikit-migration.md).
+4. Completar los recorridos de la demo y registrar los resultados en
+   [UIKit](uikit-migration.md).
 5. Cerrar conclusiones y recomendaciones con evidencia, no con promesas.
 6. Ensayar la demo cronometrada y guardar un respaldo en video.

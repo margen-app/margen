@@ -374,6 +374,9 @@ final class ReaderBlockContentView: UIView {
         understandButton.accessibilityLabel = "Entender este fragmento"
         understandButton.translatesAutoresizingMaskIntoConstraints = false
         understandButton.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
+        understandButton.addAction(UIAction { [weak self] _ in
+            self?.onUnderstand?()
+        }, for: .primaryActionTriggered)
 
         actionsRow.addArrangedSubview(listenButton)
         actionsRow.addArrangedSubview(understandButton)

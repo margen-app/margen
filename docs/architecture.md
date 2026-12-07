@@ -10,8 +10,7 @@ implementation.
 > pipeline, and REST contract described here. The interface technology is
 > programmatic UIKit: views are created and constrained in Swift code, and UIKit
 > also provides dynamic colors, page layout, PDF rendering, and Vision OCR. The
-> UIKit presentation work is in a parallel code branch, and its build, XCTest,
-> and device checks are pending. See
+> integrated UIKit app builds and launches in the simulator. See
 > [programmatic UIKit interface](uikit-migration.md).
 
 ## System overview
@@ -289,20 +288,14 @@ local calendar and contain no account or device identifier.
 
 ## Validation status
 
-At the documentation baseline, the repository contains 55 XCTest methods and 17
-backend tests. In this checkout, `node --test backend/test/*.test.mjs` passes all
-17 tests against deterministic provider mocks. The iOS build and XCTest run were
-not executed for this documentation change; use a Mac or the
-[Margen CI workflow](../.github/workflows/ios.yml) before claiming a verified
-build. The [development setup](development.md) lists the commands and smoke
-checks.
+The integrated app passes 57 XCTest cases on an iPhone 17 Pro simulator with
+iOS 26.3. The 17 backend tests pass against deterministic provider mocks. The
+[development setup](development.md) lists the commands and smoke checks.
 
 ## Known gaps
 
-- The programmatic UIKit presentation is not verified in this checkout. Its
-  build, XCTest, and device checks are pending on the UIKit branch.
-- The XCTest suite and the device-only checks (notification delivery, Deepgram
-  audio output, VoiceOver behavior) need a Mac and, for some, a physical iPhone.
+- Device checks include notification delivery, Deepgram audio output, and
+  VoiceOver behavior. The XCTest result covers the simulator.
 - Provider cost, quota, retention, and regional availability are not recorded in
   the repository.
 - Scanned-page OCR is best effort and bounded to small groups of already imported

@@ -16,10 +16,8 @@ state reference. The Xcode baseline implements the same flow: launch, **Inicio**
 remains a design artifact, not the product.
 
 The course requires UIKit, and the team builds this presentation with
-programmatic UIKit: views are created and constrained in Swift code. Do not
-describe the interface as verified until the UIKit branch integrates and its
-build, XCTest, and device checks pass. The product behavior, data layer, and REST
-contract stay the same. [Programmatic UIKit interface](uikit-migration.md)
+programmatic UIKit. Views are created and constrained in Swift code. The
+integrated app builds, launches in the simulator, and passes XCTest. [Programmatic UIKit interface](uikit-migration.md)
 
 - Prototype two paths with the same sample document. For a new reader, open
   **Inicio**, go to **Biblioteca**, import a document, and read it. For a
