@@ -54,6 +54,9 @@ final class StoredImageView: UIView {
         addSubview(imageView)
         addSubview(spinner)
         addSubview(vectorLabel)
+        imageView.translatesAutoresizingMaskIntoConstraints = false
+        spinner.translatesAutoresizingMaskIntoConstraints = false
+        vectorLabel.translatesAutoresizingMaskIntoConstraints = false
 
         layer.cornerRadius = MargenTheme.cardRadius
         layer.cornerCurve = .continuous

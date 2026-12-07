@@ -172,6 +172,10 @@ final class ReaderViewController: UIViewController {
         // The single coherent bottom control area: playback, an error, or the
         // page indicator. It hides entirely when there is nothing to control.
         bottomBar.translatesAutoresizingMaskIntoConstraints = false
+        // The container is placed with constraints below; leaving its
+        // autoresizing mask in place pins it to its zero initial frame, which
+        // collapses the whole reading surface in every display mode.
+        containerView.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(containerView)
         view.addSubview(bottomBar)
 
@@ -1029,6 +1033,10 @@ final class ReaderBlockCell: UITableViewCell {
         contentView.backgroundColor = .clear
         isAccessibilityElement = false
         contentView.addSubview(content)
+        // Without this, the content's zero-frame autoresizing constraints
+        // (width 0, height 0, minY 0) fight the pins below and every row
+        // self-sizes to a sliver with no visible text.
+        content.translatesAutoresizingMaskIntoConstraints = false
         NSLayoutConstraint.activate([
             content.topAnchor.constraint(equalTo: contentView.topAnchor, constant: 20),
             content.leadingAnchor.constraint(equalTo: contentView.leadingAnchor),
