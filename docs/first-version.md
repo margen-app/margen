@@ -11,9 +11,15 @@ See the [Sunday milestone](sunday-milestone.md) for the earlier 50% delivery.
 ## Design handoff
 
 Use the clickable prototype in `prototype/index.html` as the navigation and
-state reference. The SwiftUI branch implements the same flow with system
-controls: launch, **Inicio**, **Biblioteca**, **Lector**, paragraph help, and
-**Repaso**. The prototype remains a design artifact, not the product.
+state reference. The Xcode baseline implements the same flow: launch, **Inicio**,
+**Biblioteca**, **Lector**, paragraph help, and **Repaso**. The prototype
+remains a design artifact, not the product.
+
+The course requires UIKit, and the team's active decision is to migrate this
+presentation to programmatic UIKit. The baseline still uses SwiftUI, so do not
+describe the migrated interface as verified until the parallel code branch is
+integrated and checked. The product behavior, data layer, and REST contract stay
+the same. [UIKit migration](uikit-migration.md)
 
 - Prototype two paths with the same sample document. For a new reader, open
   **Inicio**, go to **Biblioteca**, import a document, and read it. For a
@@ -105,7 +111,7 @@ uses a REST service.
 
 | Area | Direction |
 | --- | --- |
-| App | Swift and SwiftUI for iPhone, iOS 17 or later. The core flow has no Family Controls dependency. |
+| App | Swift for iPhone, iOS 17 or later. The baseline uses SwiftUI; the active course decision is programmatic UIKit for the interface. The core flow has no Family Controls dependency. |
 | Local data | Core Data for imported documents, sections, paragraphs, reading position, and saved **Repaso** attempts. The schema migrates the v1 store. |
 | EPUB | Readium Swift Toolkit 3.11.1 (pinned, SwiftPM), reflowable without DRM. Chapters are imported one reading-order resource at a time. |
 | PDF import | PDFKit page by page for digital PDFs. Pages without selectable text are tracked; optional Vision OCR handles a bounded group on the device. |

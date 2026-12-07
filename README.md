@@ -46,25 +46,31 @@ xcodebuild test -project Margen.xcodeproj -scheme Margen \
   -destination 'platform=iOS Simulator,name=iPhone 16'
 ```
 
-The [Margen CI workflow](.github/workflows/ios.yml) runs both. The Linux work
+The [Margen CI workflow](.github/workflows/ios.yml) runs both. A Linux
 environment cannot compile the iOS target; use CI or a Mac for that check.
 
 ## Where the project stands
 
-This branch implements the first version: three bottom tabs (**Inicio**,
-**Biblioteca**, **Repaso**), a reader with bounded display blocks and
-**Anterior**/**Siguiente** fragment controls for long paragraphs, a compact
-paragraph help sheet, playback controls, reminders, and saved repaso
-attempts. EPUB is opened through Readium by reading-order resource; PDF text is
-extracted by page; Vision can recognize a small group of already imported pages
-that lack selectable text. Camera capture, accounts, cloud sync, background
-audio, a PDF editor, and visual polish are outside this build. The web prototype
-remains a reference.
+The current baseline implements the first version: three bottom tabs
+(**Inicio**, **Biblioteca**, **Repaso**), a reader with bounded display blocks,
+scroll and paged reading modes, a compact paragraph help sheet, playback
+controls, reminders, a reading streak, and saved repaso attempts. EPUB is opened
+through Readium by reading-order resource; PDF text is extracted by page; Vision
+can recognize a small group of already imported pages that lack selectable text.
+Camera capture, accounts, cloud sync, background audio, a PDF editor, and visual
+polish are outside this build. The web prototype remains a reference.
+
+The baseline at commit `757fb11` still presents these screens with SwiftUI. The
+course requires UIKit, and the team agreed to migrate the interface to
+programmatic UIKit. That migration is in progress in a parallel code branch and
+is not verified here; the data layer, import pipeline, and REST contract stay the
+same. [UIKit migration and reconciliation points](docs/uikit-migration.md)
 
 Margen is proposed for Cibertec's Desarrollo de Aplicaciones Móviles II course.
 The intended release is open source, and the license is still open. The earlier
 50% demo is described in the Sunday milestone.
 [Sunday milestone and team assignments](docs/sunday-milestone.md)
+[Cibertec report guide](docs/course-report-guide.md)
 
 ## Start contributing
 
@@ -73,11 +79,17 @@ Read the product context before picking up a task.
 - See how the library, reader, **Repaso**, and paragraph help fit together,
   including how readers return to the original and when they can skip
   self-explanation. [Product context](docs/product.md)
-- Find the SwiftUI, Core Data, Readium, Vision, and REST direction, the course
-  requirements, and the checks the team plans to run.
+- Trace the import pipeline, Core Data model, reading window, audio modes, REST
+  contract, consent boundaries, and limits. [Architecture](docs/architecture.md)
+- Find the UIKit decision, Core Data, Readium, Vision, and REST direction, the
+  course requirements, and the checks the team plans to run.
   [First-version plan](docs/first-version.md)
+- Walk through the reader journeys and a timed course demo.
+  [User journeys and demo](docs/demo.md)
 - Trace the idea from the original project discussion to the research that
   informed the reader and the hypotheses the team still needs to test.
   [Research and rationale](docs/research.md)
+- Prepare the course report with proposed objectives, the SEPTE analysis, and
+  evidence pointers. [Cibertec report guide](docs/course-report-guide.md)
 - Follow the repository guidance when implementing features or updating project
   decisions. [Agent guidance](AGENTS.md)
