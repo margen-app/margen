@@ -144,6 +144,9 @@ enum ParagraphKind: String, Codable, Sendable, Equatable {
     case heading
     case quote
     case footnote
+    /// The paragraph holds an embedded image. `text` stores the image path
+    /// relative to the storage root, not readable text.
+    case image
 }
 
 @objc(ReviewSession)

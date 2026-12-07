@@ -13,6 +13,10 @@ enum DocumentStorage {
         rootDirectory.appendingPathComponent("Sources", isDirectory: true)
     }
 
+    static var imagesDirectory: URL {
+        rootDirectory.appendingPathComponent("Images", isDirectory: true)
+    }
+
     static func prepare() throws {
         try FileManager.default.createDirectory(
             at: sourcesDirectory,
@@ -40,5 +44,36 @@ enum DocumentStorage {
     static func deleteSource(relativePath: String?) {
         guard let relativePath else { return }
         try? FileManager.default.removeItem(at: sourceURL(relativePath: relativePath))
+    }
+
+    // MARK: - Embedded images
+
+    /// One EPUB image exported at import time. Returns the path relative to
+    /// the storage root; the reader resolves it back with `imageURL`.
+    static func storeImage(
+        _ data: Data,
+        documentID: UUID,
+        fileExtension: String
+    ) throws -> String {
+        let directory = imagesDirectory.appendingPathComponent(documentID.uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let name = "\(UUID().uuidString).\(fileExtension)"
+        try data.write(to: directory.appendingPathComponent(name), options: .atomic)
+        return "Images/\(documentID.uuidString)/\(name)"
+    }
+
+    static func imageURL(relativePath: String) -> URL? {
+        let url = rootDirectory.appendingPathComponent(relativePath)
+        guard relativePath.hasPrefix("Images/"), FileManager.default.fileExists(atPath: url.path) else {
+            return nil
+        }
+        return url
+    }
+
+    /// Drops every exported image of one document. Missing directories are
+    /// fine: documents without images never created one.
+    static func deleteImages(documentID: UUID) {
+        let directory = imagesDirectory.appendingPathComponent(documentID.uuidString, isDirectory: true)
+        try? FileManager.default.removeItem(at: directory)
     }
 }

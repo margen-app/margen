@@ -32,8 +32,10 @@ help.
 2. **Read or listen.** Open a document in **Lector** and follow the text at
    your own pace or use text-to-speech. A long imported paragraph appears as
    bounded reading blocks, so a dense wall of text does not fill the screen.
-   **Anterior** and **Siguiente** move one fragment at a time, within a
-   paragraph or across paragraphs. Deepgram marks the active block and native
+   Reading flows in two modes: the default **scroll** mode moves like a book
+   without page breaks, and the **paged** mode advances one full page per
+   horizontal swipe, Apple Books style, with a page and section cue. Tapping a
+   block reveals its actions; Deepgram marks the active block and native
    speech highlights words. Reopen the document at your saved paragraph.
 3. **Ask for help.** Use **Entender** beside the reading block that made you
    lose the thread. A compact sheet opens on that exact fragment with **Pista**,
@@ -59,9 +61,12 @@ room. The launch animation is a transition into **Inicio**.
 | --- | --- | --- |
 | Launch and home | See a brief launch animation, then continue the latest document from **Inicio** or open **Biblioteca**. | First-version design |
 | Library and progress | Import `.txt`, reflowable EPUB without DRM, or a simple digital PDF and resume at the last saved position. EPUB is read by chapter and PDF by page. | First version |
-| Reading blocks | Long paragraphs are displayed as bounded blocks that favor sentence and whitespace breaks. **Anterior** and **Siguiente** move one block at a time, load the next bounded window at the edges, and stop at the document ends. The imported paragraph, saved position, and citations keep their original identity. | First version |
+| Reading blocks | Long paragraphs are displayed as bounded blocks that favor sentence and whitespace breaks. The reader scrolls freely in the default mode or swipes one full page at a time in the paged mode; both load the next bounded window at the edges. Tapping a block reveals **Escuchar** and **Entender**; they stay hidden otherwise. The imported paragraph, saved position, and citations keep their original identity. | First version |
+| Reading modes | Choose between **scroll** (vertical, continuous) and **pages** (horizontal, full-page swipes with a page and section cue) from the reader toolbar. The choice is remembered and the saved position works in both. | First version |
+| Images in EPUB | Figures embedded in a reflowable EPUB are exported during import and shown in reading order, with a full-screen preview. PDF pages keep the existing page-image view and scanned-page recognition. | First version |
 | Scanned PDF pages | On demand, recognize text from a small group of already imported pages without selectable text, preview it, and keep it or discard it. No camera. | Best effort, first version |
-| Read aloud | Choose Deepgram for cloud audio with an active-block indicator or listen offline with the iPhone voice and word highlighting. Pause, resume, stop, and speed controls are available. | First version |
+| Read aloud | Choose Deepgram for cloud audio with an active-block indicator or listen offline with the iPhone voice and word highlighting. The player bar mirrors Apple Books: speed, elapsed and remaining time, ±15-second skips and a central play/pause. Pause, resume, and stop are available. | First version |
+| Reading streak | Opening the app once a day builds a streak, celebrated at milestones (3, 7, 14, 30, 50, 100, 365 days). **Inicio** shows the streak with a small 13-week calendar of active days, Anki style. Everything stays on the device. | First version |
 | **Explícalo tú** | Check your understanding in your own words. The AI describes what you covered and what you missed, quoting the selected reading block. You can skip this step. | First version |
 | **Pista** | Get a hint about which idea or relationship to look for, then take another pass at the paragraph. | First version |
 | **Original / Claro** | Read a simpler version when dense language gets in the way and switch back to the source to check its wording. | First version |
@@ -73,15 +78,17 @@ room. The launch animation is a transition into **Inicio**.
 
 ## Reader control and source fidelity
 
-Each displayed reading block has **Escuchar** and **Entender** beside it. Both
-actions use exactly that block, and only the block being played is marked. The
-current block is marked by a leading bar and a text label, so state never relies
-on color alone. **Anterior** and **Siguiente** stay in one compact control above
-playback; they never cover text and are disabled at the document ends. Long
-paragraphs may be split for display, but the imported string, logical paragraph,
-saved position, and review citations keep the original paragraph identity.
-**Explícalo tú** is an invitation. Readers can open **Pista** or **Claro**
-directly, ask for help after an attempt, or go straight back to reading.
+The reader stays quiet: text reads like a book page, and the per-block
+**Escuchar** and **Entender** actions appear only when the reader taps a block.
+Both actions use exactly that block, and only the block being played is
+highlighted, with a text label, so state never relies on color alone. In the
+scroll mode the reader moves freely and loads more at the edges; in the paged
+mode one swipe flips a full page and the indicator names the section and page.
+Long paragraphs may be split for display, but the imported string, logical
+paragraph, saved position, and review citations keep the original paragraph
+identity. **Explícalo tú** is an invitation. Readers can open **Pista** or
+**Claro** directly, ask for help after an attempt, or go straight back to
+reading.
 
 Keep the imported text intact and label AI-generated content. For
 **Explícalo tú**, feedback should quote the selected block. Verbatim quotes are

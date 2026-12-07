@@ -70,6 +70,10 @@ struct AppRootView: View {
             }
         }
         .environmentObject(importer)
+        .task {
+            // One open per day feeds the reading streak shown on Inicio.
+            ReadingStreak.shared.recordOpen()
+        }
         .onReceive(NotificationCenter.default.publisher(for: .NSManagedObjectContextDidSave)) { notification in
             guard let saved = notification.object as? NSManagedObjectContext,
                   let context = persistence.context,

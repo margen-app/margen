@@ -15,6 +15,21 @@ struct ReaderView: View {
         let cloud: Bool
     }
 
+    enum ReaderDisplayMode: String {
+        case scroll
+        case page
+    }
+
+    /// Everything that changes the composed pages: the resident window and
+    /// the page geometry.
+    private struct PageSignature: Equatable {
+        let first: UUID?
+        let last: UUID?
+        let count: Int
+        let width: CGFloat
+        let height: CGFloat
+    }
+
     let documentID: UUID
     let initialParagraphID: UUID?
     let client: ReaderAPI
@@ -27,7 +42,11 @@ struct ReaderView: View {
     @StateObject private var model = ReaderViewModel()
     @StateObject private var speech = ParagraphSpeech()
 
+    @AppStorage("readerDisplayMode") private var displayModeRaw = ReaderDisplayMode.scroll.rawValue
     @State private var visibleBlockID: ReadingBlockID?
+    @State private var selectedBlockID: ReadingBlockID?
+    @State private var pages: [ReaderPage] = []
+    @State private var visiblePageID: ReaderPageID?
     @State private var helpPassage: Passage?
     @State private var cloudPassage: Passage?
     @State private var notice: String?
@@ -51,6 +70,10 @@ struct ReaderView: View {
         self.initialParagraphID = initialParagraphID
         self.client = client
         self.showsRepasoShortcut = showsRepasoShortcut
+    }
+
+    private var displayMode: ReaderDisplayMode {
+        ReaderDisplayMode(rawValue: displayModeRaw) ?? .scroll
     }
 
     var body: some View {
@@ -109,52 +132,28 @@ struct ReaderView: View {
     }
 
     private func reader(_ document: ReadingDocument) -> some View {
-        ScrollViewReader { proxy in
-            ScrollView {
-                LazyVStack(alignment: .leading, spacing: 22) {
-                    if model.hasMoreBefore {
-                        Button("Cargar párrafos anteriores") { model.loadMoreBefore() }
-                            .font(.footnote)
-                            .frame(maxWidth: .infinity, minHeight: 44)
-                    }
-
-                    ForEach(model.paragraphs, id: \.id) { paragraph in
-                        ForEach(model.displayBlocks(for: paragraph)) { block in
-                            blockView(block, paragraph: paragraph)
-                                .id(block.id)
-                        }
-                    }
-
-                    if model.hasMoreAfter {
-                        Button("Cargar más") { model.loadMoreAfter() }
-                            .font(.footnote)
-                            .frame(maxWidth: .infinity, minHeight: 44)
-                            .id("tail-\(model.tailVersion)")
-                    }
-
-                    footer(document)
-                }
-                .scrollTargetLayout()
-                .frame(maxWidth: 680, alignment: .leading)
-                .padding(.horizontal, 22)
-                .padding(.vertical, 18)
-                .frame(maxWidth: .infinity)
+        Group {
+            if displayMode == .page {
+                pageReader
+            } else {
+                scrollReader
             }
-                .scrollPosition(id: $visibleBlockID, anchor: .top)
-                .onChange(of: visibleBlockID) { _, id in
-                    if let id { model.didScroll(to: id) }
-                }
-                .task(id: model.blockScrollRequest) {
-                    guard let scrollRequest = model.blockScrollRequest else { return }
-                    try? await Task.sleep(for: .milliseconds(60))
-                    guard !Task.isCancelled else { return }
-                    proxy.scrollTo(scrollRequest.blockID, anchor: .top)
-                }
-            }
+        }
         .navigationTitle(document.title)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) {
+                Button {
+                    switchDisplayMode()
+                } label: {
+                    Label(
+                        displayMode == .scroll ? "Modo páginas" : "Modo scroll",
+                        systemImage: displayMode == .scroll ? "rectangle.split.2x1" : "text.justify.leading"
+                    )
+                }
+                .accessibilityLabel(displayMode == .scroll
+                    ? "Cambiar a lectura paginada"
+                    : "Cambiar a lectura con scroll")
                 Button("Índice", systemImage: "list.bullet") { showsTOC = true }
                     .disabled(model.sections.isEmpty)
                 if showsRepasoShortcut {
@@ -187,7 +186,7 @@ struct ReaderView: View {
             }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            readerControls
+            bottomControls
         }
         .sheet(item: $helpPassage, onDismiss: restoreHelpFocus) { passage in
             ParagraphHelpView(paragraph: passage.text, client: client)
@@ -233,76 +232,309 @@ struct ReaderView: View {
         }
     }
 
-    /// One reading block with its text and its two actions. Text extraction
-    /// lives in the equatable child so a spoken word only rebuilds the block
-    /// that is actually speaking, not every loaded block on screen.
-    private func blockView(_ block: ReadingBlock, paragraph: ReadingParagraph) -> some View {
-        let isSpeaking = speech.activeBlockID == block.id
-        let isCurrent = model.currentBlockID == block.id
-        return VStack(alignment: .leading, spacing: 6) {
-            ReaderBlockText(
-                text: block.text,
-                highlight: isSpeaking ? speech.wordRange : nil,
-                font: font(for: paragraph)
-            )
-            .equatable()
-            .accessibilityAddTraits(headingTraits(paragraph.kind))
+    // MARK: - Scroll mode
 
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 10) {
-                    blockStatus(isCurrent: isCurrent, isSpeaking: isSpeaking)
-                    Spacer(minLength: 8)
-                    listenMenu(block, paragraph: paragraph)
-                    understandButton(block, paragraph: paragraph)
+    /// The default reading mode: one vertical scroll, like a book without
+    /// page breaks. There are no paging buttons; the reader scrolls freely
+    /// and taps a block when they want its actions.
+    private var scrollReader: some View {
+        ScrollViewReader { proxy in
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 20) {
+                    if model.hasMoreBefore {
+                        Color.clear
+                            .frame(height: 1)
+                            .onAppear { model.loadMoreBefore() }
+                    }
+
+                    ForEach(model.paragraphs, id: \.id) { paragraph in
+                        ForEach(model.displayBlocks(for: paragraph)) { block in
+                            blockCard(block, paragraph: paragraph)
+                                .id(block.id)
+                        }
+                    }
+
+                    if model.hasMoreAfter {
+                        Color.clear
+                            .frame(height: 1)
+                            .id("tail-\(model.tailVersion)")
+                            .onAppear { model.loadMoreAfter() }
+                    }
+
+                    if let document = model.document {
+                        footer(document)
+                    }
                 }
-                VStack(alignment: .leading, spacing: 8) {
-                    blockStatus(isCurrent: isCurrent, isSpeaking: isSpeaking)
-                    listenMenu(block, paragraph: paragraph)
-                    understandButton(block, paragraph: paragraph)
+                .scrollTargetLayout()
+                .frame(maxWidth: 680, alignment: .leading)
+                .padding(.horizontal, 22)
+                .padding(.vertical, 18)
+                .frame(maxWidth: .infinity)
+            }
+            .scrollPosition(id: $visibleBlockID, anchor: .top)
+            .onChange(of: visibleBlockID) { _, id in
+                if let id { model.didScroll(to: id) }
+            }
+            .task(id: model.blockScrollRequest) {
+                guard let scrollRequest = model.blockScrollRequest else { return }
+                try? await Task.sleep(for: .milliseconds(60))
+                guard !Task.isCancelled else { return }
+                proxy.scrollTo(scrollRequest.blockID, anchor: .top)
+            }
+            .contentShape(Rectangle())
+            .onTapGesture { selectedBlockID = nil }
+        }
+    }
+
+    // MARK: - Page mode
+
+    /// The paginated mode: horizontal swipes move one full page at a time,
+    /// like Apple Books. Pages are composed from the resident blocks with
+    /// estimated heights, so a page is always full and the swipe never
+    /// reveals half-drawn text.
+    private var pageReader: some View {
+        GeometryReader { geo in
+            let signature = pageSignature(size: geo.size)
+            ScrollViewReader { proxy in
+                ScrollView(.horizontal) {
+                    LazyHStack(spacing: 0) {
+                        ForEach(pages) { page in
+                            pageView(page)
+                                .containerRelativeFrame(.horizontal)
+                                .id(page.id)
+                        }
+                    }
+                    .scrollTargetLayout()
+                }
+                .scrollTargetBehavior(.paging)
+                .scrollPosition(id: $visiblePageID, anchor: .leading)
+                .task(id: signature) {
+                    guard geo.size.width > 40, geo.size.height > 80 else { return }
+                    let composed = ReaderPageLayout.pages(
+                        for: model.displayItems(),
+                        width: geo.size.width,
+                        height: geo.size.height
+                    )
+                    withAnimation(.easeInOut(duration: 0.2)) { pages = composed }
+                    try? await Task.sleep(for: .milliseconds(80))
+                    guard !Task.isCancelled else { return }
+                    if let target = targetPageID(in: composed) {
+                        proxy.scrollTo(target, anchor: .leading)
+                        if visiblePageID != target { visiblePageID = target }
+                    }
+                }
+                .onChange(of: visiblePageID) { _, id in
+                    handlePageChange(id)
+                }
+            }
+            .contentShape(Rectangle())
+            .gesture(pageTapGesture(size: geo.size))
+            .onAppear {
+                if visiblePageID == nil, let first = model.currentBlockID {
+                    visiblePageID = pages.first(where: { $0.items.contains { $0.id == first } })?.id
+                }
+            }
+        }
+    }
+
+    private func pageSignature(size: CGSize) -> PageSignature {
+        let items = model.displayItems()
+        return PageSignature(
+            first: items.first?.block.paragraphID,
+            last: items.last?.block.paragraphID,
+            count: items.count,
+            width: size.width,
+            height: size.height
+        )
+    }
+
+    /// The page that holds the current block, so a mode switch or a window
+    /// load lands exactly where the reader was.
+    private func targetPageID(in candidates: [ReaderPage]) -> ReaderPageID? {
+        guard let current = model.currentBlockID else { return candidates.first?.id }
+        return candidates.first(where: { page in
+            page.items.contains { $0.id == current }
+        })?.id ?? candidates.first?.id
+    }
+
+    private func handlePageChange(_ id: ReaderPageID?) {
+        guard let id,
+              let index = pages.firstIndex(where: { $0.id == id }),
+              let page = pages.first(where: { $0.id == id })
+        else { return }
+        model.didScroll(to: page.items[0].id)
+        if index >= pages.count - 1 {
+            model.loadMoreAfter()
+        }
+        if index == 0 {
+            model.loadMoreBefore()
+        }
+    }
+
+    private func pageView(_ page: ReaderPage) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            ForEach(page.items) { item in
+                pageItem(item)
+                    .padding(.top, item.leadingGap)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 26)
+        .padding(.top, 16)
+        .padding(.bottom, 12)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+
+    @ViewBuilder
+    private func pageItem(_ item: ReaderPageItem) -> some View {
+        if item.kind == .image {
+            StoredImageView(relativePath: item.block.text)
+        } else {
+            let isSpeaking = speech.activeBlockID == item.block.id
+            VStack(alignment: .leading, spacing: 8) {
+                ReaderBlockText(
+                    text: item.block.text,
+                    highlight: isSpeaking ? speech.wordRange : nil,
+                    font: font(for: item.kind)
+                )
+                .equatable()
+                .accessibilityAddTraits(headingTraits(item.kind))
+
+                if isSpeaking {
+                    speakingStatus
+                }
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, isSpeaking ? 10 : 2)
+            .background {
+                if isSpeaking {
+                    RoundedRectangle(cornerRadius: MargenTheme.cardRadius, style: .continuous)
+                        .fill(MargenTheme.accent.opacity(0.14))
+                }
+            }
+            .contentShape(Rectangle())
+            .onTapGesture { selectBlock(item.block) }
+        }
+    }
+
+    /// Apple Books-style tap zones: tapping near an edge flips the page,
+    /// tapping the middle clears any selection.
+    private func pageTapGesture(size: CGSize) -> some Gesture {
+        SpatialTapGesture()
+            .onEnded { value in
+                let width = max(size.width, 1)
+                if value.location.x < width * 0.28 {
+                    flipPage(by: -1)
+                } else if value.location.x > width * 0.72 {
+                    flipPage(by: 1)
+                } else {
+                    selectedBlockID = nil
+                }
+            }
+    }
+
+    private func flipPage(by offset: Int) {
+        guard let id = visiblePageID,
+              let index = pages.firstIndex(where: { $0.id == id })
+        else { return }
+        let next = index + offset
+        if pages.indices.contains(next) {
+            visiblePageID = pages[next].id
+        } else if offset > 0 {
+            model.loadMoreAfter()
+        } else {
+            model.loadMoreBefore()
+        }
+    }
+
+    private func switchDisplayMode() {
+        selectedBlockID = nil
+        withAnimation(.easeInOut(duration: 0.2)) {
+            displayModeRaw = displayMode == .scroll ? ReaderDisplayMode.page.rawValue : ReaderDisplayMode.scroll.rawValue
+        }
+        if displayMode == .scroll {
+            model.revealCurrentBlock()
+        }
+    }
+
+    private func selectBlock(_ block: ReadingBlock) {
+        let isSelected = selectedBlockID == block.id
+        selectedBlockID = isSelected ? nil : block.id
+        if !isSelected {
+            model.didScroll(to: block.id)
+        }
+    }
+
+    // MARK: - Blocks
+
+    /// One reading block. The actions stay invisible until the reader taps
+    /// the block: reading is a quiet page of text, never a wall of buttons.
+    private func blockCard(_ block: ReadingBlock, paragraph: ReadingParagraph) -> some View {
+        let isSpeaking = speech.activeBlockID == block.id
+        let isSelected = selectedBlockID == block.id
+        return VStack(alignment: .leading, spacing: 8) {
+            if paragraph.kind == .image {
+                StoredImageView(relativePath: block.text)
+            } else {
+                ReaderBlockText(
+                    text: block.text,
+                    highlight: isSpeaking ? speech.wordRange : nil,
+                    font: font(for: paragraph.kind)
+                )
+                .equatable()
+                .accessibilityAddTraits(headingTraits(paragraph.kind))
+
+                if isSelected {
+                    blockActions(block, paragraph: paragraph)
+                        .transition(.opacity)
+                }
+                if isSpeaking {
+                    speakingStatus
                 }
             }
         }
         .padding(.horizontal, 12)
-        .padding(.vertical, 10)
-        // The current fragment keeps a quiet neutral fill plus its text label;
-        // the speaking block keeps a clearly stronger accent fill, a status
-        // label and the word highlight. State never relies on color alone and
-        // no one-sided stripe stands in for the treatment.
-        .background(
-            RoundedRectangle(cornerRadius: MargenTheme.cardRadius, style: .continuous)
-                .fill(blockFill(isCurrent: isCurrent, isSpeaking: isSpeaking))
-        )
+        .padding(.vertical, isSelected || isSpeaking ? 10 : 2)
+        .background {
+            if isSpeaking || isSelected {
+                RoundedRectangle(cornerRadius: MargenTheme.cardRadius, style: .continuous)
+                    .fill(blockFill(isSpeaking: isSpeaking, isSelected: isSelected))
+            }
+        }
+        .contentShape(Rectangle())
+        .onTapGesture {
+            guard paragraph.kind != .image else { return }
+            selectBlock(block)
+        }
     }
 
-    private func blockFill(isCurrent: Bool, isSpeaking: Bool) -> Color {
+    private func blockFill(isSpeaking: Bool, isSelected: Bool) -> Color {
         if isSpeaking { return MargenTheme.accent.opacity(0.14) }
-        if isCurrent { return Color.primary.opacity(0.05) }
-        return .clear
+        return Color.primary.opacity(0.05)
     }
 
     @ViewBuilder
-    private func blockStatus(isCurrent: Bool, isSpeaking: Bool) -> some View {
-        if isCurrent || isSpeaking {
-            HStack(spacing: 8) {
-                if isSpeaking {
-                    Label(
-                        speechStateLabel,
-                        systemImage: speech.isLoading ? "hourglass" : (speech.isPlaying ? "speaker.wave.2.fill" : "speaker.pause")
-                    )
-                }
-                if isCurrent {
-                    Label("Fragmento actual", systemImage: "text.line.first.and.arrowtriangle.forward")
-                }
-            }
-            .font(.caption)
-            .foregroundStyle(.secondary)
-            .accessibilityElement(children: .combine)
-        }
+    private var speakingStatus: some View {
+        Label(
+            speechStateLabel,
+            systemImage: speech.isLoading ? "hourglass" : (speech.isPlaying ? "speaker.wave.2.fill" : "speaker.pause")
+        )
+        .font(.caption)
+        .foregroundStyle(.secondary)
+        .accessibilityElement(children: .combine)
     }
 
     private var speechStateLabel: String {
         if speech.isLoading { return "Preparando audio" }
         return speech.isPlaying ? "En reproducción" : "En pausa"
+    }
+
+    private func blockActions(_ block: ReadingBlock, paragraph: ReadingParagraph) -> some View {
+        HStack(spacing: 10) {
+            listenMenu(block, paragraph: paragraph)
+            understandButton(block, paragraph: paragraph)
+            Spacer(minLength: 0)
+        }
     }
 
     private func listenMenu(_ block: ReadingBlock, paragraph: ReadingParagraph) -> some View {
@@ -349,6 +581,24 @@ struct ReaderView: View {
             button.accessibilityFocused($helpReturnFocus)
         } else {
             button
+        }
+    }
+
+    /// The selected block's actions while reading in pages: they sit with the
+    /// page indicator instead of pushing text out of the fixed page.
+    @ViewBuilder
+    private var pageSelectedActions: some View {
+        if let id = selectedBlockID,
+           let paragraph = model.paragraphs.first(where: { $0.id == id.paragraphID }),
+           let block = model.displayBlocks(for: paragraph).first(where: { $0.id == id }) {
+            HStack(spacing: 10) {
+                listenMenu(block, paragraph: paragraph)
+                understandButton(block, paragraph: paragraph)
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 6)
+            .transition(.opacity)
         }
     }
 
@@ -423,117 +673,69 @@ struct ReaderView: View {
         .padding(.top, 8)
     }
 
-    /// The single coherent bottom control area: one surface, one divider per
-    /// row. Audio errors appear here instead of a global alert so the failed,
-    /// preparing, playing and paused states stay easy to tell apart, and the
-    /// pager keeps Anterior/Siguiente reachable without gestures. It sits
-    /// inside `safeAreaInset`, so neither the home indicator, the keyboard,
-    /// nor the player can cover text or the last fragment.
+    // MARK: - Bottom controls
+
+    /// The single coherent bottom control area. It exists only when there is
+    /// something to control: playback, an error, or the page indicator. The
+    /// pager buttons are gone; scrolling and page swipes move the text.
     @ViewBuilder
-    private var readerControls: some View {
-        VStack(spacing: 0) {
-            if let error = speech.errorMessage {
-                speechErrorRow(error)
-                Divider()
-            }
-            if speech.activeBlockID != nil || speech.isLoading {
-                playerBar
-                if model.currentBlockID != nil {
+    private var bottomControls: some View {
+        let showsPlayback = speech.activeBlockID != nil || speech.isLoading
+        let showsIndicator = displayMode == .page
+        if showsPlayback || showsIndicator || speech.errorMessage != nil {
+            VStack(spacing: 0) {
+                if let error = speech.errorMessage {
+                    speechErrorRow(error)
                     Divider()
                 }
+                if showsPlayback {
+                    playerBar
+                    Divider()
+                }
+                if showsIndicator {
+                    pageSelectedActions
+                    pageIndicator
+                }
             }
-            if model.currentBlockID != nil {
-                fragmentPager
-            }
+            .background(.bar)
+            .overlay(alignment: .top) { Divider() }
         }
-        .background(.bar)
-        .overlay(alignment: .top) { Divider() }
     }
 
-    /// Chapter or page cue for orientation, without repeating the document
-    /// title already shown inline in the navigation bar.
+    /// Section cue and page position for the paginated mode.
     @ViewBuilder
-    private var sectionCue: some View {
-        if let context = model.sectionContextLabel {
-            HStack(spacing: 6) {
+    private var pageIndicator: some View {
+        let index = visiblePageID.flatMap { id in
+            pages.firstIndex(where: { $0.id == id })
+        }
+        HStack(spacing: 8) {
+            if let context = model.sectionContextLabel {
                 Image(systemName: model.format == .pdf ? "doc.text" : "text.book.closed")
                 Text(context)
                     .lineLimit(1)
-                Spacer(minLength: 0)
             }
-            .font(.caption2)
-            .foregroundStyle(.secondary)
-            .padding(.horizontal, 16)
-            .padding(.top, 8)
-            .accessibilityElement(children: .combine)
-        }
-    }
-
-    private var fragmentPager: some View {
-        VStack(spacing: 0) {
-            sectionCue
-            HStack(spacing: 10) {
-                Button {
-                    model.moveToPreviousBlock()
-                } label: {
-                    Label("Anterior", systemImage: "chevron.up")
-                        .font(.callout)
-                        .frame(maxWidth: .infinity, minHeight: 44)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.bordered)
-                .disabled(!model.canMoveToPreviousBlock)
-                .accessibilityLabel("Fragmento anterior")
-                .accessibilityHint(model.canMoveToPreviousBlock
-                    ? "Retrocede un fragmento"
-                    : "Inicio del documento")
-
-                Button {
-                    model.moveToNextBlock()
-                } label: {
-                    Label("Siguiente", systemImage: "chevron.down")
-                        .font(.callout)
-                        .frame(maxWidth: .infinity, minHeight: 44)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.bordered)
-                .disabled(!model.canMoveToNextBlock)
-                .accessibilityLabel("Fragmento siguiente")
-                .accessibilityHint(model.canMoveToNextBlock
-                    ? "Avanza un fragmento"
-                    : "Final del documento")
+            Spacer(minLength: 12)
+            if let index {
+                Text("Pág. \(index + 1)")
+                    .monospacedDigit()
             }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 8)
         }
+        .font(.caption)
+        .foregroundStyle(.secondary)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 8)
+        .accessibilityElement(children: .combine)
+        .accessibilityValue(index.map { "Página \($0 + 1)" } ?? "")
     }
 
     /// Preparing, speaking, paused and stopped each read at a glance; a failed
-    /// request moves to `speechErrorRow` with retry. Controls stay at or above
-    /// 44 pt for larger text and one-hand reach.
+    /// request moves to `speechErrorRow` with retry. The layout mirrors the
+    /// Apple Books player: speed and elapsed time on the left, the transport
+    /// controls in the middle, the remaining time on the right. Controls stay
+    /// at or above 44 pt for larger text and one-hand reach.
     @ViewBuilder
     private var playerBar: some View {
-        HStack(spacing: 12) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(speechStateTitle)
-                    .font(.subheadline.weight(.semibold))
-                Text(speech.mode == .cloud ? "Deepgram" : "Voz del iPhone")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
-            Spacer(minLength: 8)
-
-            Button {
-                speech.isPlaying ? speech.pause() : speech.resume()
-            } label: {
-                Image(systemName: speech.isPlaying ? "pause.fill" : "play.fill")
-                    .font(.title3)
-            }
-            .disabled(speech.isLoading)
-            .frame(minWidth: 44, minHeight: 44)
-            .contentShape(Rectangle())
-            .accessibilityLabel(speech.isPlaying ? "Pausar" : "Reanudar")
-
+        HStack(spacing: 10) {
             Menu {
                 ForEach([0.75, 1.0, 1.25, 1.5], id: \.self) { value in
                     Button {
@@ -547,26 +749,82 @@ struct ReaderView: View {
                     }
                 }
             } label: {
-                Label(speedLabel(speech.speed), systemImage: "speedometer")
-                    .font(.subheadline)
-                    .frame(minHeight: 44)
+                Text(speedLabel(speech.speed))
+                    .font(.subheadline.weight(.semibold))
+                    .monospacedDigit()
+                    .frame(minWidth: 36, minHeight: 44)
                     .contentShape(Rectangle())
             }
             .accessibilityLabel("Velocidad de reproducción")
             .accessibilityValue(speedLabel(speech.speed))
 
+            Text(timeLabel(speech.elapsed))
+                .font(.caption.monospacedDigit())
+                .foregroundStyle(.secondary)
+                .frame(minWidth: 36, alignment: .leading)
+
+            Spacer(minLength: 4)
+
+            Button {
+                speech.skip(bySeconds: -ParagraphSpeech.skipSeconds)
+            } label: {
+                Image(systemName: "gobackward.15")
+                    .font(.body)
+                    .frame(minWidth: 44, minHeight: 44)
+                    .contentShape(Rectangle())
+            }
+            .disabled(!speech.canSkipBack)
+            .accessibilityLabel("Retroceder 15 segundos")
+
+            Button {
+                speech.isPlaying ? speech.pause() : speech.resume()
+            } label: {
+                Image(systemName: speech.isPlaying ? "pause.fill" : "play.fill")
+                    .font(.title3.weight(.semibold))
+                    .foregroundStyle(.white)
+                    .frame(width: 48, height: 48)
+                    .background(Circle().fill(MargenTheme.accent))
+                    .contentShape(Circle())
+            }
+            .disabled(speech.isLoading)
+            .accessibilityLabel(speech.isPlaying ? "Pausar" : "Reanudar")
+
+            Button {
+                speech.skip(bySeconds: ParagraphSpeech.skipSeconds)
+            } label: {
+                Image(systemName: "goforward.15")
+                    .font(.body)
+                    .frame(minWidth: 44, minHeight: 44)
+                    .contentShape(Rectangle())
+            }
+            .disabled(!speech.canSkipForward)
+            .accessibilityLabel("Avanzar 15 segundos")
+
+            Spacer(minLength: 4)
+
+            Group {
+                if let remaining = speech.remaining {
+                    Text("-" + timeLabel(remaining))
+                } else {
+                    Text(" ")
+                }
+            }
+            .font(.caption.monospacedDigit())
+            .foregroundStyle(.secondary)
+            .frame(minWidth: 40, alignment: .trailing)
+
             Button {
                 speech.stop()
             } label: {
-                Image(systemName: "stop.fill")
-                    .font(.title3)
+                Image(systemName: "xmark")
+                    .font(.body)
+                    .frame(minWidth: 44, minHeight: 44)
+                    .contentShape(Rectangle())
             }
-            .frame(minWidth: 44, minHeight: 44)
-            .contentShape(Rectangle())
             .accessibilityLabel("Detener")
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 8)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 6)
     }
 
     /// A failed request is its own state: what failed, the cause, and the
@@ -603,11 +861,6 @@ struct ReaderView: View {
         }
     }
 
-    private var speechStateTitle: String {
-        if speech.isLoading { return "Preparando audio…" }
-        return speech.isPlaying ? "Reproduciendo" : "En pausa"
-    }
-
     private var tableOfContents: some View {
         NavigationStack {
             List(model.sections) { section in
@@ -640,12 +893,12 @@ struct ReaderView: View {
         }
     }
 
-    private func font(for paragraph: ReadingParagraph) -> Font {
-        switch paragraph.kind {
+    private func font(for kind: ParagraphKind) -> Font {
+        switch kind {
         case .heading: .system(.title3, design: .serif).weight(.semibold)
         case .quote: .system(.body, design: .serif).italic()
         case .footnote: .system(.footnote, design: .serif)
-        case .body: .system(.body, design: .serif)
+        case .body, .image: .system(.body, design: .serif)
         }
     }
 
@@ -693,6 +946,11 @@ struct ReaderView: View {
 
     private func pageList(_ pages: [Int]) -> String {
         pages.map { String($0 + 1) }.joined(separator: ", ")
+    }
+
+    private func timeLabel(_ interval: TimeInterval) -> String {
+        let total = max(0, Int(interval.rounded()))
+        return "\(total / 60):\(String(format: "%02d", total % 60))"
     }
 
     private func speedLabel(_ value: Double) -> String {

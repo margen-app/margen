@@ -135,6 +135,7 @@ enum ImportEngine {
             let created = (try? await documentExists(documentID, context: context)) ?? false
             if !created {
                 DocumentStorage.deleteSource(relativePath: relativePath)
+                DocumentStorage.deleteImages(documentID: documentID)
             }
             if isCancellation(error) {
                 try? await mark(documentID: documentID, state: .partial, error: DocumentImporter.ImportError.cancelled.localizedDescription, context: context)
@@ -327,7 +328,7 @@ enum ImportEngine {
             if Task.isCancelled { throw CancellationError() }
             let index = job.cursor
             let fallbackTitle = job.sections.first { $0.index == index }?.title
-            let result = try await session.extractSection(at: index)
+            let result = try await session.extractSection(at: index, documentID: job.id)
             let extractedTitle = result.heading?.trimmingCharacters(in: .whitespacesAndNewlines)
             let currentTitle = session.sectionTitle(at: index, fallback: fallbackTitle)
             var title = currentTitle

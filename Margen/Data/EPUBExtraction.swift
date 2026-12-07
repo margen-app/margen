@@ -87,7 +87,7 @@ final class EPUBExtractionSession {
             ?? "Sección \(index + 1)"
     }
 
-    func extractSection(at index: Int) async throws -> (paragraphs: [ImportedParagraph], heading: String?) {
+    func extractSection(at index: Int, documentID: UUID) async throws -> (paragraphs: [ImportedParagraph], heading: String?) {
         guard publication.readingOrder.indices.contains(index) else { return ([], nil) }
         let link = publication.readingOrder[index]
         guard link.mediaType?.isHTML != false,
@@ -112,6 +112,20 @@ final class EPUBExtractionSession {
         var heading: String?
         while let element = try await iterator.next() {
             try Task.checkCancellation()
+            // Embedded images become their own `.image` paragraph in reading
+            // order, so figures keep their place between the surrounding text.
+            if let image = element as? ImageContentElement {
+                if var paragraph = await exportImage(image, sectionIndex: index, documentID: documentID) {
+                    paragraph = ImportedParagraph(
+                        text: paragraph.text,
+                        sectionIndex: paragraph.sectionIndex,
+                        orderInSection: paragraphs.count,
+                        kind: paragraph.kind
+                    )
+                    paragraphs.append(paragraph)
+                }
+                continue
+            }
             guard let textElement = element as? TextContentElement,
                   let rawText = textElement.text
             else { continue }
@@ -152,6 +166,61 @@ final class EPUBExtractionSession {
 
     func close() {
         publication.close()
+    }
+
+    // MARK: - Images
+
+    /// Exports one embedded image into the app container. A image that cannot
+    /// be read, exceeds the size cap, or fails to store is skipped: importing
+    /// the readable text never fails because of one broken figure.
+    private func exportImage(
+        _ element: ImageContentElement,
+        sectionIndex: Int,
+        documentID: UUID
+    ) async -> ImportedParagraph? {
+        let link = element.embeddedLink
+        if let mediaType = link.mediaType, !mediaType.type.lowercased().hasPrefix("image") {
+            return nil
+        }
+        guard let resource = publication.get(link) else { return nil }
+
+        let length = (try? await resource.estimatedLength().get()) ?? nil
+        guard let length, length > 0, Int(length) <= Self.maxImageBytes else { return nil }
+
+        let data: Data
+        do {
+            data = try await resource.read().get()
+        } catch {
+            return nil
+        }
+        guard !data.isEmpty else { return nil }
+
+        let relativePath = (try? DocumentStorage.storeImage(
+            data,
+            documentID: documentID,
+            fileExtension: Self.fileExtension(for: link.mediaType)
+        )) ?? ""
+        guard !relativePath.isEmpty else { return nil }
+
+        return ImportedParagraph(
+            text: relativePath,
+            sectionIndex: sectionIndex,
+            orderInSection: 0,
+            kind: .image
+        )
+    }
+
+    private static let maxImageBytes = 10 * 1_024 * 1_024
+
+    private static func fileExtension(for mediaType: MediaType?) -> String {
+        switch mediaType?.subtype.lowercased() {
+        case "jpeg", "jpg": "jpg"
+        case "png": "png"
+        case "gif": "gif"
+        case "webp": "webp"
+        case "svg+xml", "svg": "svg"
+        default: "img"
+        }
     }
 
     private static func flatten(_ links: [Link]) -> [Link] {

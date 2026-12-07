@@ -2,6 +2,7 @@ import AVFoundation
 import Combine
 import Foundation
 import NaturalLanguage
+import QuartzCore
 
 /// Splits a consented paragraph into consecutive Deepgram-sized requests. The
 /// chunks are fetched one at a time, after the previous one finishes playing,
@@ -56,11 +57,20 @@ final class ParagraphSpeech: NSObject, ObservableObject {
     }
 
     @Published private(set) var activeBlockID: ReadingBlockID?
+    /// Absolute range into the block text of the word being spoken. The
+    /// on-device voice can resume mid-block after a skip, so the range always
+    /// includes the utterance's start offset.
     @Published private(set) var wordRange: NSRange?
     @Published private(set) var isLoading = false
     @Published private(set) var isPlaying = false
     @Published private(set) var mode: Mode = .none
     @Published private(set) var speed: Double = 1.0
+    /// Seconds of this block already played. The cloud player reports real
+    /// times; the on-device voice is estimated from the spoken offset.
+    @Published private(set) var elapsed: TimeInterval = 0
+    /// Estimated seconds left in this block. Nil while there is no basis to
+    /// estimate it yet.
+    @Published private(set) var remaining: TimeInterval?
     @Published var errorMessage: String?
 
     private let synthesizer = AVSpeechSynthesizer()
@@ -71,6 +81,20 @@ final class ParagraphSpeech: NSObject, ObservableObject {
     private var chunkContinuation: CheckedContinuation<Bool, Never>?
     private var generation = 0
 
+    // On-device progress tracking. `utteranceStartOffset` is where the current
+    // utterance begins inside the block, so a skip can restart mid-block while
+    // word highlights stay absolute.
+    private var utteranceStartOffset = 0
+    private var currentOffset = 0
+    /// Live characters-per-second calibration from `willSpeakRange` samples.
+    private var cpsSamples: [(time: TimeInterval, offset: Int)] = []
+    private var cloudTick: Timer?
+
+    static let skipSeconds: TimeInterval = 15
+    /// Fallback speaking pace when no calibration exists yet: about 170 words
+    /// per minute at an average of five characters per word.
+    static let fallbackCPS = 14.0
+
     override init() {
         super.init()
         synthesizer.delegate = self
@@ -80,7 +104,35 @@ final class ParagraphSpeech: NSObject, ObservableObject {
         activeBlockID != nil && !isPlaying && !isLoading
     }
 
+    var canSkipBack: Bool {
+        switch mode {
+        case .onDevice:
+            return activeBlockID != nil && currentOffset > 0
+        case .cloud:
+            return (player?.currentTime ?? 0) > 0.3
+        case .none:
+            return false
+        }
+    }
+
+    var canSkipForward: Bool {
+        switch mode {
+        case .onDevice:
+            guard activeBlockID != nil else { return false }
+            return currentOffset < localText.utf16.count - 1
+        case .cloud:
+            guard let player else { return false }
+            return player.currentTime < player.duration - 0.3
+        case .none:
+            return false
+        }
+    }
+
     func playOnDevice(id: ReadingBlockID, text: String) {
+        playOnDevice(id: id, text: text, startOffset: 0)
+    }
+
+    private func playOnDevice(id: ReadingBlockID, text: String, startOffset: Int) {
         stop()
         errorMessage = nil
         do {
@@ -90,15 +142,23 @@ final class ParagraphSpeech: NSObject, ObservableObject {
             return
         }
 
-        let utterance = AVSpeechUtterance(string: text)
+        let range = Range(
+            NSRange(location: startOffset, length: text.utf16.count - startOffset),
+            in: text
+        ) ?? text.startIndex..<text.endIndex
+        let utterance = AVSpeechUtterance(string: String(text[range]))
         utterance.voice = AVSpeechSynthesisVoice(language: language(for: text) == "en" ? "en-US" : "es-ES")
         utterance.rate = speechRate(for: speed)
         utteranceID = ObjectIdentifier(utterance)
         localText = text
+        utteranceStartOffset = startOffset
+        currentOffset = startOffset
+        cpsSamples = []
         activeBlockID = id
         mode = .onDevice
         wordRange = nil
         isPlaying = true
+        publishOnDeviceProgress()
         synthesizer.speak(utterance)
     }
 
@@ -136,6 +196,7 @@ final class ParagraphSpeech: NSObject, ObservableObject {
                     self.player = player
                     player.delegate = self
                     self.isLoading = false
+                    self.startCloudTick()
                     let finished = await self.playAndWait(player)
                     guard finished else {
                         if self.generation == requestGeneration { self.stop() }
@@ -167,6 +228,7 @@ final class ParagraphSpeech: NSObject, ObservableObject {
                 player.pause()
                 isPlaying = false
             }
+            publishCloudProgress()
         case .none:
             break
         }
@@ -197,8 +259,43 @@ final class ParagraphSpeech: NSObject, ObservableObject {
             player?.enableRate = true
             player?.rate = Float(clamped)
         case .onDevice:
-            guard isPlaying, let id = activeBlockID, !localText.isEmpty else { return }
-            playOnDevice(id: id, text: localText)
+            guard activeBlockID != nil, !localText.isEmpty else { return }
+            playOnDevice(id: activeBlockID!, text: localText, startOffset: currentOffset)
+        case .none:
+            break
+        }
+    }
+
+    /// Moves playback by seconds inside the current block. Cloud seeks the
+    /// audio player; the on-device voice re-speaks from the nearest sentence
+    /// boundary to the target offset, keeping word highlights absolute.
+    func skip(bySeconds seconds: TimeInterval) {
+        guard activeBlockID != nil else { return }
+        switch mode {
+        case .cloud:
+            guard let player, player.duration > 0 else { return }
+            let target = min(
+                max(0, player.currentTime + seconds),
+                max(0, player.duration - 0.05)
+            )
+            player.currentTime = target
+            publishCloudProgress()
+        case .onDevice:
+            guard !localText.isEmpty else { return }
+            let length = localText.utf16.count
+            let cps = charactersPerSecond()
+            let delta = Int(cps * seconds)
+            let target = min(max(0, currentOffset + delta), length)
+            let snapped = sentenceStart(near: target, forward: seconds > 0)
+            guard snapped != currentOffset else { return }
+            if snapped >= length {
+                // The skip lands past the block's last sentence: end playback.
+                stop()
+                return
+            }
+            let wasPaused = !isPlaying && !isLoading
+            playOnDevice(id: activeBlockID!, text: localText, startOffset: snapped)
+            if wasPaused { pause() }
         case .none:
             break
         }
@@ -212,6 +309,7 @@ final class ParagraphSpeech: NSObject, ObservableObject {
         synthesizer.stopSpeaking(at: .immediate)
         player?.stop()
         player = nil
+        stopCloudTick()
         resumeChunk(false)
         if activeBlockID != nil {
             try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
@@ -221,7 +319,124 @@ final class ParagraphSpeech: NSObject, ObservableObject {
         isLoading = false
         isPlaying = false
         mode = .none
+        elapsed = 0
+        remaining = nil
         localText = ""
+        utteranceStartOffset = 0
+        currentOffset = 0
+        cpsSamples = []
+        finishedCloudSeconds = 0
+    }
+
+    // MARK: - Progress
+
+    private func charactersPerSecond() -> Double {
+        guard cpsSamples.count >= 2 else { return Self.fallbackCPS }
+        let first = cpsSamples[0]
+        let last = cpsSamples[cpsSamples.count - 1]
+        let elapsed = last.time - first.time
+        guard elapsed > 0.2 else { return Self.fallbackCPS }
+        let cps = Double(last.offset - first.offset) / elapsed
+        guard cps > 2 else { return Self.fallbackCPS }
+        return cps
+    }
+
+    private func publishOnDeviceProgress() {
+        let length = localText.utf16.count
+        let cps = charactersPerSecond()
+        elapsed = Double(currentOffset) / cps
+        remaining = max(0, Double(length - currentOffset) / cps)
+    }
+
+    /// Cumulative seconds across already finished chunks plus the position in
+    /// the current one, so the time readouts cover the whole block.
+    private var cloudCumulativeSeconds: TimeInterval {
+        guard let player, player.duration > 0 else { return 0 }
+        return finishedCloudSeconds + min(player.currentTime, player.duration)
+    }
+
+    private var finishedCloudSeconds: TimeInterval = 0
+
+    private func publishCloudProgress() {
+        guard let player else { return }
+        elapsed = cloudCumulativeSeconds
+        remaining = max(0, finishedCloudSeconds + player.duration - player.currentTime)
+    }
+
+    /// The audio player does not broadcast position changes, so a small ticker
+    /// refreshes the time readouts while a cloud chunk is playing.
+    private func startCloudTick() {
+        stopCloudTick()
+        let timer = Timer(timeInterval: 0.5, repeats: true) { [weak self] _ in
+            Task { @MainActor [weak self] in
+                guard let self, self.mode == .cloud, self.isPlaying else { return }
+                self.publishCloudProgress()
+            }
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        cloudTick = timer
+    }
+
+    private func stopCloudTick() {
+        cloudTick?.invalidate()
+        cloudTick = nil
+    }
+
+    /// The sentence start closest to `offset` (a UTF-16 offset into the block
+    /// text), searching forward for skips ahead and backward for skips behind.
+    /// Falls back to the block ends when the text has no sentence punctuation.
+    private func sentenceStart(near offset: Int, forward: Bool) -> Int {
+        let characters = Array(localText)
+        guard !characters.isEmpty else { return 0 }
+        let offsets = Self.utf16Offsets(for: characters)
+        // The character holding the UTF-16 offset.
+        var index = 0
+        while index + 1 < characters.count, offsets[index + 1] <= offset {
+            index += 1
+        }
+        let terminators: Set<Character> = [".", "!", "?", "…", "。", "！", "？", "؟"]
+
+        func start(after terminatorIndex: Int) -> Int {
+            var next = terminatorIndex + 1
+            while next < characters.count, terminators.contains(characters[next]) {
+                next += 1
+            }
+            if next < characters.count, characters[next] == " " { next += 1 }
+            return offsets[min(next, characters.count)]
+        }
+
+        if forward {
+            while index < characters.count {
+                if terminators.contains(characters[index]) {
+                    return start(after: index)
+                }
+                index += 1
+            }
+            return localText.utf16.count
+        } else {
+            index = min(index, characters.count - 1)
+            while index >= 0 {
+                if terminators.contains(characters[index]) {
+                    return start(after: index)
+                }
+                index -= 1
+            }
+            return 0
+        }
+    }
+
+    private static func utf16Offsets(for characters: [Character]) -> [Int] {
+        var offsets: [Int] = []
+        offsets.reserveCapacity(characters.count + 1)
+        var offset = 0
+        for character in characters {
+            offsets.append(offset)
+            offset += character.unicodeScalars.reduce(0) { total, scalar in
+                total + (scalar.value > 0xFFFF ? 2 : 1)
+            }
+        }
+        offsets.append(offset)
+        return offsets
     }
 
     private func playAndWait(_ player: AVAudioPlayer) async -> Bool {
@@ -233,11 +448,15 @@ final class ParagraphSpeech: NSObject, ObservableObject {
                 return
             }
             isPlaying = true
+            publishCloudProgress()
         }
     }
 
     private func resumeChunk(_ success: Bool) {
         isPlaying = false
+        if let player {
+            finishedCloudSeconds += player.currentTime
+        }
         player = nil
         let continuation = chunkContinuation
         chunkContinuation = nil
@@ -269,7 +488,16 @@ extension ParagraphSpeech: AVSpeechSynthesizerDelegate, AVAudioPlayerDelegate {
         let id = ObjectIdentifier(utterance)
         Task { @MainActor [weak self] in
             guard let self, self.utteranceID == id else { return }
-            self.wordRange = range
+            let absolute = NSRange(
+                location: self.utteranceStartOffset + range.location,
+                length: range.length
+            )
+            self.currentOffset = absolute.location
+            self.wordRange = absolute
+            let now = CACurrentMediaTime()
+            self.cpsSamples.append((now, absolute.location))
+            if self.cpsSamples.count > 8 { self.cpsSamples.removeFirst(self.cpsSamples.count - 8) }
+            self.publishOnDeviceProgress()
         }
     }
 
@@ -293,6 +521,7 @@ extension ParagraphSpeech: AVSpeechSynthesizerDelegate, AVAudioPlayerDelegate {
         Task { @MainActor [weak self] in
             guard let self, let player = self.player, ObjectIdentifier(player) == id else { return }
             if !succeeded { self.errorMessage = "No se pudo reproducir el audio." }
+            self.stopCloudTick()
             self.resumeChunk(succeeded)
         }
     }
