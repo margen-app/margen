@@ -38,8 +38,25 @@ struct ReaderPage: Identifiable, Hashable {
 /// same items and geometry always produce the same pages, which keeps page
 /// identities stable.
 enum ReaderPageLayout {
-    static let paragraphGap: CGFloat = 20
-    static let blockGap: CGFloat = 6
+    /// Visual gaps between blocks and paragraphs, plus the vertical chrome
+    /// `ReaderBlockContentView` adds inside every block (2 pt above and below
+    /// its own content): a page composes whole block views, so the estimate
+    /// must pay for that chrome on every item or the page overflows.
+    static let paragraphGap: CGFloat = 28
+    static let blockGap: CGFloat = 14
+    /// Page-level insets `ReaderPageContentView` applies: 26 pt on each side,
+    /// 16 pt above the first block, 12 pt kept below the last one.
+    static let contentInset: CGFloat = 26
+    static let topInset: CGFloat = 16
+    static let bottomInset: CGFloat = 12
+    /// What `ReaderBlockContentView` adds inside each block.
+    static let blockInset: CGFloat = 12
+    static let blockVerticalInset: CGFloat = 2
+    /// The width the text really draws at and the height it really fits in;
+    /// estimates use these, never the raw page size.
+    static var textWidthInset: CGFloat { contentInset + blockInset }
+    static var textTopInset: CGFloat { topInset + 2 * blockVerticalInset }
+    static var textBottomInset: CGFloat { bottomInset + 2 * blockVerticalInset }
     /// Estimated images never fill a whole page on their own.
     static let imageHeightFactor: CGFloat = 0.42
     static let imageHeightCap: CGFloat = 320
@@ -51,9 +68,9 @@ enum ReaderPageLayout {
         width: CGFloat,
         height: CGFloat
     ) -> [ReaderPage] {
-        guard width > 40, height > 80 else { return [] }
-        let contentWidth = width
-        let usableHeight = max(120, height)
+        let contentWidth = width - 2 * textWidthInset
+        let usableHeight = height - textTopInset - textBottomInset
+        guard contentWidth > 40, usableHeight > 80 else { return [] }
 
         var pages: [ReaderPage] = []
         var current: [ReaderPageItem] = []

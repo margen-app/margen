@@ -247,6 +247,12 @@ final class ReaderViewModel: ObservableObject {
         guard let document = fetchDocument(context: context, id: documentID) else { return }
         self.document = document
         sections = document.sections
+        // Books imported before persisted sections carry their section titles
+        // only on the paragraphs; the derived fallback must survive every
+        // reload instead of collapsing back to an empty index.
+        if sections.isEmpty {
+            deriveSections()
+        }
         let missingPages = Set(document.missingPages)
         let recognizedPages = !knownMissingPages.isSubset(of: missingPages)
         knownMissingPages = missingPages

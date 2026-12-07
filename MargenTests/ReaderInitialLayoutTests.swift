@@ -4,9 +4,10 @@ import XCTest
 @testable import Margen
 
 /// Drives the real `ReaderViewController` inside a window at the host screen's
-/// size, over a real imported fixture, and asserts what is actually on
-/// screen: positive, visible text frames in both display modes, no jump on
-/// mode changes, and a live import-opening callback.
+/// size, over real imported fixtures, and asserts what is actually on screen:
+/// exact text with positive frames that intersect the visible region, in both
+/// display modes, on the first screenful and on a later page, plus the Índice
+/// bar state and section jumps, and a live import-opening callback.
 @MainActor
 final class ReaderInitialLayoutTests: XCTestCase {
     private var savedContext: NSManagedObjectContext?
@@ -43,22 +44,61 @@ final class ReaderInitialLayoutTests: XCTestCase {
         let id = try await importTXT(into: store, paragraphs: 60)
 
         let reader = try await makeWindowedReader(documentID: id)
+        await settle(seconds: 0.2)
 
         let evidence = try visibleTextEvidence(in: reader)
         XCTAssertEqual(evidence.rowCount, 40, "The first window should be resident.")
         XCTAssertGreaterThanOrEqual(evidence.visibleTexts.count, 1, "No text is on screen.")
         XCTAssertGreaterThan(evidence.tableHeight, 300, "The reading surface collapsed.")
-        XCTAssertTrue(
-            evidence.visibleTexts.contains { $0.contains("Párrafo número 0") },
-            "The first paragraph should be visible at the top of a fresh import."
-        )
         XCTAssertGreaterThan(evidence.containerHeight, 300, "The reader container collapsed.")
+
+        let firstFrame = try XCTUnwrap(
+            evidence.textFrames.first { $0.text.contains("Párrafo número 0 del libro de prueba.") },
+            "The exact first paragraph is not on screen; got \(evidence.visibleTexts.prefix(3))"
+        )
+        XCTAssertGreaterThan(firstFrame.frame.width, 100, "The first paragraph collapsed horizontally.")
+        XCTAssertGreaterThan(firstFrame.frame.height, 10, "The first paragraph collapsed vertically.")
+        XCTAssertTrue(
+            firstFrame.frame.intersects(reader.view.bounds),
+            "The first paragraph sits outside the viewport: \(firstFrame.frame)"
+        )
+    }
+
+    @MainActor
+    func testScrollProgressiveLoadsAtBothWindowEnds() async throws {
+        let store = try await makeStore()
+        let id = try await importTXT(into: store, paragraphs: 60)
+        let reader = try await makeWindowedReader(documentID: id)
+        await settle(seconds: 0.2)
+        let table = try XCTUnwrap(findView(ofType: UITableView.self, in: reader.view))
+
+        // Forward end: displaying the last resident row loads the next batch.
+        table.scrollToRow(at: IndexPath(row: 39, section: 0), at: .middle, animated: false)
+        await settle(seconds: 0.4)
+        table.scrollToRow(at: IndexPath(row: 59, section: 0), at: .bottom, animated: false)
+        await settle(seconds: 0.4)
+
+        let tail = try visibleTextEvidence(in: reader)
+        XCTAssertTrue(
+            tail.visibleTexts.contains { $0.contains("Párrafo número 59") },
+            "Scrolling to the end never revealed the last paragraph; got \(tail.visibleTexts.suffix(3))"
+        )
+
+        // Backward end: returning to the top shows the original first text again.
+        table.scrollToRow(at: IndexPath(row: 0, section: 0), at: .top, animated: false)
+        await settle(seconds: 0.4)
+
+        let head = try visibleTextEvidence(in: reader)
+        XCTAssertTrue(
+            head.visibleTexts.contains { $0.contains("Párrafo número 0 del libro de prueba.") },
+            "Scrolling back to the start never restored the first paragraph; got \(head.visibleTexts.prefix(3))"
+        )
     }
 
     // MARK: - Page mode round trip
 
     @MainActor
-    func testPageModeShowsVisiblePagesAndScrollModeReturnsToSameBlock() async throws {
+    func testPageModeShowsVisiblePagesFlipsToADistinguishablePageAndReturnsToTheSameBlock() async throws {
         let store = try await makeStore()
         let id = try await importTXT(into: store, paragraphs: 60)
         let reader = try await makeWindowedReader(documentID: id)
@@ -68,21 +108,16 @@ final class ReaderInitialLayoutTests: XCTestCase {
 
         try switchMode(in: reader)
         await settle(seconds: 0.8)
-        // The window-level flush does not reach pages composed after the
-        // switch; force the pager's own layout pass before asserting frames.
-        flushLayoutUnder(reader.view)
+        reader.view.layoutIfNeeded()
 
         let pager = try XCTUnwrap(findView(ofType: PagedReaderView.self, in: reader.view), "Pager is missing in page mode.")
         XCTAssertFalse(pager.isHidden)
         XCTAssertGreaterThan(pager.bounds.height, 300, "Pager collapsed.")
         let pageScroll = try XCTUnwrap(scrollView(in: pager), "Pager has no scroll surface.")
-        let pageTexts = texts(in: pager).filter { !$0.isEmpty }
-        XCTAssertFalse(pageTexts.isEmpty, "No text is on screen in page mode.")
+        XCTAssertEqual(pageScroll.contentOffset.x, 0, accuracy: 1, "Page mode did not open at the reading position.")
+
         let pages = pageViews(in: pager)
-        XCTAssertFalse(
-            pages.isEmpty,
-            "No composed page exists; page geometry never settled."
-        )
+        XCTAssertFalse(pages.isEmpty, "No composed page exists; page geometry never settled.")
         for view in pages {
             XCTAssertGreaterThan(view.bounds.height, 80, "A composed page collapsed to \(view.bounds).")
             XCTAssertEqual(view.bounds.width, pager.bounds.width, accuracy: 1, "Page width does not match the pager.")
@@ -92,13 +127,84 @@ final class ReaderInitialLayoutTests: XCTestCase {
             pager.bounds.width * CGFloat(pages.count),
             accuracy: 1
         )
-        XCTAssertEqual(pageScroll.contentOffset.x, 0, accuracy: 1, "Page mode did not open at the reading position.")
 
+        let firstPage = try XCTUnwrap(pages.first)
+        let firstPageTexts = texts(in: firstPage).filter { !$0.isEmpty }
+        XCTAssertFalse(firstPageTexts.isEmpty, "No text is on screen in page mode.")
+        XCTAssertEqual(
+            firstPageTexts.first, scrollTopBefore,
+            "Page mode did not open on the block scroll was showing."
+        )
+        for (text, frame) in textFrames(in: firstPage, coordinatesOf: reader.view) {
+            XCTAssertGreaterThan(frame.width, 50, "Text \(text.prefix(24)) collapsed horizontally.")
+            XCTAssertGreaterThan(frame.height, 6, "Text \(text.prefix(24)) collapsed vertically.")
+            XCTAssertTrue(frame.intersects(reader.view.bounds), "Opening text sits outside the viewport: \(frame)")
+        }
+
+        // Flip forward with the real edge tap zone: the next page must be a
+        // different, fully laid-out page whose text is inside the viewport.
+        reader.flipPage(at: CGPoint(x: pager.bounds.width * 0.9, y: 20), in: pager.bounds.size)
+        await settle(seconds: 0.4)
+        reader.view.layoutIfNeeded()
+
+        XCTAssertEqual(pageScroll.contentOffset.x, pager.bounds.width, accuracy: 2, "The flip did not advance one full page.")
+        let secondPage = try XCTUnwrap(pageViews(in: pager).first { $0 !== firstPage }, "Only one composed page exists.")
+        let secondPageTexts = texts(in: secondPage).filter { !$0.isEmpty }
+        XCTAssertFalse(secondPageTexts.isEmpty, "The entered page shows no text.")
+        XCTAssertNotEqual(
+            Set(firstPageTexts), Set(secondPageTexts),
+            "Page 2 shows the same text as page 1; the flip did not move the reading surface."
+        )
+        let secondPageFrame = secondPage.convert(secondPage.bounds, to: reader.view)
+        XCTAssertTrue(secondPageFrame.intersects(reader.view.bounds), "The entered page is off screen: \(secondPageFrame)")
+        for (text, frame) in textFrames(in: secondPage, coordinatesOf: reader.view) {
+            XCTAssertGreaterThan(frame.width, 50, "Entered-page text \(text.prefix(24)) collapsed horizontally.")
+            XCTAssertGreaterThan(frame.height, 6, "Entered-page text \(text.prefix(24)) collapsed vertically.")
+            XCTAssertTrue(frame.intersects(reader.view.bounds), "Entered text \(text.prefix(24)) sits outside the viewport: \(frame)")
+        }
+        let enteredFirstText = secondPageTexts.first
+
+        // Back to scroll: the anchor must land on the block the flip left
+        // current, not on the top of the book.
         try switchMode(in: reader)
         await settle(seconds: 0.8)
 
         let scrollTopAfter = try firstVisibleRowText(in: reader)
-        XCTAssertEqual(scrollTopAfter, scrollTopBefore, "Returning to scroll mode jumped to another block.")
+        XCTAssertEqual(
+            scrollTopAfter, enteredFirstText,
+            "Returning to scroll mode jumped to another block than the entered page."
+        )
+    }
+
+    @MainActor
+    func testPageModeSelectionShowsActionsInTheBottomBar() async throws {
+        let store = try await makeStore()
+        let id = try await importTXT(into: store, paragraphs: 60)
+        let reader = try await makeWindowedReader(documentID: id)
+        try switchMode(in: reader)
+        await settle(seconds: 0.8)
+
+        let pager = try XCTUnwrap(findView(ofType: PagedReaderView.self, in: reader.view))
+        let firstPage = try XCTUnwrap(pageViews(in: pager).first, "No composed page to tap.")
+        let content = try XCTUnwrap(
+            findView(ofType: ReaderBlockContentView.self, in: firstPage),
+            "The composed page has no block content."
+        )
+        let block = try XCTUnwrap(content.block, "The block content lost its block.")
+
+        pager.onBlockTap?(block, .body)
+        await settle(seconds: 0.2)
+
+        let actionsRow = try XCTUnwrap(
+            findView(ofType: ReaderSelectedActionsRow.self, in: reader.view),
+            "The selected-actions row is missing from the bottom bar."
+        )
+        XCTAssertFalse(actionsRow.isHidden, "Escuchar and Entender never appeared for the tapped block.")
+
+        // A middle tap clears the selection and the actions disappear again.
+        pager.onSurfaceTap?(CGPoint(x: pager.bounds.width / 2, y: pager.bounds.height / 2))
+        await settle(seconds: 0.2)
+        XCTAssertTrue(actionsRow.isHidden, "The actions stayed visible after clearing the selection.")
     }
 
     // MARK: - Saved and reopened book
@@ -172,49 +278,159 @@ final class ReaderInitialLayoutTests: XCTestCase {
 
         let evidence = try visibleTextEvidence(in: reader)
         XCTAssertFalse(evidence.visibleTexts.isEmpty, "The reader never showed the imported text after the import job advanced.")
+        XCTAssertTrue(
+            evidence.visibleTexts.contains { $0.contains("Párrafo número 0 de la importación tardía.") },
+            "The first imported batch did not reach the screen; got \(evidence.visibleTexts.prefix(3))"
+        )
+    }
+
+    // MARK: - Índice bar state
+
+    @MainActor
+    func testToolbarIndexEnablesWhenSectionsArriveToAnOpenBook() async throws {
+        let store = try await makeStore()
+        let context = store.viewContext
+        let documentID = UUID()
+
+        // A running import without persisted sections yet: the Índice starts
+        // disabled while the document title is already on the bar.
+        let background = store.newBackgroundContext()
+        try await background.perform {
+            let document = ReadingDocument(context: background)
+            document.id = documentID
+            document.title = "Importación por tramos"
+            document.importedAt = .now
+            document.originalText = ""
+            document.formatRaw = ReadingFormat.txt.rawValue
+            document.importStateRaw = ImportState.importing.rawValue
+            document.importCursor = 0
+            document.importTotal = 2
+            document.paragraphCount = 0
+            try background.save()
+        }
+
+        let reader = try await makeWindowedReader(documentID: documentID)
+        await settle(seconds: 0.3)
+        let indexItem = try toolbarItem(in: reader, label: "Índice")
+        XCTAssertFalse(indexItem.isEnabled, "Índice should start disabled without sections.")
+
+        // The next batch arrives with paragraphs and persisted sections while
+        // the same book stays open and the title never changes.
+        let importContext = store.newBackgroundContext()
+        try await importContext.perform {
+            let request = NSFetchRequest<ReadingDocument>(entityName: "ReadingDocument")
+            request.predicate = NSPredicate(format: "id == %@", documentID as CVarArg)
+            request.fetchLimit = 1
+            guard let document = try importContext.fetch(request).first else {
+                throw DocumentImporter.ImportError.missingSource
+            }
+            var position = Int64(0)
+            for (chapter, title) in [(0, "Capítulo uno"), (1, "Capítulo dos")] {
+                for order in 0..<8 {
+                    let paragraph = ReadingParagraph(context: importContext)
+                    paragraph.id = StableIdentifier.make(
+                        documentID: documentID,
+                        key: "section/\(chapter)/paragraph/\(order)"
+                    )
+                    paragraph.position = position
+                    paragraph.text = "Texto del \(title.lowercased()), párrafo \(order)."
+                    paragraph.sectionIndex = Int64(chapter)
+                    paragraph.orderInSection = Int64(order)
+                    paragraph.sectionTitle = title
+                    paragraph.kindRaw = ParagraphKind.body.rawValue
+                    paragraph.document = document
+                    position += 1
+                }
+            }
+            document.paragraphCount = position
+            document.importCursor = 1
+            document.sectionsData = try? JSONEncoder().encode([
+                DocumentSection(index: 0, title: "Capítulo uno"),
+                DocumentSection(index: 1, title: "Capítulo dos"),
+            ])
+            try importContext.save()
+        }
+        await settle(seconds: 1.0)
+
+        let refreshedItem = try toolbarItem(in: reader, label: "Índice")
+        XCTAssertTrue(
+            refreshedItem.isEnabled,
+            "Índice never woke up after the sections arrived with the title unchanged."
+        )
+    }
+
+    // MARK: - Índice jump
+
+    @MainActor
+    func testIndexJumpShowsTheChapterInScrollAndPagesAndCloseKeepsPosition() async throws {
+        let store = try await makeStore()
+        let id = try await importMultiChapterBook(into: store)
+        let reader = try await makeWindowedReader(documentID: id)
+        await settle(seconds: 0.3)
+
+        let indexItem = try toolbarItem(in: reader, label: "Índice")
+        XCTAssertTrue(indexItem.isEnabled, "A multi-chapter book should enable Índice from the start.")
+
+        // Scroll mode: jumping to chapter two shows its text on screen.
+        try openTOC(in: reader)
+        await settle(seconds: 0.5)
+        let toc = try XCTUnwrap(
+            (reader.presentedViewController as? UINavigationController)?.topViewController as? TOCViewController,
+            "The Índice sheet did not open."
+        )
+        XCTAssertEqual(toc.sections.map(\.title), ["Capítulo uno", "Capítulo dos", "Capítulo tres"], "Chapter order is wrong.")
+        try selectTOCRow(in: toc, row: 1)
+        await settle(seconds: 1.0)
+
+        let scrolled = try visibleTextEvidence(in: reader)
+        XCTAssertTrue(
+            scrolled.visibleTexts.contains { $0.contains("capítulo dos") },
+            "The chapter-two jump never showed its text; got \(scrolled.visibleTexts.prefix(3))"
+        )
+
+        // Closing without a selection preserves the reading position.
+        let positionBeforeClose = try firstVisibleRowText(in: reader)
+        try openTOC(in: reader)
+        await settle(seconds: 0.5)
+        try closeTOC(in: reader)
+        await settle(seconds: 0.5)
+        XCTAssertEqual(try firstVisibleRowText(in: reader), positionBeforeClose, "Closing the Índice moved the reading position.")
+
+        // Pages mode: the same jump must land the pager on the chapter's page,
+        // even when the whole book fits one resident window.
+        try switchMode(in: reader)
+        await settle(seconds: 0.8)
+        let pager = try XCTUnwrap(findView(ofType: PagedReaderView.self, in: reader.view))
+        let pageScroll = try XCTUnwrap(scrollView(in: pager))
+
+        try openTOC(in: reader)
+        await settle(seconds: 0.5)
+        let pagesTOC = try XCTUnwrap(
+            (reader.presentedViewController as? UINavigationController)?.topViewController as? TOCViewController
+        )
+        try selectTOCRow(in: pagesTOC, row: 2)
+        await settle(seconds: 1.0)
+        reader.view.layoutIfNeeded()
+
+        let offset = pageScroll.contentOffset.x
+        let width = max(pager.bounds.width, 1)
+        let pageIndex = Int(round(offset / width))
+        XCTAssertGreaterThan(offset, width - 2, "The pager never left the first page after the chapter-three jump.")
+        let visiblePage = try XCTUnwrap(pageViews(in: pager)[safe: pageIndex], "No composed page at the landed index.")
+        let visibleTexts = texts(in: visiblePage).filter { !$0.isEmpty }
+        XCTAssertTrue(
+            visibleTexts.contains { $0.contains("capítulo tres") },
+            "The landed page shows other text; got \(visibleTexts.prefix(3))"
+        )
+        let pageFrame = visiblePage.convert(visiblePage.bounds, to: reader.view)
+        XCTAssertTrue(pageFrame.intersects(reader.view.bounds), "The landed page is off screen: \(pageFrame)")
+        for (text, frame) in textFrames(in: visiblePage, coordinatesOf: reader.view) {
+            XCTAssertGreaterThan(frame.width, 50, "Jumped-page text \(text.prefix(24)) collapsed horizontally.")
+            XCTAssertGreaterThan(frame.height, 6, "Jumped-page text \(text.prefix(24)) collapsed vertically.")
+        }
     }
 
     // MARK: - EPUB through the same pipeline
-
-    @MainActor
-    func testZZLayoutProbe() async throws {
-        let store = try await makeStore()
-        let id = try await importTXT(into: store, paragraphs: 60)
-        let reader = try await makeWindowedReader(documentID: id)
-        let preSwitch = ProcessInfo.processInfo.environment["PRE_SWITCH"] != nil
-        if preSwitch {
-            await settle(seconds: 0.3)
-            _ = try? firstVisibleRowText(in: reader)
-        }
-
-        func allSubviews(_ root: UIView) -> [UIView] {
-            root.subviews.flatMap { [$0] + allSubviews($0) }
-        }
-
-        try switchMode(in: reader)
-        await settle(seconds: 0.8)
-
-        let pager = try XCTUnwrap(allSubviews(reader.view).compactMap { $0 as? PagedReaderView }.first)
-        let pagerScroll = try XCTUnwrap(allSubviews(pager).compactMap { $0 as? UIScrollView }.first)
-        print("PROBE pager \(pager)")
-        print("PROBE pagerScroll \(pagerScroll)")
-        let pages = pagerScroll.subviews.compactMap { $0 as? ReaderPageContentView }
-        print("PROBE pages count=\(pages.count) before-flush")
-        print("PROBE scroll bounds=\(pagerScroll.bounds) contentGuide=\(pagerScroll.contentLayoutGuide.frame) frameGuide=\(pagerScroll.frameLayoutGuide.frame)")
-        pagerScroll.layoutIfNeeded()
-        print("PROBE pages after scroll.flush: \(pages.map { "\($0.frame)" })")
-        for page in pages.prefix(3) {
-            print("PROBE page frame=\(page.frame) translates=\(page.translatesAutoresizingMaskIntoConstraints)")
-            for constraint in page.constraintsAffectingLayout(for: .vertical) {
-                print("PROBE   V: \(constraint)")
-            }
-            for constraint in page.constraintsAffectingLayout(for: .horizontal) {
-                print("PROBE   H: \(constraint)")
-            }
-            let texts = allSubviews(page).compactMap { $0 as? UITextView }
-            print("PROBE page textViews=\(texts.count) first=\(texts.first.map { "frame=\($0.frame)" } ?? "none")")
-        }
-    }
 
     @MainActor
     func testFreshEPUBImportShowsVisibleTextInScrollMode() async throws {
@@ -228,6 +444,65 @@ final class ReaderInitialLayoutTests: XCTestCase {
         let evidence = try visibleTextEvidence(in: reader)
         XCTAssertFalse(evidence.visibleTexts.isEmpty, "An imported EPUB shows no text in the reader.")
         XCTAssertGreaterThan(evidence.tableHeight, 300)
+        XCTAssertTrue(
+            evidence.visibleTexts.contains { !$0.isEmpty },
+            "Every visible row is empty for the imported EPUB."
+        )
+    }
+
+    // MARK: - Digital PDF
+
+    @MainActor
+    func testDigitalPDFPagesShowTextInScrollAndPages() async throws {
+        let store = try await makeStore()
+        let directory = try temporaryDirectory()
+        let url = directory.appendingPathComponent("Cuaderno.pdf")
+        let renderer = UIGraphicsPDFRenderer(bounds: CGRect(x: 0, y: 0, width: 320, height: 480))
+        // Each page needs more text than one reader page, so every PDF page
+        // starts on its own composed page.
+        let pageTexts = (1...3).map { number -> String in
+            String(repeating: "Texto de la página \(number) del cuaderno digital. ", count: 40)
+        }
+        try renderer.writePDF(to: url) { context in
+            for text in pageTexts {
+                context.beginPage()
+                (text as NSString).draw(
+                    at: CGPoint(x: 24, y: 32),
+                    withAttributes: [.font: UIFont.systemFont(ofSize: 16)]
+                )
+            }
+        }
+        let id = try await ImportEngine.importDocument(from: url, format: .pdf, into: store.viewContext, progress: { _ in })
+
+        let reader = try await makeWindowedReader(documentID: id)
+        await settle(seconds: 0.3)
+        let scrolled = try visibleTextEvidence(in: reader)
+        XCTAssertTrue(
+            scrolled.visibleTexts.contains { $0.contains("página uno") },
+            "The digital PDF shows no first-page text in scroll mode; got \(scrolled.visibleTexts.prefix(3))"
+        )
+        XCTAssertTrue(try toolbarItem(in: reader, label: "Índice").isEnabled, "PDF pages should enable Índice.")
+
+        try switchMode(in: reader)
+        await settle(seconds: 0.8)
+        let pager = try XCTUnwrap(findView(ofType: PagedReaderView.self, in: reader.view))
+        let pages = pageViews(in: pager)
+        XCTAssertFalse(pages.isEmpty, "The PDF never composed a page in pages mode.")
+        XCTAssertTrue(
+            texts(in: pages[0]).contains { $0.contains("página uno") },
+            "The PDF's first reader page lost its text."
+        )
+        reader.flipPage(at: CGPoint(x: pager.bounds.width * 0.9, y: 20), in: pager.bounds.size)
+        await settle(seconds: 0.4)
+        let pageScroll = try XCTUnwrap(scrollView(in: pager))
+        XCTAssertEqual(pageScroll.contentOffset.x, pager.bounds.width, accuracy: 2, "The PDF flip did not advance one page.")
+        let entered = try XCTUnwrap(pages.first { view in
+            view !== pages[0]
+        }, "Only one page was composed for the PDF.")
+        XCTAssertTrue(
+            texts(in: entered).contains { $0.contains("página dos") },
+            "The second PDF page never appeared on the entered page; got \(texts(in: entered))"
+        )
     }
 
     // MARK: - Fixtures and helpers
@@ -262,6 +537,52 @@ final class ReaderInitialLayoutTests: XCTestCase {
         let lines = (0..<paragraphs).map { "Párrafo número \($0) del libro de prueba." }
         try Data(lines.joined(separator: "\n\n").utf8).write(to: url)
         return try await ImportEngine.importDocument(from: url, format: .txt, into: store.viewContext, progress: { _ in })
+    }
+
+    /// A ready book with three real chapters and persisted sections, small
+    /// enough to fit one resident window so index jumps exercise the anchor.
+    @MainActor
+    private func importMultiChapterBook(into store: NSPersistentContainer) async throws -> UUID {
+        let context = store.viewContext
+        let documentID = UUID()
+        let chapters = [
+            (title: "Capítulo uno", body: "Arranca el capítulo uno"),
+            (title: "Capítulo dos", body: "Arranca el capítulo dos"),
+            (title: "Capítulo tres", body: "Arranca el capítulo tres"),
+        ]
+        try await context.perform {
+            let document = ReadingDocument(context: context)
+            document.id = documentID
+            document.title = "Obra en capítulos"
+            document.importedAt = .now
+            document.originalText = ""
+            document.formatRaw = ReadingFormat.txt.rawValue
+            document.importStateRaw = ImportState.ready.rawValue
+            var position = Int64(0)
+            for (index, chapter) in chapters.enumerated() {
+                for order in 0..<6 {
+                    let paragraph = ReadingParagraph(context: context)
+                    paragraph.id = StableIdentifier.make(
+                        documentID: documentID,
+                        key: "section/\(index)/paragraph/\(order)"
+                    )
+                    paragraph.position = position
+                    paragraph.text = "\(chapter.body), párrafo \(order) con texto suficiente para paginar bien."
+                    paragraph.sectionIndex = Int64(index)
+                    paragraph.orderInSection = Int64(order)
+                    paragraph.sectionTitle = chapter.title
+                    paragraph.kindRaw = ParagraphKind.body.rawValue
+                    paragraph.document = document
+                    position += 1
+                }
+            }
+            document.paragraphCount = position
+            document.sectionsData = try? JSONEncoder().encode(chapters.enumerated().map { pair in
+                DocumentSection(index: pair.offset, title: pair.element.title)
+            })
+            try context.save()
+        }
+        return documentID
     }
 
     /// The same window geometry the app builds on a real device, with the
@@ -304,6 +625,39 @@ final class ReaderInitialLayoutTests: XCTestCase {
         item.target?.perform(item.action, with: nil)
     }
 
+    @MainActor
+    private func toolbarItem(in reader: ReaderViewController, label: String) throws -> UIBarButtonItem {
+        let items = reader.navigationItem.rightBarButtonItems ?? []
+        return try XCTUnwrap(
+            items.first { $0.accessibilityLabel == label },
+            "The \(label) bar item is missing."
+        )
+    }
+
+    @MainActor
+    private func openTOC(in reader: ReaderViewController) throws {
+        let item = try toolbarItem(in: reader, label: "Índice")
+        try XCTUnwrap(item.target, "The Índice item has no target.").perform(item.action, with: nil)
+    }
+
+    @MainActor
+    private func closeTOC(in reader: ReaderViewController) {
+        if let item = (reader.presentedViewController as? UINavigationController)?
+            .topViewController?.navigationItem.rightBarButtonItem,
+            let target = item.target, let action = item.action {
+            target.perform(action, with: nil)
+        } else {
+            reader.presentedViewController?.dismiss(animated: true)
+        }
+    }
+
+    @MainActor
+    private func selectTOCRow(in toc: TOCViewController, row: Int) throws {
+        let table = try XCTUnwrap(findView(ofType: UITableView.self, in: toc.view), "The Índice table is missing.")
+        let delegate = try XCTUnwrap(table.delegate, "The Índice table has no delegate.")
+        delegate.tableView!(table, didSelectRowAt: IndexPath(row: row, section: 0))
+    }
+
     // MARK: - On-screen evidence
 
     struct Evidence {
@@ -311,6 +665,7 @@ final class ReaderInitialLayoutTests: XCTestCase {
         let tableHeight: CGFloat
         let containerHeight: CGFloat
         let visibleTexts: [String]
+        let textFrames: [(text: String, frame: CGRect)]
     }
 
     @MainActor
@@ -318,16 +673,22 @@ final class ReaderInitialLayoutTests: XCTestCase {
         let table = try XCTUnwrap(findView(ofType: UITableView.self, in: reader.view), "The scroll table is missing.")
         let container = try XCTUnwrap(table.superview, "The table has no container.")
         var visibleTexts: [String] = []
+        var textFrames: [(text: String, frame: CGRect)] = []
         for case let cell as ReaderBlockCell in table.visibleCells where !cell.isHidden {
             let frame = cell.convert(cell.contentView.bounds, to: reader.view)
             guard frame.intersects(reader.view.bounds), frame.height > 4 else { continue }
-            visibleTexts.append(contentsOf: texts(in: cell).filter { !$0.isEmpty })
+            let cellTexts = texts(in: cell).filter { !$0.isEmpty }
+            visibleTexts.append(contentsOf: cellTexts)
+            for (text, textFrame) in self.textFrames(in: cell, coordinatesOf: reader.view) {
+                textFrames.append((text: text, frame: textFrame))
+            }
         }
         return Evidence(
             rowCount: table.numberOfRows(inSection: 0),
             tableHeight: table.bounds.height,
             containerHeight: container.bounds.height,
-            visibleTexts: visibleTexts
+            visibleTexts: visibleTexts,
+            textFrames: textFrames
         )
     }
 
@@ -377,6 +738,19 @@ final class ReaderInitialLayoutTests: XCTestCase {
         return result
     }
 
+    /// Text views with their frames converted into `ancestor`'s coordinate
+    /// space, so assertions can check positive sizes and real visibility.
+    private func textFrames(in root: UIView, coordinatesOf ancestor: UIView) -> [(text: String, frame: CGRect)] {
+        var result: [(text: String, frame: CGRect)] = []
+        if let textView = root as? UITextView, !root.isHidden, !textView.text.isEmpty {
+            result.append((text: textView.text, frame: textView.convert(textView.bounds, to: ancestor)))
+        }
+        for subview in root.subviews where !subview.isHidden {
+            result.append(contentsOf: textFrames(in: subview, coordinatesOf: ancestor))
+        }
+        return result
+    }
+
     private func temporaryDirectory() throws -> URL {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
@@ -393,8 +767,14 @@ final class ReaderInitialLayoutTests: XCTestCase {
     }
 
     private static let sampleEPUB = """
-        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
+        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... (line truncated to 2000 chars)
     """
+}
+
+extension Array {
+    subscript(safe index: Int) -> Element? {
+        indices.contains(index) ? self[index] : nil
+    }
 }
 
 // MARK: - Import hooks used by the opening-during-import test

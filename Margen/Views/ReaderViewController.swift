@@ -74,6 +74,10 @@ final class ReaderViewController: UIViewController {
     private var lastScrollSignature: ScrollSignature?
     private var lastHandledScrollRequest: ReaderViewModel.BlockScrollRequest?
     private var lastShownModelError: String?
+    /// Section count the toolbar last rendered. An import in progress can
+    /// grow `model.sections` without the title ever changing, and the Índice
+    /// button must wake up when it does.
+    private var lastToolbarSectionCount: Int?
 
     // Views
     private let containerView = UIView()
@@ -297,7 +301,8 @@ final class ReaderViewController: UIViewController {
     // MARK: - Rendering
 
     private func modelDidChange() {
-        if navigationItem.title != model.document?.title {
+        if navigationItem.title != model.document?.title
+            || lastToolbarSectionCount != model.sections.count {
             navigationItem.title = model.document?.title
             renderToolbar()
         }
@@ -379,12 +384,14 @@ final class ReaderViewController: UIViewController {
             scrollToRequestedBlock()
         } else {
             recomposePagesIfChanged()
+            realignPagesWithAnchor()
         }
     }
 
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
         recomposePagesIfChanged()
+        fitFooterToContent()
     }
 
     /// Composes pages again only when the resident window or the page
@@ -410,6 +417,17 @@ final class ReaderViewController: UIViewController {
         pager.recompose(items: items, anchor: { [weak self] in self?.targetPageIndex() })
     }
 
+    /// A section jump or citation can move the reading anchor inside the
+    /// resident window: the composed pages stay identical, so the page
+    /// signature keeps them and the pager has to follow the anchor itself.
+    private func realignPagesWithAnchor() {
+        guard displayMode == .page, !pages.isEmpty,
+              let target = targetPageIndex(),
+              target != visiblePageIndex else { return }
+        pager.setPage(target)
+        handlePageChange(target)
+    }
+
     /// The footer after the text: import state, recoverable imports, and the
     /// bounded on-device OCR entry for scanned PDF pages.
     private func renderFooter() {
@@ -429,6 +447,25 @@ final class ReaderViewController: UIViewController {
             importer: AppServices.importer,
             context: AppServices.context
         )
+        fitFooterToContent()
+    }
+
+    /// `tableFooterView` never self-sizes; fit the footer to its autolayout
+    /// height at the current table width so the import progress, recoverable
+    /// imports, and the OCR entry are actually on screen instead of clipped
+    /// inside a zero-height footer.
+    private func fitFooterToContent() {
+        guard !footerView.isHidden, tableView.bounds.width > 1 else { return }
+        let size = footerView.systemLayoutSizeFitting(
+            CGSize(width: tableView.bounds.width, height: 0),
+            withHorizontalFittingPriority: .required,
+            verticalFittingPriority: .fittingSizeLevel
+        )
+        let current = footerView.frame.size
+        guard abs(current.height - size.height) > 0.5
+                || abs(current.width - tableView.bounds.width) > 0.5 else { return }
+        footerView.frame = CGRect(origin: .zero, size: CGSize(width: tableView.bounds.width, height: size.height))
+        tableView.tableFooterView = footerView
     }
 
     private func reloadVisibleBlocks() {
@@ -464,6 +501,7 @@ final class ReaderViewController: UIViewController {
     // MARK: - Toolbar
 
     private func renderToolbar() {
+        lastToolbarSectionCount = model.sections.count
         var items: [UIBarButtonItem] = []
 
         let modeSymbol = displayMode == .scroll ? "rectangle.split.2x1" : "text.justify.leading"
@@ -1299,23 +1337,34 @@ final class ReaderPageContentView: UIView {
             } else {
                 topConstraint = content.topAnchor.constraint(
                     equalTo: topAnchor,
-                    constant: 16 + (itemIndex == 0 ? 0 : item.leadingGap)
+                    constant: ReaderPageLayout.topInset
                 )
             }
             NSLayoutConstraint.activate([
                 topConstraint,
-                content.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 26),
-                content.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -26),
+                content.leadingAnchor.constraint(equalTo: leadingAnchor, constant: ReaderPageLayout.contentInset),
+                content.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -ReaderPageLayout.contentInset),
             ])
             if item.kind == .image {
-                content.widthAnchor.constraint(equalTo: widthAnchor, constant: -52).isActive = true
+                content.widthAnchor.constraint(
+                    equalTo: widthAnchor,
+                    constant: -2 * ReaderPageLayout.contentInset
+                ).isActive = true
+                // A figure never outgrows the estimated budget the page was
+                // composed with; the aspect-fit drawing letterboxes the rest.
+                content.heightAnchor.constraint(
+                    lessThanOrEqualToConstant: ReaderPageLayout.imageHeightCap
+                ).isActive = true
             }
             previousParagraphID = item.block.paragraphID
             lastView = content
         }
         _ = previousParagraphID
         if let lastView {
-            lastView.bottomAnchor.constraint(lessThanOrEqualTo: bottomAnchor, constant: -12).isActive = true
+            lastView.bottomAnchor.constraint(
+                lessThanOrEqualTo: bottomAnchor,
+                constant: -ReaderPageLayout.bottomInset
+            ).isActive = true
         }
     }
 

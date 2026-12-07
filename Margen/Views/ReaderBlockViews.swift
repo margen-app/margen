@@ -142,6 +142,10 @@ final class StoredImageView: UIView {
             equalTo: imageView.widthAnchor,
             multiplier: ratio
         )
+        // One point below required so a page's height cap can win when a very
+        // tall figure would overflow the fixed page; scroll rows have no
+        // competing constraint and still self-size to the ratio.
+        constraint.priority = UILayoutPriority(999)
         constraint.isActive = true
         aspectConstraint = constraint
     }
