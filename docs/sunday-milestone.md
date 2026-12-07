@@ -6,8 +6,9 @@
 > minimum 50% demo.
 
 The proposed delivery for **Sunday, December 6, 2026 (Lima time)** is a working
-SwiftUI prototype that the team can build and run from Xcode. The demo can use
-standard SwiftUI controls while Vidya works on design in parallel.
+prototype that the team can build and run from Xcode. The demo uses programmatic
+UIKit: standard controls laid out in Swift code, so Vidya can work on design in
+parallel.
 
 ## What the demo should do
 

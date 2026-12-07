@@ -1,8 +1,17 @@
 # Development setup
 
-Margen has one iPhone app target in SwiftUI and a local REST server. Use Xcode 16
-or later on macOS and an iOS 17 or later simulator. The REST server uses Node.js
-22 or later and only its built-in HTTP and fetch APIs.
+Margen has one iPhone app target written in Swift with a programmatic UIKit
+interface, and a local REST server. Use Xcode 16 or later on macOS and an iOS 17
+or later simulator. The REST server uses Node.js 22 or later and only its
+built-in HTTP and fetch APIs.
+
+> **Interface:** the interface technology is programmatic UIKit, built and
+> constrained in Swift code. The UIKit presentation work continues in a parallel
+> code branch, and its build, XCTest, and device checks are pending. The setup,
+> commands, and smoke checks below apply to the app; reconcile the code map after
+> the UIKit work integrates. [Programmatic UIKit interface](uikit-migration.md)
+>
+> For the system view, read [Architecture and data flow](architecture.md).
 
 ## Run locally
 
@@ -10,7 +19,8 @@ or later on macOS and an iOS 17 or later simulator. The REST server uses Node.js
    Select the shared **Margen** scheme and run it on an iPhone simulator. Xcode
    resolves the pinned **Readium Swift Toolkit 3.11.1** package on first use.
 2. In **Biblioteca**, import one of:
-   - a UTF-8 TXT file with blank lines between paragraphs,
+   - a UTF-8 TXT file with blank lines between paragraphs; UTF-16 with a
+     byte-order mark also decodes,
    - a reflowable EPUB without DRM, or
    - a simple, single-column digital PDF.
    Drag a file onto the simulator to make it available in Files. Long documents
@@ -70,7 +80,12 @@ For a private demo on a tailnet instead, run the backend on the Mac and then run
 `Info.plist`. Stop sharing the backend with `tailscale serve --http=8787 off`
 after the demo.
 
-## Code map
+## Code map (baseline)
+
+The table maps the files that hold each responsibility. The data, services, and
+backend files stay in place as the interface is built with programmatic UIKit;
+view files may move or be replaced. Reconcile this table after the UIKit work
+integrates.
 
 | Location | Responsibility |
 | --- | --- |
@@ -155,10 +170,9 @@ failure mapping; review validation and saved attempts; citation and number
 checks; and Deepgram chunking. Speech session transitions that require audio
 hardware remain a simulator/device check.
 
-This repository is developed on Linux in the current environment, which has no
-Xcode, Apple SDK, Swift compiler, or simulator. A successful Node run or a
-syntax check there does not establish that the iOS target compiles. Use the CI
-workflow or a Mac for the app.
+A Linux environment has no Xcode, Apple SDK, Swift compiler, or simulator. A
+successful Node run or a syntax check there does not establish that the iOS
+target compiles. Use the CI workflow or a Mac for the app.
 
 ## Smoke checks
 
@@ -186,10 +200,11 @@ the course-demo path after setup.
    content is labeled, citations match the block, and number changes are
    flagged. Stop the server and check failure and retry. Close the sheet and
    confirm the same fragment and its action are still in place.
-7. Use **Anterior** and **Siguiente** to move within a long paragraph and across
-   paragraphs. Confirm that the first fragment disables **Anterior**, the last
-   disables **Siguiente**, and paging past a window edge keeps the current
-   fragment visible.
+7. In pages mode, swipe through a long paragraph and past a window edge.
+   Confirm that each display block appears once, the page identity stays stable,
+   and the saved parent paragraph is still the anchor. Switch back to scroll
+   mode and confirm the reader remains at the same block. Repeat at a large text
+   size.
 8. Open **Repaso** from the reader for the current section. Then use the
    **Repaso** tab to pick a real document, consent separately, generate three
    questions, answer, and open a source citation. Confirm that going back
@@ -202,6 +217,7 @@ the course-demo path after setup.
 For the report, research the native tools that the app uses and include
 official references. Core Data and REST are required separately.
 [Course context](first-version.md#course-context)
+[Cibertec report guide](course-report-guide.md)
 [Apple PDFKit](https://developer.apple.com/documentation/pdfkit)
 [Apple Vision](https://developer.apple.com/documentation/vision)
 [Apple AVFoundation](https://developer.apple.com/documentation/avfoundation)
