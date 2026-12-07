@@ -79,14 +79,43 @@ final class ReaderViewModel: ObservableObject {
 
     /// Segments one loaded paragraph for display. Only paragraphs already in the
     /// reader window are segmented, and results are cached per stable parent ID.
+    /// Image paragraphs hold a stored path, not readable text, so they stay one
+    /// unsegmented block.
     func displayBlocks(for paragraph: ReadingParagraph) -> [ReadingBlock] {
         if let cached = blocksByParagraph[paragraph.id] { return cached }
-        let blocks = ReadingBlockSegmenter.blocks(
-            for: paragraph.text,
-            paragraphID: paragraph.id
-        )
+        let blocks: [ReadingBlock]
+        if paragraph.kind == .image {
+            blocks = [ReadingBlock(
+                paragraphID: paragraph.id,
+                index: 0,
+                startUTF16: 0,
+                endUTF16: paragraph.text.utf16.count,
+                text: paragraph.text
+            )]
+        } else {
+            blocks = ReadingBlockSegmenter.blocks(
+                for: paragraph.text,
+                paragraphID: paragraph.id
+            )
+        }
         blocksByParagraph[paragraph.id] = blocks
         return blocks
+    }
+
+    /// One resident block together with its paragraph kind, in reading order.
+    /// The page layout consumes this flat list.
+    func displayItems() -> [ReaderDisplayItem] {
+        paragraphs.flatMap { paragraph in
+            displayBlocks(for: paragraph).map {
+                ReaderDisplayItem(block: $0, kind: paragraph.kind)
+            }
+        }
+    }
+
+    /// Re-anchors the visible scroll on the current block, for example after
+    /// switching from the paginated mode back to the scroll mode.
+    func revealCurrentBlock() {
+        requestScrollToCurrentBlock()
     }
 
     func didScroll(to id: UUID) {

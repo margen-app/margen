@@ -7,6 +7,15 @@ struct ReadingBlockID: Hashable, Sendable {
     let index: Int
 }
 
+/// One resident display block plus its paragraph kind, in reading order. The
+/// page layout consumes this flat list.
+struct ReaderDisplayItem: Hashable, Sendable {
+    let block: ReadingBlock
+    let kind: ParagraphKind
+
+    var id: ReadingBlockID { block.id }
+}
+
 /// A bounded, contiguous piece of one logical paragraph. `text` is an exact
 /// substring: joining the pieces of a paragraph reconstructs the original.
 struct ReadingBlock: Identifiable, Hashable, Sendable {
