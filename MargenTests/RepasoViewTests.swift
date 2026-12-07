@@ -193,7 +193,9 @@ final class RepasoViewTests: XCTestCase {
         // The failed request returns to the consent screen with a recovery
         // action, without losing the consent the reader already gave.
         let retry = try XCTUnwrap(
-            allButtons(in: consentScroll).first { Self.title(of: $0) == "Reintentar generación" },
+            allButtons(in: try XCTUnwrap(findScroll(in: repaso))).first {
+                Self.title(of: $0) == "Reintentar generación"
+            },
             "The failure never surfaced a retry action."
         )
         XCTAssertTrue(retry.isEnabled, "The retry action stayed disabled after consent.")
@@ -205,33 +207,42 @@ final class RepasoViewTests: XCTestCase {
         let container = try await makeStore()
         let context = container.viewContext
         let document = try makeReadDocument(in: context, title: "Conversación citada")
+        let previousContext = AppServices.context
+        let previousMode = UserDefaults.standard.string(forKey: "readerDisplayMode")
+        AppServices.context = context
+        UserDefaults.standard.removeObject(forKey: "readerDisplayMode")
+        defer {
+            AppServices.context = previousContext
+            UserDefaults.standard.set(previousMode, forKey: "readerDisplayMode")
+        }
         let saved = document.orderedParagraphs[4].id
         var citedParagraph: UUID?
+        let navigation = UINavigationController()
+        let client = makeStubbedClient { request in
+            Self.reviewSuccess(request)
+        }
 
         let repaso = makeRepaso(
             context: context,
             documentID: document.id,
-            client: makeStubbedClient { request in
-                Self.reviewSuccess(request)
-            },
+            client: client,
             currentParagraphID: saved,
-            onOpenCitation: { [weak repaso] paragraphID in
+            onOpenCitation: { [weak navigation] paragraphID in
                 citedParagraph = paragraphID
                 // The reader sheet pushes the citation reader on the same
                 // navigation stack, exactly like the reader's Repaso shortcut.
-                guard let navigation = repaso?.navigationController else { return }
+                guard let navigation else { return }
                 let reader = ReaderViewController(
                     documentID: document.id,
                     initialParagraphID: paragraphID,
-                    client: makeStubbedClient { _ in
-                        Self.reviewFailure($0, statusCode: 500, message: "sin backend")
-                    },
+                    client: client,
                     showsRepasoShortcut: false
                 )
                 navigation.pushViewController(reader, animated: true)
             }
         )
-        let window = try makeWindow(width: 402, root: UINavigationController(rootViewController: repaso))
+        navigation.setViewControllers([repaso], animated: false)
+        let window = try makeWindow(width: 402, root: navigation)
         await settle(seconds: 0.5)
 
         let chooseScroll = try XCTUnwrap(findScroll(in: repaso))
@@ -250,6 +261,7 @@ final class RepasoViewTests: XCTestCase {
         generate.sendActions(for: .primaryActionTriggered)
         await settle(seconds: 1.0)
 
+        try answerQuiz(in: repaso)
         let flow = RepasoFlow(window: window, repaso: repaso)
         try submitQuiz(flow)
         await settle(seconds: 0.5)
@@ -262,7 +274,6 @@ final class RepasoViewTests: XCTestCase {
         citationButton.sendActions(for: .primaryActionTriggered)
         await settle(seconds: 1.0)
 
-        let navigation = try XCTUnwrap(repaso.navigationController)
         let reader = try XCTUnwrap(navigation.topViewController as? ReaderViewController, "The citation never opened the reader.")
         XCTAssertEqual(citedParagraph, document.orderedParagraphs[0].id, "The citation pointed at the wrong paragraph.")
         await settle(seconds: 0.3)
@@ -335,15 +346,18 @@ final class RepasoViewTests: XCTestCase {
         generate.sendActions(for: .primaryActionTriggered)
         await settle(seconds: 1.0)
 
-        // Answer every question with the first (correct) option.
+        try answerQuiz(in: repaso)
+        await settle(seconds: 0.2)
+        return RepasoFlow(window: window, repaso: repaso)
+    }
+
+    private func answerQuiz(in repaso: RepasoViewController) throws {
         let quizScroll = try XCTUnwrap(findScroll(in: repaso), "Generation never reached the quiz.")
         let correctOptions = allButtons(in: quizScroll).filter { Self.title(of: $0) == "Primera opción correcta" }
-        XCTAssertEqual(correctOptions.count, 3, "The quiz did not render its three questions at \(width)pt.")
+        XCTAssertEqual(correctOptions.count, 3, "The quiz did not render its three questions.")
         for option in correctOptions {
             option.sendActions(for: .primaryActionTriggered)
         }
-        await settle(seconds: 0.2)
-        return RepasoFlow(window: window, repaso: repaso)
     }
 
     private func submitQuiz(_ flow: RepasoFlow) throws {
