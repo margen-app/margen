@@ -56,14 +56,19 @@ the backend. The starter server listens on loopback for local development. An
 externally reachable server needs access and usage controls before the team
 exposes paid provider routes.
 
-For the private iPhone demo on Cristopher's tailnet, run the backend on the Mac
-and then run `tailscale serve --bg --http=8787 8787`. Keep Tailscale connected on
-both devices. The Debug build for a physical iPhone uses
-`http://macbook.tail3e3fd2.ts.net:8787`. Tailscale encrypts this traffic inside
-its tunnel. On the iPhone, open
-`http://macbook.tail3e3fd2.ts.net:8787/health` to check the connection before
-testing **Claro** and **Escuchar con Deepgram** in Margen. Stop sharing the
-backend with `tailscale serve --http=8787 off` after the demo.
+For a physical iPhone demo, the Release build and the device Debug build point
+`MARGEN_API_BASE_URL` at the Railway instance
+(`https://margen-production-6f5805be.up.railway.app`). The app sends the shared
+`MARGEN_API_TOKEN` as a Bearer header, so only the shipped build can call the
+paid routes. Check the connection first with
+`curl https://margen-production-6f5805be.up.railway.app/health`, then test
+**Claro** and **Escuchar con Deepgram** in Margen.
+
+For a private demo on a tailnet instead, run the backend on the Mac and then run
+`tailscale serve --bg --http=8787 8787`. Override the device build setting with
+`http://macbook.tail3e3fd2.ts.net:8787`; the matching ATS exception stays in
+`Info.plist`. Stop sharing the backend with `tailscale serve --http=8787 off`
+after the demo.
 
 ## Code map
 
