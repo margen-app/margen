@@ -1,4 +1,3 @@
-import ImageIO
 import UIKit
 
 /// In-memory cache for exported document images so flipping between pages or
@@ -21,13 +20,11 @@ final class StoredImageCache: @unchecked Sendable {
 /// The file loads off the main thread, scales to fit the column, and opens a
 /// full-screen preview on tap so figures stay readable in papers.
 final class StoredImageView: UIView {
-    let relativePath: String
+    private let relativePath: String
     private let imageView: UIImageView = {
         let view = UIImageView()
         view.contentMode = .scaleAspectFit
         view.clipsToBounds = true
-        view.setContentCompressionResistancePriority(.defaultLow, for: .vertical)
-        view.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         return view
     }()
     private let spinner = UIActivityIndicatorView(style: .medium)
@@ -43,7 +40,6 @@ final class StoredImageView: UIView {
     }()
 
     private(set) var image: UIImage?
-    private var aspectConstraint: NSLayoutConstraint?
     private var isVector: Bool { relativePath.hasSuffix(".svg") }
 
     init(relativePath: String) {
@@ -98,87 +94,45 @@ final class StoredImageView: UIView {
             return
         }
         guard let url = DocumentStorage.imageURL(relativePath: relativePath) else {
-            state(.missing)
+            state(.vector)
             return
-        }
-        // Reserve the final height before the asynchronous decode so a
-        // self-sizing row is not left at a placeholder height on first draw.
-        if let ratio = Self.aspectRatio(of: url) {
-            setAspectRatio(ratio)
         }
         spinner.startAnimating()
         let path = url.path
-        let key = relativePath
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             let decoded = UIImage(contentsOfFile: path)
             DispatchQueue.main.async {
-                StoredImageCache.shared.store(decoded, forKey: key)
-                guard let self else { return }
-                if let decoded { self.apply(decoded) } else { self.state(.missing) }
+                StoredImageCache.shared.store(decoded, forKey: self?.relativePath ?? path)
+                if let self {
+                    if let decoded { self.apply(decoded) } else { self.state(.vector) }
+                }
             }
         }
     }
 
-    /// Reads only the image header, so the figure can be measured without
-    /// decoding its pixels on the main thread.
-    private static func aspectRatio(of url: URL) -> CGFloat? {
-        guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
-              let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
-              let width = properties[kCGImagePropertyPixelWidth] as? CGFloat,
-              let height = properties[kCGImagePropertyPixelHeight] as? CGFloat,
-              width > 0, height > 0 else { return nil }
-        let orientation = properties[kCGImagePropertyOrientation] as? Int ?? 1
-        let rotated = (5...8).contains(orientation)
-        let ratio = rotated ? width / height : height / width
-        return max(0.05, min(ratio, 6))
-    }
-
-    private func setAspectRatio(_ ratio: CGFloat) {
-        aspectConstraint?.isActive = false
-        let constraint = imageView.heightAnchor.constraint(
-            equalTo: imageView.widthAnchor,
-            multiplier: ratio
-        )
-        constraint.isActive = true
-        aspectConstraint = constraint
-    }
-
-    private enum DisplayState { case vector, missing, image }
+    private enum DisplayState { case vector, image }
     private func state(_ display: DisplayState) {
         spinner.stopAnimating()
-        spinner.isHidden = true
-        imageView.isHidden = display != .image
+        imageView.isHidden = display == .vector
         vectorLabel.isHidden = display == .image
-        switch display {
-        case .vector:
-            vectorLabel.text = "Figura vectorial del documento"
+        if display == .vector {
             layer.borderWidth = 0
-        case .missing:
-            vectorLabel.text = "No se pudo mostrar la imagen"
-            layer.borderWidth = 0
-        case .image:
-            layer.borderWidth = 1
         }
     }
 
     private func apply(_ image: UIImage) {
         self.image = image
-        let ratio = image.size.height / max(image.size.width, 1)
-        setAspectRatio(max(0.05, min(ratio, 6)))
         state(.image)
         imageView.image = image
         isAccessibilityElement = true
-        setNeedsLayout()
     }
 
     @objc private func openPreview() {
         guard let image else { return }
-        guard let presenter = findViewController()
-            ?? (superview?.window as? UIWindow)?.rootViewController else { return }
-        guard presenter.presentedViewController == nil else { return }
+        guard let responder = (superview?.window as? UIWindow)?.rootViewController ?? findViewController() else { return }
         let preview = ImagePreviewViewController(image: image)
         preview.modalPresentationStyle = .overFullScreen
-        presenter.present(preview, animated: true)
+        responder.present(preview, animated: true)
     }
 
     private func findViewController() -> UIViewController? {
@@ -325,10 +279,6 @@ final class ReaderBlockContentView: UIView {
     /// True while this block draws the speaking status or highlight.
     private(set) var isShowingSpeech = false
 
-    /// Selection survives speech-state updates so the block keeps its quiet
-    /// highlight while its actions stay visible.
-    private var isSelected = false
-
     private var onSelect: (() -> Void)?
     private var onListenDevice: (() -> Void)?
     private var onListenCloud: (() -> Void)?
@@ -374,9 +324,6 @@ final class ReaderBlockContentView: UIView {
         understandButton.accessibilityLabel = "Entender este fragmento"
         understandButton.translatesAutoresizingMaskIntoConstraints = false
         understandButton.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
-        understandButton.addAction(UIAction { [weak self] _ in
-            self?.onUnderstand?()
-        }, for: .primaryActionTriggered)
 
         actionsRow.addArrangedSubview(listenButton)
         actionsRow.addArrangedSubview(understandButton)
@@ -392,17 +339,8 @@ final class ReaderBlockContentView: UIView {
         statusRow.addArrangedSubview(statusIcon)
         statusRow.addArrangedSubview(statusLabel)
 
-        // The actions and the speaking status are hidden states of the same
-        // block, so they must live in the stack to take part in its height.
-        contentStack.addArrangedSubview(actionsRow)
-        contentStack.addArrangedSubview(statusRow)
-        actionsRow.isHidden = true
-        statusRow.isHidden = true
-
-        let tap = UITapGestureRecognizer(target: self, action: #selector(tapped(_:)))
-        // Taps are observed without stealing them from the Escuchar and
-        // Entender buttons inside the block.
-        tap.cancelsTouchesInView = false
+        let tap = UITapGestureRecognizer(target: self, action: #selector(tapped))
+        tap.cancelsTouchesInView = true
         addGestureRecognizer(tap)
 
         NSLayoutConstraint.activate([
@@ -440,21 +378,16 @@ final class ReaderBlockContentView: UIView {
         self.onUnderstand = onUnderstand
 
         if kind == .image {
-            if imageView?.relativePath != block.text {
-                imageView?.removeFromSuperview()
+            if imageView?.superview == nil {
                 let view = StoredImageView(relativePath: block.text)
-                view.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-                contentStack.insertArrangedSubview(view, at: 0)
-                view.widthAnchor.constraint(equalTo: contentStack.widthAnchor).isActive = true
                 imageView = view
+                contentStack.insertArrangedSubview(view, at: 0)
             }
             textView.isHidden = true
             layer.cornerRadius = 0
             backgroundColor = nil
             actionsRow.isHidden = true
             statusRow.isHidden = true
-            self.isSelected = false
-            isShowingSpeech = false
             return
         }
 
@@ -462,11 +395,12 @@ final class ReaderBlockContentView: UIView {
         imageView = nil
         textView.isHidden = false
         textView.render(text: block.text, kind: kind, highlight: isSpeaking ? wordRange : nil)
-        textView.accessibilityTraits = kind == .heading ? .header : .none
+        if kind == .heading {
+            textView.accessibilityTraits = .header
+        }
 
         actionsRow.isHidden = !isSelected || !showsInlineActions
         statusRow.isHidden = !isSpeaking
-        self.isSelected = isSelected
         isShowingSpeech = isSpeaking
         if let speechState {
             statusIcon.image = UIImage(systemName: speechState.symbol)
@@ -492,24 +426,17 @@ final class ReaderBlockContentView: UIView {
             statusIcon.image = UIImage(systemName: speechState.symbol)
             statusLabel.text = speechState.label
         }
-        if speaking {
+        if speaking, backgroundColor == nil || backgroundColor == .clear {
             backgroundColor = MargenTheme.accent.withAlphaComponent(0.14)
-        } else if isSelected {
-            backgroundColor = UIColor.label.withAlphaComponent(0.05)
-        } else {
+            layer.cornerRadius = MargenTheme.cardRadius
+        } else if !speaking {
             backgroundColor = nil
+            layer.cornerRadius = 0
         }
-        layer.cornerRadius = (speaking || isSelected) ? MargenTheme.cardRadius : 0
     }
 
-    @objc private func tapped(_ gesture: UITapGestureRecognizer) {
+    @objc private func tapped() {
         guard kind != .image else { return }
-        // Buttons handle their own touches; the block tap only toggles
-        // selection on the text.
-        if let hitView = gesture.view?.hitTest(gesture.location(in: gesture.view), with: nil),
-           hitView.selfOrAncestor(ofType: UIControl.self) != nil {
-            return
-        }
         onSelect?()
     }
 }

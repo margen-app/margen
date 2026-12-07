@@ -473,13 +473,11 @@ final class LibraryDocumentCell: UITableViewCell {
         row.translatesAutoresizingMaskIntoConstraints = false
         contentView.addSubview(row)
 
-        let resumeBottom = resumeButton.bottomAnchor.constraint(equalTo: resumeContainer.bottomAnchor)
-        resumeBottom.priority = UILayoutPriority(999)
         NSLayoutConstraint.activate([
             iconView.widthAnchor.constraint(equalToConstant: 28),
             textStack.heightAnchor.constraint(greaterThanOrEqualToConstant: 44),
             resumeButton.topAnchor.constraint(equalTo: resumeContainer.topAnchor),
-            resumeBottom,
+            resumeButton.bottomAnchor.constraint(equalTo: resumeContainer.bottomAnchor),
             resumeButton.leadingAnchor.constraint(
                 equalTo: resumeContainer.leadingAnchor,
                 constant: 28 + MargenTheme.Spacing.m
