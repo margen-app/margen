@@ -34,6 +34,12 @@
 		B4C0DE001122334455667788 /* ReaderNavigationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A4C0DE001122334455667788 /* ReaderNavigationTests.swift */; };
 		B5C0DE001122334455667788 /* AppTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = A5C0DE001122334455667788 /* AppTheme.swift */; };
 		B6C0DE001122334455667788 /* LibraryDeletionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6C0DE001122334455667788 /* LibraryDeletionTests.swift */; };
+		C1A0DE0011223344556677A1 /* ReaderPageLayout.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1A0DE0011223344556677B1 /* ReaderPageLayout.swift */; };
+		C1A0DE0011223344556677A2 /* StoredImageView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1A0DE0011223344556677B2 /* StoredImageView.swift */; };
+		C1A0DE0011223344556677A3 /* StreakCardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1A0DE0011223344556677B3 /* StreakCardView.swift */; };
+		C1A0DE0011223344556677A4 /* ReadingStreak.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1A0DE0011223344556677B4 /* ReadingStreak.swift */; };
+		C1A0DE0011223344556677A5 /* ReadingStreakTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1A0DE0011223344556677B5 /* ReadingStreakTests.swift */; };
+		C1A0DE0011223344556677A6 /* ReaderPageLayoutTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1A0DE0011223344556677B6 /* ReaderPageLayoutTests.swift */; };
 		92E7CEB5B53447AAAA30701B /* ImportAndMigrationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0426D05583F64274A19D58D6 /* ImportAndMigrationTests.swift */; };
 		574504B0A22145CF8C36BEA5 /* ReviewAndAPITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C5377A9E5E84402EB1026007 /* ReviewAndAPITests.swift */; };
 		794E0D85F02348D49FDC86A7 /* ReadiumShared in Frameworks */ = {isa = PBXBuildFile; productRef = 00D7F0553574484C85196390 /* ReadiumShared */; };
@@ -84,6 +90,12 @@
 		A4C0DE001122334455667788 /* ReaderNavigationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReaderNavigationTests.swift; sourceTree = "<group>"; };
 		A5C0DE001122334455667788 /* AppTheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppTheme.swift; sourceTree = "<group>"; };
 		A6C0DE001122334455667788 /* LibraryDeletionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryDeletionTests.swift; sourceTree = "<group>"; };
+		C1A0DE0011223344556677B1 /* ReaderPageLayout.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReaderPageLayout.swift; sourceTree = "<group>"; };
+		C1A0DE0011223344556677B2 /* StoredImageView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StoredImageView.swift; sourceTree = "<group>"; };
+		C1A0DE0011223344556677B3 /* StreakCardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StreakCardView.swift; sourceTree = "<group>"; };
+		C1A0DE0011223344556677B4 /* ReadingStreak.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReadingStreak.swift; sourceTree = "<group>"; };
+		C1A0DE0011223344556677B5 /* ReadingStreakTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReadingStreakTests.swift; sourceTree = "<group>"; };
+		C1A0DE0011223344556677B6 /* ReaderPageLayoutTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReaderPageLayoutTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -101,6 +113,8 @@
 				C5377A9E5E84402EB1026007 /* ReviewAndAPITests.swift */,
 				A4C0DE001122334455667788 /* ReaderNavigationTests.swift */,
 				A6C0DE001122334455667788 /* LibraryDeletionTests.swift */,
+				C1A0DE0011223344556677B5 /* ReadingStreakTests.swift */,
+				C1A0DE0011223344556677B6 /* ReaderPageLayoutTests.swift */,
 			);
 			path = MargenTests;
 			sourceTree = "<group>";
@@ -149,6 +163,7 @@
 				F18672B9BC38C685DF7D5450 /* ParagraphSpeech.swift */,
 				9763A83C0945CA3E3B1C776C /* ReaderAPI.swift */,
 				7E24A47FB7A106135A4578CC /* ReadingReminder.swift */,
+				C1A0DE0011223344556677B4 /* ReadingStreak.swift */,
 			);
 			path = Services;
 			sourceTree = "<group>";
@@ -166,6 +181,9 @@
 				6E19CCB8AC544518B8381DE4 /* RepasoView.swift */,
 				A2C0DE001122334455667788 /* ReaderDisplayBlocks.swift */,
 				A3C0DE001122334455667788 /* RepasoHomeView.swift */,
+				C1A0DE0011223344556677B1 /* ReaderPageLayout.swift */,
+				C1A0DE0011223344556677B2 /* StoredImageView.swift */,
+				C1A0DE0011223344556677B3 /* StreakCardView.swift */,
 			);
 			path = Views;
 			sourceTree = "<group>";
@@ -259,7 +277,7 @@
 		DA3E817AD94E41A880BC9708 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
-			files = (DA3E817AD94E41A880BC9701 /* ReaderFlowTests.swift in Sources */, 92E7CEB5B53447AAAA30701B /* ImportAndMigrationTests.swift in Sources */, 574504B0A22145CF8C36BEA5 /* ReviewAndAPITests.swift in Sources */, B4C0DE001122334455667788 /* ReaderNavigationTests.swift in Sources */, B6C0DE001122334455667788 /* LibraryDeletionTests.swift in Sources */, );
+			files = (DA3E817AD94E41A880BC9701 /* ReaderFlowTests.swift in Sources */, 92E7CEB5B53447AAAA30701B /* ImportAndMigrationTests.swift in Sources */, 574504B0A22145CF8C36BEA5 /* ReviewAndAPITests.swift in Sources */, B4C0DE001122334455667788 /* ReaderNavigationTests.swift in Sources */, B6C0DE001122334455667788 /* LibraryDeletionTests.swift in Sources */, C1A0DE0011223344556677A5 /* ReadingStreakTests.swift in Sources */, C1A0DE0011223344556677A6 /* ReaderPageLayoutTests.swift in Sources */, );
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		BCE16DD0260827ECF338C787 /* Sources */ = {
@@ -291,6 +309,10 @@
 				B2C0DE001122334455667788 /* ReaderDisplayBlocks.swift in Sources */,
 				B3C0DE001122334455667788 /* RepasoHomeView.swift in Sources */,
 				B5C0DE001122334455667788 /* AppTheme.swift in Sources */,
+				C1A0DE0011223344556677A1 /* ReaderPageLayout.swift in Sources */,
+				C1A0DE0011223344556677A2 /* StoredImageView.swift in Sources */,
+				C1A0DE0011223344556677A3 /* StreakCardView.swift in Sources */,
+				C1A0DE0011223344556677A4 /* ReadingStreak.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
