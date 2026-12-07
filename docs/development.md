@@ -23,6 +23,20 @@ or later on macOS and an iOS 17 or later simulator. The REST server uses Node.js
    `node --env-file=backend/.env backend/server.mjs`.
    Check the local server with `curl http://localhost:8787/health`.
 
+When `MARGEN_API_TOKEN` is set, every `/v1` route requires
+`Authorization: Bearer <token>` (or an `X-Margen-Token` header). `/health`
+stays public. The iOS target reads the token from the `MARGEN_API_TOKEN` build
+setting, which the app sends as a Bearer header. Leave the variable unset for
+local builds; set the same value in Railway for the deployed server. Rotate it
+by changing both places together:
+
+```sh
+curl -s -X POST "$MARGEN_API_BASE_URL/v1/pista" \
+  -H "Authorization: Bearer $MARGEN_API_TOKEN" \
+  -H 'Content-Type: application/json' \
+  -d '{"paragraph":"La fotosíntesis convierte la luz en energía química."}'
+```
+
 The server talks to any OpenAI-compatible chat-completions endpoint. Set
 `DEEPSEEK_BASE_URL` to the HTTPS API base URL, which may include a version path
 such as `/v1`. The server appends `/chat/completions`. Set `DEEPSEEK_MODEL` to

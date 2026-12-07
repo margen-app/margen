@@ -58,6 +58,7 @@ function loadConfig(env) {
     chatURL: base ? `${base.href.replace(/\/$/, '')}/chat/completions` : null,
     apiKey: env.DEEPSEEK_API_KEY || '',
     model: env.DEEPSEEK_MODEL?.trim() || '',
+    apiToken: env.MARGEN_API_TOKEN?.trim() || '',
     deepgramKey: env.DEEPGRAM_API_KEY || '',
     voices: new Map([
       ['es', env.DEEPGRAM_VOICE_ES || 'aura-2-sirio-es'],
@@ -408,6 +409,17 @@ async function readInput(request, maxBodyBytes) {
   return input;
 }
 
+// A shared secret is optional for local development. When MARGEN_API_TOKEN is
+// set, every /v1 route requires `Authorization: Bearer <token>` (or the
+// X-Margen-Token header). /health stays public for platform checks.
+function isAuthorized(request, token) {
+  if (!token) return true;
+  const header = request.headers.authorization || '';
+  const bearer = header.startsWith('Bearer ') ? header.slice(7).trim() : '';
+  const custom = (request.headers['x-margen-token'] || '').trim();
+  return bearer === token || custom === token;
+}
+
 export function createMargenServer({ fetchImpl = globalThis.fetch, env = process.env } = {}) {
   const config = loadConfig(env);
   const services = {
@@ -447,6 +459,9 @@ export function createMargenServer({ fetchImpl = globalThis.fetch, env = process
       const pathname = new URL(request.url || '/', 'http://localhost').pathname;
       if (request.method === 'GET' && pathname === '/health') {
         return send(response, 200, { status: 'ok' });
+      }
+      if (!isAuthorized(request, config.apiToken)) {
+        throw new RequestError(401, 'Falta el token de acceso o no es válido.', 'unauthorized');
       }
       const route = routes.get(pathname);
       if (!route) throw new RequestError(404, 'Ruta desconocida.');

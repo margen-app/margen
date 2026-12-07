@@ -91,13 +91,17 @@ struct ReaderAPI: Sendable {
     }
 
     private let baseURL: URL?
+    private let token: String?
     private let session: URLSession
 
     init(
         configuredURL: String? = Bundle.main.object(forInfoDictionaryKey: "MargenAPIBaseURL") as? String,
+        token: String? = Bundle.main.object(forInfoDictionaryKey: "MargenAPIToken") as? String,
         session: URLSession = .shared
     ) {
         self.session = session
+        let trimmedToken = token?.trimmingCharacters(in: .whitespacesAndNewlines)
+        self.token = (trimmedToken?.isEmpty == false) ? trimmedToken : nil
         let url = configuredURL.flatMap { URL(string: $0) }
         if let url, let host = url.host,
            url.scheme == "https" || (url.scheme == "http" && Self.allowsDevelopmentHTTP(host: host)) {
@@ -258,6 +262,9 @@ struct ReaderAPI: Sendable {
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.setValue("application/json", forHTTPHeaderField: "Accept")
+        if let token {
+            request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        }
         request.httpBody = try JSONEncoder().encode(body)
 
         let (data, response) = try await session.data(for: request, delegate: delegate)

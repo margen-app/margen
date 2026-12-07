@@ -22,6 +22,8 @@
     <true/>
     <key>MargenAPIBaseURL</key>
     <string>$(MARGEN_API_BASE_URL)</string>
+    <key>MargenAPIToken</key>
+    <string>$(MARGEN_API_TOKEN)</string>
     <key>NSAppTransportSecurity</key>
     <dict>
         <key>NSAllowsLocalNetworking</key>
