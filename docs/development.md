@@ -6,10 +6,8 @@ or later simulator. The REST server uses Node.js 22 or later and only its
 built-in HTTP and fetch APIs.
 
 > **Interface:** the interface technology is programmatic UIKit, built and
-> constrained in Swift code. The UIKit presentation work continues in a parallel
-> code branch, and its build, XCTest, and device checks are pending. The setup,
-> commands, and smoke checks below apply to the app; reconcile the code map after
-> the UIKit work integrates. [Programmatic UIKit interface](uikit-migration.md)
+> constrained in Swift code. The integrated app builds and passes XCTest on an
+> iPhone simulator. Run the smoke checks below before a device demo. [Programmatic UIKit interface](uikit-migration.md)
 >
 > For the system view, read [Architecture and data flow](architecture.md).
 
@@ -80,16 +78,13 @@ For a private demo on a tailnet instead, run the backend on the Mac and then run
 `Info.plist`. Stop sharing the backend with `tailscale serve --http=8787 off`
 after the demo.
 
-## Code map (baseline)
+## Code map
 
-The table maps the files that hold each responsibility. The data, services, and
-backend files stay in place as the interface is built with programmatic UIKit;
-view files may move or be replaced. Reconcile this table after the UIKit work
-integrates.
+The table maps the files that hold each responsibility.
 
 | Location | Responsibility |
 | --- | --- |
-| [App](../Margen/App/MargenApp.swift) | Launch transition, the three-tab shell, and one navigation stack per tab. |
+| [App](../Margen/App/AppDelegate.swift) | Launch transition, the three-tab shell, and one navigation stack per tab. |
 | [Theme](../Margen/App/AppTheme.swift) | Single owner of the shared warm accent, the reading-paper color, and the spacing scale. |
 | [Views](../Margen/Views) | **Inicio**, **Biblioteca** (with a confirm-then-commit deletion), the **Repaso** tab root, reader, paragraph help, imported-page OCR, and a single-page PDF preview. |
 | [Reader view model](../Margen/Views/ReaderViewModel.swift) | Bounded paragraph windows, saved position, section jumps, display-block segmentation, and import refresh. |

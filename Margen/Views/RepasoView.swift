@@ -1,20 +1,33 @@
 import Combine
 import CoreData
-import SwiftUI
+import UIKit
 
-struct RepasoView: View {
-    let documentID: UUID
-    let client: ReaderAPI
-    let currentParagraphID: UUID?
-    let initialSessionID: UUID?
-    let showsCloseButton: Bool
-    let onOpenCitation: (UUID) -> Void
+/// Native UIKit implementation of the **Repaso** flow. It reuses
+/// `RepasoViewModel` (persistence and validation included) unchanged and
+/// mirrors its published phases into UIKit screens: choose a section, explicit
+/// consent, generation, quiz, and results with citations.
+final class RepasoViewController: UIViewController {
+    private let context: NSManagedObjectContext
+    private let documentID: UUID
+    private let client: ReaderAPI
+    private let currentParagraphID: UUID?
+    private let initialSessionID: UUID?
+    private let showsCloseButton: Bool
+    private let onOpenCitation: (UUID) -> Void
 
-    @Environment(\.managedObjectContext) private var context
-    @Environment(\.dismiss) private var dismiss
-    @StateObject private var model = RepasoViewModel()
+    private let model = RepasoViewModel()
+    private var cancellables = Set<AnyCancellable>()
+
+    private var didStart = false
+    private var renderScheduled = false
+
+    private var chooseScreen: ChooseScreen?
+    private var consentScreen: ConsentScreen?
+    private var quizScreen: QuizScreen?
+    private var currentScreen: UIView?
 
     init(
+        context: NSManagedObjectContext,
         documentID: UUID,
         client: ReaderAPI,
         currentParagraphID: UUID?,
@@ -22,372 +35,255 @@ struct RepasoView: View {
         showsCloseButton: Bool = true,
         onOpenCitation: @escaping (UUID) -> Void
     ) {
+        self.context = context
         self.documentID = documentID
         self.client = client
         self.currentParagraphID = currentParagraphID
         self.initialSessionID = initialSessionID
         self.showsCloseButton = showsCloseButton
         self.onOpenCitation = onOpenCitation
+        super.init(nibName: nil, bundle: nil)
     }
 
-    var body: some View {
-        Group {
-            switch model.phase {
-            case .choose:
-                chooseView
-            case .consent:
-                consentView
-            case .generating:
-                generatingView
-            case .quiz:
-                quizView
-            case .results:
-                resultsView
-            }
-        }
-        .navigationTitle("Repaso")
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            if showsCloseButton {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Cerrar") { dismiss() }
-                }
-            }
-            if model.phase != .choose {
-                ToolbarItem(placement: .primaryAction) {
-                    Button("Nuevo") { model.reset() }
-                }
-            }
-        }
-        .task {
-            model.start(
-                context: context,
-                documentID: documentID,
-                currentParagraphID: currentParagraphID,
-                client: client
-            )
-            if let initialSessionID {
-                model.openSession(id: initialSessionID)
-            }
-        }
-        .onDisappear { model.cancelGeneration() }
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) is not supported.")
     }
 
-    private var chooseView: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
-                Text("Elige una sección que ya leíste. Se enviarán solo sus párrafos a un servicio externo de IA para generar tres preguntas. El repaso y tus respuestas se guardan en este iPhone.")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        title = "Repaso"
+        navigationItem.largeTitleDisplayMode = .never
+        view.backgroundColor = .systemBackground
+        view.tintColor = MargenTheme.accent
+        updateBarButtons()
 
-                if let error = model.errorMessage {
-                    Label(error, systemImage: "exclamationmark.circle")
-                        .font(.footnote)
-                        .foregroundStyle(.red)
+        // @Published changes are announced before the values mutate, so the
+        // render is deferred one main-queue turn and coalesced.
+        model.objectWillChange
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in self?.scheduleRender() }
+            .store(in: &cancellables)
+    }
+
+    override func viewIsAppearing(_ animated: Bool) {
+        super.viewIsAppearing(animated)
+        guard !didStart else { return }
+        didStart = true
+        model.start(
+            context: context,
+            documentID: documentID,
+            currentParagraphID: currentParagraphID,
+            client: client
+        )
+        if let initialSessionID {
+            model.openSession(id: initialSessionID)
+        }
+        scheduleRender()
+    }
+
+    override func viewDidDisappear(_ animated: Bool) {
+        super.viewDidDisappear(animated)
+        model.cancelGeneration()
+    }
+
+    // MARK: - Rendering
+
+    private func scheduleRender() {
+        guard !renderScheduled else { return }
+        renderScheduled = true
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            self.renderScheduled = false
+            self.render()
+        }
+    }
+
+    private func render() {
+        updateBarButtons()
+        switch model.phase {
+        case .choose:
+            if let chooseScreen {
+                chooseScreen.update(model)
+            } else {
+                let screen = ChooseScreen()
+                screen.onSelectSection = { [weak self] section in
+                    self?.model.prepare(section)
                 }
-
-                if model.readableSections.isEmpty {
-                    ContentUnavailableView(
-                        "Aún no hay una sección leída",
-                        systemImage: "text.book.closed",
-                        description: Text("Lee un tramo del documento y vuelve a Repaso.")
-                    )
-                } else {
-                    Text("Secciones leídas")
-                        .font(.headline)
-                        .accessibilityAddTraits(.isHeader)
-                    VStack(spacing: 0) {
-                        ForEach(model.readableSections) { section in
-                            Button {
-                                model.prepare(section)
-                            } label: {
-                                HStack {
-                                    VStack(alignment: .leading, spacing: 3) {
-                                        Text(section.title)
-                                            .foregroundStyle(.primary)
-                                            .multilineTextAlignment(.leading)
-                                        Text(sectionTitleDetail(section))
-                                            .font(.caption)
-                                            .foregroundStyle(.secondary)
-                                    }
-                                    Spacer()
-                                    Image(systemName: "chevron.right")
-                                        .font(.caption)
-                                        .foregroundStyle(.tertiary)
-                                }
-                                .frame(minHeight: 44)
-                                .padding(.vertical, 8)
-                            }
-                            .buttonStyle(.plain)
-                            if section.index != model.readableSections.last?.index {
-                                Divider()
-                            }
-                        }
+                screen.onOpenSession = { [weak self] session in
+                    self?.model.open(session)
+                }
+                screen.update(model)
+                install(screen)
+            }
+        case .consent:
+            if let consentScreen {
+                consentScreen.update(model)
+            } else {
+                let screen = ConsentScreen()
+                screen.onToggleConsent = { [weak self] value in
+                    self?.model.consentGiven = value
+                }
+                screen.onGenerate = { [weak self] in
+                    self?.model.generate()
+                }
+                screen.onBackToSections = { [weak self] in
+                    self?.model.backToSections()
+                }
+                screen.update(model)
+                install(screen)
+            }
+        case .generating:
+            if !(currentScreen is GeneratingScreen) {
+                let screen = GeneratingScreen()
+                screen.onCancel = { [weak self] in
+                    self?.model.cancelGeneration()
+                }
+                install(screen)
+            }
+        case .quiz:
+            if let quizScreen {
+                quizScreen.update(model)
+            } else {
+                let screen = QuizScreen()
+                screen.onSelectAnswer = { [weak self] questionIndex, optionIndex in
+                    self?.model.answers[questionIndex] = optionIndex
+                }
+                screen.onSubmit = { [weak self] in
+                    self?.model.submit()
+                }
+                screen.update(model)
+                install(screen)
+            }
+        case .results:
+            if !(currentScreen is ResultsScreen) {
+                let screen = ResultsScreen(
+                    onOpenCitation: { [weak self] paragraphID in
+                        self?.onOpenCitation(paragraphID)
+                    },
+                    onRetry: { [weak self] in
+                        self?.model.retryQuestions()
                     }
-                }
+                )
+                screen.update(model)
+                install(screen)
+            }
+        }
+    }
 
-                if !model.savedSessions.isEmpty {
-                    Divider()
-                    Text("Repasos guardados")
-                        .font(.headline)
-                        .accessibilityAddTraits(.isHeader)
-                    VStack(spacing: 0) {
-                        ForEach(model.savedSessions, id: \.objectID) { session in
-                            Button {
-                                model.open(session)
-                            } label: {
-                                HStack {
-                                    VStack(alignment: .leading, spacing: 3) {
-                                        Text(session.sectionTitle)
-                                            .foregroundStyle(.primary)
-                                        Text(sessionDetail(session))
-                                            .font(.caption)
-                                            .foregroundStyle(.secondary)
-                                    }
-                                    Spacer()
-                                    Image(systemName: "chevron.right")
-                                        .font(.caption)
-                                        .foregroundStyle(.tertiary)
-                                }
-                                .frame(minHeight: 44)
-                                .padding(.vertical, 8)
-                            }
-                            .buttonStyle(.plain)
-                        }
+    private func install(_ screen: UIView) {
+        currentScreen?.removeFromSuperview()
+        currentScreen = screen
+        screen.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(screen)
+        NSLayoutConstraint.activate([
+            screen.topAnchor.constraint(equalTo: view.topAnchor),
+            screen.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+            screen.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            screen.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+        ])
+        chooseScreen = screen as? ChooseScreen
+        consentScreen = screen as? ConsentScreen
+        quizScreen = screen as? QuizScreen
+    }
+
+    // MARK: - Bar buttons
+
+    private func updateBarButtons() {
+        navigationItem.leftBarButtonItem = showsCloseButton
+            ? UIBarButtonItem(title: "Cerrar", style: .plain, target: self, action: #selector(closeTapped))
+            : nil
+        navigationItem.rightBarButtonItem = model.phase == .choose
+            ? nil
+            : UIBarButtonItem(title: "Nuevo", style: .plain, target: self, action: #selector(newTapped))
+    }
+
+    /// The former `\.dismiss` environment action: pops when pushed onto a
+    /// navigation stack, dismisses when presented modally.
+    @objc private func closeTapped() {
+        if let navigationController, navigationController.viewControllers.first !== self {
+            navigationController.popViewController(animated: true)
+        } else {
+            dismiss(animated: true)
+        }
+    }
+
+    @objc private func newTapped() {
+        model.reset()
+    }
+}
+
+// MARK: - Choose a section
+
+private final class ChooseScreen: RepasoScrollScreen {
+    var onSelectSection: ((DocumentSection) -> Void)?
+    var onOpenSession: ((ReviewSession) -> Void)?
+
+    init() {
+        super.init(spacing: 20, verticalInset: 22, horizontalInset: 22)
+    }
+
+    func update(_ model: RepasoViewModel) {
+        for view in contentStack.arrangedSubviews {
+            view.removeFromSuperview()
+        }
+
+        contentStack.addArrangedSubview(makeNote(
+            "Elige una sección que ya leíste. Se enviarán solo sus párrafos a un servicio externo de IA para generar tres preguntas. El repaso y tus respuestas se guardan en este iPhone."
+        ))
+
+        if let error = model.errorMessage {
+            contentStack.addArrangedSubview(makeErrorRow(error))
+        }
+
+        if model.readableSections.isEmpty {
+            contentStack.addArrangedSubview(makeEmptyState(
+                title: "Aún no hay una sección leída",
+                description: "Lee un tramo del documento y vuelve a Repaso."
+            ))
+        } else {
+            contentStack.addArrangedSubview(makeHeader("Secciones leídas"))
+            let list = UIStackView()
+            list.axis = .vertical
+            list.spacing = 0
+            for section in model.readableSections {
+                let row = rowButton(
+                    title: section.title,
+                    subtitle: sectionTitleDetail(section, model),
+                    chevron: true,
+                    action: { [weak self] in
+                        self?.onSelectSection?(section)
                     }
+                )
+                list.addArrangedSubview(row)
+                if section.index != model.readableSections.last?.index {
+                    list.addArrangedSubview(makeDivider())
                 }
             }
-            .frame(maxWidth: 620, alignment: .leading)
-            .padding(22)
-            .frame(maxWidth: .infinity)
+            contentStack.addArrangedSubview(list)
         }
-    }
 
-    private var consentView: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                if let section = model.selectedSection {
-                    Text(section.title)
-                        .font(.title3.weight(.semibold))
-                }
-                Text("Se enviarán \(model.sectionParagraphCount) párrafos (\(model.sectionCharacterCount) caracteres) de esta sección. Es una solicitud distinta de la ayuda por párrafo.")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-
-                DisclosureGroup("Ver el texto que se enviará") {
-                    VStack(alignment: .leading, spacing: 10) {
-                        ForEach(model.sectionParagraphs, id: \.id) { paragraph in
-                            Text(paragraph.text)
-                                .font(.system(.caption, design: .serif))
-                        }
+        if !model.savedSessions.isEmpty {
+            contentStack.addArrangedSubview(makeDivider())
+            contentStack.addArrangedSubview(makeHeader("Repasos guardados"))
+            let list = UIStackView()
+            list.axis = .vertical
+            list.spacing = 0
+            for session in model.savedSessions {
+                list.addArrangedSubview(rowButton(
+                    title: session.sectionTitle,
+                    subtitle: sessionDetail(session),
+                    chevron: true,
+                    action: { [weak self] in
+                        self?.onOpenSession?(session)
                     }
-                    .padding(.top, 8)
-                }
-
-                if let problem = model.sectionProblem {
-                    Label(problem, systemImage: "exclamationmark.circle")
-                        .font(.footnote)
-                        .foregroundStyle(.orange)
-                }
-
-                Toggle("Acepto enviar esta sección a un servicio externo de IA y guardar el repaso en este iPhone.", isOn: $model.consentGiven)
-                    .font(.footnote)
-                    .disabled(model.sectionProblem != nil)
-
-                if let error = model.errorMessage {
-                    Label(error, systemImage: "exclamationmark.circle")
-                        .font(.footnote)
-                        .foregroundStyle(.red)
-                }
-
-                Button(model.errorMessage == nil ? "Generar 3 preguntas" : "Reintentar generación") {
-                    model.generate()
-                }
-                .buttonStyle(.borderedProminent)
-                .frame(minHeight: 44)
-                .disabled(!model.consentGiven || model.sectionProblem != nil)
-
-                Button("Elegir otra sección") { model.backToSections() }
-                    .buttonStyle(.bordered)
-                    .frame(minHeight: 44)
+                ))
             }
-            .frame(maxWidth: 620, alignment: .leading)
-            .padding(22)
-            .frame(maxWidth: .infinity)
+            contentStack.addArrangedSubview(list)
         }
     }
 
-    private var generatingView: some View {
-        VStack(spacing: 16) {
-            ProgressView()
-            Text("Generando tres preguntas…")
-                .font(.headline)
-            Text("Solo se envía la sección elegida.")
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-            Button("Cancelar", role: .destructive) { model.cancelGeneration() }
-                .buttonStyle(.bordered)
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .padding(24)
-    }
-
-    private var quizView: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 22) {
-                Text(model.sectionTitle)
-                    .font(.title3.weight(.semibold))
-                Text("Responde sin volver al texto. Al final verás qué acertaste y podrás abrir el párrafo exacto.")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-
-                ForEach(Array(model.questions.enumerated()), id: \.element.id) { index, question in
-                    VStack(alignment: .leading, spacing: 10) {
-                        Text("Pregunta \(index + 1) de \(model.questions.count)")
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(.secondary)
-                        Text(question.prompt)
-                            .font(.headline)
-                        ForEach(question.options.indices, id: \.self) { optionIndex in
-                            quizOption(index: index, optionIndex: optionIndex, option: question.options[optionIndex])
-                        }
-                    }
-                    .padding(.bottom, 6)
-                    Divider()
-                }
-
-                Button("Comprobar respuestas") { model.submit() }
-                    .buttonStyle(.borderedProminent)
-                    .frame(minHeight: 44)
-                    .disabled(model.answers.contains { $0 == nil })
-                if model.answers.contains(where: { $0 == nil }) {
-                    Text("Responde todas las preguntas para comprobar tus respuestas.")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                }
-            }
-            .frame(maxWidth: 620, alignment: .leading)
-            .padding(.horizontal, MargenTheme.contentMargin)
-            .padding(.vertical, MargenTheme.Spacing.xl)
-            .frame(maxWidth: .infinity)
-        }
-    }
-
-    /// One comfortably tappable option row. Selection shows as a filled radio
-    /// and is exposed to VoiceOver, so it never relies on color alone.
-    private func quizOption(index: Int, optionIndex: Int, option: String) -> some View {
-        let isSelected = model.answers[index] == optionIndex
-        return Button {
-            model.answers[index] = optionIndex
-        } label: {
-            HStack(alignment: .top, spacing: 10) {
-                Image(systemName: isSelected ? "largecircle.fill.circle" : "circle")
-                    .foregroundStyle(isSelected ? MargenTheme.accent : Color.secondary)
-                Text(option)
-                    .foregroundStyle(.primary)
-                    .multilineTextAlignment(.leading)
-                Spacer(minLength: 0)
-            }
-            .padding(12)
-            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-            .background(
-                RoundedRectangle(cornerRadius: MargenTheme.cardRadius, style: .continuous)
-                    .fill(isSelected ? MargenTheme.accent.opacity(0.10) : Color.clear)
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: MargenTheme.cardRadius, style: .continuous)
-                    .strokeBorder(isSelected ? MargenTheme.accent.opacity(0.4) : Color.clear, lineWidth: 1)
-            )
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(option)
-        .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
-    }
-
-    private var resultsView: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 22) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("\(model.score) de \(model.questions.count)")
-                        .font(.system(.largeTitle, design: .serif).weight(.semibold))
-                    Text(model.sectionTitle)
-                        .foregroundStyle(.secondary)
-                }
-
-                ForEach(Array(model.questions.enumerated()), id: \.element.id) { index, question in
-                    let answer = index < model.answers.count ? model.answers[index] : nil
-                    let correct = answer == question.correctIndex
-                    VStack(alignment: .leading, spacing: 8) {
-                        Label(
-                            correct ? "Correcta" : "Por revisar",
-                            systemImage: correct ? "checkmark.circle.fill" : "xmark.circle"
-                        )
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(correct ? Color.green : Color.orange)
-
-                        Text(question.prompt)
-                            .font(.headline)
-
-                        if let answer, question.options.indices.contains(answer) {
-                            Text("Tu respuesta: \(question.options[answer])")
-                                .font(.subheadline)
-                        } else {
-                            Text("Sin responder")
-                                .font(.subheadline)
-                                .foregroundStyle(.secondary)
-                        }
-                        if !correct {
-                            Text("Respuesta correcta: \(question.options[question.correctIndex])")
-                                .font(.subheadline)
-                        }
-
-                        HStack(alignment: .top, spacing: 8) {
-                            Image(systemName: "text.quote")
-                                .font(.footnote)
-                                .foregroundStyle(.secondary)
-                            Text("“\(question.sourceQuote)”")
-                                .font(.system(.callout, design: .serif))
-                        }
-                        .padding(MargenTheme.Spacing.m)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(
-                            RoundedRectangle(cornerRadius: MargenTheme.cardRadius, style: .continuous)
-                                .fill(.quaternary)
-                        )
-
-                        if let explanation = question.explanation, !explanation.isEmpty {
-                            Text(explanation)
-                                .font(.footnote)
-                                .foregroundStyle(.secondary)
-                        }
-
-                        Button {
-                            onOpenCitation(question.sourceParagraphID)
-                        } label: {
-                            Label("Ver párrafo", systemImage: "arrow.up.left.and.arrow.down.right")
-                        }
-                        .font(.footnote.weight(.semibold))
-                        .frame(minHeight: 44)
-                    }
-                    .padding(.bottom, 6)
-                    Divider()
-                }
-
-                Button("Repetir este repaso") {
-                    model.retryQuestions()
-                }
-                .buttonStyle(.bordered)
-                .frame(minHeight: 44)
-            }
-            .frame(maxWidth: 620, alignment: .leading)
-            .padding(.horizontal, MargenTheme.contentMargin)
-            .padding(.vertical, MargenTheme.Spacing.xl)
-            .frame(maxWidth: .infinity)
-        }
-    }
-
-    private func sectionTitleDetail(_ section: DocumentSection) -> String {
+    private func sectionTitleDetail(_ section: DocumentSection, _ model: RepasoViewModel) -> String {
         if section.index == model.currentSectionIndex {
             return "Incluye solo los párrafos que ya leíste"
         }
@@ -401,6 +297,772 @@ struct RepasoView: View {
         }
         return "\(date) · Sin completar"
     }
+}
+
+// MARK: - Consent
+
+private final class ConsentScreen: RepasoScrollScreen {
+    var onToggleConsent: ((Bool) -> Void)?
+    var onGenerate: (() -> Void)?
+    var onBackToSections: (() -> Void)?
+
+    private let sectionTitleLabel = UILabel()
+    private let countLabel = UILabel()
+    private let disclosureButton = UIButton(type: .system)
+    private let paragraphsStack = UIStackView()
+    private let problemRow = makeErrorRowView(color: .systemOrange)
+    private let consentSwitch = UISwitch()
+    private let consentLabel = UILabel()
+    private let errorRow = makeErrorRowView(color: .systemRed)
+    private let generateButton = UIButton(type: .system)
+    private var showsSectionText = false
+
+    init() {
+        super.init(spacing: 16, verticalInset: 22, horizontalInset: 22)
+        setup()
+    }
+
+    private func setup() {
+        sectionTitleLabel.font = scaledFont(.title3, weight: .semibold)
+        sectionTitleLabel.numberOfLines = 0
+        contentStack.addArrangedSubview(sectionTitleLabel)
+
+        countLabel.font = scaledFont(.footnote)
+        countLabel.textColor = .secondaryLabel
+        countLabel.numberOfLines = 0
+        contentStack.addArrangedSubview(countLabel)
+
+        var disclosureConfiguration = UIButton.Configuration.plain()
+        disclosureConfiguration.title = "Ver el texto que se enviará"
+        disclosureConfiguration.baseForegroundColor = MargenTheme.accent
+        disclosureConfiguration.image = UIImage(systemName: "chevron.right")
+        disclosureConfiguration.imagePlacement = .trailing
+        disclosureConfiguration.imagePadding = 6
+        disclosureConfiguration.contentInsets = .zero
+        disclosureButton.configuration = disclosureConfiguration
+        disclosureButton.contentHorizontalAlignment = .leading
+        disclosureButton.addAction(UIAction { [weak self] _ in
+            self?.toggleDisclosure()
+        }, for: .primaryActionTriggered)
+        contentStack.addArrangedSubview(disclosureButton)
+
+        paragraphsStack.axis = .vertical
+        paragraphsStack.alignment = .fill
+        paragraphsStack.spacing = 10
+        paragraphsStack.isHidden = true
+        contentStack.addArrangedSubview(paragraphsStack)
+
+        problemRow.isHidden = true
+        contentStack.addArrangedSubview(problemRow)
+
+        consentLabel.text = "Acepto enviar esta sección a un servicio externo de IA y guardar el repaso en este iPhone."
+        consentLabel.font = scaledFont(.footnote)
+        consentLabel.numberOfLines = 0
+        let toggleRow = UIStackView(arrangedSubviews: [consentLabel, consentSwitch])
+        toggleRow.axis = .horizontal
+        toggleRow.alignment = .center
+        toggleRow.spacing = 12
+        contentStack.addArrangedSubview(toggleRow)
+
+        consentSwitch.addAction(UIAction { [weak self] _ in
+            guard let self else { return }
+            onToggleConsent?(consentSwitch.isOn)
+        }, for: .valueChanged)
+
+        errorRow.isHidden = true
+        contentStack.addArrangedSubview(errorRow)
+
+        var generateConfiguration = UIButton.Configuration.borderedProminent()
+        generateConfiguration.title = "Generar 3 preguntas"
+        generateConfiguration.contentInsets = NSDirectionalEdgeInsets(
+            top: 10, leading: 16, bottom: 10, trailing: 16
+        )
+        generateButton.configuration = generateConfiguration
+        generateButton.translatesAutoresizingMaskIntoConstraints = false
+        generateButton.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
+        generateButton.addAction(UIAction { [weak self] _ in
+            self?.onGenerate?()
+        }, for: .primaryActionTriggered)
+        contentStack.addArrangedSubview(generateButton)
+
+        contentStack.addArrangedSubview(borderedButton(title: "Elegir otra sección") { [weak self] in
+            self?.onBackToSections?()
+        })
+    }
+
+    private func toggleDisclosure() {
+        showsSectionText.toggle()
+        paragraphsStack.isHidden = !showsSectionText
+        var configuration = disclosureButton.configuration ?? .plain()
+        configuration.image = UIImage(systemName: showsSectionText ? "chevron.down" : "chevron.right")
+        disclosureButton.configuration = configuration
+    }
+
+    func update(_ model: RepasoViewModel) {
+        sectionTitleLabel.text = model.selectedSection?.title
+        sectionTitleLabel.isHidden = model.selectedSection == nil
+        countLabel.text = "Se enviarán \(model.sectionParagraphCount) párrafos (\(model.sectionCharacterCount) caracteres) de esta sección. Es una solicitud distinta de la ayuda por párrafo."
+
+        for view in paragraphsStack.arrangedSubviews {
+            view.removeFromSuperview()
+        }
+        for paragraph in model.sectionParagraphs {
+            let label = UILabel()
+            label.text = paragraph.text
+            label.font = scaledFont(.caption1, design: .serif)
+            label.numberOfLines = 0
+            paragraphsStack.addArrangedSubview(label)
+        }
+
+        problemRow.setText(model.sectionProblem)
+        problemRow.isHidden = model.sectionProblem == nil
+
+        consentSwitch.isEnabled = model.sectionProblem == nil
+        consentSwitch.isOn = model.consentGiven
+
+        errorRow.setText(model.errorMessage)
+        errorRow.isHidden = model.errorMessage == nil
+
+        var generateConfiguration = generateButton.configuration ?? .borderedProminent()
+        generateConfiguration.title = model.errorMessage == nil
+            ? "Generar 3 preguntas"
+            : "Reintentar generación"
+        generateButton.configuration = generateConfiguration
+        generateButton.isEnabled = model.consentGiven && model.sectionProblem == nil
+    }
+}
+
+// MARK: - Generating
+
+private final class GeneratingScreen: UIView {
+    var onCancel: (() -> Void)?
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+
+        let spinner = UIActivityIndicatorView(style: .medium)
+        spinner.startAnimating()
+
+        let headline = UILabel()
+        headline.text = "Generando tres preguntas…"
+        headline.font = scaledFont(.headline)
+        headline.textAlignment = .center
+        headline.numberOfLines = 0
+
+        let detail = UILabel()
+        detail.text = "Solo se envía la sección elegida."
+        detail.font = scaledFont(.footnote)
+        detail.textColor = .secondaryLabel
+        detail.textAlignment = .center
+        detail.numberOfLines = 0
+
+        var cancelConfiguration = UIButton.Configuration.bordered()
+        cancelConfiguration.title = "Cancelar"
+        cancelConfiguration.baseForegroundColor = .systemRed
+        cancelConfiguration.contentInsets = NSDirectionalEdgeInsets(
+            top: 10, leading: 16, bottom: 10, trailing: 16
+        )
+        let cancelButton = UIButton(configuration: cancelConfiguration, primaryAction: UIAction { [weak self] _ in
+            self?.onCancel?()
+        })
+        cancelButton.translatesAutoresizingMaskIntoConstraints = false
+        cancelButton.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
+
+        let stack = UIStackView(arrangedSubviews: [spinner, headline, detail, cancelButton])
+        stack.axis = .vertical
+        stack.alignment = .center
+        stack.spacing = 16
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(stack)
+        NSLayoutConstraint.activate([
+            stack.centerXAnchor.constraint(equalTo: safeAreaLayoutGuide.centerXAnchor),
+            stack.centerYAnchor.constraint(equalTo: safeAreaLayoutGuide.centerYAnchor),
+            stack.leadingAnchor.constraint(greaterThanOrEqualTo: safeAreaLayoutGuide.leadingAnchor, constant: 24),
+            stack.trailingAnchor.constraint(lessThanOrEqualTo: safeAreaLayoutGuide.trailingAnchor, constant: -24),
+        ])
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) is not supported.")
+    }
+}
+
+// MARK: - Quiz
+
+private final class QuizScreen: RepasoScrollScreen {
+    var onSelectAnswer: ((Int, Int) -> Void)?
+    var onSubmit: (() -> Void)?
+
+    private var questionIDs: [UUID] = []
+    private var optionButtons: [[UIButton]] = []
+    private var submitButton: UIButton?
+    private var hintLabel: UILabel?
+
+    init() {
+        super.init(spacing: 22, verticalInset: MargenTheme.Spacing.xl, horizontalInset: MargenTheme.contentMargin)
+    }
+
+    func update(_ model: RepasoViewModel) {
+        let ids = model.questions.map(\.id)
+        if ids != questionIDs {
+            rebuild(model)
+        } else {
+            refresh(model)
+        }
+    }
+
+    private func rebuild(_ model: RepasoViewModel) {
+        questionIDs = model.questions.map(\.id)
+        optionButtons = []
+        for view in contentStack.arrangedSubviews {
+            view.removeFromSuperview()
+        }
+
+        let titleLabel = UILabel()
+        titleLabel.text = model.sectionTitle
+        titleLabel.font = scaledFont(.title3, weight: .semibold)
+        titleLabel.numberOfLines = 0
+        contentStack.addArrangedSubview(titleLabel)
+
+        contentStack.addArrangedSubview(makeNote(
+            "Responde sin volver al texto. Al final verás qué acertaste y podrás abrir el párrafo exacto."
+        ))
+
+        for (index, question) in model.questions.enumerated() {
+            let block = UIStackView()
+            block.axis = .vertical
+            block.alignment = .fill
+            block.spacing = 10
+
+            let counter = UILabel()
+            counter.text = "Pregunta \(index + 1) de \(model.questions.count)"
+            counter.font = scaledFont(.caption1, weight: .semibold)
+            counter.textColor = .secondaryLabel
+            block.addArrangedSubview(counter)
+
+            let prompt = UILabel()
+            prompt.text = question.prompt
+            prompt.font = scaledFont(.headline)
+            prompt.numberOfLines = 0
+            block.addArrangedSubview(prompt)
+
+            let options = UIStackView()
+            options.axis = .vertical
+            options.alignment = .fill
+            options.spacing = 8
+            var rowButtons: [UIButton] = []
+            for optionIndex in question.options.indices {
+                let button = makeRadioOption { [weak self] in
+                    self?.onSelectAnswer?(index, optionIndex)
+                }
+                rowButtons.append(button)
+                options.addArrangedSubview(button)
+            }
+            optionButtons.append(rowButtons)
+            block.addArrangedSubview(options)
+
+            contentStack.addArrangedSubview(block)
+            contentStack.addArrangedSubview(makeDivider())
+        }
+
+        let submit = UIButton(type: .system)
+        var submitConfiguration = UIButton.Configuration.borderedProminent()
+        submitConfiguration.title = "Comprobar respuestas"
+        submitConfiguration.contentInsets = NSDirectionalEdgeInsets(
+            top: 10, leading: 16, bottom: 10, trailing: 16
+        )
+        submit.configuration = submitConfiguration
+        submit.translatesAutoresizingMaskIntoConstraints = false
+        submit.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
+        submit.addAction(UIAction { [weak self] _ in
+            self?.onSubmit?()
+        }, for: .primaryActionTriggered)
+        submitButton = submit
+        contentStack.addArrangedSubview(submit)
+
+        let hint = UILabel()
+        hint.text = "Responde todas las preguntas para comprobar tus respuestas."
+        hint.font = scaledFont(.footnote)
+        hint.textColor = .secondaryLabel
+        hint.numberOfLines = 0
+        hintLabel = hint
+        contentStack.addArrangedSubview(hint)
+
+        refresh(model)
+    }
+
+    private func refresh(_ model: RepasoViewModel) {
+        for (questionIndex, buttons) in optionButtons.enumerated() {
+            guard questionIndex < model.questions.count else { continue }
+            let question = model.questions[questionIndex]
+            for (optionIndex, button) in buttons.enumerated() {
+                guard optionIndex < question.options.count else { continue }
+                let selected = questionIndex < model.answers.count
+                    && model.answers[questionIndex] == optionIndex
+                styleRadio(
+                    button,
+                    title: question.options[optionIndex],
+                    selected: selected
+                )
+            }
+        }
+        let incomplete = model.answers.contains(where: { $0 == nil })
+        submitButton?.isEnabled = !incomplete
+        hintLabel?.isHidden = !incomplete
+    }
+
+    /// One comfortably tappable option row. Selection shows as a filled radio
+    /// and is exposed to VoiceOver, so it never relies on color alone.
+    private func makeRadioOption(action: @escaping () -> Void) -> UIButton {
+        var configuration = UIButton.Configuration.plain()
+        configuration.contentInsets = NSDirectionalEdgeInsets(
+            top: 12, leading: 12, bottom: 12, trailing: 12
+        )
+        configuration.imagePlacement = .leading
+        configuration.imagePadding = 10
+        configuration.titleAlignment = .leading
+        configuration.titleLineBreakMode = .byWordWrapping
+        configuration.background.cornerRadius = MargenTheme.cardRadius
+        let button = UIButton(configuration: configuration, primaryAction: UIAction { _ in action() })
+        button.contentHorizontalAlignment = .fill
+        button.translatesAutoresizingMaskIntoConstraints = false
+        button.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
+        return button
+    }
+
+    private func styleRadio(_ button: UIButton, title: String, selected: Bool) {
+        let accent = MargenTheme.accent
+        var configuration = button.configuration ?? .plain()
+        configuration.image = UIImage(systemName: selected ? "largecircle.fill.circle" : "circle")
+        configuration.baseForegroundColor = selected ? accent : .secondaryLabel
+        configuration.background.backgroundColor = selected ? accent.withAlphaComponent(0.10) : .clear
+        configuration.background.strokeColor = selected ? accent.withAlphaComponent(0.4) : .clear
+        configuration.background.strokeWidth = selected ? 1 : 0
+        var attributes = AttributeContainer()
+        attributes.font = scaledFont(.body)
+        attributes.foregroundColor = UIColor.label
+        configuration.attributedTitle = AttributedString(title, attributes: attributes)
+        button.configuration = configuration
+        button.isAccessibilityElement = true
+        button.accessibilityLabel = title
+        button.accessibilityTraits = selected ? [.button, .selected] : .button
+    }
+}
+
+// MARK: - Results
+
+private final class ResultsScreen: RepasoScrollScreen {
+    private let onOpenCitation: (UUID) -> Void
+    private let onRetry: () -> Void
+
+    init(
+        onOpenCitation: @escaping (UUID) -> Void,
+        onRetry: @escaping () -> Void
+    ) {
+        self.onOpenCitation = onOpenCitation
+        self.onRetry = onRetry
+        super.init(spacing: 22, verticalInset: MargenTheme.Spacing.xl, horizontalInset: MargenTheme.contentMargin)
+    }
+
+    func update(_ model: RepasoViewModel) {
+        for view in contentStack.arrangedSubviews {
+            view.removeFromSuperview()
+        }
+
+        let scoreLabel = UILabel()
+        scoreLabel.text = "\(model.score) de \(model.questions.count)"
+        scoreLabel.font = scaledFont(.largeTitle, weight: .semibold, design: .serif)
+        scoreLabel.numberOfLines = 0
+        contentStack.addArrangedSubview(scoreLabel)
+
+        let sectionLabel = UILabel()
+        sectionLabel.text = model.sectionTitle
+        sectionLabel.font = scaledFont(.body)
+        sectionLabel.textColor = .secondaryLabel
+        sectionLabel.numberOfLines = 0
+        contentStack.addArrangedSubview(sectionLabel)
+
+        for (index, question) in model.questions.enumerated() {
+            let answer = index < model.answers.count ? model.answers[index] : nil
+            let correct = answer == question.correctIndex
+
+            let block = UIStackView()
+            block.axis = .vertical
+            block.alignment = .fill
+            block.spacing = 8
+
+            block.addArrangedSubview(iconLabel(
+                correct ? "checkmark.circle.fill" : "xmark.circle",
+                correct ? "Correcta" : "Por revisar",
+                font: scaledFont(.caption1, weight: .semibold),
+                color: correct ? .systemGreen : .systemOrange
+            ))
+
+            let prompt = UILabel()
+            prompt.text = question.prompt
+            prompt.font = scaledFont(.headline)
+            prompt.numberOfLines = 0
+            block.addArrangedSubview(prompt)
+
+            if let answer, question.options.indices.contains(answer) {
+                let given = UILabel()
+                given.text = "Tu respuesta: \(question.options[answer])"
+                given.font = scaledFont(.subheadline)
+                given.numberOfLines = 0
+                block.addArrangedSubview(given)
+            } else {
+                let missing = UILabel()
+                missing.text = "Sin responder"
+                missing.font = scaledFont(.subheadline)
+                missing.textColor = .secondaryLabel
+                missing.numberOfLines = 0
+                block.addArrangedSubview(missing)
+            }
+
+            if !correct {
+                let correctAnswer = UILabel()
+                correctAnswer.text = "Respuesta correcta: \(question.options[question.correctIndex])"
+                correctAnswer.font = scaledFont(.subheadline)
+                correctAnswer.numberOfLines = 0
+                block.addArrangedSubview(correctAnswer)
+            }
+
+            block.addArrangedSubview(makeQuoteCard(question.sourceQuote))
+
+            if let explanation = question.explanation, !explanation.isEmpty {
+                let explanationLabel = UILabel()
+                explanationLabel.text = explanation
+                explanationLabel.font = scaledFont(.footnote)
+                explanationLabel.textColor = .secondaryLabel
+                explanationLabel.numberOfLines = 0
+                block.addArrangedSubview(explanationLabel)
+            }
+
+            var citationConfiguration = UIButton.Configuration.plain()
+            citationConfiguration.image = UIImage(systemName: "arrow.up.left.and.arrow.down.right")
+            citationConfiguration.imagePlacement = .leading
+            citationConfiguration.imagePadding = 6
+            citationConfiguration.contentInsets = .zero
+            var titleAttributes = AttributeContainer()
+            titleAttributes.font = scaledFont(.footnote, weight: .semibold)
+            titleAttributes.foregroundColor = MargenTheme.accent
+            citationConfiguration.attributedTitle = AttributedString("Ver párrafo", attributes: titleAttributes)
+            let citationButton = UIButton(configuration: citationConfiguration, primaryAction: UIAction { [weak self] _ in
+                self?.onOpenCitation(question.sourceParagraphID)
+            })
+            citationButton.contentHorizontalAlignment = .leading
+            citationButton.translatesAutoresizingMaskIntoConstraints = false
+            citationButton.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
+            block.addArrangedSubview(citationButton)
+
+            contentStack.addArrangedSubview(block)
+            contentStack.addArrangedSubview(makeDivider())
+        }
+
+        contentStack.addArrangedSubview(borderedButton(title: "Repetir este repaso") { [weak self] in
+            self?.onRetry()
+        })
+    }
+
+    private func makeQuoteCard(_ quote: String) -> UIView {
+        let card = UIView()
+        card.backgroundColor = .quaternarySystemFill
+        card.layer.cornerRadius = MargenTheme.cardRadius
+        card.layer.cornerCurve = .continuous
+        card.directionalLayoutMargins = NSDirectionalEdgeInsets(
+            top: MargenTheme.Spacing.m,
+            leading: MargenTheme.Spacing.m,
+            bottom: MargenTheme.Spacing.m,
+            trailing: MargenTheme.Spacing.m
+        )
+
+        let icon = UIImageView(image: UIImage(systemName: "text.quote"))
+        icon.tintColor = .secondaryLabel
+        icon.preferredSymbolConfiguration = UIImage.SymbolConfiguration(textStyle: .footnote)
+        icon.contentMode = .top
+
+        let label = UILabel()
+        label.text = "“\(quote)”"
+        label.font = scaledFont(.callout, design: .serif)
+        label.numberOfLines = 0
+
+        let row = UIStackView(arrangedSubviews: [icon, label])
+        row.axis = .horizontal
+        row.alignment = .top
+        row.spacing = 8
+        row.translatesAutoresizingMaskIntoConstraints = false
+        card.addSubview(row)
+        NSLayoutConstraint.activate([
+            row.topAnchor.constraint(equalTo: card.layoutMarginsGuide.topAnchor),
+            row.bottomAnchor.constraint(equalTo: card.layoutMarginsGuide.bottomAnchor),
+            row.leadingAnchor.constraint(equalTo: card.layoutMarginsGuide.leadingAnchor),
+            row.trailingAnchor.constraint(equalTo: card.layoutMarginsGuide.trailingAnchor),
+        ])
+        return card
+    }
+}
+
+// MARK: - Shared UIKit helpers (file-private)
+
+/// Scrollable single-column content, matching the former 620 pt layout with
+/// per-screen insets.
+private class RepasoScrollScreen: UIScrollView {
+    let contentStack: UIStackView
+
+    init(spacing: CGFloat, verticalInset: CGFloat, horizontalInset: CGFloat) {
+        contentStack = UIStackView()
+        super.init(frame: .zero)
+        alwaysBounceVertical = true
+
+        contentStack.axis = .vertical
+        contentStack.alignment = .fill
+        contentStack.spacing = spacing
+        contentStack.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(contentStack)
+
+        let fillWidth = contentStack.widthAnchor.constraint(
+            equalTo: contentLayoutGuide.widthAnchor,
+            constant: -2 * horizontalInset
+        )
+        fillWidth.priority = .defaultHigh
+        NSLayoutConstraint.activate([
+            contentStack.topAnchor.constraint(equalTo: contentLayoutGuide.topAnchor, constant: verticalInset),
+            contentStack.bottomAnchor.constraint(equalTo: contentLayoutGuide.bottomAnchor, constant: -verticalInset),
+            contentStack.leadingAnchor.constraint(greaterThanOrEqualTo: contentLayoutGuide.leadingAnchor, constant: horizontalInset),
+            contentStack.trailingAnchor.constraint(lessThanOrEqualTo: contentLayoutGuide.trailingAnchor, constant: -horizontalInset),
+            contentStack.centerXAnchor.constraint(equalTo: contentLayoutGuide.centerXAnchor),
+            contentStack.widthAnchor.constraint(lessThanOrEqualToConstant: 620),
+            fillWidth,
+        ])
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) is not supported.")
+    }
+}
+
+private func scaledFont(
+    _ textStyle: UIFont.TextStyle,
+    weight: UIFont.Weight = .regular,
+    design: UIFontDescriptor.SystemDesign? = nil
+) -> UIFont {
+    let base = UIFont.preferredFont(forTextStyle: textStyle)
+    var descriptor = base.fontDescriptor
+    if let design, let designed = descriptor.withDesign(design) {
+        descriptor = designed
+    }
+    if weight != .regular {
+        descriptor = descriptor.addingAttributes([
+            .traits: [UIFontDescriptor.TraitKey.weight: weight]
+        ])
+    }
+    return UIFont(descriptor: descriptor, size: base.pointSize)
+}
+
+private func makeHeader(_ text: String) -> UILabel {
+    let label = UILabel()
+    label.text = text
+    label.font = scaledFont(.headline)
+    label.numberOfLines = 0
+    label.accessibilityTraits = .header
+    return label
+}
+
+private func makeNote(_ text: String) -> UILabel {
+    let label = UILabel()
+    label.text = text
+    label.font = scaledFont(.footnote)
+    label.textColor = .secondaryLabel
+    label.numberOfLines = 0
+    return label
+}
+
+private func makeDivider() -> UIView {
+    let divider = UIView()
+    divider.translatesAutoresizingMaskIntoConstraints = false
+    divider.backgroundColor = .separator
+    divider.heightAnchor.constraint(equalToConstant: 0.5).isActive = true
+    return divider
+}
+
+private func iconLabel(
+    _ systemName: String,
+    _ text: String,
+    font: UIFont,
+    color: UIColor
+) -> UIView {
+    let icon = UIImageView(image: UIImage(systemName: systemName))
+    icon.tintColor = color
+    icon.preferredSymbolConfiguration = UIImage.SymbolConfiguration(
+        pointSize: font.pointSize,
+        weight: .semibold
+    )
+    icon.contentMode = .center
+
+    let label = UILabel()
+    label.text = text
+    label.font = font
+    label.textColor = color
+    label.numberOfLines = 0
+
+    let stack = UIStackView(arrangedSubviews: [icon, label])
+    stack.axis = .horizontal
+    stack.alignment = .center
+    stack.spacing = 6
+    return stack
+}
+
+private func makeErrorRow(_ text: String) -> ErrorRow {
+    let row = makeErrorRowView(color: .systemRed)
+    row.setText(text)
+    return row
+}
+
+/// An icon-plus-message row that can be updated in place.
+private func makeErrorRowView(color: UIColor) -> ErrorRow {
+    ErrorRow(color: color)
+}
+
+private final class ErrorRow: UIView {
+    private let label = UILabel()
+
+    init(color: UIColor) {
+        label.font = scaledFont(.footnote)
+        label.textColor = color
+        label.numberOfLines = 0
+        super.init(frame: .zero)
+        let icon = UIImageView(image: UIImage(systemName: "exclamationmark.circle"))
+        icon.tintColor = color
+        icon.preferredSymbolConfiguration = UIImage.SymbolConfiguration(textStyle: .footnote)
+        icon.contentMode = .center
+        let row = UIStackView(arrangedSubviews: [icon, label])
+        row.axis = .horizontal
+        row.alignment = .top
+        row.spacing = 6
+        row.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(row)
+        NSLayoutConstraint.activate([
+            row.topAnchor.constraint(equalTo: topAnchor),
+            row.bottomAnchor.constraint(equalTo: bottomAnchor),
+            row.leadingAnchor.constraint(equalTo: leadingAnchor),
+            row.trailingAnchor.constraint(equalTo: trailingAnchor),
+        ])
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) is not supported.")
+    }
+
+    func setText(_ text: String?) {
+        label.text = text
+        isHidden = text == nil
+        isAccessibilityElement = text != nil
+        accessibilityLabel = text
+    }
+}
+
+private func makeEmptyState(title: String, description: String) -> UIView {
+    let icon = UIImageView(image: UIImage(systemName: "text.book.closed"))
+    icon.tintColor = .secondaryLabel
+    icon.preferredSymbolConfiguration = UIImage.SymbolConfiguration(pointSize: 42)
+    icon.contentMode = .center
+
+    let titleLabel = UILabel()
+    titleLabel.text = title
+    titleLabel.font = scaledFont(.headline)
+    titleLabel.textAlignment = .center
+    titleLabel.numberOfLines = 0
+
+    let descriptionLabel = UILabel()
+    descriptionLabel.text = description
+    descriptionLabel.font = scaledFont(.footnote)
+    descriptionLabel.textColor = .secondaryLabel
+    descriptionLabel.textAlignment = .center
+    descriptionLabel.numberOfLines = 0
+
+    let stack = UIStackView(arrangedSubviews: [icon, titleLabel, descriptionLabel])
+    stack.axis = .vertical
+    stack.alignment = .center
+    stack.spacing = MargenTheme.Spacing.m
+    stack.isLayoutMarginsRelativeArrangement = true
+    stack.directionalLayoutMargins = NSDirectionalEdgeInsets(
+        top: MargenTheme.Spacing.xxl,
+        leading: MargenTheme.Spacing.l,
+        bottom: MargenTheme.Spacing.xxl,
+        trailing: MargenTheme.Spacing.l
+    )
+    return stack
+}
+
+private func borderedButton(
+    title: String,
+    systemImage: String? = nil,
+    action: @escaping () -> Void
+) -> UIButton {
+    var configuration = UIButton.Configuration.bordered()
+    configuration.title = title
+    configuration.titleLineBreakMode = .byWordWrapping
+    configuration.titleAlignment = .leading
+    configuration.contentInsets = NSDirectionalEdgeInsets(
+        top: 10, leading: 16, bottom: 10, trailing: 16
+    )
+    if let systemImage {
+        configuration.image = UIImage(systemName: systemImage)
+        configuration.imagePlacement = .leading
+        configuration.imagePadding = 6
+    }
+    let button = UIButton(configuration: configuration, primaryAction: UIAction { _ in action() })
+    button.translatesAutoresizingMaskIntoConstraints = false
+    button.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
+    return button
+}
+
+/// A quiet list row: main title plus optional caption subtitle and trailing
+/// chevron, with the former 8 pt vertical padding and 44 pt minimum height.
+private func rowButton(
+    title: String,
+    subtitle: String? = nil,
+    chevron: Bool = false,
+    action: @escaping () -> Void
+) -> UIButton {
+    var configuration = UIButton.Configuration.plain()
+    configuration.contentInsets = NSDirectionalEdgeInsets(
+        top: 8, leading: 0, bottom: 8, trailing: 0
+    )
+    configuration.titleAlignment = .leading
+    configuration.titleLineBreakMode = .byWordWrapping
+    configuration.subtitleLineBreakMode = .byWordWrapping
+    configuration.titlePadding = subtitle == nil ? 0 : 3
+    if let subtitle {
+        var titleAttributes = AttributeContainer()
+        titleAttributes.font = scaledFont(.body)
+        titleAttributes.foregroundColor = UIColor.label
+        configuration.attributedTitle = AttributedString(title, attributes: titleAttributes)
+        var subtitleAttributes = AttributeContainer()
+        subtitleAttributes.font = scaledFont(.caption1)
+        subtitleAttributes.foregroundColor = UIColor.secondaryLabel
+        configuration.attributedSubtitle = AttributedString(subtitle, attributes: subtitleAttributes)
+    } else {
+        configuration.title = title
+        configuration.baseForegroundColor = .label
+    }
+    if chevron {
+        configuration.image = UIImage(systemName: "chevron.right")
+        configuration.imagePlacement = .trailing
+        configuration.imagePadding = 8
+        configuration.baseForegroundColor = .tertiaryLabel
+        configuration.preferredSymbolConfigurationForImage = UIImage.SymbolConfiguration(
+            textStyle: .caption1
+        )
+    }
+    let button = UIButton(configuration: configuration, primaryAction: UIAction { _ in action() })
+    button.contentHorizontalAlignment = .fill
+    button.translatesAutoresizingMaskIntoConstraints = false
+    button.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
+    return button
 }
 
 @MainActor

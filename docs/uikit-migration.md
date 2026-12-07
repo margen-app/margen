@@ -6,10 +6,9 @@ already in the repository, the behavior the interface must preserve, and the
 verification that is still pending.
 
 > **Status:** the interface technology is programmatic UIKit: views are created
-> and constrained in Swift code inside the existing iPhone target. The UIKit
-> presentation work is in a parallel code branch and is not verified here. Do not
-> describe the screens as working until the build, tests, and smoke checks pass
-> on the merged commit.
+> and constrained in Swift code inside the existing iPhone target. The integrated
+> app builds, opens in the iPhone simulator, and passes 57 XCTest cases.
+> Physical-device smoke checks are pending.
 
 ## Decision
 
@@ -28,7 +27,7 @@ offline paths that the [product context](product.md) and
 The iPhone target uses Swift 5 and an iOS 17 deployment target. UIKit already
 appears in the repository where the app needs system colors, text layout, image
 rendering, PDF display, and Vision OCR. The Xcode project pins Readium Swift
-Toolkit 3.11.1 for EPUB, and the repository contains 55 XCTest methods and 17
+Toolkit 3.11.1 for EPUB, and the repository contains 57 XCTest methods and 17
 backend tests.
 
 | File | UIKit use |
@@ -36,8 +35,8 @@ backend tests.
 | [`AppTheme.swift`](../Margen/App/AppTheme.swift) | Builds dynamic `UIColor` variants for the accent and reading paper, including dark mode and increased contrast. |
 | [`ReaderPageLayout.swift`](../Margen/Views/ReaderPageLayout.swift) | Uses UIKit geometry and font metrics to estimate page heights for the paged reader. |
 | [`ScannedPageOCR.swift`](../Margen/Data/ScannedPageOCR.swift) | Renders PDF pages to images and runs Vision text recognition on the device. |
-| [`StoredImageView.swift`](../Margen/Views/StoredImageView.swift) | Loads exported EPUB images through UIKit image APIs. |
-| [`PDFSupportViews.swift`](../Margen/Views/PDFSupportViews.swift) | Wraps PDF page rendering for the reader and OCR preview. |
+| [`ReaderBlockViews.swift`](../Margen/Views/ReaderBlockViews.swift) | Loads exported EPUB images through UIKit image APIs. |
+| [`PDFSupportControllers.swift`](../Margen/Views/PDFSupportControllers.swift) | Wraps PDF page rendering for the reader and OCR preview. |
 
 This evidence shows the UIKit foundation in the repository. It does not show
 that the full interface is complete or verified.
@@ -95,13 +94,13 @@ checkpoints, not as class names or a promised file layout.
 
 | Stage | Scope | Status |
 | --- | --- | --- |
-| 1 | UIKit app shell, three tab roots, launch transition, shared theme | Pending in the UI branch |
-| 2 | **Inicio**, **Biblioteca**, import progress, deletion, streak card | Pending in the UI branch |
-| 3 | Reader window, display blocks, scroll and pages presentation, saved position | Pending in the UI branch |
-| 4 | Block actions, paragraph help sheet, consent, playback controls, reminder menu | Pending in the UI branch |
-| 5 | **Repaso** tab, consent, quiz, saved attempts, citation reader | Pending in the UI branch |
-| 6 | Accessibility pass, Dynamic Type, VoiceOver, Reduce Motion, dark mode | Pending in the UI branch |
-| 7 | Full build, XCTest, simulator and device smoke checks, documentation reconciliation | Pending after integration |
+| 1 | UIKit app shell, three tab roots, launch transition, shared theme | Integrated |
+| 2 | **Inicio**, **Biblioteca**, import progress, deletion, streak card | Integrated |
+| 3 | Reader window, display blocks, scroll and pages presentation, saved position | Integrated |
+| 4 | Block actions, paragraph help sheet, consent, playback controls, reminder menu | Integrated |
+| 5 | **Repaso** tab, consent, quiz, saved attempts, citation reader | Integrated |
+| 6 | Accessibility pass, Dynamic Type, VoiceOver, Reduce Motion, dark mode | Device verification pending |
+| 7 | Full build, XCTest, simulator and device smoke checks, documentation reconciliation | Build and XCTest passed; device checks pending |
 
 ## Programmatic constraints
 
@@ -175,7 +174,6 @@ the 50% delivery and remains useful context for the report.
 | --- | --- |
 | Programmatic UIKit decision | Active for the course delivery |
 | Baseline commit recorded | `757fb11931fd72b63ac1312c9cea821696f979e5` |
-| UIKit interface implementation | Pending in the parallel code branch |
-| Merged build and XCTest verification | Pending |
+| UIKit interface implementation | Integrated |
+| Simulator build and XCTest | 57 passed, including reader actions and help content |
 | Device smoke checks | Pending |
-| Documentation reconciliation | Pending after integration |
