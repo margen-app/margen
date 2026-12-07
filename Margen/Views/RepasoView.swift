@@ -1,6 +1,5 @@
 import Combine
 import CoreData
-import SwiftUI
 import UIKit
 
 /// Native UIKit implementation of the **Repaso** flow. It reuses
@@ -56,7 +55,7 @@ final class RepasoViewController: UIViewController {
         title = "Repaso"
         navigationItem.largeTitleDisplayMode = .never
         view.backgroundColor = .systemBackground
-        view.tintColor = UIColor(MargenTheme.accent)
+        view.tintColor = MargenTheme.accent
         updateBarButtons()
 
         // @Published changes are announced before the values mutate, so the
@@ -335,7 +334,7 @@ private final class ConsentScreen: RepasoScrollScreen {
 
         var disclosureConfiguration = UIButton.Configuration.plain()
         disclosureConfiguration.title = "Ver el texto que se enviará"
-        disclosureConfiguration.baseForegroundColor = UIColor(MargenTheme.accent)
+        disclosureConfiguration.baseForegroundColor = MargenTheme.accent
         disclosureConfiguration.image = UIImage(systemName: "chevron.right")
         disclosureConfiguration.imagePlacement = .trailing
         disclosureConfiguration.imagePadding = 6
@@ -633,7 +632,7 @@ private final class QuizScreen: RepasoScrollScreen {
     }
 
     private func styleRadio(_ button: UIButton, title: String, selected: Bool) {
-        let accent = UIColor(MargenTheme.accent)
+        let accent = MargenTheme.accent
         var configuration = button.configuration ?? .plain()
         configuration.image = UIImage(systemName: selected ? "largecircle.fill.circle" : "circle")
         configuration.baseForegroundColor = selected ? accent : .secondaryLabel
@@ -747,7 +746,7 @@ private final class ResultsScreen: RepasoScrollScreen {
             citationConfiguration.contentInsets = .zero
             var titleAttributes = AttributeContainer()
             titleAttributes.font = scaledFont(.footnote, weight: .semibold)
-            titleAttributes.foregroundColor = UIColor(MargenTheme.accent)
+            titleAttributes.foregroundColor = MargenTheme.accent
             citationConfiguration.attributedTitle = AttributedString("Ver párrafo", attributes: titleAttributes)
             let citationButton = UIButton(configuration: citationConfiguration, primaryAction: UIAction { [weak self] _ in
                 self?.onOpenCitation(question.sourceParagraphID)

@@ -1,12 +1,10 @@
 import CoreData
-import SwiftUI
 import UIKit
 
 /// Native UIKit root of the **Repaso** tab. It picks a real document and saved
 /// attempts; generation, consent, and scoring stay in `RepasoViewController`.
 /// The next step sits in one prominent card above the quieter chooser and
-/// history. This replaces the former SwiftUI `RepasoHomeView` with the same
-/// data sources, refresh behavior, and routing callbacks.
+/// history.
 final class RepasoHomeViewController: UIViewController {
     private let context: NSManagedObjectContext
     private let onOpenLibrary: () -> Void
@@ -49,7 +47,7 @@ final class RepasoHomeViewController: UIViewController {
         super.viewDidLoad()
         title = "Repaso"
         view.backgroundColor = .systemBackground
-        view.tintColor = UIColor(MargenTheme.accent)
+        view.tintColor = MargenTheme.accent
 
         scrollView.alwaysBounceVertical = true
         scrollView.translatesAutoresizingMaskIntoConstraints = false
@@ -93,8 +91,7 @@ final class RepasoHomeViewController: UIViewController {
             fillWidth,
         ])
 
-        // The SwiftUI FetchRequest refreshed live; Core Data change
-        // notifications play the same role here.
+        // Refresh when the shared view context receives changes.
         storeChangeObserver = NotificationCenter.default.addObserver(
             forName: .NSManagedObjectContextObjectsDidChange,
             object: context,
