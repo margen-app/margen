@@ -361,9 +361,11 @@
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = R787F4AQQ3;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = Margen/App/Info.plist;
 				MARGEN_API_BASE_URL = "http://localhost:8787";
+				"MARGEN_API_BASE_URL[sdk=iphoneos*]" = "http://macbook.tail3e3fd2.ts.net:8787";
 				MARKETING_VERSION = 0.1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = app.margen.reader;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -378,6 +380,7 @@
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = R787F4AQQ3;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = Margen/App/Info.plist;
 				MARGEN_API_BASE_URL = "http://localhost:8787";

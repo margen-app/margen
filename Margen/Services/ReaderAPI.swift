@@ -100,11 +100,18 @@ struct ReaderAPI: Sendable {
         self.session = session
         let url = configuredURL.flatMap { URL(string: $0) }
         if let url, let host = url.host,
-           url.scheme == "https" || (url.scheme == "http" && ["localhost", "127.0.0.1"].contains(host)) {
+           url.scheme == "https" || (url.scheme == "http" && Self.allowsDevelopmentHTTP(host: host)) {
             baseURL = url
         } else {
             baseURL = nil
         }
+    }
+
+    private static func allowsDevelopmentHTTP(host: String) -> Bool {
+        #if DEBUG
+        if host.hasSuffix(".ts.net") { return true }
+        #endif
+        return host == "localhost" || host == "127.0.0.1"
     }
 
     func clarify(_ paragraph: String) async throws -> String {
