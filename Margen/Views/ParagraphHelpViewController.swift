@@ -98,6 +98,21 @@ final class ParagraphHelpViewController: UIViewController {
         }
     }
 
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        // ViewThatFits(in: .horizontal): three buttons share one row until the
+        // measured width stops fitting, then they stack.
+        guard let available = actionStack.superview?.bounds.width, available > 0 else { return }
+        let needed = actionStack.arrangedSubviews.reduce(CGFloat.zero) {
+            $0 + $1.intrinsicContentSize.width
+        } + actionStack.spacing * CGFloat(max(0, actionStack.arrangedSubviews.count - 1))
+        let shouldStack = needed > available
+        let axis: NSLayoutConstraint.Axis = shouldStack ? .vertical : .horizontal
+        guard actionStack.axis != axis else { return }
+        actionStack.axis = axis
+        actionStack.distribution = shouldStack ? .fill : .fillEqually
+    }
+
     // MARK: - Layout
 
     private func buildLayout() {
@@ -157,6 +172,20 @@ final class ParagraphHelpViewController: UIViewController {
         fragmentTextLabel.translatesAutoresizingMaskIntoConstraints = false
         fragmentTextLabel.heightAnchor.constraint(greaterThanOrEqualToConstant: 40).isActive = true
 
+        // The sheet always shows the passage it acts on.
+        let paragraphStyle = NSMutableParagraphStyle()
+        paragraphStyle.lineSpacing = 4
+        fragmentTextLabel.attributedText = NSAttributedString(
+            string: paragraph,
+            attributes: [
+                .font: MargenTheme.serif(.body),
+                .paragraphStyle: paragraphStyle,
+                .foregroundColor: UIColor.label,
+            ]
+        )
+        fragmentTextLabel.textContainer.maximumNumberOfLines = 3
+        fragmentTextLabel.textContainer.lineBreakMode = .byTruncatingTail
+
         toggleFragmentButton.setTitle("Ver el fragmento completo", for: .normal)
         toggleFragmentButton.titleLabel?.font = MargenTheme.sans(.footnote)
         toggleFragmentButton.setTitleColor(MargenTheme.accent, for: .normal)
@@ -185,23 +214,16 @@ final class ParagraphHelpViewController: UIViewController {
         explainActionButton.configuration = bordered("Explícalo tú", symbol: "square.and.pencil")
 
         // One row when it fits, stacked when it does not — the ViewThatFits
-        // equivalent.
+        // equivalent. `viewDidLayoutSubviews` flips the axis once the measured
+        // width no longer fits; the buttons stay in this single stack.
         actionStack.axis = .horizontal
         actionStack.distribution = .fillEqually
         actionStack.spacing = 10
-        let verticalFallback = UIStackView()
-        verticalFallback.axis = .vertical
-        verticalFallback.spacing = 10
 
         for button in [hintActionButton, claroActionButton, explainActionButton] {
             button.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
             actionStack.addArrangedSubview(button)
-            verticalFallback.addArrangedSubview(button)
         }
-
-        // The same buttons live in one stack at a time; the fallback stays
-        // out of the hierarchy until the width demands it.
-        verticalFallback.isHidden = true
 
         hintActionButton.addAction(UIAction { [weak self] _ in self?.requestWithConsent(.hint) }, for: .primaryActionTriggered)
         claroActionButton.addAction(UIAction { [weak self] _ in self?.requestWithConsent(.claro) }, for: .primaryActionTriggered)
@@ -252,6 +274,11 @@ final class ParagraphHelpViewController: UIViewController {
     // MARK: - Section renderers
 
     private func renderSectionContent() {
+        fragmentTextLabel.textContainer.maximumNumberOfLines = showsFullFragment ? 0 : 3
+        toggleFragmentButton.setTitle(
+            showsFullFragment ? "Mostrar menos" : "Ver el fragmento completo",
+            for: .normal
+        )
         renderHintContent()
         renderClaroContent()
         renderExplainContent()
@@ -373,10 +400,7 @@ final class ParagraphHelpViewController: UIViewController {
             let trimmed = explanation.trimmingCharacters(in: .whitespacesAndNewlines)
             submitButton.isEnabled = !trimmed.isEmpty && consentsToExplanation && activeRequest == nil
             submitButton.removeTarget(nil, action: nil, for: .primaryActionTriggered)
-            submitButton.addAction(UIAction { [weak self] _ in
-                guard let self, self.consentsToExplanation else { return }
-                self.perform(.explain)
-            }, for: .primaryActionTriggered)
+            submitButton.addTarget(self, action: #selector(submitExplanation), for: .primaryActionTriggered)
             rows.append(submitButton)
             if explanation.count > ReaderAPI.maxExplanationCharacters {
                 tooLongLabel.text = "La explicación es demasiado larga."
@@ -760,6 +784,11 @@ final class ParagraphHelpViewController: UIViewController {
     @objc private func consentChanged() {
         consentsToExplanation = consentToggle.isOn
         renderSectionContent()
+    }
+
+    @objc private func submitExplanation() {
+        guard consentsToExplanation, activeRequest == nil else { return }
+        perform(.explain)
     }
 }
 

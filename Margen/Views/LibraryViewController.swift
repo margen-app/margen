@@ -185,18 +185,26 @@ final class LibraryViewController: UIViewController {
             importer: importer,
             context: context,
             onOpen: { [weak self] id in
-                self?.presentedViewController?.dismiss(animated: true) { [weak self] in
-                    guard let self else { return }
+                guard let self else { return }
+                // The progress controller dismisses itself before asking to
+                // open, so presentingViewController is normally already nil.
+                // Dismiss first only when the sheet is somehow still up.
+                if let presented = self.presentedViewController {
+                    presented.dismiss(animated: true) { self.onOpenReader(id) }
+                } else {
                     self.onOpenReader(id)
                 }
             }
         )
-        controller.modalPresentationStyle = .pageSheet
-        if let sheet = controller.sheetPresentationController {
+        // The controller owns its "Cerrar" navigation item, so it needs a
+        // navigation controller to show the title and the close action.
+        let navigation = UINavigationController(rootViewController: controller)
+        navigation.modalPresentationStyle = .pageSheet
+        if let sheet = navigation.sheetPresentationController {
             sheet.detents = [.medium(), .large()]
             sheet.prefersScrollingExpandsWhenScrolledToEdge = true
         }
-        present(controller, animated: true)
+        present(navigation, animated: true)
     }
 
     private func resume(_ document: ReadingDocument) {
@@ -432,6 +440,10 @@ final class LibraryDocumentCell: UITableViewCell {
     }()
 
     private let resumeButton = UIButton(type: .system)
+    /// The button lives in its own container so hiding the container as an
+    /// arranged subview collapses the row; a hidden button kept in the view
+    /// hierarchy would still contribute its 44pt height to every cell.
+    private let resumeContainer = UIView()
     private var onResume: (() -> Void)?
 
     override init(style: UITableViewCell.CellStyle, reuseIdentifier: String?) {
@@ -447,29 +459,36 @@ final class LibraryDocumentCell: UITableViewCell {
         resumeButton.translatesAutoresizingMaskIntoConstraints = false
         resumeButton.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
         resumeButton.addAction(UIAction { [weak self] _ in self?.onResume?() }, for: .primaryActionTriggered)
+        resumeContainer.addSubview(resumeButton)
 
         let content = UIStackView(arrangedSubviews: [iconView, textStack])
         content.axis = .horizontal
         content.alignment = .center
         content.spacing = MargenTheme.Spacing.m
-        content.translatesAutoresizingMaskIntoConstraints = false
 
-        contentView.addSubview(content)
-        contentView.addSubview(resumeButton)
+        let row = UIStackView(arrangedSubviews: [content, resumeContainer])
+        row.axis = .vertical
+        row.alignment = .fill
+        row.spacing = 8
+        row.translatesAutoresizingMaskIntoConstraints = false
+        contentView.addSubview(row)
 
+        let resumeBottom = resumeButton.bottomAnchor.constraint(equalTo: resumeContainer.bottomAnchor)
+        resumeBottom.priority = UILayoutPriority(999)
         NSLayoutConstraint.activate([
             iconView.widthAnchor.constraint(equalToConstant: 28),
             textStack.heightAnchor.constraint(greaterThanOrEqualToConstant: 44),
-            content.topAnchor.constraint(equalTo: contentView.topAnchor, constant: 4),
-            content.leadingAnchor.constraint(equalTo: contentView.layoutMarginsGuide.leadingAnchor, constant: 8),
-            content.trailingAnchor.constraint(equalTo: contentView.layoutMarginsGuide.trailingAnchor),
-            resumeButton.topAnchor.constraint(equalTo: content.bottomAnchor, constant: 8),
-            resumeButton.bottomAnchor.constraint(equalTo: contentView.bottomAnchor, constant: -8),
+            resumeButton.topAnchor.constraint(equalTo: resumeContainer.topAnchor),
+            resumeBottom,
             resumeButton.leadingAnchor.constraint(
-                equalTo: contentView.layoutMarginsGuide.leadingAnchor,
-                constant: 8 + 28 + MargenTheme.Spacing.m
+                equalTo: resumeContainer.leadingAnchor,
+                constant: 28 + MargenTheme.Spacing.m
             ),
-            resumeButton.trailingAnchor.constraint(lessThanOrEqualTo: contentView.layoutMarginsGuide.trailingAnchor),
+            resumeButton.trailingAnchor.constraint(lessThanOrEqualTo: resumeContainer.trailingAnchor),
+            row.topAnchor.constraint(equalTo: contentView.topAnchor, constant: 4),
+            row.leadingAnchor.constraint(equalTo: contentView.layoutMarginsGuide.leadingAnchor, constant: 8),
+            row.trailingAnchor.constraint(equalTo: contentView.layoutMarginsGuide.trailingAnchor),
+            row.bottomAnchor.constraint(equalTo: contentView.bottomAnchor, constant: -8),
         ])
     }
 
@@ -479,7 +498,7 @@ final class LibraryDocumentCell: UITableViewCell {
     override func prepareForReuse() {
         super.prepareForReuse()
         onResume = nil
-        resumeButton.isHidden = true
+        resumeContainer.isHidden = true
     }
 
     func configure(
@@ -495,7 +514,8 @@ final class LibraryDocumentCell: UITableViewCell {
         subtitleLabel.text = subtitle
         iconView.image = UIImage(systemName: icon)
         self.onResume = onResume
-        resumeButton.isHidden = !canResume
+        resumeContainer.isHidden = !canResume
+        resumeButton.isHidden = false
         resumeButton.isEnabled = resumeEnabled
         resumeButton.accessibilityLabel = resumeAccessibilityLabel
     }

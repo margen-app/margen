@@ -71,23 +71,46 @@ final class ScannedPagesViewController: UIViewController {
     private func buildLayout() {
         view.backgroundColor = .systemBackground
 
+        scrollView.alwaysBounceVertical = true
+        scrollView.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(scrollView)
+
         contentStack.axis = .vertical
         contentStack.alignment = .leading
         contentStack.spacing = 16
         contentStack.translatesAutoresizingMaskIntoConstraints = false
-        view.addSubview(contentStack)
+        scrollView.addSubview(contentStack)
+
+        // A page of recognized text is often taller than the phone, so the
+        // preview must scroll to keep "Guardar texto" reachable. The guide
+        // width is pinned to the frame to avoid sideways scrolling.
+        let preferredWidth = contentStack.widthAnchor.constraint(
+            equalTo: scrollView.frameLayoutGuide.widthAnchor,
+            constant: -44
+        )
+        preferredWidth.priority = UILayoutPriority(999)
 
         NSLayoutConstraint.activate([
+            scrollView.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
+            scrollView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            scrollView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            scrollView.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+
+            scrollView.contentLayoutGuide.widthAnchor.constraint(equalTo: scrollView.frameLayoutGuide.widthAnchor),
+            contentStack.topAnchor.constraint(equalTo: scrollView.contentLayoutGuide.topAnchor, constant: 22),
+            contentStack.bottomAnchor.constraint(equalTo: scrollView.contentLayoutGuide.bottomAnchor, constant: -22),
+            contentStack.centerXAnchor.constraint(equalTo: scrollView.frameLayoutGuide.centerXAnchor),
             contentStack.widthAnchor.constraint(lessThanOrEqualToConstant: 620),
-            contentStack.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor, constant: 22),
-            contentStack.trailingAnchor.constraint(lessThanOrEqualTo: view.safeAreaLayoutGuide.trailingAnchor, constant: -22),
-            contentStack.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: 22),
-            contentStack.centerXAnchor.constraint(equalTo: view.centerXAnchor),
+            failedLabel.widthAnchor.constraint(lessThanOrEqualTo: contentStack.widthAnchor, constant: -22),
+            preferredWidth,
         ])
     }
 
     private func render() {
-        contentStack.arrangedSubviews.forEach { $0.removeFromSuperview() }
+        contentStack.arrangedSubviews.forEach {
+            contentStack.removeArrangedSubview($0)
+            $0.removeFromSuperview()
+        }
 
         switch phase {
         case .ready:
@@ -290,6 +313,7 @@ final class ScannedPagesViewController: UIViewController {
         label.font = MargenTheme.sans(.headline)
         label.numberOfLines = 0
         label.adjustsFontForContentSizeCategory = true
+        label.widthAnchor.constraint(lessThanOrEqualTo: contentStack.widthAnchor, constant: -22).isActive = true
         let row = UIStackView(arrangedSubviews: [icon(symbol, 14, .label), label])
         row.axis = .horizontal
         row.alignment = .center
@@ -304,6 +328,9 @@ final class ScannedPagesViewController: UIViewController {
         label.textColor = .secondaryLabel
         label.numberOfLines = 0
         label.adjustsFontForContentSizeCategory = true
+        // The outer stack aligns to the leading edge, so a long note needs an
+        // explicit width cap to wrap instead of running off the screen.
+        label.widthAnchor.constraint(lessThanOrEqualTo: contentStack.widthAnchor).isActive = true
         return label
     }
 

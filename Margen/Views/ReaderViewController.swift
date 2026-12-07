@@ -25,6 +25,19 @@ final class ReaderViewController: UIViewController {
         let count: Int
         let width: CGFloat
         let height: CGFloat
+        /// Bumped by document reloads, so a text replacement that keeps the
+        /// same block identities still recomposes.
+        let version: Int
+    }
+
+    /// Everything that changes the scroll table's rows. Scroll events change
+    /// the saved position constantly; reloading the table for those would
+    /// interrupt the reader, so only real window changes reload it.
+    private struct ScrollSignature: Equatable {
+        let first: ReadingBlockID?
+        let last: ReadingBlockID?
+        let count: Int
+        let version: Int
     }
 
     private enum DisplayMode: String {
@@ -58,6 +71,9 @@ final class ReaderViewController: UIViewController {
     private var lastImportCompleted: Int?
     private var lastReportedTopBlock: ReadingBlockID?
     private var lastPageSignature: PageSignature?
+    private var lastScrollSignature: ScrollSignature?
+    private var lastHandledScrollRequest: ReaderViewModel.BlockScrollRequest?
+    private var lastShownModelError: String?
 
     // Views
     private let containerView = UIView()
@@ -122,6 +138,10 @@ final class ReaderViewController: UIViewController {
         super.traitCollectionDidChange(previousTraitCollection)
         if previousTraitCollection?.preferredContentSizeCategory
             != traitCollection.preferredContentSizeCategory {
+            // Font metrics changed: both the scroll rows and the page
+            // estimates need a fresh pass.
+            lastPageSignature = nil
+            lastScrollSignature = nil
             reloadVisibleBlocks()
         }
     }
@@ -173,7 +193,7 @@ final class ReaderViewController: UIViewController {
         errorMessage.adjustsFontForContentSizeCategory = true
 
         NSLayoutConstraint.activate([
-            containerView.topAnchor.constraint(equalTo: view.topAnchor),
+            containerView.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
             containerView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             containerView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
             containerView.bottomAnchor.constraint(equalTo: bottomBar.topAnchor),
@@ -280,6 +300,23 @@ final class ReaderViewController: UIViewController {
         renderContent(animated: true)
         renderFooter()
         bottomBar.configure(state: bottomBarState())
+        presentModelErrorIfNeeded()
+    }
+
+    /// Surfaces a model failure (a save or a window load) the same way the
+    /// previous alert did, once per distinct message, and never on top of a
+    /// sheet the reader already has open.
+    private func presentModelErrorIfNeeded() {
+        guard let error = model.errorMessage else {
+            lastShownModelError = nil
+            return
+        }
+        guard error != lastShownModelError,
+              notice == nil,
+              view.window != nil,
+              presentedViewController == nil else { return }
+        lastShownModelError = error
+        presentNotice()
     }
     private func renderContent(animated: Bool) {
         tableView.isHidden = displayMode == .page
@@ -304,10 +341,37 @@ final class ReaderViewController: UIViewController {
         }
 
         if displayMode == .scroll {
-            isApplyingReload = true
-            tableView.reloadData()
-            isApplyingReload = false
-            tableView.tableFooterView = footerView
+            let items = displayItems()
+            let signature = ScrollSignature(
+                first: items.first?.id,
+                last: items.last?.id,
+                count: items.count,
+                version: model.tailVersion
+            )
+            if signature != lastScrollSignature {
+                let frontShifted = lastScrollSignature?.first != nil
+                    && lastScrollSignature?.first != signature.first
+                lastScrollSignature = signature
+                isApplyingReload = true
+                tableView.reloadData()
+                isApplyingReload = false
+                tableView.tableFooterView = footerView
+                // Dropping paragraphs from the front shifts every row; keep
+                // the block the reader was on at the top. Appends leave the
+                // offsets valid, so they must not jump the page. A pending
+                // explicit request (jump, mode switch, window prepend)
+                // scrolls itself and takes precedence.
+                let hasPendingRequest = model.blockScrollRequest != lastHandledScrollRequest
+                let anchor = lastReportedTopBlock ?? model.currentBlockID
+                if frontShifted, !hasPendingRequest, let anchor,
+                   let index = items.firstIndex(where: { $0.id == anchor }) {
+                    tableView.scrollToRow(
+                        at: IndexPath(row: index, section: 0),
+                        at: .top,
+                        animated: false
+                    )
+                }
+            }
             scrollToRequestedBlock()
         } else {
             recomposePagesIfChanged()
@@ -329,7 +393,8 @@ final class ReaderViewController: UIViewController {
             last: items.last?.block.paragraphID,
             count: items.count,
             width: pager.bounds.width,
-            height: pager.bounds.height
+            height: pager.bounds.height,
+            version: model.tailVersion
         )
         guard signature != lastPageSignature else { return }
         lastPageSignature = signature
@@ -373,10 +438,13 @@ final class ReaderViewController: UIViewController {
     }
 
     private func scrollToRequestedBlock() {
-        guard let request = model.blockScrollRequest else { return }
-        let index = displayItems().firstIndex { $0.id == request.blockID }
+        guard let request = model.blockScrollRequest,
+              request != lastHandledScrollRequest else { return }
+        lastHandledScrollRequest = request
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.06) { [weak self] in
-            guard let self, self.displayMode == .scroll, let index else { return }
+            guard let self, self.displayMode == .scroll else { return }
+            let items = self.displayItems()
+            guard let index = items.firstIndex(where: { $0.id == request.blockID }) else { return }
             self.tableView.scrollToRow(
                 at: IndexPath(row: index, section: 0),
                 at: .top,
@@ -534,32 +602,6 @@ final class ReaderViewController: UIViewController {
 
     // MARK: - Scroll mode
 
-    /// The topmost visible block feeds the saved position, like the previous
-    /// scroll-position binding: only when the visible block changes.
-    func scrollViewDidScroll(_ scrollView: UIScrollView) {
-        guard scrollView === tableView,
-              displayMode == .scroll,
-              !isApplyingReload,
-              scrollView.bounds.height > 0
-        else { return }
-        let topOffset = scrollView.contentOffset.y + tableView.adjustedContentInset.top + 1
-        guard let indexPath = tableView.indexPathForRow(at: CGPoint(x: 0, y: topOffset)),
-              let item = blockItem(at: indexPath),
-              item.id != lastReportedTopBlock else { return }
-        lastReportedTopBlock = item.id
-        model.didScroll(to: item.id)
-    }
-
-    func tableView(_ tableView: UITableView, willDisplay cell: UITableViewCell, forRowAt indexPath: IndexPath) {
-        let items = displayItems()
-        if indexPath.row == 0 {
-            model.loadMoreBefore()
-        }
-        if indexPath.row == items.count - 1 {
-            model.loadMoreAfter()
-        }
-    }
-
     // MARK: - Page mode
 
     /// The page that holds the current block, so a mode switch or a window
@@ -572,8 +614,8 @@ final class ReaderViewController: UIViewController {
     }
 
     private func handlePageChange(_ index: Int) {
-        visiblePageIndex = index
         guard pages.indices.contains(index) else { return }
+        visiblePageIndex = index
         let page = pages[index]
         if let first = page.items.first {
             model.didScroll(to: first.id)
@@ -616,17 +658,13 @@ final class ReaderViewController: UIViewController {
 
     /// The selected block's actions in pages: they sit with the page
     /// indicator instead of pushing text out of the fixed page.
-    private func updatePageSelectedActions() {
-        guard displayMode == .page, let id = selectedBlockID else {
-            bottomBar.setSelectedActions(nil)
-            return
-        }
-        guard let paragraph = model.paragraphs.first(where: { $0.id == id.paragraphID }),
+    private func pageSelectedActions() -> SelectedBlockActions? {
+        guard let id = selectedBlockID,
+              let paragraph = model.paragraphs.first(where: { $0.id == id.paragraphID }),
               let block = model.displayBlocks(for: paragraph).first(where: { $0.id == id }) else {
-            bottomBar.setSelectedActions(nil)
-            return
+            return nil
         }
-        bottomBar.setSelectedActions(SelectedBlockActions(
+        return SelectedBlockActions(
             title: block.text,
             onListenDevice: { [weak self] in
                 self?.playBlockOnDevice(block: block, paragraphID: paragraph.id)
@@ -637,7 +675,15 @@ final class ReaderViewController: UIViewController {
             onUnderstand: { [weak self] in
                 self?.openHelp(block: block, paragraphID: paragraph.id)
             }
-        ))
+        )
+    }
+
+    private func updatePageSelectedActions() {
+        guard displayMode == .page else {
+            bottomBar.setSelectedActions(nil)
+            return
+        }
+        bottomBar.setSelectedActions(pageSelectedActions())
     }
 
     // MARK: - Modes
@@ -709,7 +755,7 @@ final class ReaderViewController: UIViewController {
     private func showPDFPage() {
         guard let url = model.sourceURL else { return }
         let controller = PDFPageImageViewController(url: url, pageIndex: model.currentSectionIndex ?? 0)
-        present(controller, animated: true)
+        present(UINavigationController(rootViewController: controller), animated: true)
     }
 
     private func showScannedPages() {
@@ -720,11 +766,12 @@ final class ReaderViewController: UIViewController {
             pages: ScannedPageOCR.nextGroup(from: model.missingPages),
             context: context
         )
-        controller.modalPresentationStyle = .pageSheet
-        if let sheet = controller.sheetPresentationController {
+        let navigation = UINavigationController(rootViewController: controller)
+        navigation.modalPresentationStyle = .pageSheet
+        if let sheet = navigation.sheetPresentationController {
             sheet.detents = [.large()]
         }
-        present(controller, animated: true)
+        present(navigation, animated: true)
     }
 
     private func playBlockOnDevice(block: ReadingBlock, paragraphID: UUID) {
@@ -863,6 +910,9 @@ final class ReaderViewController: UIViewController {
                 state.sectionCue = (label: contextLabel, isPDF: model.format == .pdf)
             }
             state.pageNumber = "Pág. \(visiblePageIndex + 1)"
+            // Selected actions live in the bar in pages, so every later
+            // configure (playback ticks, page changes) keeps them visible.
+            state.selectedActions = pageSelectedActions()
         }
         return state
     }
@@ -935,6 +985,34 @@ extension ReaderViewController: UITableViewDataSource {
 extension ReaderViewController: UITableViewDelegate {
     func tableView(_ tableView: UITableView, heightForRowAt indexPath: IndexPath) -> CGFloat {
         UITableView.automaticDimension
+    }
+
+    /// The topmost visible block feeds the saved position, like the previous
+    /// scroll-position binding: only when the visible block changes.
+    func scrollViewDidScroll(_ scrollView: UIScrollView) {
+        guard scrollView === tableView,
+              displayMode == .scroll,
+              !isApplyingReload,
+              scrollView.bounds.height > 0
+        else { return }
+        let topOffset = scrollView.contentOffset.y + tableView.adjustedContentInset.top + 1
+        guard let indexPath = tableView.indexPathForRow(at: CGPoint(x: 0, y: topOffset)),
+              let item = blockItem(at: indexPath),
+              item.id != lastReportedTopBlock else { return }
+        lastReportedTopBlock = item.id
+        model.didScroll(to: item.id)
+    }
+
+    /// Bounded windows load at the edges; the resident paragraphs stay put so
+    /// the saved position and citations keep their identity.
+    func tableView(_ tableView: UITableView, willDisplay cell: UITableViewCell, forRowAt indexPath: IndexPath) {
+        let items = displayItems()
+        if indexPath.row == 0 {
+            model.loadMoreBefore()
+        }
+        if indexPath.row == items.count - 1 {
+            model.loadMoreAfter()
+        }
     }
 }
 
@@ -1097,9 +1175,9 @@ final class PagedReaderView: UIView {
             setPage(target)
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.08) { [weak self] in
-            guard let self else { return }
+            guard let self, !self.pageViews.isEmpty else { return }
             self.suppressPageCallback = false
-            let index = min(self.visibleIndex(), max(0, self.pageViews.count - 1))
+            let index = min(max(0, self.visibleIndex()), self.pageViews.count - 1)
             self.onPageChange?(index)
         }
     }
@@ -1629,6 +1707,9 @@ final class ReaderSpeechErrorRow: UIView {
     private let retryButton = UIButton(type: .system)
     private let closeButton = UIButton(type: .system)
 
+    private static let retryActionID = UIAction.Identifier("ReaderSpeechErrorRow.retry")
+    private static let closeActionID = UIAction.Identifier("ReaderSpeechErrorRow.close")
+
     override init(frame: CGRect) {
         super.init(frame: frame)
 
@@ -1679,12 +1760,18 @@ final class ReaderSpeechErrorRow: UIView {
     func configure(_ error: ReaderBottomBarState.SpeechError) {
         messageLabel.text = error.message
         retryButton.isHidden = error.onRetry == nil
-        retryButton.removeTarget(nil, action: nil, for: .primaryActionTriggered)
+        retryButton.removeAction(identifiedBy: Self.retryActionID, for: .primaryActionTriggered)
         if let retry = error.onRetry {
-            retryButton.addAction(UIAction { _ in retry() }, for: .primaryActionTriggered)
+            retryButton.addAction(
+                UIAction(identifier: Self.retryActionID) { _ in retry() },
+                for: .primaryActionTriggered
+            )
         }
-        closeButton.removeTarget(nil, action: nil, for: .primaryActionTriggered)
-        closeButton.addAction(UIAction { _ in error.onClose() }, for: .primaryActionTriggered)
+        closeButton.removeAction(identifiedBy: Self.closeActionID, for: .primaryActionTriggered)
+        closeButton.addAction(
+            UIAction(identifier: Self.closeActionID) { _ in error.onClose() },
+            for: .primaryActionTriggered
+        )
     }
 }
 
@@ -1858,6 +1945,7 @@ final class ReaderSelectedActionsRow: UIView {
         listenButton.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
         listenButton.accessibilityLabel = "Escuchar este fragmento"
         listenButton.accessibilityHint = "Elige la voz del iPhone o Deepgram"
+        listenButton.setContentCompressionResistancePriority(.required, for: .horizontal)
 
         understandButton.setTitle("Entender", for: .normal)
         understandButton.setImage(UIImage(systemName: "text.bubble"), for: .normal)
@@ -1866,6 +1954,7 @@ final class ReaderSelectedActionsRow: UIView {
         understandButton.translatesAutoresizingMaskIntoConstraints = false
         understandButton.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
         understandButton.accessibilityLabel = "Entender este fragmento"
+        understandButton.setContentCompressionResistancePriority(.required, for: .horizontal)
 
         let stack = UIStackView(arrangedSubviews: [snippetLabel, listenButton, understandButton])
         stack.axis = .horizontal
@@ -1894,6 +1983,8 @@ final class ReaderSelectedActionsRow: UIView {
             stack.trailingAnchor.constraint(equalTo: trailingAnchor),
             snippetLabel.widthAnchor.constraint(lessThanOrEqualToConstant: 160),
         ])
+        snippetLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        snippetLabel.setContentHuggingPriority(.defaultLow, for: .horizontal)
     }
 
     @available(*, unavailable)

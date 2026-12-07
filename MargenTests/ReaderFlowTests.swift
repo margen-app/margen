@@ -5,6 +5,52 @@ import XCTest
 @testable import Margen
 
 final class ReaderFlowTests: XCTestCase {
+    @MainActor
+    func testUIKitReaderShowsActionsOnlyForSelectedBlock() {
+        let view = ReaderBlockContentView(frame: .zero)
+        let text = "Un fragmento para leer."
+        let block = ReadingBlock(paragraphID: UUID(), index: 0, startUTF16: 0, endUTF16: text.utf16.count, text: text)
+        var openedHelp = false
+
+        for isSelected in [false, true] {
+            view.configure(
+                block: block,
+                kind: .body,
+                isSelected: isSelected,
+                isSpeaking: false,
+                wordRange: nil,
+                speechState: nil,
+                onSelect: {},
+                onListenDevice: {},
+                onListenCloud: {},
+                onUnderstand: { openedHelp = true }
+            )
+            XCTAssertTrue(view.understandButton.isDescendant(of: view))
+            XCTAssertEqual(view.understandButton.superview?.isHidden, !isSelected)
+        }
+
+        view.understandButton.sendActions(for: .primaryActionTriggered)
+        XCTAssertTrue(openedHelp)
+    }
+
+    @MainActor
+    func testUIKitParagraphHelpShowsTheOriginalAndAllActions() {
+        let paragraph = "Este es el fragmento original."
+        let help = ParagraphHelpViewController(paragraph: paragraph, client: ReaderAPI())
+        help.loadViewIfNeeded()
+
+        func visibleSubviews(in view: UIView) -> [UIView] {
+            view.subviews.filter { !$0.isHidden }.flatMap { [$0] + visibleSubviews(in: $0) }
+        }
+
+        let visibleViews = visibleSubviews(in: help.view)
+        let passages = visibleViews.compactMap { ($0 as? UITextView)?.text }
+        let titles = visibleViews.compactMap { ($0 as? UIButton)?.configuration?.title }
+
+        XCTAssertTrue(passages.contains(paragraph))
+        XCTAssertTrue(Set(["Pista", "Claro", "Explícalo tú"]).isSubset(of: titles))
+    }
+
     func testTextImportPreservesSourceAndSplitsUnicodeParagraphs() throws {
         let directory = try temporaryDirectory()
         let url = directory.appendingPathComponent("Apuntes.TXT")
