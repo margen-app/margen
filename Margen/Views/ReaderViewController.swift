@@ -755,7 +755,7 @@ final class ReaderViewController: UIViewController {
     private func showPDFPage() {
         guard let url = model.sourceURL else { return }
         let controller = PDFPageImageViewController(url: url, pageIndex: model.currentSectionIndex ?? 0)
-        present(controller, animated: true)
+        present(UINavigationController(rootViewController: controller), animated: true)
     }
 
     private func showScannedPages() {
@@ -766,11 +766,12 @@ final class ReaderViewController: UIViewController {
             pages: ScannedPageOCR.nextGroup(from: model.missingPages),
             context: context
         )
-        controller.modalPresentationStyle = .pageSheet
-        if let sheet = controller.sheetPresentationController {
+        let navigation = UINavigationController(rootViewController: controller)
+        navigation.modalPresentationStyle = .pageSheet
+        if let sheet = navigation.sheetPresentationController {
             sheet.detents = [.large()]
         }
-        present(controller, animated: true)
+        present(navigation, animated: true)
     }
 
     private func playBlockOnDevice(block: ReadingBlock, paragraphID: UUID) {
