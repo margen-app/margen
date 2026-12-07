@@ -199,7 +199,14 @@ final class HomeViewController: UIViewController {
         continueCard.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(openLatest)))
 
         contentStack.addArrangedSubview(continueCard)
-        continueCard.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
+        let bottom = stack.bottomAnchor.constraint(equalTo: continueCard.bottomAnchor)
+        bottom.priority = UILayoutPriority(999)
+        NSLayoutConstraint.activate([
+            stack.topAnchor.constraint(equalTo: continueCard.topAnchor),
+            stack.leadingAnchor.constraint(equalTo: continueCard.leadingAnchor),
+            stack.trailingAnchor.constraint(equalTo: continueCard.trailingAnchor),
+            bottom,
+        ])
 
         continueCard.isAccessibilityElement = true
         continueCard.accessibilityTraits = .button
