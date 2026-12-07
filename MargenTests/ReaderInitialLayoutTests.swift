@@ -13,7 +13,7 @@ final class ReaderInitialLayoutTests: XCTestCase {
     private var savedContext: NSManagedObjectContext?
     private var savedImporter: ImportCoordinator?
     private var savedMode: String?
-    private weak var window: UIWindow?
+    private var window: UIWindow?
 
     override func setUpWithError() throws {
         try super.setUpWithError()
@@ -26,6 +26,7 @@ final class ReaderInitialLayoutTests: XCTestCase {
     override func tearDownWithError() throws {
         window?.isHidden = true
         window?.rootViewController = nil
+        window = nil
         AppServices.context = savedContext
         AppServices.importer = savedImporter
         if let savedMode {
@@ -606,6 +607,8 @@ final class ReaderInitialLayoutTests: XCTestCase {
             screenBounds = CGRect(x: 0, y: 0, width: 402, height: 874)
         }
         let window = UIWindow(frame: screenBounds)
+        self.window?.isHidden = true
+        self.window?.rootViewController = nil
         window.rootViewController = navigation
         window.makeKeyAndVisible()
         window.layoutIfNeeded()
