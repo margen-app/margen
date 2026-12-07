@@ -621,7 +621,7 @@ final class RepasoViewTests: XCTestCase {
 /// One shared stub process for this file: handlers are installed per client
 /// and the last one wins, so each test builds its own client before use.
 private final class RepasoStubProtocol: URLProtocol {
-    private typealias Handler = (URLRequest) -> (HTTPURLResponse, Data)
+    typealias Handler = (URLRequest) -> (HTTPURLResponse, Data)
     private static let lock = NSLock()
     private static var handler: Handler?
 
