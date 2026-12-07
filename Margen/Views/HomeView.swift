@@ -5,6 +5,7 @@ struct HomeView: View {
     @FetchRequest private var documents: FetchedResults<ReadingDocument>
 
     @EnvironmentObject private var importer: ImportCoordinator
+    @ObservedObject private var streak = ReadingStreak.shared
 
     private let onOpenLibrary: () -> Void
 
@@ -21,6 +22,8 @@ struct HomeView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: MargenTheme.Spacing.xl) {
+                streakCard
+
                 // The large title owns the screen name; the content below
                 // carries the purpose without repeating the wordmark.
                 if let latest = documents.first {
@@ -46,6 +49,19 @@ struct HomeView: View {
             .frame(maxWidth: .infinity)
         }
         .navigationTitle("Inicio")
+        .overlay {
+            if let milestone = streak.celebration {
+                StreakCelebrationView(milestone: milestone) {
+                    streak.dismissCelebration()
+                }
+                .transition(.opacity)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var streakCard: some View {
+        StreakCardView(streak: streak)
     }
 
     /// The dominant, reachable action: a real latest document with its title,
