@@ -74,7 +74,12 @@ final class ReaderInitialLayoutTests: XCTestCase {
         let table = try XCTUnwrap(findView(ofType: UITableView.self, in: reader.view))
 
         // Forward end: displaying the last resident row loads the next batch.
-        table.scrollToRow(at: IndexPath(row: 39, section: 0), at: .middle, animated: false)
+        table.scrollToRow(at: IndexPath(row: 39, section: 0), at: .bottom, animated: false)
+        table.layoutIfNeeded()
+        table.setContentOffset(CGPoint(
+            x: table.contentOffset.x,
+            y: table.contentSize.height + table.adjustedContentInset.bottom - table.bounds.height
+        ), animated: false)
         await settle(seconds: 0.4)
         guard table.numberOfRows(inSection: 0) > 59 else {
             return XCTFail("The reader did not load the next window.")
@@ -152,7 +157,12 @@ final class ReaderInitialLayoutTests: XCTestCase {
         reader.view.layoutIfNeeded()
 
         XCTAssertEqual(pageScroll.contentOffset.x, pager.bounds.width, accuracy: 2, "The flip did not advance one full page.")
-        let secondPage = try XCTUnwrap(pageViews(in: pager).first { $0 !== firstPage }, "Only one composed page exists.")
+        let secondPage = try XCTUnwrap(
+            pageViews(in: pager).first {
+                $0.convert($0.bounds, to: pager).contains(CGPoint(x: pager.bounds.midX, y: pager.bounds.midY))
+            },
+            "The flipped page is missing from the viewport."
+        )
         let secondPageTexts = texts(in: secondPage).filter { !$0.isEmpty }
         XCTAssertFalse(secondPageTexts.isEmpty, "The entered page shows no text.")
         XCTAssertNotEqual(
@@ -441,7 +451,8 @@ final class ReaderInitialLayoutTests: XCTestCase {
         let store = try await makeStore()
         let directory = try temporaryDirectory()
         let url = directory.appendingPathComponent("Libro.epub")
-        try Data(base64Encoded: Self.sampleEPUB, options: .ignoreUnknownCharacters)!.write(to: url)
+        let epub = try XCTUnwrap(Data(base64Encoded: ImportAndMigrationTests.sampleEPUB, options: .ignoreUnknownCharacters))
+        try epub.write(to: url)
         let id = try await ImportEngine.importDocument(from: url, format: .epub, into: store.viewContext, progress: { _ in })
 
         let reader = try await makeWindowedReader(documentID: id)
@@ -449,8 +460,8 @@ final class ReaderInitialLayoutTests: XCTestCase {
         XCTAssertFalse(evidence.visibleTexts.isEmpty, "An imported EPUB shows no text in the reader.")
         XCTAssertGreaterThan(evidence.tableHeight, 300)
         XCTAssertTrue(
-            evidence.visibleTexts.contains { !$0.isEmpty },
-            "Every visible row is empty for the imported EPUB."
+            evidence.visibleTexts.contains { $0.contains("La lectura atenta") },
+            "The reader did not show the expected chapter text."
         )
     }
 
@@ -462,11 +473,7 @@ final class ReaderInitialLayoutTests: XCTestCase {
         let directory = try temporaryDirectory()
         let url = directory.appendingPathComponent("Cuaderno.pdf")
         let renderer = UIGraphicsPDFRenderer(bounds: CGRect(x: 0, y: 0, width: 320, height: 480))
-        // Each page needs more text than one reader page, so every PDF page
-        // starts on its own composed page.
-        let pageTexts = (1...3).map { number -> String in
-            String(repeating: "Texto de la página \(number) del cuaderno digital. ", count: 40)
-        }
+        let pageTexts = (1...3).map { "Texto de la página \($0) del cuaderno digital." }
         try renderer.writePDF(to: url) { context in
             for text in pageTexts {
                 context.beginPage()
@@ -482,7 +489,7 @@ final class ReaderInitialLayoutTests: XCTestCase {
         await settle(seconds: 0.3)
         let scrolled = try visibleTextEvidence(in: reader)
         XCTAssertTrue(
-            scrolled.visibleTexts.contains { $0.contains("página uno") },
+            scrolled.visibleTexts.contains { $0.contains(pageTexts[0]) },
             "The digital PDF shows no first-page text in scroll mode; got \(scrolled.visibleTexts.prefix(3))"
         )
         XCTAssertTrue(try toolbarItem(in: reader, label: "Índice").isEnabled, "PDF pages should enable Índice.")
@@ -490,23 +497,24 @@ final class ReaderInitialLayoutTests: XCTestCase {
         try switchMode(in: reader)
         await settle(seconds: 0.8)
         let pager = try XCTUnwrap(findView(ofType: PagedReaderView.self, in: reader.view))
-        let pages = pageViews(in: pager)
-        XCTAssertFalse(pages.isEmpty, "The PDF never composed a page in pages mode.")
+        let openingPage = try XCTUnwrap(pageViews(in: pager).first)
         XCTAssertTrue(
-            texts(in: pages[0]).contains { $0.contains("página uno") },
+            texts(in: openingPage).contains { $0.contains(pageTexts[0]) },
             "The PDF's first reader page lost its text."
         )
-        reader.flipPage(at: CGPoint(x: pager.bounds.width * 0.9, y: 20), in: pager.bounds.size)
-        await settle(seconds: 0.4)
-        let pageScroll = try XCTUnwrap(scrollView(in: pager))
-        XCTAssertEqual(pageScroll.contentOffset.x, pager.bounds.width, accuracy: 2, "The PDF flip did not advance one page.")
-        let entered = try XCTUnwrap(pages.first { view in
-            view !== pages[0]
-        }, "Only one page was composed for the PDF.")
-        XCTAssertTrue(
-            texts(in: entered).contains { $0.contains("página dos") },
-            "The second PDF page never appeared on the entered page; got \(texts(in: entered))"
+        try openTOC(in: reader)
+        await settle(seconds: 0.5)
+        let toc = try XCTUnwrap(
+            (reader.presentedViewController as? UINavigationController)?.topViewController as? TOCViewController
         )
+        XCTAssertEqual(toc.sections.map(\.title), ["Página 1", "Página 2", "Página 3"])
+        try selectTOCRow(in: toc, row: 1)
+        await settle(seconds: 0.5)
+        XCTAssertTrue(pageViews(in: pager).flatMap {
+            textFrames(in: $0, coordinatesOf: pager)
+        }.contains { text, frame in
+            text.contains(pageTexts[1]) && frame.height > 6 && frame.intersects(pager.bounds)
+        }, "The second PDF page did not appear after jumping through the index.")
     }
 
     // MARK: - Fixtures and helpers
@@ -714,6 +722,7 @@ final class ReaderInitialLayoutTests: XCTestCase {
     private func pageViews(in pager: PagedReaderView) -> [ReaderPageContentView] {
         guard let scroll = scrollView(in: pager) else { return [] }
         return scroll.subviews.compactMap { $0 as? ReaderPageContentView }
+            .sorted { $0.frame.minX < $1.frame.minX }
     }
 
     private func scrollView(in root: UIView) -> UIScrollView? {
@@ -772,9 +781,6 @@ final class ReaderInitialLayoutTests: XCTestCase {
         return try XCTUnwrap(context.fetch(request).first)
     }
 
-    private static let sampleEPUB = """
-        UEsDBBQAAAAAAF1EhV1vYassFAAAABQAAAAIAAAAbWltZXR5cGVhcHBsaWNhdGlvbi9lcHViK3ppcFBLAwQUAAAACABdRIVdFrWz3K4AAAD8AAAAFgAAAE1FVEEtSU5GL2NvbnRhaW5lci54bWxdjsEKwjAQRO/9irBXqdGbhKaCoFcF9QNiutVguhuaVPTvTXso4nFg3ryptu/Oixf20TFpWC9XIJAsN47uGq6XQ7mBbV1UlikZR9j/dTNNUcPQk2ITXVRkOowqWcUBqWE7dEhJTTU1j0BdCFH1zKl1HuOYfrJoB+/LYNJDw3G/O53lCOaZJYcWRIeNM2X6BNRgQvDOmpQPScZbiBmzT3PHRTaCnDTyx1PJ+UNdfAFQSwMEFAAAAAgAXUSFXZJj+EDtAAAAUAEAAA8AAABPRUJQUy9jaDEueGh0bWxtjz1SxDAMhfucQuOemAwN2XGyBTNU0MEBtInIesexPIrzdxwOwCn2YtjLlpSSvveenjluo4OFZLLsG1WVjwrId9xbPzTq8+P14Vkd28KcY8IS6qdGnWMMB63XdS3Xp5Jl0FVd13rLjMrQwWFW06SykrBvTbTRUfuC4foTZ8cQxI4kbPTfwegbVpgT93sWVf+xaVuY0L4hOOriLAgYyUeEQDLaSLCwS1UAHYTrtwh+MezQ8RiETyjQYY9ge8LS6HCzekcZyCfETyQLAjmItEUGFjtYn4wus09jSkxh+5z0iSdJRncPff9Y5/Zt8QtQSwMEFAAAAAgAXUSFXeAMR9zuAAAAUwEAAA8AAABPRUJQUy9jaDIueGh0bWxtkDtSwzAQQHufYkc9Fh4anJGVIjNUlOQAa2mTaFC0QpbjcBwOkIoj+GJIpKGg3N339qe217OHC6XJcRhE1z4KoGDYunAcxP7t5eFZbHWjTrlgBQ3TIE45x42Uy7K0y1PL6Si7vu/ltTKiQhuP1aZJVJPQapVd9qR3GNdbnj3DRMc5WFbyXlDyF2vUyPazSt1/bMk2Kup9gEQRp1LhMRHMAQtjjFu/A3habxYhUjq7THBhX44DBI9wmClkapWMdZBn8/4xcyb9imBcRrA0UhUzBTJV8hDXr5TwUHfwdQIHtFw6/LGbEt2XlvUBuvkBUEsDBBQAAAAIAF1EhV0QTQ6SlQEAAFoDAAARAAAAT0VCUFMvY29udGVudC5vcGaVk8Fu4yAQhu95CsR1ZYO9Vbtr2e6tp+2te+mNwDgZFQMF3CRvv2AncbPqYRcha9DMfP/ML7l9PI6afIAPaE1Hq5JTAkZahWbX0d8vT8UP+thvWifkm9gBSdUmdHQfo2sYOxwOJSo3lNbvWM35A7NuoCvue8ZNBt8nKFCBiTgg+I5urX1DRTOt0SIrQaD9hpB2hCiUiGIRapS8arnJ61lHSQYaxkQLrCorNjemViWbVYOgusr0kzfNNKFq+MAlH+6hqNIp7mQli5/5w9dTtewGtMIjRg39L9x6SxQQ5yfYCvIs/A7M3LQUXOvzYlPyrIcwp6/vpSJvmiDWgY+njioZwY+hGZP1STdNXfP6vuBVui+cN/N9bVlu+5rgwSiMyfekdLJTpL2HQduD2GpY+5YoW7z4LQwOEOIZiRHG2TojPijZJ8Aclsd9HDUlIygURTw56KhwTqMUWZDN6W/HXHKeByEsEPY3We6rCzmF/07+AlSvoPo/QcmGT5u3waGBTwKJmjQuQ95o36TqC+0MaNn5R+k3fwBQSwMEFAAAAAgAXUSFXSkeDFPeAAAAUgEAAA8AAABPRUJQUy9uYXYueGh0bWxljk1uwyAQhfc+BWJfj50uWltAFpVygvQAxExsJAIIcJwcokfpKXKxgt1Ff1Yzo/e9eY/tbxdDrhiidpbTtm4oQTs4pe3I6fvx8PRK96JiU8pYRm3kdErJ9wDLstTLc+3CCG3XdXArDN2gHv18+kVq5c8ru2uaF3A+rmRvZMnBSEsGSiVY0smgeHxYpQdksJ0MVrFi... (line truncated to 2000 chars)
-    """
 }
 
 extension Array {

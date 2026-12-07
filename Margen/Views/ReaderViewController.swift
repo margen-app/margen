@@ -414,7 +414,7 @@ final class ReaderViewController: UIViewController {
             return
         }
         pages = ReaderPageLayout.pages(for: items, width: pager.bounds.width, height: pager.bounds.height)
-        pager.recompose(items: items, anchor: { [weak self] in self?.targetPageIndex() })
+        pager.recompose(pages: pages, anchor: targetPageIndex())
     }
 
     /// A section jump or citation can move the reading anchor inside the
@@ -1038,6 +1038,11 @@ extension ReaderViewController: UITableViewDelegate {
               scrollView.bounds.height > 0
         else { return }
         let topOffset = scrollView.contentOffset.y + tableView.adjustedContentInset.top + 1
+        let distanceToEnd = tableView.contentSize.height + tableView.adjustedContentInset.bottom
+            - scrollView.contentOffset.y - tableView.bounds.height
+        if distanceToEnd < 120 {
+            model.loadMoreAfter()
+        }
         guard let indexPath = tableView.indexPathForRow(at: CGPoint(x: 0, y: topOffset)),
               let item = blockItem(at: indexPath),
               item.id != lastReportedTopBlock else { return }
@@ -1191,14 +1196,12 @@ final class PagedReaderView: UIView {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("Programmatic UI only") }
 
-    /// Recomposes pages for the current window, then returns to the page
-    /// holding `anchor()`'s block.
-    func recompose(items: [ReaderDisplayItem], anchor: () -> Int?) {
+    /// Displays the composed pages for the current window and reading anchor.
+    func recompose(pages: [ReaderPage], anchor: Int?) {
         let width = bounds.width
         let height = bounds.height
         guard width > 40, height > 80 else { return }
 
-        let pages = ReaderPageLayout.pages(for: items, width: width, height: height)
         pageViews.forEach { $0.removeFromSuperview() }
         pageViews = pages.enumerated().map { index, page in
             let view = ReaderPageContentView(page: page)
@@ -1217,7 +1220,7 @@ final class PagedReaderView: UIView {
         scrollView.contentSize = CGSize(width: width * CGFloat(pages.count), height: height)
 
         suppressPageCallback = true
-        if let target = anchor() {
+        if let target = anchor {
             setPage(target)
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.08) { [weak self] in
@@ -1348,16 +1351,21 @@ final class ReaderPageContentView: UIView {
                 // A figure never outgrows the estimated budget the page was
                 // composed with; the aspect-fit drawing letterboxes the rest.
                 content.heightAnchor.constraint(
-                    lessThanOrEqualToConstant: item.estimatedHeight + 2 * ReaderPageLayout.blockVerticalInset
+                    lessThanOrEqualToConstant: item.estimatedHeight
                 ).isActive = true
+            } else {
+                content.heightAnchor.constraint(equalToConstant: item.estimatedHeight).isActive = true
             }
             lastView = content
         }
         if let lastView {
-            lastView.bottomAnchor.constraint(
+            let bottom = lastView.bottomAnchor.constraint(
                 lessThanOrEqualTo: bottomAnchor,
                 constant: -ReaderPageLayout.bottomInset
-            ).isActive = true
+            )
+            // A single exceptionally tall block retains its text height.
+            bottom.priority = .defaultHigh
+            bottom.isActive = true
         }
     }
 
@@ -1372,7 +1380,11 @@ final class ReaderPageContentView: UIView {
         for (view, id) in contentViews {
             let speaking = id == activeBlockID
             if speaking || view.isShowingSpeech {
-                view.updateSpeech(wordRange: speaking ? wordRange : nil, speechState: speaking ? state : nil)
+                view.updateSpeech(
+                    wordRange: speaking ? wordRange : nil,
+                    speechState: speaking ? state : nil,
+                    showsInlineStatus: false
+                )
             }
         }
     }

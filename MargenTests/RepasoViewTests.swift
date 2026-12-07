@@ -262,6 +262,7 @@ final class RepasoViewTests: XCTestCase {
         await settle(seconds: 1.0)
 
         try answerQuiz(in: repaso)
+        await settle(seconds: 0.2)
         let flow = RepasoFlow(window: window, repaso: repaso)
         try submitQuiz(flow)
         await settle(seconds: 0.5)

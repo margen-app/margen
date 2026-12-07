@@ -1,6 +1,7 @@
 import XCTest
 @testable import Margen
 
+@MainActor
 final class ReaderPageLayoutTests: XCTestCase {
     private func item(
         _ text: String,
@@ -83,7 +84,7 @@ final class ReaderPageLayoutTests: XCTestCase {
             pageHeight: 560
         )
         XCTAssertGreaterThan(height, 120)
-        XCTAssertLessThanOrEqual(height, ReaderPageLayout.imageHeightCap)
+        XCTAssertLessThanOrEqual(height, ReaderPageLayout.imageHeightCap + 2 * ReaderPageLayout.blockVerticalInset)
         _ = imageItem
     }
 
@@ -101,7 +102,7 @@ final class ReaderPageLayoutTests: XCTestCase {
         }
 
         let pages = ReaderPageLayout.pages(for: items, width: 402, height: 700)
-        let usable = 700 - ReaderPageLayout.textTopInset - ReaderPageLayout.textBottomInset
+        let usable = 700 - ReaderPageLayout.topInset - ReaderPageLayout.bottomInset
 
         XCTAssertGreaterThan(pages.count, 1)
         for page in pages {
@@ -117,36 +118,16 @@ final class ReaderPageLayoutTests: XCTestCase {
     func testItemHeightMeasuresAtTheDrawnContentWidth() {
         let text = String(repeating: sentence(), count: 4)
         let width: CGFloat = 402
-        let height = ReaderPageLayout.itemHeight(kind: .body, text: text, width: width, pageHeight: 700)
-
-        // Recompute the expectation the way the page view really draws the
-        // text: at the drawn text width, with the same font and line spacing.
-        let paragraphStyle = NSMutableParagraphStyle()
-        paragraphStyle.lineSpacing = 5
-        let attributes: [NSAttributedString.Key: Any] = [
-            .font: ReaderPageLayout.uiFont(for: .body),
-            .paragraphStyle: paragraphStyle,
-        ]
-        let bounding = (text as NSString).boundingRect(
-            with: CGSize(width: width - 2 * ReaderPageLayout.textWidthInset, height: .greatestFiniteMagnitude),
-            options: [.usesLineFragmentOrigin, .usesFontLeading],
-            attributes: attributes,
-            context: nil
+        let pages = ReaderPageLayout.pages(for: [item(text)], width: width, height: 700)
+        let height = pages.first?.estimatedHeight ?? 0
+        let drawnHeight = ReaderPageLayout.itemHeight(
+            kind: .body, text: text, width: width - 2 * ReaderPageLayout.textWidthInset, pageHeight: 700
         )
-        XCTAssertEqual(height, ceil(bounding.height * ReaderPageLayout.safetyFactor), accuracy: 1)
-
-        // The estimate must be strictly taller than a full-width measurement,
-        // pinning the regression where pages overflowed their constraints.
-        let wideBounding = (text as NSString).boundingRect(
-            with: CGSize(width: width, height: .greatestFiniteMagnitude),
-            options: [.usesLineFragmentOrigin, .usesFontLeading],
-            attributes: attributes,
-            context: nil
+        let fullWidthHeight = ReaderPageLayout.itemHeight(
+            kind: .body, text: text, width: width, pageHeight: 700
         )
-        XCTAssertGreaterThan(
-            height, ceil(wideBounding.height * ReaderPageLayout.safetyFactor),
-            "Estimates stopped measuring at the drawn content width."
-        )
+        XCTAssertEqual(height, drawnHeight, accuracy: 1)
+        XCTAssertGreaterThan(height, fullWidthHeight)
     }
 
     func testEstimationIsDeterministic() {

@@ -489,12 +489,16 @@ final class ReaderBlockContentView: UIView {
         layer.cornerCurve = .continuous
     }
 
-    func updateSpeech(wordRange: NSRange?, speechState: (label: String, symbol: String)?) {
+    func updateSpeech(
+        wordRange: NSRange?,
+        speechState: (label: String, symbol: String)?,
+        showsInlineStatus: Bool = true
+    ) {
         guard let block, kind != .image else { return }
         let speaking = speechState != nil
         isShowingSpeech = speaking
         textView.render(text: block.text, kind: kind, highlight: speaking ? wordRange : nil)
-        statusRow.isHidden = !speaking
+        statusRow.isHidden = !speaking || !showsInlineStatus
         if let speechState {
             statusIcon.image = UIImage(systemName: speechState.symbol)
             statusLabel.text = speechState.label
