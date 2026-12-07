@@ -35,11 +35,13 @@ controls: launch, **Inicio**, **Biblioteca**, **Lector**, paragraph help, and
   sentence breaks, then whitespace, with a safe fallback for unbroken text.
   Joining the blocks must reconstruct the original paragraph exactly; the
   stored paragraph and saved position are never rewritten.
-- Put **Anterior** and **Siguiente** in one compact reader control near the
-  bottom safe area to move one displayed block at a time, within a paragraph and
-  across paragraphs. It loads the existing bounded window at its edges, disables
-  cleanly at the document ends, and keeps the parent paragraph as the saved,
-  section, and Repaso anchor.
+- Let the reader move like a book: the default **scroll** mode is one
+  continuous vertical scroll that loads the existing bounded window at its
+  edges, and the optional **pages** mode composes full pages for horizontal
+  swipes, Apple Books style, with a section and page cue. Both keep the parent
+  paragraph as the saved, section, and Repaso anchor. Per-block **Escuchar**
+  and **Entender** stay hidden until the reader taps a block; the pager
+  buttons are gone.
 - Keep **Repaso** in its own tab, separate from paragraph help: it has its own
   section consent, three questions, local scoring, and saved attempts. It offers
   the most recently read document or a document picker. Opening a citation
