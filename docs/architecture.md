@@ -6,11 +6,13 @@ leaves the device, and which limits the code enforces. It complements the
 [product context](product.md), which describes behavior rather than
 implementation.
 
-> **Baseline:** commit `757fb11` (December 2026) still presents the interface
-> with SwiftUI. UIKit is already used for dynamic colors, page layout, PDF
-> rendering, and Vision OCR. The course decision is to migrate the interface to
-> programmatic UIKit; that migration is not verified in this document. See
-> [UIKit migration](uikit-migration.md).
+> **Baseline:** commit `757fb11` (December 2026) records the data layer, import
+> pipeline, and REST contract described here. The interface technology is
+> programmatic UIKit: views are created and constrained in Swift code, and UIKit
+> also provides dynamic colors, page layout, PDF rendering, and Vision OCR. The
+> UIKit presentation work is in a parallel code branch, and its build, XCTest,
+> and device checks are pending. See
+> [programmatic UIKit interface](uikit-migration.md).
 
 ## System overview
 
@@ -45,7 +47,7 @@ lists the concrete files; this table keeps the responsibilities clear.
 | Format readers | Decode TXT, extract PDF page text with PDFKit, and open reflowable EPUB through Readium one resource at a time. |
 | Persistence | Owns the programmatic Core Data model, the v1-to-v2 migration, stable IDs, and saved reviews. |
 | Reader window | Loads 40 paragraphs around the saved position, segments long paragraphs for display, and saves the parent paragraph. |
-| Reader presentation | Draws scroll and paged reading, block actions, playback controls, the reminder menu, and the **Repaso** shortcut. |
+| Reader presentation | UIKit views draw scroll and paged reading, block actions, playback controls, the reminder menu, and the **Repaso** shortcut. |
 | Paragraph help | Presents **Pista**, **Claro**, and optional **Explícalo tú** for one display block after consent. |
 | Review | Generates, validates, scores, and stores three questions for a bounded, already-read section. |
 | Speech | Plays on-device speech with word highlighting or cloud MP3 chunks, with shared play, pause, speed, and skip controls. |
@@ -297,8 +299,8 @@ checks.
 
 ## Known gaps
 
-- The programmatic UIKit migration is an active decision, not a verified result.
-  The baseline still uses SwiftUI for screens and navigation.
+- The programmatic UIKit presentation is not verified in this checkout. Its
+  build, XCTest, and device checks are pending on the UIKit branch.
 - The XCTest suite and the device-only checks (notification delivery, Deepgram
   audio output, VoiceOver behavior) need a Mac and, for some, a physical iPhone.
 - Provider cost, quota, retention, and regional availability are not recorded in

@@ -60,11 +60,12 @@ can recognize a small group of already imported pages that lack selectable text.
 Camera capture, accounts, cloud sync, background audio, a PDF editor, and visual
 polish are outside this build. The web prototype remains a reference.
 
-The baseline at commit `757fb11` still presents these screens with SwiftUI. The
-course requires UIKit, and the team agreed to migrate the interface to
-programmatic UIKit. That migration is in progress in a parallel code branch and
-is not verified here; the data layer, import pipeline, and REST contract stay the
-same. [UIKit migration and reconciliation points](docs/uikit-migration.md)
+The interface technology is programmatic UIKit: views are created and
+constrained in Swift code inside the existing iPhone target, and the course
+requires UIKit for the delivery. The UIKit presentation work continues in a
+parallel code branch, so this commit does not verify its build, XCTest, or
+device checks. The data layer, import pipeline, and REST contract stay the same.
+[Programmatic UIKit interface](docs/uikit-migration.md)
 
 Margen is proposed for Cibertec's Desarrollo de Aplicaciones Móviles II course.
 The intended release is open source, and the license is still open. The earlier
@@ -81,8 +82,8 @@ Read the product context before picking up a task.
   self-explanation. [Product context](docs/product.md)
 - Trace the import pipeline, Core Data model, reading window, audio modes, REST
   contract, consent boundaries, and limits. [Architecture](docs/architecture.md)
-- Find the UIKit decision, Core Data, Readium, Vision, and REST direction, the
-  course requirements, and the checks the team plans to run.
+- Find the programmatic UIKit direction, Core Data, Readium, Vision, and REST
+  technology, the course requirements, and the checks the team plans to run.
   [First-version plan](docs/first-version.md)
 - Walk through the reader journeys and a timed course demo.
   [User journeys and demo](docs/demo.md)

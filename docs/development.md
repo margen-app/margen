@@ -1,15 +1,15 @@
 # Development setup
 
-Margen has one iPhone app target in SwiftUI and a local REST server. Use Xcode 16
-or later on macOS and an iOS 17 or later simulator. The REST server uses Node.js
-22 or later and only its built-in HTTP and fetch APIs.
+Margen has one iPhone app target written in Swift with a programmatic UIKit
+interface, and a local REST server. Use Xcode 16 or later on macOS and an iOS 17
+or later simulator. The REST server uses Node.js 22 or later and only its
+built-in HTTP and fetch APIs.
 
-> **Interface baseline:** the screens still use SwiftUI at commit `757fb11`. The
-> course requires UIKit, and the team agreed to migrate the interface to
-> programmatic UIKit. The parallel migration is not verified here. The setup,
-> commands, and smoke checks below stay valid for both; the code map describes
-> the baseline and needs reconciliation after integration.
-> [UIKit migration and reconciliation points](uikit-migration.md)
+> **Interface:** the interface technology is programmatic UIKit, built and
+> constrained in Swift code. The UIKit presentation work continues in a parallel
+> code branch, and its build, XCTest, and device checks are pending. The setup,
+> commands, and smoke checks below apply to the app; reconcile the code map after
+> the UIKit work integrates. [Programmatic UIKit interface](uikit-migration.md)
 >
 > For the system view, read [Architecture and data flow](architecture.md).
 
@@ -82,9 +82,10 @@ after the demo.
 
 ## Code map (baseline)
 
-The table describes the SwiftUI baseline. The data, services, and backend files
-stay in place during the UIKit migration; the view files will move or be
-replaced. Reconcile this table after both branches integrate.
+The table maps the files that hold each responsibility. The data, services, and
+backend files stay in place as the interface is built with programmatic UIKit;
+view files may move or be replaced. Reconcile this table after the UIKit work
+integrates.
 
 | Location | Responsibility |
 | --- | --- |

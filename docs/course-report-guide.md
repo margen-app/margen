@@ -18,8 +18,8 @@ equipo, no con supuestos. Usa tres etiquetas para no mezclar estados.
 
 - **Verificado en el repositorio:** el código o la prueba existe en el commit
   indicado y se puede revisar.
-- **Decisión activa:** una decisión del equipo, como migrar la interfaz a UIKit
-  programático, que todavía no es un resultado verificado.
+- **Decisión activa:** una decisión del equipo, como usar UIKit programático
+  para la interfaz, que todavía no es un resultado verificado.
 - **Pendiente de verificación:** requiere una ejecución, una captura, una
   revisión del instructor o un dato que el equipo todavía no registró.
 
@@ -52,7 +52,7 @@ de vuelta al párrafo exacto.
 | Formatos de entrada | TXT, EPUB reflowable sin DRM y PDF digital |
 | Funciones principales | Lectura, audio, ayuda por fragmento, **Repaso**, recordatorio y racha |
 | Plataforma | iOS 17 o posterior; Xcode 16 o posterior |
-| Estado de la interfaz | Baseline en SwiftUI; migración a UIKit programático activa y pendiente de verificación |
+| Estado de la interfaz | UIKit programático en Swift; build, XCTest y comprobaciones de dispositivo pendientes |
 | Commit de referencia | `757fb11931fd72b63ac1312c9cea821696f979e5` |
 | Integrantes | `[VERIFICAR: nombres y códigos]` |
 | Docente | `[VERIFICAR]` |
@@ -131,7 +131,7 @@ el [plan de la primera versión](first-version.md#validation).
 ## Alcance de la primera versión
 
 El alcance separa lo que el producto demuestra de lo que queda fuera. La
-migración a UIKit cambia la presentación, no este alcance.
+interfaz con UIKit programático no cambia este alcance.
 
 | Incluido | Fuera de alcance |
 | --- | --- |
@@ -154,9 +154,9 @@ La app hace el trabajo local y el backend solo media con los proveedores. Esta
 separación es la que permite seguir leyendo y escuchando cuando la IA no está
 disponible.
 
-| Capa | Implementación en el baseline | Para qué sirve en el informe |
+| Capa | Implementación | Para qué sirve en el informe |
 | --- | --- | --- |
-| Interfaz | SwiftUI en el baseline; decisión activa de UIKit programático | Requisito del curso y decisión de diseño |
+| Interfaz | UIKit programático: vistas creadas y restringidas en código Swift | Requisito del curso y decisión de diseño |
 | Persistencia | Core Data con `ReadingDocument`, `ReadingParagraph` y `ReviewSession` | Requisito de persistencia local |
 | Importación | PDFKit para PDF, Readium para EPUB, decodificación propia para TXT | Herramientas nativas y formatos |
 | Audio | `AVSpeechSynthesizer` sin conexión y Deepgram Aura por REST | Herramienta nativa y disponibilidad offline |
@@ -253,12 +253,12 @@ dispositivos disponibles en el equipo]`
 
 ### Tecnológico
 
-La app usa iOS 17 o posterior, Xcode 16 o posterior, Swift, Core Data, PDFKit,
-Readium 3.11.1, Vision, AVFoundation, `UserNotifications` y un endpoint
-compatible con OpenAI. La decisión activa es migrar la interfaz a UIKit
-programático. Los riesgos son la disponibilidad y la cuota de los proveedores, los
-cambios de modelo o de voces, la calidad del OCR en páginas escaneadas y el
-esfuerzo de migrar la interfaz sin perder comportamiento.
+La app usa iOS 17 o posterior, Xcode 16 o posterior, Swift, UIKit programático,
+Core Data, PDFKit, Readium 3.11.1, Vision, AVFoundation, `UserNotifications` y un
+endpoint compatible con OpenAI. Los riesgos son la disponibilidad y la cuota de
+los proveedores, los cambios de modelo o de voces, la calidad del OCR en páginas
+escaneadas y el esfuerzo de construir la interfaz en UIKit sin perder
+comportamiento.
 
 La lectura, la voz nativa y los repasos guardados siguen funcionando sin red. La
 ayuda con IA y la voz en la nube no. Esa degradación es parte del diseño y debe
@@ -363,7 +363,7 @@ Xcode. Una captura sin commit es difícil de defender en la revisión.
 | **Repaso** | Consentimiento, tres preguntas y cita | Pendiente de verificación | Core Data y validación |
 | Sin conexión | Detener el backend y seguir leyendo | Pendiente de verificación | Robustez |
 | Usabilidad | Al menos 4 de 5 participantes | Pendiente de ejecución | Objetivo 2 y conclusiones |
-| UIKit | Build y humo sobre la rama integrada | Pendiente de integración | Decisión de interfaz |
+| UIKit | Build, XCTest y humo sobre la rama integrada | Pendiente de integración | Interfaz |
 
 Comandos de referencia, sin credenciales:
 
@@ -394,7 +394,7 @@ evidencia, no un resultado.
 | iOS | Compilar, ejecutar XCTest y adjuntar evidencia | `[VERIFICAR]` | `[VERIFICAR]` |
 | Dispositivo | Notificaciones, Deepgram y VoiceOver en iPhone | `[VERIFICAR]` | `[VERIFICAR]` |
 | Costos | Precios, cuotas y retención de proveedores | `[VERIFICAR]` | `[VERIFICAR]` |
-| UIKit | Verificar la migración integrada y actualizar estados | `[VERIFICAR]` | `[VERIFICAR]` |
+| UIKit | Verificar la interfaz integrada y actualizar estados | `[VERIFICAR]` | `[VERIFICAR]` |
 | Capturas | Guardar demo con commit y dispositivo | `[VERIFICAR]` | `[VERIFICAR]` |
 | Revisión final | Enlaces, citas, ortografía y credenciales | `[VERIFICAR]` | `[VERIFICAR]` |
 
@@ -452,7 +452,7 @@ tecnología. Ninguna fuente externa prueba por sí sola que Margen funcione.
 | [Arquitectura](architecture.md) | Flujo de datos, Core Data, límites, REST y privacidad |
 | [Desarrollo](development.md) | Configuración, mapa de código y comprobaciones |
 | [Guía de usuario y demo](demo.md) | Recorridos y guion de la presentación |
-| [Migración a UIKit](uikit-migration.md) | Decisión activa, baseline y verificación pendiente |
+| [Interfaz con UIKit](uikit-migration.md) | Diseño, contrato de comportamiento y verificación pendiente |
 | [Hito del domingo](sunday-milestone.md) | Contexto histórico del primer 50% |
 
 ## Siguientes pasos
@@ -460,7 +460,7 @@ tecnología. Ninguna fuente externa prueba por sí sola que Margen funcione.
 1. Confirmar el brief y asignar responsables a la tabla de pendientes.
 2. Congelar el commit de entrega y ejecutar las pruebas en un Mac o en CI.
 3. Completar la prueba de usabilidad y registrar resultados reales.
-4. Integrar y verificar la migración a UIKit; actualizar los estados de esta
+4. Integrar y verificar la interfaz con UIKit; actualizar los estados de esta
    guía y de [UIKit](uikit-migration.md).
 5. Cerrar conclusiones y recomendaciones con evidencia, no con promesas.
 6. Ensayar la demo cronometrada y guardar un respaldo en video.
