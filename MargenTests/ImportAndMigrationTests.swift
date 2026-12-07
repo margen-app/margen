@@ -267,8 +267,11 @@ final class ImportAndMigrationTests: XCTestCase {
     }
 
     @MainActor
+    /// Tests default to an in-memory store so a run never reads or writes the
+    /// simulator's real Margen.sqlite. Pass an explicit `storeURL` to test
+    /// on-disk behavior, like migration.
     private func makeStore(storeURL: URL? = nil) async throws -> NSPersistentContainer {
-        let container = Persistence.makeContainer(storeURL: storeURL)
+        let container = Persistence.makeContainer(storeURL: storeURL, inMemory: storeURL == nil)
         try await Persistence.load(container)
         container.viewContext.automaticallyMergesChangesFromParent = true
         return container
