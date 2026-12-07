@@ -75,6 +75,9 @@ final class ReaderInitialLayoutTests: XCTestCase {
         // Forward end: displaying the last resident row loads the next batch.
         table.scrollToRow(at: IndexPath(row: 39, section: 0), at: .middle, animated: false)
         await settle(seconds: 0.4)
+        guard table.numberOfRows(inSection: 0) > 59 else {
+            return XCTFail("The reader did not load the next window.")
+        }
         table.scrollToRow(at: IndexPath(row: 59, section: 0), at: .bottom, animated: false)
         await settle(seconds: 0.4)
 

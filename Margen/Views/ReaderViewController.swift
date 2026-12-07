@@ -1290,9 +1290,8 @@ final class ReaderPageContentView: UIView {
 
     init(page: ReaderPage) {
         super.init(frame: .zero)
-        var previousParagraphID: UUID?
         var lastView: UIView?
-        for (itemIndex, item) in page.items.enumerated() {
+        for item in page.items {
             let content = ReaderBlockContentView()
             content.translatesAutoresizingMaskIntoConstraints = false
             addSubview(content)
@@ -1346,20 +1345,14 @@ final class ReaderPageContentView: UIView {
                 content.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -ReaderPageLayout.contentInset),
             ])
             if item.kind == .image {
-                content.widthAnchor.constraint(
-                    equalTo: widthAnchor,
-                    constant: -2 * ReaderPageLayout.contentInset
-                ).isActive = true
                 // A figure never outgrows the estimated budget the page was
                 // composed with; the aspect-fit drawing letterboxes the rest.
                 content.heightAnchor.constraint(
-                    lessThanOrEqualToConstant: ReaderPageLayout.imageHeightCap
+                    lessThanOrEqualToConstant: item.estimatedHeight + 2 * ReaderPageLayout.blockVerticalInset
                 ).isActive = true
             }
-            previousParagraphID = item.block.paragraphID
             lastView = content
         }
-        _ = previousParagraphID
         if let lastView {
             lastView.bottomAnchor.constraint(
                 lessThanOrEqualTo: bottomAnchor,

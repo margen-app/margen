@@ -831,6 +831,7 @@ private class RepasoScrollScreen: UIScrollView {
         )
         fillWidth.priority = .defaultHigh
         NSLayoutConstraint.activate([
+            contentLayoutGuide.widthAnchor.constraint(equalTo: frameLayoutGuide.widthAnchor),
             contentStack.topAnchor.constraint(equalTo: contentLayoutGuide.topAnchor, constant: verticalInset),
             contentStack.bottomAnchor.constraint(equalTo: contentLayoutGuide.bottomAnchor, constant: -verticalInset),
             contentStack.leadingAnchor.constraint(greaterThanOrEqualTo: contentLayoutGuide.leadingAnchor, constant: horizontalInset),
