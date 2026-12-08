@@ -5,6 +5,9 @@ on:
     branches: [main]
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
@@ -26,12 +29,24 @@ jobs:
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
-      - name: Show Xcode version
-        run: xcodebuild -version
+      - name: Verify Apple Silicon runner and show Xcode version
+        run: |
+          if [ "$(uname -m)" != arm64 ]; then
+            echo "The iOS job requires an arm64 macOS runner." >&2
+            exit 1
+          fi
+          xcodebuild -version
 
       - name: Resolve Swift packages
-        run: xcodebuild -resolvePackageDependencies -project Margen.xcodeproj -scheme Margen
+        id: packages
+        run: |
+          xcodebuild -resolvePackageDependencies \
+            -project Margen.xcodeproj \
+            -scheme Margen \
+            -derivedDataPath "$RUNNER_TEMP/MargenDerivedData"
 
       - name: Pick an available iPhone simulator
         id: simulator
@@ -54,10 +69,13 @@ jobs:
             -project Margen.xcodeproj \
             -scheme Margen \
             -destination "platform=iOS Simulator,id=${{ steps.simulator.outputs.udid }}" \
+            -derivedDataPath "$RUNNER_TEMP/MargenDerivedData" \
             -resultBundlePath TestResults.xcresult \
             ARCHS="$(uname -m)" \
             ONLY_ACTIVE_ARCH=YES \
-            CODE_SIGNING_ALLOWED=NO
+            CODE_SIGNING_ALLOWED=NO \
+            MARGEN_API_BASE_URL= \
+            MARGEN_API_TOKEN=
 
       - name: Upload XCTest result bundle
         if: always()
@@ -66,3 +84,69 @@ jobs:
           name: Margen-XCTest-${{ github.sha }}
           path: TestResults.xcresult
           if-no-files-found: warn
+          retention-days: 3
+
+      - name: Build and package the iOS Simulator app for Appetize
+        id: appetize
+        if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' && steps.packages.outcome == 'success' }}
+        shell: bash
+        run: |
+          derived_data="$RUNNER_TEMP/MargenDerivedData"
+          xcodebuild build \
+            -project Margen.xcodeproj \
+            -scheme Margen \
+            -configuration Debug \
+            -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath "$derived_data" \
+            ARCHS=arm64 \
+            ONLY_ACTIVE_ARCH=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            MARGEN_API_BASE_URL= \
+            MARGEN_API_TOKEN=
+
+          app="$derived_data/Build/Products/Debug-iphonesimulator/Margen.app"
+          if [ ! -d "$app" ]; then
+            echo "The simulator build did not produce Margen.app." >&2
+            exit 1
+          fi
+
+          plist="$app/Info.plist"
+          python3 - "$plist" <<'PY'
+          import plistlib
+          import sys
+
+          with open(sys.argv[1], "rb") as file:
+              info = plistlib.load(file)
+          for key in ("MargenAPIBaseURL", "MargenAPIToken"):
+              if info.get(key) not in (None, ""):
+                  raise SystemExit(f"Refusing to package an app with {key} configured.")
+          PY
+
+          executable="$app/$(plutil -extract CFBundleExecutable raw -o - "$plist")"
+          archs="$(xcrun lipo -archs "$executable")"
+          echo "Executable architectures: $archs"
+          if [ "$archs" != arm64 ]; then
+            echo "Expected an arm64 simulator executable." >&2
+            exit 1
+          fi
+          build_info="$(xcrun vtool -show-build "$executable")"
+          printf '%s\n' "$build_info"
+          if ! printf '%s\n' "$build_info" | grep -Eq '^[[:space:]]*platform[[:space:]]+IOSSIMULATOR[[:space:]]*$'; then
+            echo "Expected the Mach-O platform to be IOSSIMULATOR." >&2
+            exit 1
+          fi
+
+          archive="$RUNNER_TEMP/Margen-Appetize.zip"
+          ditto -c -k --keepParent "$app" "$archive"
+          unzip -tq "$archive"
+
+      - name: Upload Margen for Appetize
+        if: ${{ !cancelled() && steps.appetize.outcome == 'success' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: Margen-Appetize
+          path: ${{ runner.temp }}/Margen-Appetize.zip
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 3
