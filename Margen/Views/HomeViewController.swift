@@ -2,15 +2,15 @@ import Combine
 import CoreData
 import UIKit
 
-/// Root of the **Inicio** tab: the streak card, one dominant continue-reading
-/// card (or the empty-library call to action), and the import banner while a
-/// job is running. The large title owns the screen name.
+/// Inicio shows the latest document, the reading calendar, and import progress.
 final class HomeViewController: UIViewController {
     private let context: NSManagedObjectContext
     private let importer: ImportCoordinator
     private let streak: ReadingStreak
     private let onOpenLibrary: () -> Void
     private let onOpenReader: (UUID) -> Void
+    private let onOpenRepaso: (() -> Void)?
+    private typealias Theme = MargenTheme.TabContent
 
     private lazy var fetchedResultsController: NSFetchedResultsController<ReadingDocument> = {
         let request = NSFetchRequest<ReadingDocument>(entityName: "ReadingDocument")
@@ -28,18 +28,21 @@ final class HomeViewController: UIViewController {
         return controller
     }()
 
-    private let scrollView = UIScrollView()
-    private let contentStack = UIStackView()
-    private let streakCard: StreakCardView
-    private let continueCard = UIView()
-    private let emptyLibraryView = UIView()
-    private let goToLibraryButton = UIButton(type: .system)
-    private let importBanner = UIView()
+    @IBOutlet private var scrollView: UIScrollView! = UIScrollView()
+    @IBOutlet private var contentStack: UIStackView! = UIStackView()
+    @IBOutlet private var wordmarkLabel: UILabel! = UILabel()
+    @IBOutlet private var brandIcon: UIImageView! = UIImageView()
+    @IBOutlet private var headingLabel: UILabel! = UILabel()
+    @IBOutlet private var introLabel: UILabel! = UILabel()
+    @IBOutlet private var continueCard: HomeReadingCard! = HomeReadingCard(frame: .zero)
+    @IBOutlet private var emptyLibraryCard: HomeReadingCard! = HomeReadingCard(frame: .zero)
+    @IBOutlet private var shortcuts: UIStackView! = UIStackView()
+    @IBOutlet private var goToLibraryButton: UIButton! = UIButton(type: .system)
+    @IBOutlet private var reviewButton: UIButton! = UIButton(type: .system)
+    @IBOutlet private var streakContainer: UIStackView! = UIStackView()
 
-    // Continue-card labels, refreshed by `renderDocuments`.
-    private let continueTitleLabel = UILabel()
-    private let continueSubtitleLabel = UILabel()
-    private let emptyLibraryButton = UIButton(type: .system)
+    private let streakCard: StreakCardView
+    private let importBanner = UIView()
 
     // Import banner internals.
     private let bannerTitleLabel = UILabel()
@@ -56,30 +59,60 @@ final class HomeViewController: UIViewController {
         importer: ImportCoordinator,
         streak: ReadingStreak,
         onOpenLibrary: @escaping () -> Void,
-        onOpenReader: @escaping (UUID) -> Void
+        onOpenReader: @escaping (UUID) -> Void,
+        onOpenRepaso: (() -> Void)? = nil
     ) {
         self.context = context
         self.importer = importer
         self.streak = streak
         self.onOpenLibrary = onOpenLibrary
         self.onOpenReader = onOpenReader
+        self.onOpenRepaso = onOpenRepaso
         self.streakCard = StreakCardView(streak: streak)
         super.init(nibName: nil, bundle: nil)
         title = AppTab.inicio.title
     }
 
+    init?(
+        coder: NSCoder,
+        context: NSManagedObjectContext,
+        importer: ImportCoordinator,
+        streak: ReadingStreak,
+        onOpenLibrary: @escaping () -> Void,
+        onOpenReader: @escaping (UUID) -> Void,
+        onOpenRepaso: @escaping () -> Void
+    ) {
+        self.context = context
+        self.importer = importer
+        self.streak = streak
+        self.onOpenLibrary = onOpenLibrary
+        self.onOpenReader = onOpenReader
+        self.onOpenRepaso = onOpenRepaso
+        self.streakCard = StreakCardView(streak: streak)
+        super.init(coder: coder)
+        title = AppTab.inicio.title
+    }
+
     @available(*, unavailable)
-    required init?(coder: NSCoder) { fatalError("Programmatic UI only") }
+    required init?(coder: NSCoder) { fatalError("Inicio requires an injected context and importer") }
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        buildLayout()
+        if contentStack.superview == nil {
+            buildProgrammaticLayout()
+        }
+        styleLayout()
 
         try? fetchedResultsController.performFetch()
 
         importer.$job
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in self?.renderImportBanner() }
+            .store(in: &cancellables)
+
+        streak.$snapshot
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in self?.streakCard.update() }
             .store(in: &cancellables)
 
         streak.$celebration
@@ -101,174 +134,114 @@ final class HomeViewController: UIViewController {
 
     // MARK: - Layout
 
-    private func buildLayout() {
-        view.backgroundColor = .systemBackground
-
+    private func styleLayout() {
+        view.backgroundColor = Theme.canvas
         scrollView.alwaysBounceVertical = true
+        scrollView.showsVerticalScrollIndicator = false
+
+        Theme.style(wordmarkLabel, as: .subheadline, weight: .bold)
+        wordmarkLabel.textColor = .label
+        brandIcon.image = UIImage(
+            systemName: "book.closed",
+            withConfiguration: UIImage.SymbolConfiguration(pointSize: 15, weight: .semibold)
+        )
+        brandIcon.tintColor = Theme.ink
+        brandIcon.backgroundColor = Theme.orange
+        brandIcon.contentMode = .center
+        brandIcon.layer.cornerRadius = 12
+        brandIcon.layer.cornerCurve = .continuous
+        brandIcon.accessibilityElementsHidden = true
+
+        Theme.style(headingLabel, as: .largeTitle, weight: .heavy)
+        headingLabel.accessibilityTraits.insert(.header)
+        Theme.style(introLabel, as: .subheadline)
+        introLabel.textColor = .secondaryLabel
+
+        emptyLibraryCard.apply(
+            eyebrow: "Primera lectura",
+            title: "Importa tu primer texto",
+            detail: "Abre Biblioteca para elegir un archivo.",
+            action: "Ir a Biblioteca",
+            symbol: "doc.badge.plus",
+            fill: Theme.orange
+        )
+
+        reviewButton.isHidden = onOpenRepaso == nil
+        streakContainer.addArrangedSubview(streakCard)
+        buildImportBanner()
+        updateShortcuts()
+        registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (self: HomeViewController, _) in
+            self.updateShortcuts()
+        }
+    }
+
+    private func updateShortcuts() {
+        let largeText = traitCollection.preferredContentSizeCategory.isAccessibilityCategory
+        shortcuts.axis = largeText ? .vertical : .horizontal
+        goToLibraryButton.configuration = Theme.button("Mi biblioteca", symbol: "books.vertical", fill: Theme.lavender)
+        reviewButton.configuration = Theme.button(
+            "Repasar", symbol: "checkmark.circle", fill: Theme.action, foreground: .white
+        )
+    }
+
+    /// The direct initializer is still supported. The app uses the same
+    /// controls laid out in the Inicio scene.
+    private func buildProgrammaticLayout() {
+        wordmarkLabel.text = "Margen"
+        headingLabel.text = "Mi Margen"
+        introLabel.text = "Retoma tu lectura o elige un texto para empezar."
+
+        let brand = UIStackView(arrangedSubviews: [brandIcon, wordmarkLabel])
+        brand.alignment = .center
+        brand.spacing = MargenTheme.Spacing.s
+        let header = UIStackView(arrangedSubviews: [brand, headingLabel, introLabel])
+        header.axis = .vertical
+        header.spacing = MargenTheme.Spacing.s
+        shortcuts.addArrangedSubview(goToLibraryButton)
+        shortcuts.addArrangedSubview(reviewButton)
+        shortcuts.spacing = MargenTheme.Spacing.m
+        shortcuts.distribution = .fillEqually
+        streakContainer.axis = .vertical
+
+        let sections: [UIView] = [header, continueCard, emptyLibraryCard, shortcuts, streakContainer]
+        sections.forEach(contentStack.addArrangedSubview)
+        contentStack.axis = .vertical
+        contentStack.spacing = MargenTheme.Spacing.l
+        contentStack.translatesAutoresizingMaskIntoConstraints = false
         scrollView.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(scrollView)
-
-        contentStack.axis = .vertical
-        contentStack.alignment = .fill
-        contentStack.spacing = MargenTheme.Spacing.xl
-        contentStack.translatesAutoresizingMaskIntoConstraints = false
         scrollView.addSubview(contentStack)
 
-        streakCard.translatesAutoresizingMaskIntoConstraints = false
-        contentStack.addArrangedSubview(streakCard)
-
-        buildContinueCard()
-        buildEmptyLibrary()
-        buildGoToLibraryButton()
-        buildImportBanner()
-
-        // On narrow screens the column hugs the frame; on wide ones it is
-        // capped at 620 pt and centered, like the previous `maxWidth` frame.
-        let widthFallback = contentStack.widthAnchor.constraint(
-            equalTo: scrollView.frameLayoutGuide.widthAnchor,
-            constant: -MargenTheme.contentMargin * 2
+        let preferredWidth = contentStack.widthAnchor.constraint(
+            equalTo: scrollView.frameLayoutGuide.widthAnchor, constant: -Theme.margin * 2
         )
-        widthFallback.priority = UILayoutPriority(999)
-
+        preferredWidth.priority = .defaultHigh
         NSLayoutConstraint.activate([
+            brandIcon.widthAnchor.constraint(equalToConstant: 32),
+            brandIcon.heightAnchor.constraint(equalToConstant: 32),
             scrollView.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
-            scrollView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
-            scrollView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-            scrollView.bottomAnchor.constraint(equalTo: view.bottomAnchor),
-
-            contentStack.widthAnchor.constraint(lessThanOrEqualToConstant: 620),
-            contentStack.leadingAnchor.constraint(
-                greaterThanOrEqualTo: scrollView.contentLayoutGuide.leadingAnchor,
-                constant: MargenTheme.contentMargin
-            ),
-            contentStack.trailingAnchor.constraint(
-                lessThanOrEqualTo: scrollView.contentLayoutGuide.trailingAnchor,
-                constant: -MargenTheme.contentMargin
-            ),
-            contentStack.topAnchor.constraint(equalTo: scrollView.contentLayoutGuide.topAnchor, constant: MargenTheme.Spacing.xl),
-            contentStack.bottomAnchor.constraint(equalTo: scrollView.contentLayoutGuide.bottomAnchor, constant: -MargenTheme.Spacing.xl),
-            contentStack.centerXAnchor.constraint(equalTo: scrollView.frameLayoutGuide.centerXAnchor),
-            widthFallback,
+            scrollView.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor),
+            scrollView.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor),
+            scrollView.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor),
+            scrollView.contentLayoutGuide.widthAnchor.constraint(equalTo: scrollView.frameLayoutGuide.widthAnchor),
+            contentStack.widthAnchor.constraint(lessThanOrEqualToConstant: 600),
+            preferredWidth,
+            contentStack.centerXAnchor.constraint(equalTo: scrollView.contentLayoutGuide.centerXAnchor),
+            contentStack.topAnchor.constraint(equalTo: scrollView.contentLayoutGuide.topAnchor, constant: 16),
+            contentStack.bottomAnchor.constraint(equalTo: scrollView.contentLayoutGuide.bottomAnchor, constant: -24),
         ])
-    }
-
-    private func buildContinueCard() {
-        let kicker = UIStackView(arrangedSubviews: [
-            makeIcon("book", 16, .secondaryLabel),
-            makeLabel("Continuar leyendo", .footnote, .semibold, .secondaryLabel),
-        ])
-        kicker.axis = .horizontal
-        kicker.spacing = 6
-        kicker.alignment = .center
-
-        continueTitleLabel.numberOfLines = 0
-        continueTitleLabel.font = MargenTheme.serif(.title2, weight: .semibold)
-        continueTitleLabel.textColor = .label
-        continueTitleLabel.adjustsFontForContentSizeCategory = true
-
-        continueSubtitleLabel.numberOfLines = 0
-        continueSubtitleLabel.font = MargenTheme.sans(.subheadline)
-        continueSubtitleLabel.textColor = .secondaryLabel
-        continueSubtitleLabel.adjustsFontForContentSizeCategory = true
-
-        let continueRow = UIStackView(arrangedSubviews: [
-            makeLabel("Continuar", .subheadline, .semibold, MargenTheme.accent),
-            makeIcon("arrow.forward", 16, MargenTheme.accent),
-        ])
-        continueRow.axis = .horizontal
-        continueRow.spacing = MargenTheme.Spacing.s
-
-        let stack = UIStackView(arrangedSubviews: [kicker, continueTitleLabel, continueSubtitleLabel, continueRow])
-        stack.axis = .vertical
-        stack.alignment = .leading
-        stack.spacing = MargenTheme.Spacing.m
-        stack.translatesAutoresizingMaskIntoConstraints = false
-        stack.isLayoutMarginsRelativeArrangement = true
-        stack.layoutMargins = UIEdgeInsets(
-            top: MargenTheme.Spacing.l, left: MargenTheme.Spacing.l,
-            bottom: MargenTheme.Spacing.l, right: MargenTheme.Spacing.l
-        )
-
-        continueCard.addSubview(stack)
-        continueCard.backgroundColor = MargenTheme.accent.withAlphaComponent(0.10)
-        continueCard.layer.cornerRadius = MargenTheme.cardRadius
-        continueCard.layer.cornerCurve = .continuous
-        continueCard.layer.borderWidth = 1
-        continueCard.layer.borderColor = MargenTheme.accent.withAlphaComponent(0.28).cgColor
-        continueCard.translatesAutoresizingMaskIntoConstraints = false
-        continueCard.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(openLatest)))
-
-        contentStack.addArrangedSubview(continueCard)
-        let bottom = stack.bottomAnchor.constraint(equalTo: continueCard.bottomAnchor)
-        bottom.priority = UILayoutPriority(999)
-        NSLayoutConstraint.activate([
-            stack.topAnchor.constraint(equalTo: continueCard.topAnchor),
-            stack.leadingAnchor.constraint(equalTo: continueCard.leadingAnchor),
-            stack.trailingAnchor.constraint(equalTo: continueCard.trailingAnchor),
-            bottom,
-        ])
-
-        continueCard.isAccessibilityElement = true
-        continueCard.accessibilityTraits = .button
-    }
-
-    private func buildEmptyLibrary() {
-        let icon = makeIcon("books.vertical", 40, .secondaryLabel)
-        let title = makeLabel("Tu biblioteca está vacía", .title3, .semibold, .label)
-        title.textAlignment = .center
-        title.numberOfLines = 0
-        let detail = makeLabel(
-            "Importa un archivo desde Biblioteca para empezar a leer.",
-            .subheadline, .regular, .secondaryLabel
-        )
-        detail.textAlignment = .center
-        detail.numberOfLines = 0
-
-        emptyLibraryButton.setTitle("Ir a Biblioteca", for: .normal)
-        emptyLibraryButton.configuration = .borderedProminent()
-        emptyLibraryButton.configuration?.title = "Ir a Biblioteca"
-        emptyLibraryButton.translatesAutoresizingMaskIntoConstraints = false
-        emptyLibraryButton.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
-        emptyLibraryButton.addAction(UIAction { [weak self] _ in self?.onOpenLibrary() }, for: .primaryActionTriggered)
-
-        let stack = UIStackView(arrangedSubviews: [icon, title, detail, emptyLibraryButton])
-        stack.axis = .vertical
-        stack.alignment = .center
-        stack.spacing = MargenTheme.Spacing.m
-        stack.translatesAutoresizingMaskIntoConstraints = false
-
-        emptyLibraryView.addSubview(stack)
-        contentStack.addArrangedSubview(emptyLibraryView)
-        NSLayoutConstraint.activate([
-            stack.centerXAnchor.constraint(equalTo: emptyLibraryView.centerXAnchor),
-            stack.centerYAnchor.constraint(equalTo: emptyLibraryView.centerYAnchor),
-            stack.leadingAnchor.constraint(equalTo: emptyLibraryView.leadingAnchor, constant: MargenTheme.contentMargin),
-            stack.trailingAnchor.constraint(equalTo: emptyLibraryView.trailingAnchor, constant: -MargenTheme.contentMargin),
-            stack.topAnchor.constraint(greaterThanOrEqualTo: emptyLibraryView.topAnchor, constant: MargenTheme.Spacing.xl),
-            stack.bottomAnchor.constraint(lessThanOrEqualTo: emptyLibraryView.bottomAnchor, constant: -MargenTheme.Spacing.xl),
-            icon.heightAnchor.constraint(equalToConstant: 48),
-        ])
-    }
-
-    private func buildGoToLibraryButton() {
-        goToLibraryButton.configuration = .bordered()
-        goToLibraryButton.configuration?.title = "Ir a Biblioteca"
-        goToLibraryButton.configuration?.image = UIImage(systemName: "books.vertical")
-        goToLibraryButton.configuration?.imagePlacement = .leading
-        goToLibraryButton.translatesAutoresizingMaskIntoConstraints = false
-        goToLibraryButton.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
-        goToLibraryButton.addAction(UIAction { [weak self] _ in self?.onOpenLibrary() }, for: .primaryActionTriggered)
-        contentStack.addArrangedSubview(goToLibraryButton)
+        continueCard.addTarget(self, action: #selector(openLatest), for: .touchUpInside)
+        emptyLibraryCard.addTarget(self, action: #selector(openLibrary), for: .touchUpInside)
+        goToLibraryButton.addTarget(self, action: #selector(openLibrary), for: .touchUpInside)
+        reviewButton.addTarget(self, action: #selector(openRepaso), for: .touchUpInside)
     }
 
     private func buildImportBanner() {
-        bannerTitleLabel.font = MargenTheme.sans(.subheadline, weight: .semibold)
-        bannerTitleLabel.adjustsFontForContentSizeCategory = true
-
-        bannerDetailLabel.font = MargenTheme.sans(.footnote)
+        Theme.style(bannerTitleLabel, as: .subheadline, weight: .semibold)
+        Theme.style(bannerDetailLabel, as: .footnote)
         bannerDetailLabel.textColor = .secondaryLabel
-        bannerDetailLabel.numberOfLines = 0
-        bannerDetailLabel.adjustsFontForContentSizeCategory = true
+        bannerProgress.progressTintColor = Theme.accentText
+        bannerSpinner.color = Theme.accentText
 
         let stack = UIStackView(arrangedSubviews: [
             bannerTitleLabel,
@@ -277,7 +250,7 @@ final class HomeViewController: UIViewController {
             bannerDetailLabel,
         ])
         stack.axis = .vertical
-        stack.alignment = .leading
+        stack.alignment = .fill
         stack.spacing = MargenTheme.Spacing.s
         stack.translatesAutoresizingMaskIntoConstraints = false
         stack.isLayoutMarginsRelativeArrangement = true
@@ -287,17 +260,19 @@ final class HomeViewController: UIViewController {
         )
 
         importBanner.addSubview(stack)
-        importBanner.backgroundColor = .tertiarySystemFill
-        importBanner.layer.cornerRadius = MargenTheme.cardRadius
+        importBanner.backgroundColor = Theme.surface
+        importBanner.layer.cornerRadius = Theme.radius
         importBanner.layer.cornerCurve = .continuous
         importBanner.translatesAutoresizingMaskIntoConstraints = false
 
-        contentStack.addArrangedSubview(importBanner)
+        contentStack.insertArrangedSubview(importBanner, at: 1)
+        let bottom = stack.bottomAnchor.constraint(equalTo: importBanner.bottomAnchor)
+        bottom.priority = UILayoutPriority(999)
         NSLayoutConstraint.activate([
             stack.topAnchor.constraint(equalTo: importBanner.topAnchor),
-            stack.bottomAnchor.constraint(equalTo: importBanner.bottomAnchor),
+            bottom,
             stack.leadingAnchor.constraint(equalTo: importBanner.leadingAnchor),
-            stack.trailingAnchor.constraint(lessThanOrEqualTo: importBanner.trailingAnchor),
+            stack.trailingAnchor.constraint(equalTo: importBanner.trailingAnchor),
         ])
         importBanner.isAccessibilityElement = true
     }
@@ -310,14 +285,20 @@ final class HomeViewController: UIViewController {
         latestDocument = latest
 
         continueCard.isHidden = latest == nil
-        emptyLibraryView.isHidden = latest != nil
+        emptyLibraryCard.isHidden = latest != nil
         goToLibraryButton.isHidden = latest == nil
+        shortcuts.isHidden = goToLibraryButton.isHidden && reviewButton.isHidden
 
         if let latest {
-            continueTitleLabel.text = latest.title
-            let subtitle = subtitle(for: latest)
-            continueSubtitleLabel.text = subtitle
-            continueCard.accessibilityLabel = "Continuar leyendo: \(latest.title). \(subtitle)"
+            let details = [latest.format.displayName, subtitle(for: latest)].joined(separator: " · ")
+            continueCard.apply(
+                eyebrow: "Continuar leyendo",
+                title: latest.title,
+                detail: details,
+                action: "Continuar",
+                symbol: "book.closed",
+                fill: Theme.orange
+            )
         }
     }
 
@@ -347,7 +328,11 @@ final class HomeViewController: UIViewController {
 
     // MARK: - Actions
 
-    @objc private func openLatest() {
+    @IBAction private func openLibrary() { onOpenLibrary() }
+
+    @IBAction private func openRepaso() { onOpenRepaso?() }
+
+    @IBAction private func openLatest() {
         guard let latestDocument else { return }
         onOpenReader(latestDocument.id)
     }
@@ -409,33 +394,106 @@ final class HomeViewController: UIViewController {
         }
         return nil
     }
-
-    // MARK: - Small builders
-
-    private func makeLabel(_ text: String, _ style: UIFont.TextStyle, _ weight: UIFont.Weight, _ color: UIColor) -> UILabel {
-        let label = UILabel()
-        label.text = text
-        label.font = MargenTheme.sans(style, weight: weight)
-        label.textColor = color
-        label.adjustsFontForContentSizeCategory = true
-        return label
-    }
-
-    @discardableResult
-    private func makeIcon(_ symbol: String, _ pointSize: CGFloat, _ color: UIColor) -> UIImageView {
-        let view = UIImageView(image: UIImage(
-            systemName: symbol,
-            withConfiguration: UIImage.SymbolConfiguration(pointSize: pointSize)
-        ))
-        view.tintColor = color
-        view.contentMode = .center
-        view.accessibilityElementsHidden = true
-        return view
-    }
 }
 
 extension HomeViewController: NSFetchedResultsControllerDelegate {
     func controllerDidChangeContent(_ controller: NSFetchedResultsController<NSFetchRequestResult>) {
         renderDocuments()
+    }
+}
+
+/// One full-size native button, with readable title and document metadata.
+final class HomeReadingCard: UIButton {
+    private typealias Theme = MargenTheme.TabContent
+    private let eyebrowLabel = UILabel()
+    private let headingLabel = UILabel()
+    private let detailLabel = UILabel()
+    private let actionLabel = UILabel()
+    private let documentIcon = UIImageView()
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        buildContent()
+    }
+
+    required init?(coder: NSCoder) {
+        super.init(coder: coder)
+        buildContent()
+    }
+
+    override var isHighlighted: Bool {
+        didSet { alpha = isHighlighted ? 0.8 : 1 }
+    }
+
+    func apply(eyebrow: String, title: String, detail: String, action: String, symbol: String, fill: UIColor) {
+        setTitle(nil, for: .normal)
+        eyebrowLabel.text = eyebrow
+        headingLabel.text = title
+        detailLabel.text = detail
+        actionLabel.text = action
+        documentIcon.image = UIImage(
+            systemName: symbol,
+            withConfiguration: UIImage.SymbolConfiguration(pointSize: 23, weight: .medium)
+        )
+        backgroundColor = fill
+        accessibilityLabel = [eyebrow, title, detail].joined(separator: ". ")
+        accessibilityHint = action
+    }
+
+    private func buildContent() {
+        layer.cornerRadius = Theme.radius
+        layer.cornerCurve = .continuous
+        isAccessibilityElement = true
+        accessibilityTraits = .button
+
+        Theme.style(eyebrowLabel, as: .footnote, weight: .bold)
+        Theme.style(headingLabel, as: .title1, weight: .heavy)
+        Theme.style(detailLabel, as: .subheadline)
+        Theme.style(actionLabel, as: .subheadline, weight: .bold)
+        [eyebrowLabel, headingLabel, detailLabel, actionLabel].forEach { $0.textColor = Theme.ink }
+
+        documentIcon.tintColor = Theme.ink
+        documentIcon.backgroundColor = Theme.ink.withAlphaComponent(0.10)
+        documentIcon.contentMode = .center
+        documentIcon.layer.cornerRadius = 16
+        documentIcon.layer.cornerCurve = .continuous
+        let header = UIStackView(arrangedSubviews: [eyebrowLabel, documentIcon])
+        header.alignment = .center
+        header.spacing = MargenTheme.Spacing.m
+
+        let arrow = UIImageView(image: UIImage(
+            systemName: "arrow.forward",
+            withConfiguration: UIImage.SymbolConfiguration(pointSize: 14, weight: .semibold)
+        ))
+        arrow.tintColor = .white
+        arrow.backgroundColor = Theme.ink
+        arrow.contentMode = .center
+        arrow.layer.cornerRadius = 17
+
+        let action = UIStackView(arrangedSubviews: [actionLabel, arrow])
+        action.alignment = .center
+        action.spacing = MargenTheme.Spacing.s
+
+        let content = UIStackView(arrangedSubviews: [header, headingLabel, detailLabel, action])
+        content.axis = .vertical
+        content.spacing = MargenTheme.Spacing.s
+        content.setCustomSpacing(MargenTheme.Spacing.m, after: detailLabel)
+        content.translatesAutoresizingMaskIntoConstraints = false
+        content.isUserInteractionEnabled = false
+        content.accessibilityElementsHidden = true
+        addSubview(content)
+
+        let bottom = content.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -Theme.margin)
+        bottom.priority = UILayoutPriority(999)
+        NSLayoutConstraint.activate([
+            documentIcon.widthAnchor.constraint(equalToConstant: 46),
+            documentIcon.heightAnchor.constraint(equalToConstant: 46),
+            arrow.widthAnchor.constraint(equalToConstant: 34),
+            arrow.heightAnchor.constraint(equalToConstant: 34),
+            content.topAnchor.constraint(equalTo: topAnchor, constant: Theme.margin),
+            bottom,
+            content.leadingAnchor.constraint(equalTo: leadingAnchor, constant: Theme.margin),
+            content.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -Theme.margin),
+        ])
     }
 }

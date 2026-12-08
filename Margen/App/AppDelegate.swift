@@ -164,23 +164,36 @@ final class RootContainerViewController: UIViewController {
         AppServices.context = context
         AppServices.importer = importer
 
-        let home = UINavigationController(rootViewController: HomeViewController(
-            context: context,
-            importer: importer,
-            streak: ReadingStreak.shared,
-            onOpenLibrary: { [weak self] in self?.selectTab(.biblioteca) },
-            onOpenReader: { [weak self] documentID in
-                self?.openReader(documentID, on: .inicio)
-            }
-        ))
-        let library = UINavigationController(rootViewController: LibraryViewController(
-            context: context,
-            importer: importer,
-            client: client,
-            onOpenReader: { [weak self] documentID in
-                self?.openReader(documentID, on: .biblioteca)
-            }
-        ))
+        let homeController = UIStoryboard(name: "Inicio", bundle: nil).instantiateViewController(
+            identifier: "HomeViewController"
+        ) { coder in
+            HomeViewController(
+                coder: coder,
+                context: context,
+                importer: self.importer,
+                streak: ReadingStreak.shared,
+                onOpenLibrary: { [weak self] in self?.selectTab(.biblioteca) },
+                onOpenReader: { [weak self] id in self?.openReader(id, on: .inicio) },
+                onOpenRepaso: { [weak self] in self?.selectTab(.repaso) }
+            )
+        }
+        let libraryController = UIStoryboard(name: "Biblioteca", bundle: nil).instantiateViewController(
+            identifier: "LibraryViewController"
+        ) { coder in
+            LibraryViewController(
+                coder: coder,
+                context: context,
+                importer: self.importer,
+                client: self.client,
+                onOpenReader: { [weak self] id in self?.openReader(id, on: .biblioteca) }
+            )
+        }
+        let home = UINavigationController(rootViewController: homeController)
+        let library = UINavigationController(rootViewController: libraryController)
+        for navigation in [home, library] {
+            navigation.delegate = self
+            navigation.setNavigationBarHidden(true, animated: false)
+        }
         let repaso = UINavigationController(rootViewController: RepasoHomeViewController(
             context: context,
             onOpenLibrary: { [weak self] in self?.selectTab(.biblioteca) },
@@ -299,7 +312,42 @@ final class RootContainerViewController: UIViewController {
     }
 }
 
-final class MargenTabBarController: UITabBarController {}
+extension RootContainerViewController: UINavigationControllerDelegate {
+    func navigationController(
+        _ navigationController: UINavigationController,
+        willShow viewController: UIViewController,
+        animated: Bool
+    ) {
+        let isRoot = viewController === navigationController.viewControllers.first
+        navigationController.setNavigationBarHidden(isRoot, animated: animated)
+    }
+}
+
+final class MargenTabBarController: UITabBarController {
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        let appearance = UITabBarAppearance()
+        appearance.configureWithOpaqueBackground()
+        appearance.backgroundColor = MargenTheme.TabContent.surface
+        appearance.shadowColor = MargenTheme.TabContent.border
+
+        for layout in [
+            appearance.stackedLayoutAppearance,
+            appearance.inlineLayoutAppearance,
+            appearance.compactInlineLayoutAppearance,
+        ] {
+            layout.normal.iconColor = .secondaryLabel
+            layout.normal.titleTextAttributes = [.foregroundColor: UIColor.secondaryLabel]
+            layout.selected.iconColor = MargenTheme.TabContent.accentText
+            layout.selected.titleTextAttributes = [
+                .foregroundColor: MargenTheme.TabContent.accentText,
+                .font: UIFont.systemFont(ofSize: 10, weight: .semibold),
+            ]
+        }
+        tabBar.standardAppearance = appearance
+        tabBar.scrollEdgeAppearance = appearance
+    }
+}
 
 extension AppTab {
     var index: Int { Self.allCases.firstIndex(of: self) ?? 0 }
