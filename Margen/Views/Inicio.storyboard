@@ -88,20 +88,8 @@
                                                 <subviews />
                                             </stackView>
                                         </subviews>
-                                        <constraints>
-                                            <constraint firstAttribute="width" constant="600" relation="lessThanOrEqual" id="mgn-HM-033" />
-                                        </constraints>
                                     </stackView>
                                 </subviews>
-                                <viewLayoutGuide key="contentLayoutGuide" id="mgn-HM-008" />
-                                <viewLayoutGuide key="frameLayoutGuide" id="mgn-HM-009" />
-                                <constraints>
-                                    <constraint firstItem="mgn-HM-008" firstAttribute="width" secondItem="mgn-HM-009" secondAttribute="width" id="mgn-HM-028" />
-                                    <constraint firstItem="mgn-HM-007" firstAttribute="centerX" secondItem="mgn-HM-008" secondAttribute="centerX" id="mgn-HM-029" />
-                                    <constraint firstItem="mgn-HM-007" firstAttribute="width" secondItem="mgn-HM-009" secondAttribute="width" constant="-40" priority="750" id="mgn-HM-030" />
-                                    <constraint firstItem="mgn-HM-007" firstAttribute="top" secondItem="mgn-HM-008" secondAttribute="top" constant="16" id="mgn-HM-031" />
-                                    <constraint firstItem="mgn-HM-007" firstAttribute="bottom" secondItem="mgn-HM-008" secondAttribute="bottom" constant="-24" id="mgn-HM-032" />
-                                </constraints>
                             </scrollView>
                         </subviews>
                         <viewLayoutGuide key="safeArea" id="mgn-HM-004" />

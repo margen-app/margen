@@ -41,6 +41,9 @@ final class HomeViewController: UIViewController {
     @IBOutlet private var reviewButton: UIButton! = UIButton(type: .system)
     @IBOutlet private var streakContainer: UIStackView! = UIStackView()
 
+    private var contentLeading: NSLayoutConstraint?
+    private var contentTrailing: NSLayoutConstraint?
+
     private let streakCard: StreakCardView
     private let importBanner = UIView()
 
@@ -101,6 +104,7 @@ final class HomeViewController: UIViewController {
         if contentStack.superview == nil {
             buildProgrammaticLayout()
         }
+        constrainScrollContent()
         styleLayout()
 
         try? fetchedResultsController.performFetch()
@@ -132,7 +136,34 @@ final class HomeViewController: UIViewController {
         renderImportBanner()
     }
 
+    override func viewWillLayoutSubviews() {
+        super.viewWillLayoutSubviews()
+        let availableWidth = view.safeAreaLayoutGuide.layoutFrame.width
+        let inset = max(Theme.margin, (availableWidth - 600) / 2)
+        contentLeading?.constant = inset
+        contentTrailing?.constant = -inset
+    }
+
     // MARK: - Layout
+
+    private func constrainScrollContent() {
+        // The viewport fixes the scrollable width. Both content edges are
+        // required so stack/button fitting cannot shrink the reading column.
+        scrollView.contentInsetAdjustmentBehavior = .never
+        contentStack.translatesAutoresizingMaskIntoConstraints = false
+        let content = scrollView.contentLayoutGuide
+        let leading = contentStack.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: Theme.margin)
+        let trailing = contentStack.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -Theme.margin)
+        contentLeading = leading
+        contentTrailing = trailing
+        NSLayoutConstraint.activate([
+            content.widthAnchor.constraint(equalTo: scrollView.frameLayoutGuide.widthAnchor),
+            leading,
+            trailing,
+            contentStack.topAnchor.constraint(equalTo: content.topAnchor, constant: 16),
+            contentStack.bottomAnchor.constraint(equalTo: content.bottomAnchor, constant: -24),
+        ])
+    }
 
     private func styleLayout() {
         view.backgroundColor = Theme.canvas
@@ -212,10 +243,6 @@ final class HomeViewController: UIViewController {
         view.addSubview(scrollView)
         scrollView.addSubview(contentStack)
 
-        let preferredWidth = contentStack.widthAnchor.constraint(
-            equalTo: scrollView.frameLayoutGuide.widthAnchor, constant: -Theme.margin * 2
-        )
-        preferredWidth.priority = .defaultHigh
         NSLayoutConstraint.activate([
             brandIcon.widthAnchor.constraint(equalToConstant: 32),
             brandIcon.heightAnchor.constraint(equalToConstant: 32),
@@ -223,12 +250,6 @@ final class HomeViewController: UIViewController {
             scrollView.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor),
             scrollView.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor),
             scrollView.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor),
-            scrollView.contentLayoutGuide.widthAnchor.constraint(equalTo: scrollView.frameLayoutGuide.widthAnchor),
-            contentStack.widthAnchor.constraint(lessThanOrEqualToConstant: 600),
-            preferredWidth,
-            contentStack.centerXAnchor.constraint(equalTo: scrollView.contentLayoutGuide.centerXAnchor),
-            contentStack.topAnchor.constraint(equalTo: scrollView.contentLayoutGuide.topAnchor, constant: 16),
-            contentStack.bottomAnchor.constraint(equalTo: scrollView.contentLayoutGuide.bottomAnchor, constant: -24),
         ])
         continueCard.addTarget(self, action: #selector(openLatest), for: .touchUpInside)
         emptyLibraryCard.addTarget(self, action: #selector(openLibrary), for: .touchUpInside)
