@@ -3,6 +3,16 @@
     {
       "filename": "ReadingBook.pdf",
       "idiom": "universal"
+    },
+    {
+      "appearances": [
+        {
+          "appearance": "luminosity",
+          "value": "dark"
+        }
+      ],
+      "filename": "ReadingBook-dark.pdf",
+      "idiom": "universal"
     }
   ],
   "info": {

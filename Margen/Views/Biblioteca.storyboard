@@ -59,23 +59,36 @@
                                                 <view translatesAutoresizingMaskIntoConstraints="NO" contentMode="scaleToFill" userLabel="Tarjeta de biblioteca vacía" id="mgn-LB-013">
                                                     <rect key="frame" x="0" y="145" width="353" height="190" />
                                                     <subviews>
-                                                        <stackView translatesAutoresizingMaskIntoConstraints="NO" opaque="NO" contentMode="scaleToFill" axis="vertical" spacing="12" userLabel="Contenido del estado vacío" id="mgn-LB-014">
+                                                        <stackView translatesAutoresizingMaskIntoConstraints="NO" opaque="NO" contentMode="scaleToFill" axis="vertical" spacing="10" userLabel="Contenido del estado vacío" id="mgn-LB-014">
                                                             <rect key="frame" x="20" y="24" width="313" height="142" />
                                                             <subviews>
                                                                 <imageView translatesAutoresizingMaskIntoConstraints="NO" contentMode="scaleAspectFit" id="mgn-LB-015">
                                                                     <rect key="frame" x="0" y="0" width="313" height="134" />
                                                                     <constraints>
-                                                                        <constraint firstAttribute="height" constant="134" id="mgn-LB-020" />
+                                                                        <constraint firstAttribute="height" constant="142" id="mgn-LB-020" />
                                                                     </constraints>
                                                                 </imageView>
                                                                 <label translatesAutoresizingMaskIntoConstraints="NO" opaque="NO" contentMode="left" text="Tu biblioteca está vacía" lineBreakMode="wordWrap" numberOfLines="0" textAlignment="center" id="mgn-LB-016">
                                                                     <rect key="frame" x="0" y="74" width="313" height="27" />
                                                                     <fontDescription key="fontDescription" type="boldSystem" pointSize="22" />
                                                                 </label>
-                                                                <label translatesAutoresizingMaskIntoConstraints="NO" opaque="NO" contentMode="left" text="Importa un TXT, un EPUB refluible sin DRM o un PDF digital." lineBreakMode="wordWrap" numberOfLines="0" textAlignment="center" id="mgn-LB-017">
-                                                                    <rect key="frame" x="0" y="113" width="313" height="40" />
-                                                                    <fontDescription key="fontDescription" type="system" pointSize="15" />
-                                                                </label>
+                                                                <view translatesAutoresizingMaskIntoConstraints="NO" id="mgn-LB-053">
+                                                                    <rect key="frame" x="0" y="182" width="313" height="40" />
+                                                                    <subviews>
+                                                                        <label translatesAutoresizingMaskIntoConstraints="NO" opaque="NO" contentMode="left" text="Importa un TXT, un EPUB refluible sin DRM o un PDF digital." lineBreakMode="wordWrap" numberOfLines="0" textAlignment="center" id="mgn-LB-017">
+                                                                            <rect key="frame" x="27" y="0" width="258" height="40" />
+                                                                            <fontDescription key="fontDescription" type="system" pointSize="15" />
+                                                                        </label>
+                                                                    </subviews>
+                                                                    <constraints>
+                                                                        <constraint firstItem="mgn-LB-017" firstAttribute="top" secondItem="mgn-LB-053" secondAttribute="top" id="mgn-LB-054" />
+                                                                        <constraint firstItem="mgn-LB-017" firstAttribute="bottom" secondItem="mgn-LB-053" secondAttribute="bottom" id="mgn-LB-055" />
+                                                                        <constraint firstItem="mgn-LB-017" firstAttribute="centerX" secondItem="mgn-LB-053" secondAttribute="centerX" id="mgn-LB-056" />
+                                                                        <constraint firstItem="mgn-LB-017" firstAttribute="width" secondItem="mgn-LB-053" secondAttribute="width" relation="lessThanOrEqual" id="mgn-LB-057" />
+                                                                        <constraint firstItem="mgn-LB-017" firstAttribute="width" secondItem="mgn-LB-053" secondAttribute="width" priority="750" id="mgn-LB-058" />
+                                                                        <constraint firstItem="mgn-LB-017" firstAttribute="width" relation="lessThanOrEqual" constant="258" id="mgn-LB-059" />
+                                                                    </constraints>
+                                                                </view>
                                                                 <stackView translatesAutoresizingMaskIntoConstraints="NO" axis="vertical" alignment="center" userLabel="Acción principal del estado vacío" id="mgn-LB-049">
                                                                     <rect key="frame" x="0" y="232" width="313" height="44" />
                                                                     <subviews>
@@ -92,10 +105,10 @@
                                                         </stackView>
                                                     </subviews>
                                                     <constraints>
-                                                        <constraint firstItem="mgn-LB-014" firstAttribute="leading" secondItem="mgn-LB-013" secondAttribute="leading" constant="20" id="mgn-LB-021" />
-                                                        <constraint firstItem="mgn-LB-014" firstAttribute="trailing" secondItem="mgn-LB-013" secondAttribute="trailing" constant="-20" id="mgn-LB-022" />
-                                                        <constraint firstItem="mgn-LB-014" firstAttribute="top" secondItem="mgn-LB-013" secondAttribute="top" constant="24" id="mgn-LB-023" />
-                                                        <constraint firstItem="mgn-LB-014" firstAttribute="bottom" secondItem="mgn-LB-013" secondAttribute="bottom" constant="-24" priority="999" id="mgn-LB-024" />
+                                                        <constraint firstItem="mgn-LB-014" firstAttribute="leading" secondItem="mgn-LB-013" secondAttribute="leading" constant="24" id="mgn-LB-021" />
+                                                        <constraint firstItem="mgn-LB-014" firstAttribute="trailing" secondItem="mgn-LB-013" secondAttribute="trailing" constant="-24" id="mgn-LB-022" />
+                                                        <constraint firstItem="mgn-LB-014" firstAttribute="top" secondItem="mgn-LB-013" secondAttribute="top" constant="22" id="mgn-LB-023" />
+                                                        <constraint firstItem="mgn-LB-014" firstAttribute="bottom" secondItem="mgn-LB-013" secondAttribute="bottom" constant="-28" priority="999" id="mgn-LB-024" />
                                                     </constraints>
                                                 </view>
                                             </subviews>

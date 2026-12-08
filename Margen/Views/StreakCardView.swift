@@ -6,19 +6,28 @@ import UIKit
 final class StreakCardView: UIView {
     private typealias Theme = MargenTheme.TabContent
     private let flameView: UIImageView = {
-        let view = UIImageView(image: UIImage(systemName: "flame.fill"))
+        let image = UIImage(systemName: "flame.fill", withConfiguration: UIImage.SymbolConfiguration(pointSize: 19, weight: .medium))
+        let view = UIImageView(image: image)
         view.tintColor = Theme.ink
         view.backgroundColor = Theme.peach
         view.contentMode = .center
-        view.layer.cornerRadius = 15
+        view.layer.cornerRadius = 17
         view.layer.cornerCurve = .continuous
         view.accessibilityElementsHidden = true
         return view
     }()
 
+    private let overline: UILabel = {
+        let label = UILabel()
+        label.text = "Racha de lectura"
+        Theme.style(label, as: .caption1, weight: .semibold)
+        label.textColor = Theme.secondaryText
+        return label
+    }()
+
     private let titleLabel: UILabel = {
         let label = UILabel()
-        label.font = Theme.font(.title3, weight: .bold)
+        label.font = Theme.font(.title3, weight: .bold, pointSize: 22)
         label.textColor = Theme.text
         label.adjustsFontForContentSizeCategory = true
         label.numberOfLines = 0
@@ -36,7 +45,7 @@ final class StreakCardView: UIView {
 
     private let todayBadge: UILabel = {
         let label = UILabel()
-        label.font = Theme.font(.footnote)
+        label.font = Theme.font(.caption1, weight: .semibold)
         label.textColor = Theme.accentText
         label.adjustsFontForContentSizeCategory = true
         label.numberOfLines = 0
@@ -71,13 +80,13 @@ final class StreakCardView: UIView {
         self.streak = streak
         super.init(frame: .zero)
 
-        let titleDetail = UIStackView(arrangedSubviews: [titleLabel, detailLabel])
+        let titleDetail = UIStackView(arrangedSubviews: [overline, titleLabel, detailLabel])
         titleDetail.axis = .vertical
         titleDetail.alignment = .leading
-        titleDetail.spacing = 2
+        titleDetail.spacing = 3
 
         let header = UIStackView(arrangedSubviews: [flameView, titleDetail])
-        header.alignment = .center
+        header.alignment = .top
         header.spacing = MargenTheme.Spacing.m
 
         todayBadge.text = "Hoy"
@@ -90,6 +99,7 @@ final class StreakCardView: UIView {
         content.axis = .vertical
         content.alignment = .fill
         content.spacing = MargenTheme.Spacing.m
+        content.setCustomSpacing(8, after: heatmapStack)
         content.translatesAutoresizingMaskIntoConstraints = false
         addSubview(content)
 
@@ -98,8 +108,8 @@ final class StreakCardView: UIView {
         layer.cornerCurve = .continuous
 
         NSLayoutConstraint.activate([
-            flameView.widthAnchor.constraint(equalToConstant: 36),
-            flameView.heightAnchor.constraint(equalToConstant: 36),
+            flameView.widthAnchor.constraint(equalToConstant: 40),
+            flameView.heightAnchor.constraint(equalToConstant: 40),
             content.leadingAnchor.constraint(equalTo: leadingAnchor, constant: MargenTheme.Spacing.l),
             content.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -MargenTheme.Spacing.l),
             content.topAnchor.constraint(equalTo: topAnchor, constant: MargenTheme.Spacing.l),
@@ -119,15 +129,15 @@ final class StreakCardView: UIView {
         let snapshot = streak.snapshot
 
         titleLabel.text = {
-            if snapshot.currentStreak == 0 { return "Empieza tu racha" }
-            return snapshot.currentStreak == 1 ? "Racha de 1 día" : "Racha de \(snapshot.currentStreak) días"
+            if snapshot.currentStreak == 0 { return "Empieza hoy" }
+            return snapshot.currentStreak == 1 ? "1 día seguido" : "\(snapshot.currentStreak) días seguidos"
         }()
 
         if snapshot.activeDays == 0 {
             detailLabel.text = "Abre la app cada día para sumar"
         } else {
-            let days = "\(snapshot.activeDays) \(snapshot.activeDays == 1 ? "día" : "días") leyendo"
-            detailLabel.text = ["Mejor racha: \(snapshot.longestStreak)", days].joined(separator: " · ")
+            let days = "\(snapshot.activeDays) \(snapshot.activeDays == 1 ? "día" : "días") en total"
+            detailLabel.text = ["Récord: \(snapshot.longestStreak)", days].joined(separator: " · ")
         }
 
         todayBadge.isHidden = !snapshot.todayActive
@@ -151,7 +161,7 @@ final class StreakCardView: UIView {
                 cell.backgroundColor = day.isActive
                     ? (day.isToday ? todayColor : Theme.orange)
                     : Theme.raisedSurface
-                cell.layer.cornerRadius = day.isToday ? 4.5 : 2.5
+                cell.layer.cornerRadius = day.isToday ? 4 : 2
                 cell.layer.cornerCurve = .continuous
                 column.addArrangedSubview(cell)
                 cell.heightAnchor.constraint(equalToConstant: 9).isActive = true

@@ -21,7 +21,7 @@
                                     <stackView translatesAutoresizingMaskIntoConstraints="NO" opaque="NO" contentMode="scaleToFill" axis="vertical" spacing="16" userLabel="Contenido de Inicio" id="mgn-HM-007">
                                         <rect key="frame" x="20" y="16" width="353" height="599" />
                                         <subviews>
-                                            <stackView translatesAutoresizingMaskIntoConstraints="NO" opaque="NO" contentMode="scaleToFill" axis="vertical" spacing="8" userLabel="Identidad" id="mgn-HM-010">
+                                            <stackView translatesAutoresizingMaskIntoConstraints="NO" opaque="NO" contentMode="scaleToFill" axis="vertical" spacing="12" userLabel="Identidad" id="mgn-HM-010">
                                                 <rect key="frame" x="0" y="0" width="353" height="102" />
                                                 <subviews>
                                                     <stackView translatesAutoresizingMaskIntoConstraints="NO" opaque="NO" contentMode="scaleToFill" axis="horizontal" spacing="8" userLabel="Marca" alignment="center" id="mgn-HM-011">
@@ -44,7 +44,7 @@
                                                         <rect key="frame" x="0" y="40" width="353" height="41" />
                                                         <fontDescription key="fontDescription" type="boldSystem" pointSize="34" />
                                                     </label>
-                                                    <label translatesAutoresizingMaskIntoConstraints="NO" opaque="NO" contentMode="left" text="Continúa donde lo dejaste." lineBreakMode="wordWrap" numberOfLines="0" id="mgn-HM-015">
+                                                    <label translatesAutoresizingMaskIntoConstraints="NO" opaque="NO" contentMode="left" text="Tu espacio para entender más." lineBreakMode="wordWrap" numberOfLines="0" id="mgn-HM-015">
                                                         <rect key="frame" x="0" y="89" width="353" height="40" />
                                                         <fontDescription key="fontDescription" type="system" pointSize="15" />
                                                     </label>

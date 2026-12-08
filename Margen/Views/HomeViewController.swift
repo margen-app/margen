@@ -165,7 +165,7 @@ final class HomeViewController: UIViewController {
             leading,
             trailing,
             contentStack.topAnchor.constraint(equalTo: content.topAnchor, constant: 16),
-            contentStack.bottomAnchor.constraint(equalTo: content.bottomAnchor, constant: -24),
+            contentStack.bottomAnchor.constraint(equalTo: content.bottomAnchor, constant: -32),
         ])
     }
 
@@ -175,14 +175,18 @@ final class HomeViewController: UIViewController {
         scrollView.showsVerticalScrollIndicator = false
 
         Theme.styleMark(brandIcon)
-        Theme.style(wordmarkLabel, as: .footnote, weight: .semibold)
+        Theme.style(wordmarkLabel, as: .footnote, weight: .semibold, pointSize: 12)
         wordmarkLabel.textColor = Theme.text
 
-        Theme.style(headingLabel, as: .largeTitle, weight: .bold)
+        Theme.style(headingLabel, as: .largeTitle, weight: .bold, pointSize: 36)
         headingLabel.textColor = Theme.text
         headingLabel.accessibilityTraits.insert(.header)
         Theme.style(introLabel, as: .subheadline)
         introLabel.textColor = Theme.secondaryText
+        introLabel.accessibilityIdentifier = "Inicio.Descripción"
+        if let identity = headingLabel.superview as? UIStackView {
+            identity.setCustomSpacing(4, after: headingLabel)
+        }
 
         emptyLibraryCard.apply(
             title: "Tu primera lectura",
@@ -195,14 +199,14 @@ final class HomeViewController: UIViewController {
             detail: "Desde Biblioteca",
             asset: "ImportPapers",
             fill: Theme.orange,
-            artworkHeight: 112
+            artworkHeight: 116
         )
         goToLibraryButton.apply(
             title: "Mi biblioteca",
             detail: nil,
             asset: "LibraryPapers",
             fill: Theme.lavender,
-            artworkHeight: 96
+            artworkHeight: 98
         )
 
         contentStack.accessibilityIdentifier = "Inicio.Contenido"
@@ -240,14 +244,14 @@ final class HomeViewController: UIViewController {
     private func buildProgrammaticLayout() {
         wordmarkLabel.text = "Margen"
         headingLabel.text = "Mi Margen"
-        introLabel.text = "Continúa donde lo dejaste."
+        introLabel.text = "Tu espacio para entender más."
 
         let brand = UIStackView(arrangedSubviews: [brandIcon, wordmarkLabel])
         brand.alignment = .center
         brand.spacing = MargenTheme.Spacing.s
         let header = UIStackView(arrangedSubviews: [brand, headingLabel, introLabel])
         header.axis = .vertical
-        header.spacing = MargenTheme.Spacing.s
+        header.spacing = 12
         secondaryShortcuts.axis = .vertical
         secondaryShortcuts.spacing = MargenTheme.Spacing.s
         secondaryShortcuts.addArrangedSubview(goToLibraryButton)
@@ -329,6 +333,9 @@ final class HomeViewController: UIViewController {
         let latest = documents.first
         latestDocument = latest
 
+        introLabel.text = latest?.resumableParagraphID != nil
+            ? "Continúa donde lo dejaste."
+            : "Tu espacio para entender más."
         continueCard.isHidden = latest == nil
         emptyLibraryCard.isHidden = latest != nil
         if let latest {
@@ -397,7 +404,9 @@ final class HomeViewController: UIViewController {
     /// document, and an incomplete import — without a fake percentage.
     private func subtitle(for document: ReadingDocument) -> String {
         if document.importState == .importing {
-            return "Importando \(document.importCursor) de \(document.importTotal)"
+            return document.importTotal > 0
+                ? "Importando \(document.importCursor) de \(document.importTotal)"
+                : "Importando"
         }
         if document.importState == .partial {
             return "Importación incompleta"
@@ -480,10 +489,7 @@ final class HomeReadingCard: UIButton {
 
     func useVerticalLayout(_ vertical: Bool) {
         content.axis = vertical ? .vertical : .horizontal
-        // A horizontal image gets room on regular phones without forcing long
-        // titles and the CTA into a column narrower than the iPhone SE.
-        artworkWidth?.constant = compact ? 82 : 104
-        artworkHeight?.constant = compact ? 62 : 90
+        artworkHeight?.constant = compact ? 76 : 104
         artworkWidth?.isActive = !vertical
         content.alignment = vertical ? .fill : .center
     }
@@ -495,7 +501,7 @@ final class HomeReadingCard: UIButton {
         isAccessibilityElement = true
         accessibilityTraits = .button
 
-        Theme.style(headingLabel, as: .title2, weight: .bold)
+        Theme.style(headingLabel, as: .title2, weight: .bold, pointSize: 23)
         headingLabel.textColor = Theme.text
         Theme.style(detailLabel, as: .footnote)
         detailLabel.textColor = Theme.secondaryText
@@ -509,7 +515,7 @@ final class HomeReadingCard: UIButton {
         action.alignment = .center
         action.spacing = 6
         action.isLayoutMarginsRelativeArrangement = true
-        action.directionalLayoutMargins = NSDirectionalEdgeInsets(top: 9, leading: 12, bottom: 9, trailing: 12)
+        action.directionalLayoutMargins = NSDirectionalEdgeInsets(top: 10, leading: 13, bottom: 10, trailing: 12)
         action.backgroundColor = Theme.contrastAction
         action.layer.cornerRadius = 18
         action.layer.cornerCurve = .continuous
@@ -517,34 +523,35 @@ final class HomeReadingCard: UIButton {
         let copy = UIStackView(arrangedSubviews: [headingLabel, detailLabel, action])
         copy.axis = .vertical
         copy.alignment = .leading
-        copy.spacing = 5
-        copy.setCustomSpacing(10, after: detailLabel)
+        copy.spacing = 6
+        copy.setCustomSpacing(12, after: detailLabel)
 
         artwork.contentMode = .scaleAspectFit
-        artworkWidth = artwork.widthAnchor.constraint(equalToConstant: 104)
-        artworkHeight = artwork.heightAnchor.constraint(equalToConstant: 90)
-        artworkWidth?.isActive = true
+        artworkWidth = artwork.widthAnchor.constraint(equalTo: content.widthAnchor, multiplier: 0.38)
+        artworkWidth?.priority = UILayoutPriority(999)
+        artworkHeight = artwork.heightAnchor.constraint(equalToConstant: 104)
         artworkHeight?.priority = UILayoutPriority(999)
         artworkHeight?.isActive = true
 
         content.addArrangedSubview(copy)
         content.addArrangedSubview(artwork)
+        artworkWidth?.isActive = true
         content.alignment = .center
-        content.spacing = 8
+        content.spacing = 12
         content.translatesAutoresizingMaskIntoConstraints = false
         content.isUserInteractionEnabled = false
         content.accessibilityElementsHidden = true
         addSubview(content)
 
-        let bottom = content.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -16)
+        let bottom = content.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -17)
         bottom.priority = UILayoutPriority(999)
         NSLayoutConstraint.activate([
             arrow.widthAnchor.constraint(equalToConstant: 12),
             arrow.heightAnchor.constraint(equalToConstant: 14),
-            content.topAnchor.constraint(equalTo: topAnchor, constant: 16),
+            content.topAnchor.constraint(equalTo: topAnchor, constant: 17),
             bottom,
-            content.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 16),
-            content.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -14),
+            content.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 17),
+            content.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -15),
         ])
     }
 }
@@ -584,7 +591,7 @@ final class HomeShortcutCard: UIButton {
     }
 
     private func buildContent() {
-        layer.cornerRadius = 22
+        layer.cornerRadius = Theme.tileRadius
         layer.cornerCurve = .continuous
         isAccessibilityElement = true
         accessibilityTraits = .button
@@ -593,13 +600,13 @@ final class HomeShortcutCard: UIButton {
         arrow.tintColor = Theme.ink
         arrow.backgroundColor = .white
         arrow.contentMode = .center
-        arrow.layer.cornerRadius = 14
+        arrow.layer.cornerRadius = 16
         let spacer = UIView()
         spacer.heightAnchor.constraint(equalToConstant: 1).isActive = true
         let top = UIStackView(arrangedSubviews: [spacer, arrow])
         top.alignment = .center
         artwork.contentMode = .scaleAspectFit
-        Theme.style(heading, as: .headline, weight: .bold)
+        Theme.style(heading, as: .headline, weight: .bold, pointSize: 17)
         Theme.style(detail, as: .caption1, weight: .medium)
         heading.textColor = Theme.ink
         detail.textColor = Theme.ink
@@ -607,7 +614,7 @@ final class HomeShortcutCard: UIButton {
         let content = UIStackView(arrangedSubviews: [top, artwork, heading, detail])
         content.axis = .vertical
         content.spacing = 3
-        content.setCustomSpacing(5, after: artwork)
+        content.setCustomSpacing(7, after: artwork)
         content.translatesAutoresizingMaskIntoConstraints = false
         content.isUserInteractionEnabled = false
         content.accessibilityElementsHidden = true
@@ -616,13 +623,13 @@ final class HomeShortcutCard: UIButton {
         let height = artwork.heightAnchor.constraint(greaterThanOrEqualToConstant: 96)
         artworkHeight = height
         NSLayoutConstraint.activate([
-            arrow.widthAnchor.constraint(equalToConstant: 28),
-            arrow.heightAnchor.constraint(equalToConstant: 28),
+            arrow.widthAnchor.constraint(equalToConstant: 32),
+            arrow.heightAnchor.constraint(equalToConstant: 32),
             height,
-            content.topAnchor.constraint(equalTo: topAnchor, constant: 10),
-            content.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -12),
-            content.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 13),
-            content.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -13),
+            content.topAnchor.constraint(equalTo: topAnchor, constant: 12),
+            content.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -14),
+            content.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 14),
+            content.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -14),
         ])
     }
 }

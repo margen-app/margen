@@ -107,7 +107,7 @@ jobs:
           for test in manifest:
               for attachment in test["attachments"]:
                   match = re.match(
-                      r"^MargenVisual-(inicio|biblioteca)-(claro|oscuro)-(vacio|documentos)(?=[_.]|$)",
+                      r"^MargenVisual-(inicio|biblioteca)-(claro|oscuro)-(vacio|documentos|racha)(?=[_.]|$)",
                       attachment["suggestedHumanReadableName"],
                   )
                   if not match:

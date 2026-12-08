@@ -26,6 +26,8 @@ final class TabGeometryTests: XCTestCase {
                             XCTAssertFalse(card.isHidden)
                             XCTAssertEqual(card.frame.width, column.bounds.width, accuracy: 1)
                             XCTAssertFalse(try view("Inicio.Título", in: column).hasAmbiguousLayout)
+                            let intro = try XCTUnwrap(view("Inicio.Descripción", in: column) as? UILabel)
+                            XCTAssertEqual(intro.text, hasDocuments ? "Continúa donde lo dejaste." : "Tu espacio para entender más.")
                             let importButton = try view("Inicio.Importar", in: column)
                             let library = try view("Inicio.Biblioteca", in: column)
                             let review = try view("Inicio.Repaso", in: column)
@@ -85,6 +87,116 @@ final class TabGeometryTests: XCTestCase {
         }
     }
 
+    func testBundledTypographyLoadsAllFourFaces() {
+        for (weight, face) in [
+            (UIFont.Weight.regular, "Regular"), (.medium, "Medium"), (.semibold, "SemiBold"), (.bold, "Bold"),
+        ] {
+            let font = MargenTheme.TabContent.unscaledFont(16, weight: weight)
+            XCTAssertEqual(font.fontName, "PlusJakartaSans-\(face)")
+        }
+    }
+
+    func testBibliotecaOmitsProgressWhenTheImportTotalIsUnknown() async throws {
+        for (state, expected) in [
+            (ImportState.partial, "EPUB · Importación incompleta"), (.importing, "EPUB · Importando"),
+        ] {
+            let container = try await store(populated: true)
+            let request = NSFetchRequest<ReadingDocument>(entityName: "ReadingDocument")
+            request.predicate = NSPredicate(format: "title == %@", "Mapa de lecturas")
+            let document = try XCTUnwrap(try container.viewContext.fetch(request).first)
+            document.importStateRaw = state.rawValue
+            document.importCursor = 0
+            document.importTotal = 0
+            try container.viewContext.save()
+
+            let library = makeLibrary(container.viewContext, storyboard: true)
+            try withWindow(root: library, width: 393) { window in
+                let table = try XCTUnwrap(view("Biblioteca.Lista", in: library.view) as? UITableView)
+                let indexPath = IndexPath(row: 3, section: 0)
+                table.scrollToRow(at: indexPath, at: .middle, animated: false)
+                window.layoutIfNeeded()
+                let cell = try XCTUnwrap(table.cellForRow(at: indexPath))
+                let metadata = try XCTUnwrap(view("Biblioteca.Metadatos", in: cell) as? UILabel)
+                XCTAssertEqual(metadata.text, expected)
+            }
+        }
+    }
+
+    func testNativeTabsKeepTheirCapsuleInsideTheSafeAreaAndHideWithTheReader() async throws {
+        let container = try await store(populated: true)
+        let home = makeHome(container.viewContext, streak: try makeStreak(), storyboard: true)
+        let library = makeLibrary(container.viewContext, storyboard: true)
+        let tabs = makeTabs(home: home, library: library)
+        tabs.traitOverrides.verticalSizeClass = .regular
+
+        try withWindow(root: tabs, width: 393) { window in
+            let bar = tabs.tabBar
+            let capsule = try view("Margen.TabCapsule", in: bar)
+            let selection = try view("Margen.TabSelection", in: capsule)
+            XCTAssertFalse(capsule.isUserInteractionEnabled)
+            XCTAssertTrue(capsule.accessibilityElementsHidden)
+            XCTAssertEqual(bar.items?.compactMap(\.title), AppTab.allCases.map(\.title))
+            XCTAssertGreaterThanOrEqual(bar.bounds.height - bar.safeAreaInsets.bottom, 44)
+            XCTAssertGreaterThanOrEqual((bar.bounds.width - bar.safeAreaInsets.left - bar.safeAreaInsets.right) / 3, 44)
+            assertCapsuleFits(capsule, selection: selection, in: bar)
+
+            let firstPosition = selection.frame.midX
+            tabs.selectedIndex = AppTab.biblioteca.index
+            window.layoutIfNeeded()
+            XCTAssertEqual(bar.selectedItem?.title, AppTab.biblioteca.title)
+            XCTAssertGreaterThan(selection.frame.midX, firstPosition)
+            let middlePosition = selection.frame.midX
+            tabs.selectedIndex = AppTab.repaso.index
+            window.layoutIfNeeded()
+            XCTAssertEqual(bar.selectedItem?.title, AppTab.repaso.title)
+            XCTAssertGreaterThan(selection.frame.midX, middlePosition)
+
+            tabs.selectedIndex = AppTab.biblioteca.index
+            let navigation = try XCTUnwrap(tabs.selectedViewController as? UINavigationController)
+            let readerPlaceholder = UIViewController()
+            readerPlaceholder.hidesBottomBarWhenPushed = true
+            navigation.pushViewController(readerPlaceholder, animated: false)
+            window.layoutIfNeeded()
+            XCTAssertTrue(visibleFrame(of: capsule, in: window).isEmpty)
+
+            navigation.popViewController(animated: false)
+            window.frame.size = CGSize(width: 852, height: 393)
+            tabs.traitOverrides.verticalSizeClass = .compact
+            tabs.view.setNeedsLayout()
+            window.layoutIfNeeded()
+            tabs.view.layoutIfNeeded()
+            XCTAssertEqual(bar.selectedItem?.title, AppTab.biblioteca.title)
+            assertCapsuleFits(capsule, selection: selection, in: bar)
+            let table = try view("Biblioteca.Lista", in: library.view)
+            let contentBottom = table.convert(table.bounds, to: window).maxY
+            let capsuleTop = capsule.convert(capsule.bounds, to: window).minY
+            XCTAssertLessThanOrEqual(contentBottom, capsuleTop + 1)
+        }
+    }
+
+    private func visibleFrame(of view: UIView, in window: UIWindow) -> CGRect {
+        var frame = view.convert(view.bounds, to: window).intersection(window.bounds)
+        var current: UIView? = view
+        while let ancestor = current {
+            if ancestor.isHidden || ancestor.alpha == 0 { return .null }
+            if ancestor.clipsToBounds {
+                frame = frame.intersection(ancestor.convert(ancestor.bounds, to: window))
+            }
+            current = ancestor.superview
+        }
+        return frame
+    }
+
+    private func assertCapsuleFits(_ capsule: UIView, selection: UIView, in bar: UITabBar, file: StaticString = #filePath, line: UInt = #line) {
+        let safe = bar.safeAreaInsets
+        XCTAssertFalse(capsule.isHidden, file: file, line: line)
+        XCTAssertFalse(selection.isHidden, file: file, line: line)
+        XCTAssertEqual(capsule.frame.minX, safe.left + 20, accuracy: 1, file: file, line: line)
+        XCTAssertEqual(capsule.frame.maxX, bar.bounds.maxX - safe.right - 20, accuracy: 1, file: file, line: line)
+        XCTAssertLessThanOrEqual(capsule.frame.maxY, bar.bounds.maxY - safe.bottom + 1, file: file, line: line)
+        XCTAssertTrue(capsule.bounds.contains(selection.frame), file: file, line: line)
+    }
+
     func testCaptureVisualHandoff() async throws {
         guard let scene = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first else {
             throw XCTSkip("Simulator has no connected scene for a visual capture.")
@@ -101,16 +213,7 @@ final class TabGeometryTests: XCTestCase {
             let container = try await store(populated: hasDocuments, compactTitles: true)
             let home = makeHome(container.viewContext, streak: try makeStreak(), storyboard: true)
             let library = makeLibrary(container.viewContext, storyboard: true)
-            let thirdTab = UIViewController()
-            thirdTab.view.backgroundColor = .systemBackground
-            let tabs = MargenTabBarController()
-            tabs.viewControllers = [home, library, thirdTab].enumerated().map { index, root in
-                let navigation = UINavigationController(rootViewController: root)
-                navigation.setNavigationBarHidden(true, animated: false)
-                let tab = AppTab.allCases[index]
-                navigation.tabBarItem = UITabBarItem(title: tab.title, image: UIImage(systemName: tab.systemImage), tag: index)
-                return navigation
-            }
+            let tabs = makeTabs(home: home, library: library)
             window.rootViewController = tabs
             window.makeKeyAndVisible()
 
@@ -118,23 +221,53 @@ final class TabGeometryTests: XCTestCase {
                 window.overrideUserInterfaceStyle = style
                 for (index, screen) in ["inicio", "biblioteca"].enumerated() {
                     tabs.selectedIndex = index
-                    window.layoutIfNeeded()
-                    try await Task.sleep(nanoseconds: 180_000_000)
-                    var complete = false
-                    let image = UIGraphicsImageRenderer(size: window.bounds.size).image { _ in
-                        complete = window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
-                    }
-                    guard complete, let png = image.pngData() else {
-                        throw XCTSkip("Simulator could not capture the mounted UIKit window.")
-                    }
-                    let attachment = XCTAttachment(data: png, uniformTypeIdentifier: "public.png")
                     let state = hasDocuments ? "documentos" : "vacio"
-                    attachment.name = "MargenVisual-\(screen)-\(appearance)-\(state)"
-                    attachment.lifetime = .keepAlways
-                    add(attachment)
+                    try await capture("MargenVisual-\(screen)-\(appearance)-\(state)", window: window)
+
+                    if hasDocuments && index == AppTab.inicio.index && style == .light {
+                        let column = try view("Inicio.Contenido", in: home.view)
+                        let scroll = try XCTUnwrap(column.superview as? UIScrollView)
+                        let bottom = max(0, scroll.contentSize.height - scroll.bounds.height)
+                        scroll.setContentOffset(CGPoint(x: 0, y: bottom), animated: false)
+                        let streak = try view("Inicio.Racha", in: home.view)
+                        let cardFrame = streak.convert(streak.bounds, to: scroll)
+                        XCTAssertTrue(scroll.bounds.insetBy(dx: -1, dy: -1).contains(cardFrame))
+                        try await capture("MargenVisual-inicio-claro-racha", window: window)
+                        scroll.setContentOffset(.zero, animated: false)
+                    }
                 }
             }
         }
+    }
+
+    private func makeTabs(home: UIViewController, library: UIViewController) -> MargenTabBarController {
+        let thirdTab = UIViewController()
+        thirdTab.view.backgroundColor = .systemBackground
+        let tabs = MargenTabBarController()
+        tabs.viewControllers = [home, library, thirdTab].enumerated().map { index, root in
+            let navigation = UINavigationController(rootViewController: root)
+            navigation.setNavigationBarHidden(true, animated: false)
+            let tab = AppTab.allCases[index]
+            navigation.tabBarItem = UITabBarItem(title: tab.title, image: UIImage(systemName: tab.systemImage), tag: index)
+            return navigation
+        }
+        return tabs
+    }
+
+    private func capture(_ name: String, window: UIWindow) async throws {
+        window.layoutIfNeeded()
+        try await Task.sleep(nanoseconds: 180_000_000)
+        var complete = false
+        let image = UIGraphicsImageRenderer(size: window.bounds.size).image { _ in
+            complete = window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
+        }
+        guard complete, let png = image.pngData() else {
+            throw XCTSkip("Simulator could not capture the mounted UIKit window.")
+        }
+        let attachment = XCTAttachment(data: png, uniformTypeIdentifier: "public.png")
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
     }
 
     private func makeHome(
