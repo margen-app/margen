@@ -44,6 +44,11 @@
 		92E7CEB5B53447AAAA30701B /* ImportAndMigrationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0426D05583F64274A19D58D6 /* ImportAndMigrationTests.swift */; };
 		574504B0A22145CF8C36BEA5 /* ReviewAndAPITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C5377A9E5E84402EB1026007 /* ReviewAndAPITests.swift */; };
 		B7C0DE001122334455667789 /* RepasoViewTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C0DE001122334455667789 /* RepasoViewTests.swift */; };
+		C0FFE0000000000000000021 /* Cuentos de amor de locura y de muerte.txt in Resources */ = {isa = PBXBuildFile; fileRef = C0FFE0000000000000000011 /* Cuentos de amor de locura y de muerte.txt */; };
+		C0FFE0000000000000000022 /* El ciclo del agua.pdf in Resources */ = {isa = PBXBuildFile; fileRef = C0FFE0000000000000000012 /* El ciclo del agua.pdf */; };
+		C0FFE0000000000000000023 /* Don Quijote.epub in Resources */ = {isa = PBXBuildFile; fileRef = C0FFE0000000000000000013 /* Don Quijote.epub */; };
+		4F1A2B3C4D5E6F7A8B9C0D01 /* DefaultLibrary.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4F1A2B3C4D5E6F7A8B9C0D11 /* DefaultLibrary.swift */; };
+		4F1A2B3C4D5E6F7A8B9C0D02 /* DefaultLibraryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4F1A2B3C4D5E6F7A8B9C0D12 /* DefaultLibraryTests.swift */; };
 		794E0D85F02348D49FDC86A7 /* ReadiumShared in Frameworks */ = {isa = PBXBuildFile; productRef = 00D7F0553574484C85196390 /* ReadiumShared */; };
 		7DFF5836108146938F648256 /* ReadiumStreamer in Frameworks */ = {isa = PBXBuildFile; productRef = 2D0E658FC8A247AAAF533C7D /* ReadiumStreamer */; };
 /* End PBXBuildFile section */
@@ -100,6 +105,11 @@
 		C1A0DE0011223344556677B4 /* ReadingStreak.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReadingStreak.swift; sourceTree = "<group>"; };
 		C1A0DE0011223344556677B5 /* ReadingStreakTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReadingStreakTests.swift; sourceTree = "<group>"; };
 		C1A0DE0011223344556677B6 /* ReaderPageLayoutTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReaderPageLayoutTests.swift; sourceTree = "<group>"; };
+		C0FFE0000000000000000011 /* Cuentos de amor de locura y de muerte.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "Cuentos de amor de locura y de muerte.txt"; sourceTree = "<group>"; };
+		C0FFE0000000000000000012 /* El ciclo del agua.pdf */ = {isa = PBXFileReference; lastKnownFileType = com.adobe.pdf; path = "El ciclo del agua.pdf"; sourceTree = "<group>"; };
+		C0FFE0000000000000000013 /* Don Quijote.epub */ = {isa = PBXFileReference; lastKnownFileType = file; path = "Don Quijote.epub"; sourceTree = "<group>"; };
+		4F1A2B3C4D5E6F7A8B9C0D11 /* DefaultLibrary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DefaultLibrary.swift; sourceTree = "<group>"; };
+		4F1A2B3C4D5E6F7A8B9C0D12 /* DefaultLibraryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DefaultLibraryTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -115,6 +125,7 @@
 				DA3E817AD94E41A880BC9702 /* ReaderFlowTests.swift */,
 				D2A0DE001122334455667788 /* ReaderInitialLayoutTests.swift */,
 				0426D05583F64274A19D58D6 /* ImportAndMigrationTests.swift */,
+				4F1A2B3C4D5E6F7A8B9C0D12 /* DefaultLibraryTests.swift */,
 				C5377A9E5E84402EB1026007 /* ReviewAndAPITests.swift */,
 				A4C0DE001122334455667788 /* ReaderNavigationTests.swift */,
 				A6C0DE001122334455667788 /* LibraryDeletionTests.swift */,
@@ -132,8 +143,27 @@
 				E5E429BCC9C2E4A41A3C7A4D /* Data */,
 				5CBD584046863BC7B753E57E /* Services */,
 				24BE61285E096FA817D4CDB0 /* Views */,
+				C0FFE0000000000000000001 /* Resources */,
 			);
 			path = Margen;
+			sourceTree = "<group>";
+		};
+		C0FFE0000000000000000001 /* Resources */ = {
+			isa = PBXGroup;
+			children = (
+				C0FFE0000000000000000002 /* DefaultLibrary */,
+			);
+			path = Resources;
+			sourceTree = "<group>";
+		};
+		C0FFE0000000000000000002 /* DefaultLibrary */ = {
+			isa = PBXGroup;
+			children = (
+				C0FFE0000000000000000011 /* Cuentos de amor de locura y de muerte.txt */,
+				C0FFE0000000000000000012 /* El ciclo del agua.pdf */,
+				C0FFE0000000000000000013 /* Don Quijote.epub */,
+			);
+			path = DefaultLibrary;
 			sourceTree = "<group>";
 		};
 		FC4A695F02A8A53A129DCB9A /* App */ = {
@@ -156,6 +186,7 @@
 				7BBC714B007541279DE6C407 /* EPUBExtraction.swift */,
 				0BBF791D7F0A4F04B1DDD98F /* ImportCoordinator.swift */,
 				879B0FC7E7614D469B245AA7 /* ImportEngine.swift */,
+				4F1A2B3C4D5E6F7A8B9C0D11 /* DefaultLibrary.swift */,
 				DC29A4BEAFD84D60B569DCE8 /* ReviewModels.swift */,
 				CC3C6CEDCA21424A892F224E /* ScannedPageOCR.swift */,
 				0DFDC8CBA75B4C90B12AB630 /* StableIdentifier.swift */,
@@ -276,14 +307,14 @@
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
-		0189424A5A60FED329FA868E /* Resources */ = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		0189424A5A60FED329FA868E /* Resources */ = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (C0FFE0000000000000000021 /* Cuentos de amor de locura y de muerte.txt in Resources */, C0FFE0000000000000000022 /* El ciclo del agua.pdf in Resources */, C0FFE0000000000000000023 /* Don Quijote.epub in Resources */, ); runOnlyForDeploymentPostprocessing = 0; };
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
 		DA3E817AD94E41A880BC9708 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
-			files = (DA3E817AD94E41A880BC9701 /* ReaderFlowTests.swift in Sources */, 92E7CEB5B53447AAAA30701B /* ImportAndMigrationTests.swift in Sources */, 574504B0A22145CF8C36BEA5 /* ReviewAndAPITests.swift in Sources */, B4C0DE001122334455667788 /* ReaderNavigationTests.swift in Sources */, B6C0DE001122334455667788 /* LibraryDeletionTests.swift in Sources */, C1A0DE0011223344556677A5 /* ReadingStreakTests.swift in Sources */, C1A0DE0011223344556677A6 /* ReaderPageLayoutTests.swift in Sources */, D3A0DE001122334455667788 /* ReaderInitialLayoutTests.swift in Sources */, B7C0DE001122334455667789 /* RepasoViewTests.swift in Sources */, );
+			files = (DA3E817AD94E41A880BC9701 /* ReaderFlowTests.swift in Sources */, 92E7CEB5B53447AAAA30701B /* ImportAndMigrationTests.swift in Sources */, 4F1A2B3C4D5E6F7A8B9C0D02 /* DefaultLibraryTests.swift in Sources */, 574504B0A22145CF8C36BEA5 /* ReviewAndAPITests.swift in Sources */, B4C0DE001122334455667788 /* ReaderNavigationTests.swift in Sources */, B6C0DE001122334455667788 /* LibraryDeletionTests.swift in Sources */, C1A0DE0011223344556677A5 /* ReadingStreakTests.swift in Sources */, C1A0DE0011223344556677A6 /* ReaderPageLayoutTests.swift in Sources */, D3A0DE001122334455667788 /* ReaderInitialLayoutTests.swift in Sources */, B7C0DE001122334455667789 /* RepasoViewTests.swift in Sources */, );
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		BCE16DD0260827ECF338C787 /* Sources */ = {
@@ -306,6 +337,7 @@
 				2031D44C34904F0CB21A9790 /* ReviewModels.swift in Sources */,
 				7A0151FCC68F4955BEF0E48A /* ScannedPageOCR.swift in Sources */,
 				A523B996ADC241CEAC6B34F9 /* StableIdentifier.swift in Sources */,
+				4F1A2B3C4D5E6F7A8B9C0D01 /* DefaultLibrary.swift in Sources */,
 				2C72B2B885D44B668845DDC0 /* HomeViewController.swift in Sources */,
 				B8C4951CA00D44A5A4E1289D /* LaunchView.swift in Sources */,
 				8A52BF86633241AB99F8D7CF /* PDFSupportControllers.swift in Sources */,

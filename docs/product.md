@@ -110,3 +110,11 @@ reading position, and saved reviews locally.
 These are product goals. The first usability test checks whether people can
 complete the reading flow. Evaluating effects on understanding or reading habits
 would require further testing. [Research and rationale](research.md)
+
+On first launch, Biblioteca also receives three bundled examples through the
+same import pipeline as Biblioteca → +: *Cuentos de amor de locura y de
+muerte* by Horacio Quiroga and *Don Quijote* by Miguel de Cervantes (both
+public-domain editions from Project Gutenberg), and *El ciclo del agua* from
+NASA Space Place (NASA, public domain). They import one at a time while
+reading stays available, they appear once per device, and deleting an example
+keeps it deleted.
