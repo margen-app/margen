@@ -19,6 +19,7 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     private let persistence = Persistence()
     private let importer = ImportCoordinator()
     private let client = ReaderAPI()
+    private lazy var defaultLibrary = DefaultLibraryImporter(importer: importer)
 
     func scene(
         _ scene: UIScene,
@@ -35,7 +36,8 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         window.rootViewController = RootContainerViewController(
             persistence: persistence,
             importer: importer,
-            client: client
+            client: client,
+            defaultLibrary: defaultLibrary
         )
         window.makeKeyAndVisible()
         self.window = window
@@ -48,15 +50,22 @@ final class RootContainerViewController: UIViewController {
     private let persistence: Persistence
     private let importer: ImportCoordinator
     private let client: ReaderAPI
+    private let defaultLibrary: DefaultLibraryImporter
 
     private var tabController: MargenTabBarController?
     private var launchOverlay: LaunchOverlayView?
     private var cancellables: Set<AnyCancellable> = []
 
-    init(persistence: Persistence, importer: ImportCoordinator, client: ReaderAPI) {
+    init(
+        persistence: Persistence,
+        importer: ImportCoordinator,
+        client: ReaderAPI,
+        defaultLibrary: DefaultLibraryImporter
+    ) {
         self.persistence = persistence
         self.importer = importer
         self.client = client
+        self.defaultLibrary = defaultLibrary
         super.init(nibName: nil, bundle: nil)
     }
 
@@ -73,6 +82,19 @@ final class RootContainerViewController: UIViewController {
                 guard let self else { return }
                 if let context, self.tabController == nil {
                     self.installTabs(context: context)
+                    // The tabs go up first; the bundled examples then import
+                    // one at a time through the normal pipeline. Biblioteca
+                    // observes the gradual Core Data saves, so Inicio and the
+                    // library never wait for the whole batch. Recovery of
+                    // interrupted imports already ran inside Persistence. The
+                    // unit-test host also reaches this point, so the pass
+                    // stays a product behavior and never auto-imports into
+                    // the host app's own store.
+                    if DefaultLibraryImporter.shouldRunAutomatically {
+                        Task { [defaultLibrary] in
+                            await defaultLibrary.importPendingSeeds(context: context)
+                        }
+                    }
                 }
             }
             .store(in: &cancellables)

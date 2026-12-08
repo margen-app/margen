@@ -174,6 +174,8 @@ final class LibraryViewController: UIViewController {
     }
 
     private func chooseFile() {
+        guard !importer.hasActiveJob, presentedViewController == nil else { return }
+        importer.beginManualPresentation()
         let picker = UIDocumentPickerViewController(forOpeningContentTypes: allowedTypes, asCopy: true)
         picker.delegate = self
         picker.allowsMultipleSelection = false
@@ -209,6 +211,7 @@ final class LibraryViewController: UIViewController {
 
     private func resume(_ document: ReadingDocument) {
         guard !importer.hasActiveJob else { return }
+        importer.beginManualPresentation()
         importer.resume(
             documentID: document.id,
             context: context,
@@ -248,9 +251,10 @@ final class LibraryViewController: UIViewController {
             showError("Se canceló la importación. Espera un momento y vuelve a eliminarlo.")
             return
         }
+        let documentID = document.id
         switch DocumentRemoval.perform(document, in: context) {
         case .deleted:
-            break
+            DefaultLibraryImporter.recordBundledDocumentRemoval(documentID)
         case let .failed(message):
             showError(message)
         }
@@ -395,14 +399,21 @@ extension LibraryViewController: NSFetchedResultsControllerDelegate {
 
 extension LibraryViewController: UIDocumentPickerDelegate {
     func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
-        guard let url = urls.first else { return }
+        guard let url = urls.first else {
+            importer.endManualPresentation()
+            return
+        }
         if importer.start(url: url, context: context) {
             presentImportProgress()
-        } else if let message = importer.job?.errorMessage {
-            showError(message)
         } else {
-            showError("Ya hay una importación en curso.")
+            let message = importer.job?.errorMessage ?? "Ya hay una importación en curso."
+            importer.endManualPresentation()
+            showError(message)
         }
+    }
+
+    func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) {
+        importer.endManualPresentation()
     }
 }
 
@@ -586,6 +597,11 @@ final class ImportProgressViewController: UIViewController {
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("Programmatic UI only") }
+
+    override func viewDidDisappear(_ animated: Bool) {
+        super.viewDidDisappear(animated)
+        importer.endManualPresentation()
+    }
 
     override func viewDidLoad() {
         super.viewDidLoad()
