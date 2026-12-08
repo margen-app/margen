@@ -151,9 +151,12 @@ final class HomeViewController: UIViewController {
     // MARK: - Layout
 
     private func constrainScrollContent() {
-        // The viewport fixes the scrollable width. Both content edges are
-        // required so stack/button fitting cannot shrink the reading column.
+        // The viewport already ends at the safe area above the tab bar.
         scrollView.contentInsetAdjustmentBehavior = .never
+        scrollView.contentInset.bottom = 40
+        scrollView.clipsToBounds = true
+
+        // Both content edges are required so stack/button fitting cannot shrink the column.
         contentStack.translatesAutoresizingMaskIntoConstraints = false
         let content = scrollView.contentLayoutGuide
         let leading = contentStack.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: Theme.margin)
@@ -165,7 +168,7 @@ final class HomeViewController: UIViewController {
             leading,
             trailing,
             contentStack.topAnchor.constraint(equalTo: content.topAnchor, constant: 16),
-            contentStack.bottomAnchor.constraint(equalTo: content.bottomAnchor, constant: -32),
+            contentStack.bottomAnchor.constraint(equalTo: content.bottomAnchor),
         ])
     }
 

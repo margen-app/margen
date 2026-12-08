@@ -97,6 +97,7 @@ extension MargenTheme {
         static let canvas = adaptive(light: 0xF5F5F3, dark: 0x121212)
         static let surface = adaptive(light: 0xFFFFFF, dark: 0x252525)
         static let raisedSurface = adaptive(light: 0xECECE8, dark: 0x333333)
+        static let inactiveHeatmapCell = adaptive(light: 0xECECE8, dark: 0x3D3D3D)
         static let text = adaptive(light: 0x101010, dark: 0xF4F4F2)
         static let secondaryText = adaptive(light: 0x52524D, dark: 0xB5B5B5)
         static let featured = adaptive(light: 0x101010, dark: 0x252525)

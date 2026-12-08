@@ -207,9 +207,8 @@ final class RootContainerViewController: UIViewController {
         tabController.viewControllers = [home, library, repaso]
         tabController.selectedIndex = AppTab.inicio.index
         for (index, tab) in AppTab.allCases.enumerated() {
-            let item = UITabBarItem(title: tab.title, image: UIImage(systemName: tab.systemImage), tag: index)
             let controller = tabController.viewControllers?[index]
-            controller?.tabBarItem = item
+            controller?.tabBarItem = tab.makeTabBarItem()
         }
         addChild(tabController)
         view.addSubview(tabController.view)
@@ -343,6 +342,9 @@ final class MargenTabBarController: UITabBarController, UITabBarControllerDelega
         appearance.shadowColor = .clear
         appearance.selectionIndicatorTintColor = .clear
         appearance.stackedItemPositioning = .fill
+        let titleOffset = UIOffset(horizontal: 0, vertical: -1)
+        appearance.stackedLayoutAppearance.normal.titlePositionAdjustment = titleOffset
+        appearance.stackedLayoutAppearance.selected.titlePositionAdjustment = titleOffset
         for layout in [
             appearance.stackedLayoutAppearance,
             appearance.inlineLayoutAppearance,
@@ -414,19 +416,28 @@ final class MargenTabBarController: UITabBarController, UITabBarControllerDelega
         }
         let slot = tabBar.effectiveUserInterfaceLayoutDirection == .rightToLeft ? items.count - 1 - active : active
         let center = (CGFloat(slot) + 0.5) * step - Theme.margin
-        let width = min(108, step - 2 * (Theme.margin + 3))
-        let selectionHeight = height - 6
-        selection.isHidden = width <= 0 || selectionHeight <= 0
+        let width = max(0, min(104, step - 2 * (Theme.margin + 4)))
+        let selectionHeight = max(0, height - 4)
+        selection.isHidden = width == 0 || selectionHeight == 0
         selection.frame = CGRect(
-            x: center - max(0, width) / 2,
-            y: 3,
-            width: max(0, width),
-            height: max(0, selectionHeight)
+            x: center - width / 2,
+            y: capsule.bounds.midY - selectionHeight / 2,
+            width: width,
+            height: selectionHeight
         )
-        selection.layer.cornerRadius = max(0, selectionHeight) / 2
+        selection.layer.cornerRadius = selectionHeight / 2
     }
 }
 
 extension AppTab {
     var index: Int { Self.allCases.firstIndex(of: self) ?? 0 }
+
+    @MainActor
+    func makeTabBarItem() -> UITabBarItem {
+        let configuration = UIImage.SymbolConfiguration(pointSize: 21, weight: .regular)
+        let image = UIImage(systemName: systemImage, withConfiguration: configuration)
+        let item = UITabBarItem(title: title, image: image, tag: index)
+        item.imageInsets = UIEdgeInsets(top: -2, left: 0, bottom: 2, right: 0)
+        return item
+    }
 }

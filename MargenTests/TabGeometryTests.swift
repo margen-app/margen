@@ -194,6 +194,7 @@ final class TabGeometryTests: XCTestCase {
         XCTAssertEqual(capsule.frame.minX, safe.left + 20, accuracy: 1, file: file, line: line)
         XCTAssertEqual(capsule.frame.maxX, bar.bounds.maxX - safe.right - 20, accuracy: 1, file: file, line: line)
         XCTAssertLessThanOrEqual(capsule.frame.maxY, bar.bounds.maxY - safe.bottom + 1, file: file, line: line)
+        XCTAssertEqual(selection.frame.midY, capsule.bounds.midY, accuracy: 0.5, file: file, line: line)
         XCTAssertTrue(capsule.bounds.contains(selection.frame), file: file, line: line)
     }
 
@@ -227,13 +228,18 @@ final class TabGeometryTests: XCTestCase {
                     if hasDocuments && index == AppTab.inicio.index && style == .light {
                         let column = try view("Inicio.Contenido", in: home.view)
                         let scroll = try XCTUnwrap(column.superview as? UIScrollView)
-                        let bottom = max(0, scroll.contentSize.height - scroll.bounds.height)
+                        let insets = scroll.adjustedContentInset
+                        let bottom = max(-insets.top, scroll.contentSize.height - scroll.bounds.height + insets.bottom)
                         scroll.setContentOffset(CGPoint(x: 0, y: bottom), animated: false)
                         let streak = try view("Inicio.Racha", in: home.view)
                         let cardFrame = streak.convert(streak.bounds, to: scroll)
                         XCTAssertTrue(scroll.bounds.insetBy(dx: -1, dy: -1).contains(cardFrame))
+                        let capsule = try view("Margen.TabCapsule", in: tabs.tabBar)
+                        let capsuleTop = capsule.convert(capsule.bounds, to: window).minY
+                        let streakBottom = streak.convert(streak.bounds, to: window).maxY
+                        XCTAssertGreaterThanOrEqual(capsuleTop - streakBottom, 39)
                         try await capture("MargenVisual-inicio-claro-racha", window: window)
-                        scroll.setContentOffset(.zero, animated: false)
+                        scroll.setContentOffset(CGPoint(x: 0, y: -insets.top), animated: false)
                     }
                 }
             }
@@ -248,7 +254,7 @@ final class TabGeometryTests: XCTestCase {
             let navigation = UINavigationController(rootViewController: root)
             navigation.setNavigationBarHidden(true, animated: false)
             let tab = AppTab.allCases[index]
-            navigation.tabBarItem = UITabBarItem(title: tab.title, image: UIImage(systemName: tab.systemImage), tag: index)
+            navigation.tabBarItem = tab.makeTabBarItem()
             return navigation
         }
         return tabs

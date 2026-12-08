@@ -160,7 +160,7 @@ final class StreakCardView: UIView {
                 cell.translatesAutoresizingMaskIntoConstraints = false
                 cell.backgroundColor = day.isActive
                     ? (day.isToday ? todayColor : Theme.orange)
-                    : Theme.raisedSurface
+                    : Theme.inactiveHeatmapCell
                 cell.layer.cornerRadius = day.isToday ? 4 : 2
                 cell.layer.cornerCurve = .continuous
                 column.addArrangedSubview(cell)
