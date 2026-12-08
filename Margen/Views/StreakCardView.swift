@@ -19,7 +19,7 @@ final class StreakCardView: UIView {
     private let titleLabel: UILabel = {
         let label = UILabel()
         label.font = Theme.font(.title3, weight: .bold)
-        label.textColor = .label
+        label.textColor = Theme.text
         label.adjustsFontForContentSizeCategory = true
         label.numberOfLines = 0
         return label
@@ -28,7 +28,7 @@ final class StreakCardView: UIView {
     private let detailLabel: UILabel = {
         let label = UILabel()
         label.font = Theme.font(.footnote)
-        label.textColor = .secondaryLabel
+        label.textColor = Theme.secondaryText
         label.adjustsFontForContentSizeCategory = true
         label.numberOfLines = 0
         return label
@@ -48,7 +48,8 @@ final class StreakCardView: UIView {
         stack.axis = .horizontal
         stack.alignment = .top
         stack.distribution = .fillEqually
-        stack.spacing = MargenTheme.Spacing.xs
+        stack.spacing = 3
+        stack.accessibilityIdentifier = "Inicio.Calendario"
         stack.isAccessibilityElement = false
         stack.accessibilityElementsHidden = true
         return stack
@@ -58,7 +59,7 @@ final class StreakCardView: UIView {
         let label = UILabel()
         label.text = "Últimas 13 semanas"
         label.font = Theme.font(.caption1)
-        label.textColor = .secondaryLabel
+        label.textColor = Theme.secondaryText
         label.adjustsFontForContentSizeCategory = true
         label.numberOfLines = 0
         return label
@@ -97,8 +98,8 @@ final class StreakCardView: UIView {
         layer.cornerCurve = .continuous
 
         NSLayoutConstraint.activate([
-            flameView.widthAnchor.constraint(equalToConstant: 44),
-            flameView.heightAnchor.constraint(equalToConstant: 44),
+            flameView.widthAnchor.constraint(equalToConstant: 36),
+            flameView.heightAnchor.constraint(equalToConstant: 36),
             content.leadingAnchor.constraint(equalTo: leadingAnchor, constant: MargenTheme.Spacing.l),
             content.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -MargenTheme.Spacing.l),
             content.topAnchor.constraint(equalTo: topAnchor, constant: MargenTheme.Spacing.l),
@@ -106,6 +107,7 @@ final class StreakCardView: UIView {
         ])
 
         isAccessibilityElement = true
+        accessibilityIdentifier = "Inicio.Racha"
         update()
     }
 
@@ -142,17 +144,17 @@ final class StreakCardView: UIView {
         while dayCursor < days.count {
             let column = UIStackView()
             column.axis = .vertical
-            column.spacing = 4
+            column.spacing = 3
             for day in days[dayCursor..<min(dayCursor + 7, days.count)] {
                 let cell = UIView()
                 cell.translatesAutoresizingMaskIntoConstraints = false
                 cell.backgroundColor = day.isActive
                     ? (day.isToday ? todayColor : Theme.orange)
                     : Theme.raisedSurface
-                cell.layer.cornerRadius = day.isToday ? 6 : 3
+                cell.layer.cornerRadius = day.isToday ? 4.5 : 2.5
                 cell.layer.cornerCurve = .continuous
                 column.addArrangedSubview(cell)
-                cell.heightAnchor.constraint(equalToConstant: 12).isActive = true
+                cell.heightAnchor.constraint(equalToConstant: 9).isActive = true
             }
             heatmapStack.addArrangedSubview(column)
             dayCursor += 7

@@ -64,6 +64,7 @@ jobs:
           echo "udid=$UDID" >> "$GITHUB_OUTPUT"
 
       - name: Build and test on iOS simulator
+        id: xctest
         run: |
           xcodebuild test \
             -project Margen.xcodeproj \
@@ -83,6 +84,45 @@ jobs:
         with:
           name: Margen-XCTest-${{ github.sha }}
           path: TestResults.xcresult
+          if-no-files-found: warn
+          retention-days: 3
+
+      - name: Extract the UIKit handoff screenshots
+        id: visual
+        if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' && steps.xctest.outcome == 'success' }}
+        continue-on-error: true
+        run: |
+          attachments="$RUNNER_TEMP/MargenAttachments"
+          xcrun xcresulttool export attachments --path TestResults.xcresult --output-path "$attachments"
+          python3 - "$attachments" "$RUNNER_TEMP/MargenVisual" <<'PY'
+          import json
+          import re
+          import shutil
+          import sys
+          from pathlib import Path
+
+          source, target = map(Path, sys.argv[1:])
+          target.mkdir()
+          manifest = json.loads((source / "manifest.json").read_text())
+          for test in manifest:
+              for attachment in test["attachments"]:
+                  match = re.match(
+                      r"^MargenVisual-(inicio|biblioteca)-(claro|oscuro)-(vacio|documentos)(?=[_.]|$)",
+                      attachment["suggestedHumanReadableName"],
+                  )
+                  if not match:
+                      continue
+                  filename = Path(attachment["exportedFileName"])
+                  if filename.name == str(filename) and filename.suffix == ".png":
+                      shutil.copyfile(source / filename, target / f"{match.group(0)}.png")
+          PY
+
+      - name: Upload the UIKit handoff screenshots
+        if: ${{ !cancelled() && steps.visual.outcome == 'success' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: Margen-Visual
+          path: ${{ runner.temp }}/MargenVisual/*.png
           if-no-files-found: warn
           retention-days: 3
 

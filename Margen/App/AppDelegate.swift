@@ -330,6 +330,12 @@ final class MargenTabBarController: UITabBarController {
         appearance.configureWithOpaqueBackground()
         appearance.backgroundColor = MargenTheme.TabContent.surface
         appearance.shadowColor = MargenTheme.TabContent.border
+        let tabHighlight = UIGraphicsImageRenderer(size: CGSize(width: 84, height: 44)).image { _ in
+            UIColor.white.setFill()
+            UIBezierPath(roundedRect: CGRect(x: 0, y: 3, width: 84, height: 38), cornerRadius: 19).fill()
+        }
+        appearance.selectionIndicatorImage = tabHighlight.withRenderingMode(.alwaysTemplate)
+        appearance.selectionIndicatorTintColor = MargenTheme.TabContent.selectedTab
 
         for layout in [
             appearance.stackedLayoutAppearance,
@@ -338,9 +344,9 @@ final class MargenTabBarController: UITabBarController {
         ] {
             layout.normal.iconColor = .secondaryLabel
             layout.normal.titleTextAttributes = [.foregroundColor: UIColor.secondaryLabel]
-            layout.selected.iconColor = MargenTheme.TabContent.accentText
+            layout.selected.iconColor = MargenTheme.TabContent.text
             layout.selected.titleTextAttributes = [
-                .foregroundColor: MargenTheme.TabContent.accentText,
+                .foregroundColor: MargenTheme.TabContent.text,
                 .font: UIFont.systemFont(ofSize: 10, weight: .semibold),
             ]
         }

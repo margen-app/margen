@@ -23,6 +23,31 @@
                                         <stackView translatesAutoresizingMaskIntoConstraints="NO" opaque="NO" contentMode="scaleToFill" axis="vertical" spacing="12" userLabel="Encabezado y estado vacío" id="mgn-LB-008">
                                             <rect key="frame" x="20" y="16" width="353" height="335" />
                                             <subviews>
+                                                <stackView translatesAutoresizingMaskIntoConstraints="NO" axis="horizontal" spacing="8" alignment="center" userLabel="Marca y acción de importación" id="mgn-LB-044">
+                                                    <rect key="frame" x="0" y="0" width="353" height="44" />
+                                                    <subviews>
+                                                        <imageView translatesAutoresizingMaskIntoConstraints="NO" contentMode="center" id="mgn-LB-045">
+                                                            <rect key="frame" x="0" y="5" width="34" height="34" />
+                                                            <constraints>
+                                                                <constraint firstAttribute="width" constant="34" id="mgn-LB-046" />
+                                                                <constraint firstAttribute="height" constant="34" id="mgn-LB-047" />
+                                                            </constraints>
+                                                        </imageView>
+                                                        <view translatesAutoresizingMaskIntoConstraints="NO" id="mgn-LB-048">
+                                                            <rect key="frame" x="42" y="21" width="183" height="1" />
+                                                            <constraints>
+                                                                <constraint firstAttribute="height" constant="1" id="mgn-LB-052" />
+                                                            </constraints>
+                                                        </view>
+                                                        <button translatesAutoresizingMaskIntoConstraints="NO" opaque="NO" contentMode="scaleToFill" buttonType="system" id="mgn-LB-011">
+                                                            <rect key="frame" x="233" y="0" width="120" height="44" />
+                                                            <state key="normal" title="Importar" />
+                                                            <connections>
+                                                                <action selector="chooseFile" destination="mgn-LB-002" eventType="touchUpInside" id="mgn-LB-012" />
+                                                            </connections>
+                                                        </button>
+                                                    </subviews>
+                                                </stackView>
                                                 <label translatesAutoresizingMaskIntoConstraints="NO" opaque="NO" contentMode="left" text="Mi biblioteca" lineBreakMode="wordWrap" numberOfLines="0" id="mgn-LB-009">
                                                     <rect key="frame" x="0" y="0" width="353" height="41" />
                                                     <fontDescription key="fontDescription" type="boldSystem" pointSize="34" />
@@ -31,23 +56,16 @@
                                                     <rect key="frame" x="0" y="53" width="353" height="18" />
                                                     <fontDescription key="fontDescription" type="system" pointSize="15" />
                                                 </label>
-                                                <button translatesAutoresizingMaskIntoConstraints="NO" opaque="NO" contentMode="scaleToFill" buttonType="system" id="mgn-LB-011">
-                                                    <rect key="frame" x="0" y="83" width="353" height="50" />
-                                                    <state key="normal" title="Importar archivo" />
-                                                    <connections>
-                                                        <action selector="chooseFile" destination="mgn-LB-002" eventType="touchUpInside" id="mgn-LB-012" />
-                                                    </connections>
-                                                </button>
                                                 <view translatesAutoresizingMaskIntoConstraints="NO" contentMode="scaleToFill" userLabel="Tarjeta de biblioteca vacía" id="mgn-LB-013">
                                                     <rect key="frame" x="0" y="145" width="353" height="190" />
                                                     <subviews>
                                                         <stackView translatesAutoresizingMaskIntoConstraints="NO" opaque="NO" contentMode="scaleToFill" axis="vertical" spacing="12" userLabel="Contenido del estado vacío" id="mgn-LB-014">
                                                             <rect key="frame" x="20" y="24" width="313" height="142" />
                                                             <subviews>
-                                                                <imageView translatesAutoresizingMaskIntoConstraints="NO" contentMode="center" id="mgn-LB-015">
-                                                                    <rect key="frame" x="0" y="0" width="313" height="62" />
+                                                                <imageView translatesAutoresizingMaskIntoConstraints="NO" contentMode="scaleAspectFit" id="mgn-LB-015">
+                                                                    <rect key="frame" x="0" y="0" width="313" height="134" />
                                                                     <constraints>
-                                                                        <constraint firstAttribute="height" constant="62" id="mgn-LB-020" />
+                                                                        <constraint firstAttribute="height" constant="134" id="mgn-LB-020" />
                                                                     </constraints>
                                                                 </imageView>
                                                                 <label translatesAutoresizingMaskIntoConstraints="NO" opaque="NO" contentMode="left" text="Tu biblioteca está vacía" lineBreakMode="wordWrap" numberOfLines="0" textAlignment="center" id="mgn-LB-016">
@@ -58,13 +76,18 @@
                                                                     <rect key="frame" x="0" y="113" width="313" height="40" />
                                                                     <fontDescription key="fontDescription" type="system" pointSize="15" />
                                                                 </label>
-                                                                <button translatesAutoresizingMaskIntoConstraints="NO" opaque="NO" contentMode="scaleToFill" buttonType="system" id="mgn-LB-018">
-                                                                    <rect key="frame" x="0" y="165" width="313" height="50" />
-                                                                    <state key="normal" title="Importar archivo" />
-                                                                    <connections>
-                                                                        <action selector="chooseFile" destination="mgn-LB-002" eventType="touchUpInside" id="mgn-LB-019" />
-                                                                    </connections>
-                                                                </button>
+                                                                <stackView translatesAutoresizingMaskIntoConstraints="NO" axis="vertical" alignment="center" userLabel="Acción principal del estado vacío" id="mgn-LB-049">
+                                                                    <rect key="frame" x="0" y="232" width="313" height="44" />
+                                                                    <subviews>
+                                                                        <button translatesAutoresizingMaskIntoConstraints="NO" opaque="NO" contentMode="scaleToFill" buttonType="system" id="mgn-LB-018">
+                                                                            <rect key="frame" x="75" y="0" width="163" height="44" />
+                                                                            <state key="normal" title="Importar archivo" />
+                                                                            <connections>
+                                                                                <action selector="chooseFile" destination="mgn-LB-002" eventType="touchUpInside" id="mgn-LB-019" />
+                                                                            </connections>
+                                                                        </button>
+                                                                    </subviews>
+                                                                </stackView>
                                                             </subviews>
                                                         </stackView>
                                                     </subviews>
@@ -76,17 +99,8 @@
                                                     </constraints>
                                                 </view>
                                             </subviews>
-                                            <constraints>
-                                                <constraint firstAttribute="width" constant="600" relation="lessThanOrEqual" id="mgn-LB-027" />
-                                            </constraints>
                                         </stackView>
                                     </subviews>
-                                    <constraints>
-                                        <constraint firstItem="mgn-LB-008" firstAttribute="centerX" secondItem="mgn-LB-007" secondAttribute="centerX" id="mgn-LB-025" />
-                                        <constraint firstItem="mgn-LB-008" firstAttribute="width" secondItem="mgn-LB-007" secondAttribute="width" constant="-40" priority="750" id="mgn-LB-026" />
-                                        <constraint firstItem="mgn-LB-008" firstAttribute="top" secondItem="mgn-LB-007" secondAttribute="top" constant="16" id="mgn-LB-028" />
-                                        <constraint firstItem="mgn-LB-008" firstAttribute="bottom" secondItem="mgn-LB-007" secondAttribute="bottom" constant="-16" id="mgn-LB-029" />
-                                    </constraints>
                                 </view>
                             </tableView>
                         </subviews>
@@ -102,6 +116,8 @@
                     <connections>
                         <outlet property="tableView" destination="mgn-LB-006" id="mgn-LB-034" />
                         <outlet property="headerView" destination="mgn-LB-007" id="mgn-LB-035" />
+                        <outlet property="headerContent" destination="mgn-LB-008" id="mgn-LB-050" />
+                        <outlet property="brandIcon" destination="mgn-LB-045" id="mgn-LB-051" />
                         <outlet property="headingLabel" destination="mgn-LB-009" id="mgn-LB-036" />
                         <outlet property="summaryLabel" destination="mgn-LB-010" id="mgn-LB-037" />
                         <outlet property="importButton" destination="mgn-LB-011" id="mgn-LB-038" />

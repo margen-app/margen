@@ -27,6 +27,8 @@ final class LibraryViewController: UIViewController {
     private typealias Theme = MargenTheme.TabContent
     @IBOutlet private var tableView: UITableView! = UITableView(frame: .zero, style: .plain)
     @IBOutlet private var headerView: UIView! = UIView()
+    @IBOutlet private var headerContent: UIStackView! = UIStackView()
+    @IBOutlet private var brandIcon: UIImageView! = UIImageView()
     @IBOutlet private var headingLabel: UILabel! = UILabel()
     @IBOutlet private var summaryLabel: UILabel! = UILabel()
     @IBOutlet private var importButton: UIButton! = UIButton(type: .system)
@@ -97,6 +99,11 @@ final class LibraryViewController: UIViewController {
         super.viewDidLayoutSubviews()
         let width = tableView.bounds.width
         guard width > 0 else { return }
+        let inset = Theme.columnInset(for: width)
+        let margins = NSDirectionalEdgeInsets(top: 16, leading: inset, bottom: 16, trailing: inset)
+        if headerView.directionalLayoutMargins.leading != inset || headerView.directionalLayoutMargins.top != 16 {
+            headerView.directionalLayoutMargins = margins
+        }
         let size = headerView.systemLayoutSizeFitting(
             CGSize(width: width, height: UIView.layoutFittingCompressedSize.height),
             withHorizontalFittingPriority: .required,
@@ -113,6 +120,15 @@ final class LibraryViewController: UIViewController {
         headerView.backgroundColor = Theme.canvas
         tableView.backgroundColor = Theme.canvas
         tableView.tableHeaderView = headerView
+        tableView.contentInsetAdjustmentBehavior = .never
+        headerView.insetsLayoutMarginsFromSafeArea = false
+        let margins = headerView.layoutMarginsGuide
+        NSLayoutConstraint.activate([
+            headerContent.leadingAnchor.constraint(equalTo: margins.leadingAnchor),
+            headerContent.trailingAnchor.constraint(equalTo: margins.trailingAnchor),
+            headerContent.topAnchor.constraint(equalTo: margins.topAnchor),
+            headerContent.bottomAnchor.constraint(equalTo: margins.bottomAnchor),
+        ])
         tableView.separatorStyle = .none
         tableView.rowHeight = UITableView.automaticDimension
         tableView.estimatedRowHeight = 108
@@ -120,25 +136,32 @@ final class LibraryViewController: UIViewController {
         tableView.delegate = self
         tableView.register(LibraryDocumentCell.self, forCellReuseIdentifier: LibraryDocumentCell.reuseIdentifier)
 
-        Theme.style(headingLabel, as: .largeTitle, weight: .heavy)
+        Theme.styleMark(brandIcon)
+        importButton.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
+        emptyImportButton.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
+        headingLabel.textColor = Theme.text
+        Theme.style(headingLabel, as: .largeTitle, weight: .bold)
         headingLabel.accessibilityTraits.insert(.header)
+        headerContent.setCustomSpacing(4, after: headingLabel)
         Theme.style(summaryLabel, as: .subheadline)
-        summaryLabel.textColor = .secondaryLabel
+        summaryLabel.textColor = Theme.secondaryText
 
-        emptyStateView.backgroundColor = Theme.lavender
+        tableView.accessibilityIdentifier = "Biblioteca.Lista"
+        headingLabel.accessibilityIdentifier = "Biblioteca.Título"
+        emptyStateView.accessibilityIdentifier = "Biblioteca.Vacía"
+        importButton.accessibilityIdentifier = "Biblioteca.Importar"
+        emptyImportButton.accessibilityIdentifier = "Biblioteca.PrimeraImportación"
+
+        emptyStateView.backgroundColor = Theme.surface
         emptyStateView.layer.cornerRadius = Theme.radius
         emptyStateView.layer.cornerCurve = .continuous
-        emptyIcon.image = UIImage(
-            systemName: "books.vertical",
-            withConfiguration: UIImage.SymbolConfiguration(pointSize: 46, weight: .light)
-        )
-        emptyIcon.tintColor = Theme.ink
-        emptyIcon.contentMode = .center
+        emptyIcon.image = UIImage(named: "LibraryPapers")
+        emptyIcon.contentMode = .scaleAspectFit
         emptyIcon.accessibilityElementsHidden = true
-        Theme.style(emptyTitle, as: .title2, weight: .heavy)
+        Theme.style(emptyTitle, as: .title2, weight: .bold)
         Theme.style(emptyDetail, as: .subheadline)
-        emptyTitle.textColor = Theme.ink
-        emptyDetail.textColor = Theme.ink
+        emptyTitle.textColor = Theme.text
+        emptyDetail.textColor = Theme.secondaryText
     }
 
     private func buildProgrammaticLayout() {
@@ -148,13 +171,22 @@ final class LibraryViewController: UIViewController {
         emptyTitle.textAlignment = .center
         emptyDetail.textAlignment = .center
 
-        let emptyContent = UIStackView(arrangedSubviews: [emptyIcon, emptyTitle, emptyDetail, emptyImportButton])
+        let emptyAction = UIStackView(arrangedSubviews: [emptyImportButton])
+        emptyAction.axis = .vertical
+        emptyAction.alignment = .center
+        let emptyContent = UIStackView(arrangedSubviews: [emptyIcon, emptyTitle, emptyDetail, emptyAction])
         emptyContent.axis = .vertical
         emptyContent.spacing = MargenTheme.Spacing.m
         emptyContent.translatesAutoresizingMaskIntoConstraints = false
         emptyStateView.addSubview(emptyContent)
 
-        let headerContent = UIStackView(arrangedSubviews: [headingLabel, summaryLabel, importButton, emptyStateView])
+        let spacer = UIView()
+        spacer.heightAnchor.constraint(equalToConstant: 1).isActive = true
+        let toolbar = UIStackView(arrangedSubviews: [brandIcon, spacer, importButton])
+        toolbar.alignment = .center
+        toolbar.spacing = MargenTheme.Spacing.s
+        let sections: [UIView] = [toolbar, headingLabel, summaryLabel, emptyStateView]
+        sections.forEach(headerContent.addArrangedSubview)
         headerContent.axis = .vertical
         headerContent.spacing = MargenTheme.Spacing.m
         headerContent.translatesAutoresizingMaskIntoConstraints = false
@@ -162,9 +194,6 @@ final class LibraryViewController: UIViewController {
 
         view.addSubview(tableView)
         tableView.translatesAutoresizingMaskIntoConstraints = false
-        tableView.tableHeaderView = headerView
-        let fitWidth = headerContent.widthAnchor.constraint(equalTo: headerView.widthAnchor, constant: -Theme.margin * 2)
-        fitWidth.priority = .defaultHigh
         let emptyBottom = emptyContent.bottomAnchor.constraint(equalTo: emptyStateView.bottomAnchor, constant: -24)
         emptyBottom.priority = UILayoutPriority(999)
         NSLayoutConstraint.activate([
@@ -172,16 +201,13 @@ final class LibraryViewController: UIViewController {
             tableView.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor),
             tableView.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor),
             tableView.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor),
-            headerContent.topAnchor.constraint(equalTo: headerView.topAnchor, constant: 16),
-            headerContent.bottomAnchor.constraint(equalTo: headerView.bottomAnchor, constant: -16),
-            headerContent.centerXAnchor.constraint(equalTo: headerView.centerXAnchor),
-            headerContent.widthAnchor.constraint(lessThanOrEqualToConstant: 600),
-            fitWidth,
+            brandIcon.widthAnchor.constraint(equalToConstant: 34),
+            brandIcon.heightAnchor.constraint(equalToConstant: 34),
             emptyContent.topAnchor.constraint(equalTo: emptyStateView.topAnchor, constant: 24),
             emptyBottom,
             emptyContent.leadingAnchor.constraint(equalTo: emptyStateView.leadingAnchor, constant: Theme.margin),
             emptyContent.trailingAnchor.constraint(equalTo: emptyStateView.trailingAnchor, constant: -Theme.margin),
-            emptyIcon.heightAnchor.constraint(equalToConstant: 62),
+            emptyIcon.heightAnchor.constraint(equalToConstant: 134),
         ])
         importButton.addTarget(self, action: #selector(chooseFile), for: .touchUpInside)
         emptyImportButton.addTarget(self, action: #selector(chooseFile), for: .touchUpInside)
@@ -194,22 +220,28 @@ final class LibraryViewController: UIViewController {
     private func renderEmptyState() {
         let count = documents().count
         emptyStateView.isHidden = count != 0
-        importButton.isHidden = count == 0
-        summaryLabel.isHidden = count == 0
-        summaryLabel.text = count == 1 ? "1 documento" : "\(count) documentos"
+        summaryLabel.text = switch count {
+        case 0: "Guarda textos para leer sin conexión."
+        case 1: "1 documento"
+        default: "\(count) documentos"
+        }
         view.setNeedsLayout()
     }
 
     private func renderToolbar() {
         let importing = importer.hasActiveJob
-        let title = importing ? "Importando archivo…" : "Importar archivo"
-        var configuration = Theme.button(title, symbol: "plus", fill: Theme.action, foreground: .white)
-        configuration.showsActivityIndicator = importing
-        let importActions: [UIButton] = [importButton, emptyImportButton]
-        for button in importActions {
-            button.configuration = configuration
-            button.isEnabled = !importing
-        }
+        var topAction = Theme.button(
+            importing ? "Importando…" : "Importar",
+            symbol: "plus",
+            fill: Theme.orange,
+            compact: true
+        )
+        topAction.showsActivityIndicator = importing
+        importButton.configuration = topAction
+        importButton.isEnabled = !importing
+        topAction.title = importing ? "Importando…" : "Importar archivo"
+        emptyImportButton.configuration = topAction
+        emptyImportButton.isEnabled = !importing
         view.setNeedsLayout()
     }
 
@@ -330,12 +362,12 @@ extension LibraryViewController: UITableViewDataSource {
             for: indexPath
         ) as! LibraryDocumentCell
         let document = documents()[indexPath.row]
+        let continuing = document.importState == .ready && document.resumableParagraphID != nil
         cell.configure(
             title: document.title,
             subtitle: subtitle(for: document),
-            icon: Self.icon(for: document.format),
-            fill: cardColor(for: document),
-            isIncomplete: document.importState == .partial || document.importState == .failed,
+            fill: continuing ? Theme.featured : cardColor(for: document),
+            continuing: continuing,
             canResume: canResume(document),
             resumeEnabled: !importer.hasActiveJob,
             resumeAccessibilityLabel: "Continuar importación de \(document.title)",
@@ -346,8 +378,9 @@ extension LibraryViewController: UITableViewDataSource {
 
     private func cardColor(for document: ReadingDocument) -> UIColor {
         if document.importState == .partial || document.importState == .failed {
-            return Theme.raisedSurface
+            return Theme.peach
         }
+        if document.importState == .importing { return Theme.orange }
         switch document.format {
         case .txt: return Theme.rose
         case .epub: return Theme.orange
@@ -371,13 +404,7 @@ extension LibraryViewController: UITableViewDataSource {
         return parts.joined(separator: " · ")
     }
 
-    static func icon(for format: ReadingFormat) -> String {
-        switch format {
-        case .txt: "doc.plaintext"
-        case .epub: "book.closed"
-        case .pdf: "doc.richtext"
-        }
-    }
+
 }
 
 // MARK: - Delegate
@@ -477,7 +504,8 @@ final class LibraryDocumentCell: UITableViewCell {
 
     private typealias Theme = MargenTheme.TabContent
     private let card = UIView()
-    private let iconView = UIImageView()
+    private let artwork = UIImageView(image: UIImage(named: "ReadingBook"))
+    private var artworkWidth: NSLayoutConstraint?
     private let titleLabel = UILabel()
     private let subtitleLabel = UILabel()
     private let arrow = UIImageView(image: UIImage(systemName: "arrow.forward"))
@@ -494,6 +522,8 @@ final class LibraryDocumentCell: UITableViewCell {
         card.layer.cornerRadius = Theme.radius
         card.layer.cornerCurve = .continuous
         card.translatesAutoresizingMaskIntoConstraints = false
+        contentView.preservesSuperviewLayoutMargins = false
+        contentView.insetsLayoutMarginsFromSafeArea = false
         contentView.directionalLayoutMargins = NSDirectionalEdgeInsets(
             top: 0, leading: Theme.margin, bottom: 0, trailing: Theme.margin
         )
@@ -505,20 +535,23 @@ final class LibraryDocumentCell: UITableViewCell {
         textStack.axis = .vertical
         textStack.spacing = MargenTheme.Spacing.xs
 
-        iconView.contentMode = .center
-        iconView.layer.cornerRadius = 14
-        iconView.layer.cornerCurve = .continuous
-        iconView.accessibilityElementsHidden = true
+        artwork.contentMode = .scaleAspectFit
+        artwork.accessibilityElementsHidden = true
+        arrow.image = UIImage(systemName: "arrow.up.right", withConfiguration: UIImage.SymbolConfiguration(pointSize: 13, weight: .semibold))
+        arrow.tintColor = Theme.ink
+        arrow.backgroundColor = .white
+        arrow.layer.cornerRadius = 17
         arrow.contentMode = .center
         arrow.accessibilityElementsHidden = true
+        arrow.setContentHuggingPriority(.required, for: .horizontal)
 
         resumeButton.translatesAutoresizingMaskIntoConstraints = false
         resumeButton.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         resumeButton.addAction(UIAction { [weak self] _ in self?.onResume?() }, for: .primaryActionTriggered)
         resumeContainer.addSubview(resumeButton)
 
-        let content = UIStackView(arrangedSubviews: [iconView, textStack, arrow])
-        content.alignment = .center
+        let content = UIStackView(arrangedSubviews: [textStack, artwork, arrow])
+        content.alignment = .top
         content.spacing = MargenTheme.Spacing.m
 
         let row = UIStackView(arrangedSubviews: [content, resumeContainer])
@@ -529,24 +562,39 @@ final class LibraryDocumentCell: UITableViewCell {
 
         let resumeBottom = resumeButton.bottomAnchor.constraint(equalTo: resumeContainer.bottomAnchor)
         resumeBottom.priority = UILayoutPriority(999)
+        let artWidth = artwork.widthAnchor.constraint(equalToConstant: 76)
+        artWidth.priority = UILayoutPriority(999)
+        artworkWidth = artWidth
+        let artHeight = artwork.heightAnchor.constraint(equalToConstant: 59)
+        artHeight.priority = UILayoutPriority(999)
         NSLayoutConstraint.activate([
-            iconView.widthAnchor.constraint(equalToConstant: 42),
-            iconView.heightAnchor.constraint(equalToConstant: 42),
-            arrow.widthAnchor.constraint(equalToConstant: 20),
+            artWidth,
+            artHeight,
+            arrow.widthAnchor.constraint(equalToConstant: 34),
+            arrow.heightAnchor.constraint(equalToConstant: 34),
             resumeButton.topAnchor.constraint(equalTo: resumeContainer.topAnchor),
             resumeButton.heightAnchor.constraint(greaterThanOrEqualToConstant: 44),
             resumeBottom,
             resumeButton.leadingAnchor.constraint(equalTo: resumeContainer.leadingAnchor),
             resumeButton.trailingAnchor.constraint(lessThanOrEqualTo: resumeContainer.trailingAnchor),
             card.topAnchor.constraint(equalTo: contentView.topAnchor),
-            card.bottomAnchor.constraint(equalTo: contentView.bottomAnchor, constant: -10),
-            card.leadingAnchor.constraint(equalTo: contentView.readableContentGuide.leadingAnchor),
-            card.trailingAnchor.constraint(equalTo: contentView.readableContentGuide.trailingAnchor),
-            row.topAnchor.constraint(equalTo: card.topAnchor, constant: 16),
-            row.bottomAnchor.constraint(equalTo: card.bottomAnchor, constant: -16),
+            card.bottomAnchor.constraint(equalTo: contentView.bottomAnchor, constant: -6),
+            card.leadingAnchor.constraint(equalTo: contentView.layoutMarginsGuide.leadingAnchor),
+            card.trailingAnchor.constraint(equalTo: contentView.layoutMarginsGuide.trailingAnchor),
+            row.topAnchor.constraint(equalTo: card.topAnchor, constant: 15),
+            row.bottomAnchor.constraint(equalTo: card.bottomAnchor, constant: -15),
             row.leadingAnchor.constraint(equalTo: card.leadingAnchor, constant: 14),
             row.trailingAnchor.constraint(equalTo: card.trailingAnchor, constant: -14),
         ])
+    }
+
+    override func layoutSubviews() {
+        let inset = Theme.columnInset(for: bounds.width)
+        let margins = NSDirectionalEdgeInsets(top: 0, leading: inset, bottom: 0, trailing: inset)
+        if contentView.directionalLayoutMargins.leading != inset {
+            contentView.directionalLayoutMargins = margins
+        }
+        super.layoutSubviews()
     }
 
     override func setHighlighted(_ highlighted: Bool, animated: Bool) {
@@ -566,9 +614,8 @@ final class LibraryDocumentCell: UITableViewCell {
     func configure(
         title: String,
         subtitle: String,
-        icon: String,
         fill: UIColor,
-        isIncomplete: Bool,
+        continuing: Bool,
         canResume: Bool,
         resumeEnabled: Bool,
         resumeAccessibilityLabel: String,
@@ -576,17 +623,13 @@ final class LibraryDocumentCell: UITableViewCell {
     ) {
         titleLabel.text = title
         subtitleLabel.text = subtitle
-        let foreground = isIncomplete ? UIColor.label : Theme.ink
+        let foreground = continuing ? UIColor.white : Theme.ink
+        card.accessibilityIdentifier = "Biblioteca.Tarjeta"
         card.backgroundColor = fill
         titleLabel.textColor = foreground
         subtitleLabel.textColor = foreground
-        arrow.tintColor = foreground
-        iconView.tintColor = foreground
-        iconView.backgroundColor = foreground.withAlphaComponent(0.10)
-        iconView.image = UIImage(
-            systemName: icon,
-            withConfiguration: UIImage.SymbolConfiguration(pointSize: 19, weight: .medium)
-        )
+        artwork.isHidden = !continuing || traitCollection.preferredContentSizeCategory.isAccessibilityCategory
+        artworkWidth?.isActive = !artwork.isHidden
         resumeButton.configuration = Theme.button(
             "Continuar importación", symbol: "arrow.clockwise", fill: Theme.action, foreground: .white
         )
@@ -641,6 +684,7 @@ final class ImportProgressViewController: UIViewController {
     private let onOpen: (UUID) -> Void
 
     private let stateIcon = UIImageView()
+    private let previewCard = UIStackView()
     private let stateLabel = UILabel()
     private let titleLabel = UILabel()
     private let progressBar = UIProgressView(progressViewStyle: .default)
@@ -691,14 +735,29 @@ final class ImportProgressViewController: UIViewController {
         contentStack.translatesAutoresizingMaskIntoConstraints = false
         scrollView.addSubview(contentStack)
 
-        let header = UIStackView(arrangedSubviews: [stateIcon, stateLabel])
-        header.axis = .horizontal
-        header.spacing = MargenTheme.Spacing.s
-        header.alignment = .center
+        let state = UIStackView(arrangedSubviews: [stateIcon, stateLabel])
+        state.spacing = MargenTheme.Spacing.s
+        state.alignment = .center
+        let copy = UIStackView(arrangedSubviews: [state, titleLabel])
+        copy.axis = .vertical
+        copy.spacing = 5
+        let artwork = UIImageView(image: UIImage(named: "ImportPapers"))
+        artwork.accessibilityElementsHidden = true
+        artwork.contentMode = .scaleAspectFit
+        previewCard.addArrangedSubview(copy)
+        previewCard.addArrangedSubview(artwork)
+        previewCard.alignment = .center
+        previewCard.spacing = 10
+        previewCard.backgroundColor = Theme.importSurface
+        previewCard.layer.cornerRadius = 20
+        previewCard.layer.cornerCurve = .continuous
+        previewCard.isLayoutMarginsRelativeArrangement = true
+        previewCard.directionalLayoutMargins = NSDirectionalEdgeInsets(top: 14, leading: 16, bottom: 14, trailing: 14)
         stateIcon.accessibilityElementsHidden = true
-        Theme.style(stateLabel, as: .title2, weight: .heavy)
+        Theme.style(stateLabel, as: .footnote, weight: .semibold)
         stateLabel.accessibilityTraits.insert(.header)
-        Theme.style(titleLabel, as: .headline, weight: .semibold)
+        Theme.style(titleLabel, as: .title2, weight: .bold)
+        titleLabel.textColor = Theme.text
         Theme.style(progressLabel, as: .footnote)
         Theme.style(detailLabel, as: .subheadline)
         progressLabel.textColor = .secondaryLabel
@@ -707,8 +766,9 @@ final class ImportProgressViewController: UIViewController {
         spinner.color = Theme.accentText
 
         primaryButton.configuration = .borderedProminent()
-        primaryButton.configuration?.baseForegroundColor = Theme.ink
-        primaryButton.configuration?.baseBackgroundColor = Theme.orange
+        primaryButton.configuration?.baseForegroundColor = Theme.onContrastAction
+        primaryButton.configuration?.baseBackgroundColor = Theme.contrastAction
+        primaryButton.configuration?.cornerStyle = .capsule
         secondaryButton.configuration = .bordered()
         secondaryButton.configuration?.baseForegroundColor = Theme.accentText
         cancelButton.configuration = .bordered()
@@ -720,8 +780,7 @@ final class ImportProgressViewController: UIViewController {
             height.isActive = true
         }
 
-        contentStack.addArrangedSubview(header)
-        contentStack.addArrangedSubview(titleLabel)
+        contentStack.addArrangedSubview(previewCard)
         contentStack.addArrangedSubview(progressBar)
         contentStack.addArrangedSubview(spinner)
         contentStack.addArrangedSubview(progressLabel)
@@ -731,19 +790,18 @@ final class ImportProgressViewController: UIViewController {
         contentStack.addArrangedSubview(cancelButton)
         contentStack.setCustomSpacing(6, after: progressBar)
 
-        let preferredWidth = contentStack.widthAnchor.constraint(
-            equalTo: scrollView.frameLayoutGuide.widthAnchor, constant: -Theme.margin * 2
-        )
-        preferredWidth.priority = .defaultHigh
+        let artworkHeight = artwork.heightAnchor.constraint(equalToConstant: 66)
+        artworkHeight.priority = UILayoutPriority(999)
         NSLayoutConstraint.activate([
+            artwork.widthAnchor.constraint(equalToConstant: 70),
+            artworkHeight,
             scrollView.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor),
             scrollView.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor),
             scrollView.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
             scrollView.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor),
             scrollView.contentLayoutGuide.widthAnchor.constraint(equalTo: scrollView.frameLayoutGuide.widthAnchor),
-            contentStack.widthAnchor.constraint(lessThanOrEqualToConstant: 520),
-            preferredWidth,
-            contentStack.centerXAnchor.constraint(equalTo: scrollView.contentLayoutGuide.centerXAnchor),
+            contentStack.leadingAnchor.constraint(equalTo: scrollView.contentLayoutGuide.leadingAnchor, constant: Theme.margin),
+            contentStack.trailingAnchor.constraint(equalTo: scrollView.contentLayoutGuide.trailingAnchor, constant: -Theme.margin),
             contentStack.topAnchor.constraint(equalTo: scrollView.contentLayoutGuide.topAnchor, constant: 16),
             contentStack.bottomAnchor.constraint(equalTo: scrollView.contentLayoutGuide.bottomAnchor, constant: -24),
         ])
@@ -752,9 +810,7 @@ final class ImportProgressViewController: UIViewController {
     private func render() {
         guard let job = importer.job else {
             detailLabel.text = "No hay ninguna importación en curso."
-            stateIcon.isHidden = true
-            stateLabel.isHidden = true
-            titleLabel.isHidden = true
+            previewCard.isHidden = true
             progressBar.isHidden = true
             spinner.isHidden = true
             progressLabel.isHidden = true
@@ -764,6 +820,7 @@ final class ImportProgressViewController: UIViewController {
             return
         }
 
+        previewCard.isHidden = false
         titleLabel.text = job.title
 
         switch job.state {

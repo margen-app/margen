@@ -97,6 +97,13 @@ extension MargenTheme {
         static let canvas = adaptive(light: 0xF5F5F3, dark: 0x121212)
         static let surface = adaptive(light: 0xFFFFFF, dark: 0x252525)
         static let raisedSurface = adaptive(light: 0xECECE8, dark: 0x333333)
+        static let text = adaptive(light: 0x101010, dark: 0xF4F4F2)
+        static let secondaryText = adaptive(light: 0x52524D, dark: 0xB5B5B5)
+        static let featured = adaptive(light: 0x101010, dark: 0x252525)
+        static let importSurface = adaptive(light: 0xF1DDF4, dark: 0x392D3D)
+        static let selectedTab = adaptive(light: 0xF0E5F1, dark: 0x44364A)
+        static let contrastAction = adaptive(light: 0x101010, dark: 0xF4F4F2)
+        static let onContrastAction = adaptive(light: 0xFFFFFF, dark: 0x101010)
         static let ink = color(0x101010)
         static let action = adaptive(light: 0x101010, dark: 0x333333)
         static let orange = color(0xFF771C)
@@ -108,6 +115,20 @@ extension MargenTheme {
 
         static let margin: CGFloat = 20
         static let radius: CGFloat = 24
+
+        static func columnInset(for width: CGFloat) -> CGFloat {
+            max(margin, (width - 600) / 2)
+        }
+
+        static func styleMark(_ view: UIImageView) {
+            view.image = UIImage(systemName: "book.closed", withConfiguration: UIImage.SymbolConfiguration(pointSize: 16, weight: .semibold))
+            view.tintColor = ink
+            view.backgroundColor = orange
+            view.contentMode = .center
+            view.layer.cornerRadius = 11
+            view.layer.cornerCurve = .continuous
+            view.accessibilityElementsHidden = true
+        }
 
         static func font(_ style: UIFont.TextStyle, weight: UIFont.Weight = .regular) -> UIFont {
             let base = UIFontDescriptor.preferredFontDescriptor(
@@ -128,7 +149,8 @@ extension MargenTheme {
             _ title: String,
             symbol: String,
             fill: UIColor,
-            foreground: UIColor = ink
+            foreground: UIColor = ink,
+            compact: Bool = false
         ) -> UIButton.Configuration {
             var configuration = UIButton.Configuration.filled()
             configuration.title = title
@@ -140,8 +162,11 @@ extension MargenTheme {
             configuration.baseForegroundColor = foreground
             configuration.baseBackgroundColor = fill
             configuration.background.cornerRadius = 18
-            configuration.cornerStyle = .fixed
-            configuration.contentInsets = NSDirectionalEdgeInsets(top: 14, leading: 16, bottom: 14, trailing: 16)
+            configuration.cornerStyle = compact ? .capsule : .fixed
+            let verticalInset: CGFloat = compact ? 11 : 14
+            configuration.contentInsets = NSDirectionalEdgeInsets(
+                top: verticalInset, leading: 16, bottom: verticalInset, trailing: 16
+            )
             configuration.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { attributes in
                 var attributes = attributes
                 attributes.font = font(.subheadline, weight: .semibold)
