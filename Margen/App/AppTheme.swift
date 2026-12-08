@@ -89,3 +89,80 @@ enum MargenTheme {
         UIFont.systemFont(ofSize: UIFontMetrics.default.scaledValue(for: size), weight: weight)
     }
 }
+
+// Presentation for the redesigned tab roots. Reader and Repaso keep their
+// existing accent, paper and typography.
+extension MargenTheme {
+    enum TabContent {
+        static let canvas = adaptive(light: 0xF5F5F3, dark: 0x121212)
+        static let surface = adaptive(light: 0xFFFFFF, dark: 0x252525)
+        static let raisedSurface = adaptive(light: 0xECECE8, dark: 0x333333)
+        static let ink = color(0x101010)
+        static let action = adaptive(light: 0x101010, dark: 0x333333)
+        static let orange = color(0xFF771C)
+        static let lavender = adaptive(light: 0xDDA9E7, dark: 0xC9A0D5)
+        static let rose = adaptive(light: 0xF5CBF1, dark: 0xE8BCE1)
+        static let peach = adaptive(light: 0xF6D6BB, dark: 0xE7BDA0)
+        static let accentText = adaptive(light: 0x99390D, dark: 0xFF9F63)
+        static let border = UIColor.separator
+
+        static let margin: CGFloat = 20
+        static let radius: CGFloat = 24
+
+        static func font(_ style: UIFont.TextStyle, weight: UIFont.Weight = .regular) -> UIFont {
+            let base = UIFontDescriptor.preferredFontDescriptor(
+                withTextStyle: style,
+                compatibleWith: UITraitCollection(preferredContentSizeCategory: .large)
+            )
+            let font = UIFont.systemFont(ofSize: base.pointSize, weight: weight)
+            return UIFontMetrics(forTextStyle: style).scaledFont(for: font)
+        }
+
+        static func style(_ label: UILabel, as style: UIFont.TextStyle, weight: UIFont.Weight = .regular) {
+            label.font = font(style, weight: weight)
+            label.adjustsFontForContentSizeCategory = true
+            label.numberOfLines = 0
+        }
+
+        static func button(
+            _ title: String,
+            symbol: String,
+            fill: UIColor,
+            foreground: UIColor = ink
+        ) -> UIButton.Configuration {
+            var configuration = UIButton.Configuration.filled()
+            configuration.title = title
+            configuration.image = UIImage(systemName: symbol)
+            configuration.imagePlacement = .trailing
+            configuration.imagePadding = Spacing.s
+            configuration.titleAlignment = .leading
+            configuration.titleLineBreakMode = .byWordWrapping
+            configuration.baseForegroundColor = foreground
+            configuration.baseBackgroundColor = fill
+            configuration.background.cornerRadius = 18
+            configuration.cornerStyle = .fixed
+            configuration.contentInsets = NSDirectionalEdgeInsets(top: 14, leading: 16, bottom: 14, trailing: 16)
+            configuration.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { attributes in
+                var attributes = attributes
+                attributes.font = font(.subheadline, weight: .semibold)
+                return attributes
+            }
+            return configuration
+        }
+
+        private static func adaptive(light: UInt32, dark: UInt32) -> UIColor {
+            UIColor { traits in
+                color(traits.userInterfaceStyle == .dark ? dark : light)
+            }
+        }
+
+        private static func color(_ hex: UInt32) -> UIColor {
+            UIColor(
+                red: CGFloat((hex >> 16) & 255) / 255,
+                green: CGFloat((hex >> 8) & 255) / 255,
+                blue: CGFloat(hex & 255) / 255,
+                alpha: 1
+            )
+        }
+    }
+}

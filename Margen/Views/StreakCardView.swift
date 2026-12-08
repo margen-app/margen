@@ -4,51 +4,51 @@ import UIKit
 /// a small Anki-style calendar of the last 13 weeks. It answers "¿vengo
 /// leyendo?" at a glance and rewards coming back day after day.
 final class StreakCardView: UIView {
+    private typealias Theme = MargenTheme.TabContent
     private let flameView: UIImageView = {
         let view = UIImageView(image: UIImage(systemName: "flame.fill"))
-        view.tintColor = MargenTheme.accent
+        view.tintColor = Theme.ink
+        view.backgroundColor = Theme.peach
         view.contentMode = .center
+        view.layer.cornerRadius = 15
+        view.layer.cornerCurve = .continuous
         view.accessibilityElementsHidden = true
         return view
     }()
 
     private let titleLabel: UILabel = {
         let label = UILabel()
-        label.font = MargenTheme.sans(.headline)
+        label.font = Theme.font(.title3, weight: .bold)
         label.textColor = .label
         label.adjustsFontForContentSizeCategory = true
+        label.numberOfLines = 0
         return label
     }()
 
     private let detailLabel: UILabel = {
         let label = UILabel()
-        label.font = MargenTheme.sans(.caption1)
+        label.font = Theme.font(.footnote)
         label.textColor = .secondaryLabel
         label.adjustsFontForContentSizeCategory = true
+        label.numberOfLines = 0
         return label
     }()
 
     private let todayBadge: UILabel = {
         let label = UILabel()
-        label.font = MargenTheme.sans(.caption1)
-        label.textColor = MargenTheme.accent
+        label.font = Theme.font(.footnote)
+        label.textColor = Theme.accentText
         label.adjustsFontForContentSizeCategory = true
+        label.numberOfLines = 0
         return label
-    }()
-
-    private let todayIcon: UIImageView = {
-        let view = UIImageView(image: UIImage(systemName: "checkmark.circle.fill"))
-        view.tintColor = MargenTheme.accent
-        view.contentMode = .scaleAspectFit
-        view.accessibilityElementsHidden = true
-        return view
     }()
 
     private let heatmapStack: UIStackView = {
         let stack = UIStackView()
         stack.axis = .horizontal
         stack.alignment = .top
-        stack.spacing = 4
+        stack.distribution = .fillEqually
+        stack.spacing = MargenTheme.Spacing.xs
         stack.isAccessibilityElement = false
         stack.accessibilityElementsHidden = true
         return stack
@@ -57,15 +57,14 @@ final class StreakCardView: UIView {
     private let footnoteLabel: UILabel = {
         let label = UILabel()
         label.text = "Últimas 13 semanas"
-        label.font = MargenTheme.sans(.caption2)
-        label.textColor = .tertiaryLabel
+        label.font = Theme.font(.caption1)
+        label.textColor = .secondaryLabel
         label.adjustsFontForContentSizeCategory = true
+        label.numberOfLines = 0
         return label
     }()
 
     private let streak: ReadingStreak
-
-    private let todayStack = UIStackView()
 
     init(streak: ReadingStreak) {
         self.streak = streak
@@ -76,34 +75,30 @@ final class StreakCardView: UIView {
         titleDetail.alignment = .leading
         titleDetail.spacing = 2
 
-        todayStack.axis = .horizontal
-        todayStack.spacing = 4
-        todayStack.alignment = .center
-
-        let header = UIStackView(arrangedSubviews: [flameView, titleDetail, todayStack])
-        header.axis = .horizontal
+        let header = UIStackView(arrangedSubviews: [flameView, titleDetail])
         header.alignment = .center
         header.spacing = MargenTheme.Spacing.m
-        header.setCustomSpacing(0, after: titleDetail)
-        todayStack.addArrangedSubview(todayIcon)
-        todayStack.addArrangedSubview(todayBadge)
 
-        let content = UIStackView(arrangedSubviews: [header, heatmapStack, footnoteLabel])
+        todayBadge.text = "Hoy"
+        let footer = UIStackView(arrangedSubviews: [footnoteLabel, todayBadge])
+        footer.alignment = .center
+        footer.spacing = MargenTheme.Spacing.s
+        todayBadge.setContentHuggingPriority(.required, for: .horizontal)
+
+        let content = UIStackView(arrangedSubviews: [header, heatmapStack, footer])
         content.axis = .vertical
-        content.alignment = .leading
+        content.alignment = .fill
         content.spacing = MargenTheme.Spacing.m
         content.translatesAutoresizingMaskIntoConstraints = false
         addSubview(content)
 
-        backgroundColor = MargenTheme.paper
-        layer.cornerRadius = MargenTheme.cardRadius
+        backgroundColor = Theme.surface
+        layer.cornerRadius = Theme.radius
         layer.cornerCurve = .continuous
-        layer.borderWidth = 1
-        layer.borderColor = UIColor.label.withAlphaComponent(0.08).cgColor
 
         NSLayoutConstraint.activate([
-            flameView.widthAnchor.constraint(equalToConstant: 28),
-            todayIcon.widthAnchor.constraint(equalToConstant: 16),
+            flameView.widthAnchor.constraint(equalToConstant: 44),
+            flameView.heightAnchor.constraint(equalToConstant: 44),
             content.leadingAnchor.constraint(equalTo: leadingAnchor, constant: MargenTheme.Spacing.l),
             content.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -MargenTheme.Spacing.l),
             content.topAnchor.constraint(equalTo: topAnchor, constant: MargenTheme.Spacing.l),
@@ -133,12 +128,7 @@ final class StreakCardView: UIView {
             detailLabel.text = ["Mejor racha: \(snapshot.longestStreak)", days].joined(separator: " · ")
         }
 
-        if snapshot.todayActive {
-            todayBadge.text = "Hoy"
-            todayStack.isHidden = false
-        } else {
-            todayStack.isHidden = true
-        }
+        todayBadge.isHidden = !snapshot.todayActive
 
         rebuildHeatmap()
         accessibilityLabel = accessibilitySummary
@@ -148,6 +138,7 @@ final class StreakCardView: UIView {
         heatmapStack.arrangedSubviews.forEach { $0.removeFromSuperview() }
         let days = streak.heatmap(weeks: 13)
         var dayCursor = 0
+        let todayColor = Theme.accentText
         while dayCursor < days.count {
             let column = UIStackView()
             column.axis = .vertical
@@ -156,16 +147,11 @@ final class StreakCardView: UIView {
                 let cell = UIView()
                 cell.translatesAutoresizingMaskIntoConstraints = false
                 cell.backgroundColor = day.isActive
-                    ? MargenTheme.accent.withAlphaComponent(0.85)
-                    : UIColor.label.withAlphaComponent(0.07)
-                cell.layer.cornerRadius = 3
+                    ? (day.isToday ? todayColor : Theme.orange)
+                    : Theme.raisedSurface
+                cell.layer.cornerRadius = day.isToday ? 6 : 3
                 cell.layer.cornerCurve = .continuous
-                if day.isToday {
-                    cell.layer.borderWidth = 1.5
-                    cell.layer.borderColor = MargenTheme.accent.cgColor
-                }
                 column.addArrangedSubview(cell)
-                cell.widthAnchor.constraint(equalToConstant: 12).isActive = true
                 cell.heightAnchor.constraint(equalToConstant: 12).isActive = true
             }
             heatmapStack.addArrangedSubview(column)
@@ -178,8 +164,9 @@ final class StreakCardView: UIView {
         guard snapshot.activeDays > 0 else {
             return "Racha de lectura: todavía no hay días registrados."
         }
+        let today = snapshot.todayActive ? " Hoy ya está registrado." : ""
         return "Racha de lectura: \(snapshot.currentStreak) días seguidos. " +
-            "Mejor racha \(snapshot.longestStreak) días. \(snapshot.activeDays) días leyendo."
+            "Mejor racha \(snapshot.longestStreak) días. \(snapshot.activeDays) días leyendo." + today
     }
 }
 
@@ -187,6 +174,7 @@ final class StreakCardView: UIView {
 /// overlay card on **Inicio**, dismissed with one tap. Motion stays gentle
 /// and disappears entirely under Reduce Motion.
 final class StreakCelebrationView: UIView {
+    private typealias Theme = MargenTheme.TabContent
     let milestone: Int
     private let onDismiss: () -> Void
     private let reduceMotion: Bool
@@ -198,13 +186,14 @@ final class StreakCelebrationView: UIView {
         super.init(frame: .zero)
 
         let flame = UIImageView(image: UIImage(systemName: "flame.fill"))
-        flame.tintColor = MargenTheme.accent
+        flame.tintColor = Theme.accentText
         flame.contentMode = .center
         flame.accessibilityElementsHidden = true
 
         let title = UILabel()
         title.text = "¡\(milestone) días seguidos!"
-        title.font = MargenTheme.sans(.title2, weight: .semibold)
+        Theme.style(title, as: .title2, weight: .heavy)
+        title.accessibilityTraits.insert(.header)
         title.textAlignment = .center
         title.numberOfLines = 0
         title.adjustsFontForContentSizeCategory = true
@@ -220,9 +209,7 @@ final class StreakCelebrationView: UIView {
         let button = UIButton(type: .system, primaryAction: UIAction { [weak self] _ in
             self?.onDismiss()
         })
-        button.setTitle("Seguir leyendo", for: .normal)
-        button.configuration = .borderedProminent()
-        button.configuration?.title = "Seguir leyendo"
+        button.configuration = Theme.button("Seguir leyendo", symbol: "arrow.forward", fill: Theme.orange)
         button.translatesAutoresizingMaskIntoConstraints = false
         button.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
 
@@ -240,8 +227,8 @@ final class StreakCelebrationView: UIView {
         )
 
         let cardContainer = UIView()
-        cardContainer.backgroundColor = .systemBackground
-        cardContainer.layer.cornerRadius = 20
+        cardContainer.backgroundColor = Theme.surface
+        cardContainer.layer.cornerRadius = Theme.radius
         cardContainer.layer.cornerCurve = .continuous
         cardContainer.translatesAutoresizingMaskIntoConstraints = false
         cardContainer.addSubview(card)
@@ -252,7 +239,10 @@ final class StreakCelebrationView: UIView {
         let tap = UITapGestureRecognizer(target: self, action: #selector(tapped))
         addGestureRecognizer(tap)
 
+        let preferredWidth = cardContainer.widthAnchor.constraint(equalTo: widthAnchor, constant: -48)
+        preferredWidth.priority = .defaultHigh
         NSLayoutConstraint.activate([
+            preferredWidth,
             flame.heightAnchor.constraint(equalToConstant: 48),
             cardContainer.widthAnchor.constraint(lessThanOrEqualToConstant: 368),
             cardContainer.widthAnchor.constraint(lessThanOrEqualTo: widthAnchor, constant: -MargenTheme.Spacing.xl * 2),
@@ -264,8 +254,6 @@ final class StreakCelebrationView: UIView {
             card.bottomAnchor.constraint(equalTo: cardContainer.bottomAnchor),
         ])
 
-        isAccessibilityElement = true
-        accessibilityLabel = "Felicidades, llevas \(milestone) días seguidos leyendo"
         accessibilityViewIsModal = true
     }
 
