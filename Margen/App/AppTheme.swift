@@ -101,7 +101,8 @@ extension MargenTheme {
         static let secondaryText = adaptive(light: 0x52524D, dark: 0xB5B5B5)
         static let featured = adaptive(light: 0x101010, dark: 0x252525)
         static let importSurface = adaptive(light: 0xF1DDF4, dark: 0x392D3D)
-        static let selectedTab = adaptive(light: 0xF0E5F1, dark: 0x44364A)
+        static let tabCapsule = adaptive(light: 0xE9E6E1, dark: 0x29262C)
+        static let selectedTab = adaptive(light: 0xFFFFFF, dark: 0x4A3A53)
         static let contrastAction = adaptive(light: 0x101010, dark: 0xF4F4F2)
         static let onContrastAction = adaptive(light: 0xFFFFFF, dark: 0x101010)
         static let ink = color(0x101010)
@@ -111,10 +112,10 @@ extension MargenTheme {
         static let rose = adaptive(light: 0xF5CBF1, dark: 0xE8BCE1)
         static let peach = adaptive(light: 0xF6D6BB, dark: 0xE7BDA0)
         static let accentText = adaptive(light: 0x99390D, dark: 0xFF9F63)
-        static let border = UIColor.separator
-
         static let margin: CGFloat = 20
         static let radius: CGFloat = 24
+        static let tileRadius: CGFloat = 22
+        static let rowRadius: CGFloat = 18
 
         static func columnInset(for width: CGFloat) -> CGFloat {
             max(margin, (width - 600) / 2)
@@ -130,17 +131,40 @@ extension MargenTheme {
             view.accessibilityElementsHidden = true
         }
 
-        static func font(_ style: UIFont.TextStyle, weight: UIFont.Weight = .regular) -> UIFont {
+        // Tokotype's Plus Jakarta Sans 2.7.1, bundled with its SIL OFL.
+        // The reader and Repaso continue to use their existing type styles.
+        static func unscaledFont(_ size: CGFloat, weight: UIFont.Weight) -> UIFont {
+            let face: String
+            switch weight {
+            case .bold, .heavy, .black: face = "Bold"
+            case .semibold: face = "SemiBold"
+            case .medium: face = "Medium"
+            default: face = "Regular"
+            }
+            return UIFont(name: "PlusJakartaSans-\(face)", size: size) ?? .systemFont(ofSize: size, weight: weight)
+        }
+
+        static func font(
+            _ style: UIFont.TextStyle,
+            weight: UIFont.Weight = .regular,
+            pointSize: CGFloat? = nil
+        ) -> UIFont {
             let base = UIFontDescriptor.preferredFontDescriptor(
                 withTextStyle: style,
                 compatibleWith: UITraitCollection(preferredContentSizeCategory: .large)
             )
-            let font = UIFont.systemFont(ofSize: base.pointSize, weight: weight)
-            return UIFontMetrics(forTextStyle: style).scaledFont(for: font)
+            return UIFontMetrics(forTextStyle: style).scaledFont(
+                for: unscaledFont(pointSize ?? base.pointSize, weight: weight)
+            )
         }
 
-        static func style(_ label: UILabel, as style: UIFont.TextStyle, weight: UIFont.Weight = .regular) {
-            label.font = font(style, weight: weight)
+        static func style(
+            _ label: UILabel,
+            as style: UIFont.TextStyle,
+            weight: UIFont.Weight = .regular,
+            pointSize: CGFloat? = nil
+        ) {
+            label.font = font(style, weight: weight, pointSize: pointSize)
             label.adjustsFontForContentSizeCategory = true
             label.numberOfLines = 0
         }

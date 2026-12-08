@@ -50,6 +50,11 @@
 		0189424A5A60FED329FA86A2 /* Biblioteca.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 0189424A5A60FED329FA86B2 /* Biblioteca.storyboard */; };
 		0189424A5A60FED329FA86A3 /* ReadingArtwork.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 0189424A5A60FED329FA86B3 /* ReadingArtwork.xcassets */; };
 		0189424A5A60FED329FA86A4 /* TabGeometryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0189424A5A60FED329FA86B4 /* TabGeometryTests.swift */; };
+		AC420000000000000000A001 /* PlusJakartaSans-Regular.ttf in Resources */ = {isa = PBXBuildFile; fileRef = AC420000000000000000B001 /* PlusJakartaSans-Regular.ttf */; };
+		AC420000000000000000A002 /* PlusJakartaSans-Medium.ttf in Resources */ = {isa = PBXBuildFile; fileRef = AC420000000000000000B002 /* PlusJakartaSans-Medium.ttf */; };
+		AC420000000000000000A003 /* PlusJakartaSans-SemiBold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = AC420000000000000000B003 /* PlusJakartaSans-SemiBold.ttf */; };
+		AC420000000000000000A004 /* PlusJakartaSans-Bold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = AC420000000000000000B004 /* PlusJakartaSans-Bold.ttf */; };
+		AC420000000000000000A005 /* PlusJakartaSans-OFL.txt in Resources */ = {isa = PBXBuildFile; fileRef = AC420000000000000000B005 /* PlusJakartaSans-OFL.txt */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -108,6 +113,11 @@
 		0189424A5A60FED329FA86B2 /* Biblioteca.storyboard */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; path = Biblioteca.storyboard; sourceTree = "<group>"; };
 		0189424A5A60FED329FA86B3 /* ReadingArtwork.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = ReadingArtwork.xcassets; sourceTree = "<group>"; };
 		0189424A5A60FED329FA86B4 /* TabGeometryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TabGeometryTests.swift; sourceTree = "<group>"; };
+		AC420000000000000000B001 /* PlusJakartaSans-Regular.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "PlusJakartaSans-Regular.ttf"; sourceTree = "<group>"; };
+		AC420000000000000000B002 /* PlusJakartaSans-Medium.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "PlusJakartaSans-Medium.ttf"; sourceTree = "<group>"; };
+		AC420000000000000000B003 /* PlusJakartaSans-SemiBold.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "PlusJakartaSans-SemiBold.ttf"; sourceTree = "<group>"; };
+		AC420000000000000000B004 /* PlusJakartaSans-Bold.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "PlusJakartaSans-Bold.ttf"; sourceTree = "<group>"; };
+		AC420000000000000000B005 /* PlusJakartaSans-OFL.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "PlusJakartaSans-OFL.txt"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -149,6 +159,7 @@
 			isa = PBXGroup;
 			children = (
 				0112DAE3F84CB4DF5179BE01 /* Info.plist */,
+				AC420000000000000000F001 /* Fonts */,
 				7AAD07AA6C08EF76837DA343 /* AppDelegate.swift */,
 				A5C0DE001122334455667788 /* AppTheme.swift */,
 				A1C0DE001122334455667788 /* AppNavigation.swift */,
@@ -204,6 +215,18 @@
 				C1A0DE0011223344556677B3 /* StreakCardView.swift */,
 			);
 			path = Views;
+			sourceTree = "<group>";
+		};
+		AC420000000000000000F001 /* Fonts */ = {
+			isa = PBXGroup;
+			children = (
+				AC420000000000000000B001 /* PlusJakartaSans-Regular.ttf */,
+				AC420000000000000000B002 /* PlusJakartaSans-Medium.ttf */,
+				AC420000000000000000B003 /* PlusJakartaSans-SemiBold.ttf */,
+				AC420000000000000000B004 /* PlusJakartaSans-Bold.ttf */,
+				AC420000000000000000B005 /* PlusJakartaSans-OFL.txt */,
+			);
+			path = Fonts;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -295,6 +318,11 @@
 				0189424A5A60FED329FA86A1 /* Inicio.storyboard in Resources */,
 				0189424A5A60FED329FA86A2 /* Biblioteca.storyboard in Resources */,
 				0189424A5A60FED329FA86A3 /* ReadingArtwork.xcassets in Resources */,
+				AC420000000000000000A001 /* PlusJakartaSans-Regular.ttf in Resources */,
+				AC420000000000000000A002 /* PlusJakartaSans-Medium.ttf in Resources */,
+				AC420000000000000000A003 /* PlusJakartaSans-SemiBold.ttf in Resources */,
+				AC420000000000000000A004 /* PlusJakartaSans-Bold.ttf in Resources */,
+				AC420000000000000000A005 /* PlusJakartaSans-OFL.txt in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

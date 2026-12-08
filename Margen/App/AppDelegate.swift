@@ -323,35 +323,107 @@ extension RootContainerViewController: UINavigationControllerDelegate {
     }
 }
 
-final class MargenTabBarController: UITabBarController {
+final class MargenTabBarController: UITabBarController, UITabBarControllerDelegate {
+    private typealias Theme = MargenTheme.TabContent
+    private let capsule = UIView()
+    private let selection = UIView()
+
+    override var selectedIndex: Int {
+        didSet {
+            if isViewLoaded { layoutCapsule() }
+        }
+    }
+
     override func viewDidLoad() {
         super.viewDidLoad()
-        let appearance = UITabBarAppearance()
-        appearance.configureWithOpaqueBackground()
-        appearance.backgroundColor = MargenTheme.TabContent.surface
-        appearance.shadowColor = MargenTheme.TabContent.border
-        let tabHighlight = UIGraphicsImageRenderer(size: CGSize(width: 84, height: 44)).image { _ in
-            UIColor.white.setFill()
-            UIBezierPath(roundedRect: CGRect(x: 0, y: 3, width: 84, height: 38), cornerRadius: 19).fill()
-        }
-        appearance.selectionIndicatorImage = tabHighlight.withRenderingMode(.alwaysTemplate)
-        appearance.selectionIndicatorTintColor = MargenTheme.TabContent.selectedTab
+        delegate = self
 
+        let appearance = UITabBarAppearance()
+        appearance.configureWithTransparentBackground()
+        appearance.shadowColor = .clear
+        appearance.selectionIndicatorTintColor = .clear
+        appearance.stackedItemPositioning = .fill
         for layout in [
             appearance.stackedLayoutAppearance,
             appearance.inlineLayoutAppearance,
             appearance.compactInlineLayoutAppearance,
         ] {
-            layout.normal.iconColor = .secondaryLabel
-            layout.normal.titleTextAttributes = [.foregroundColor: UIColor.secondaryLabel]
-            layout.selected.iconColor = MargenTheme.TabContent.text
+            layout.normal.iconColor = Theme.secondaryText
+            layout.normal.titleTextAttributes = [
+                .foregroundColor: Theme.secondaryText,
+                .font: Theme.unscaledFont(10, weight: .medium),
+            ]
+            layout.selected.iconColor = Theme.text
             layout.selected.titleTextAttributes = [
-                .foregroundColor: MargenTheme.TabContent.text,
-                .font: UIFont.systemFont(ofSize: 10, weight: .semibold),
+                .foregroundColor: Theme.text,
+                .font: Theme.unscaledFont(10, weight: .bold),
             ]
         }
         tabBar.standardAppearance = appearance
         tabBar.scrollEdgeAppearance = appearance
+
+        capsule.backgroundColor = Theme.tabCapsule
+        capsule.accessibilityIdentifier = "Margen.TabCapsule"
+        capsule.isUserInteractionEnabled = false
+        capsule.accessibilityElementsHidden = true
+        capsule.layer.cornerCurve = .continuous
+        selection.backgroundColor = Theme.selectedTab
+        selection.accessibilityIdentifier = "Margen.TabSelection"
+        selection.layer.cornerCurve = .continuous
+        capsule.addSubview(selection)
+        // The decoration travels with UIKit's bar during a reader transition.
+        tabBar.insertSubview(capsule, at: 0)
+    }
+
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        layoutCapsule()
+    }
+
+    func tabBarController(_ tabBarController: UITabBarController, didSelect viewController: UIViewController) {
+        layoutCapsule()
+    }
+
+    private func layoutCapsule() {
+        let safe = tabBar.safeAreaInsets
+        let usableWidth = tabBar.bounds.width - safe.left - safe.right
+        let itemHeight = tabBar.bounds.height - safe.bottom
+        guard let items = tabBar.items, items.count == 3, usableWidth > 2 * Theme.margin, itemHeight > 0 else {
+            capsule.isHidden = true
+            return
+        }
+
+        if capsule.superview !== tabBar {
+            tabBar.insertSubview(capsule, at: 0)
+        }
+        capsule.isHidden = false
+        let height = min(itemHeight, 46)
+        capsule.frame = CGRect(
+            x: safe.left + Theme.margin,
+            y: (itemHeight - height) / 2,
+            width: usableWidth - 2 * Theme.margin,
+            height: height
+        )
+        capsule.layer.cornerRadius = height / 2
+
+        let step = usableWidth / CGFloat(items.count)
+        let active = selectedIndex
+        guard items.indices.contains(active) else {
+            selection.isHidden = true
+            return
+        }
+        let slot = tabBar.effectiveUserInterfaceLayoutDirection == .rightToLeft ? items.count - 1 - active : active
+        let center = (CGFloat(slot) + 0.5) * step - Theme.margin
+        let width = min(108, step - 2 * (Theme.margin + 3))
+        let selectionHeight = height - 6
+        selection.isHidden = width <= 0 || selectionHeight <= 0
+        selection.frame = CGRect(
+            x: center - max(0, width) / 2,
+            y: 3,
+            width: max(0, width),
+            height: max(0, selectionHeight)
+        )
+        selection.layer.cornerRadius = max(0, selectionHeight) / 2
     }
 }
 
