@@ -80,7 +80,7 @@ final class DefaultLibraryImporter {
     init(
         importer: ImportCoordinator,
         defaults: UserDefaults = .standard,
-        locateResource: @MainActor (DefaultLibrarySeed) -> URL? = { DefaultLibrary.bundleURL(for: $0, in: .main) }
+        locateResource: @escaping @MainActor (DefaultLibrarySeed) -> URL? = { DefaultLibrary.bundleURL(for: $0, in: .main) }
     ) {
         self.importer = importer
         self.defaults = defaults
