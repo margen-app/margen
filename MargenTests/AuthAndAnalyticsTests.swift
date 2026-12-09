@@ -1188,13 +1188,16 @@ final class AuthAndAnalyticsTests: XCTestCase {
         ])) ?? Data()
     }
 
-    static func response(for request: URLRequest, status: Int, body: Data) -> HTTPURLResponse {
-        HTTPURLResponse(
+    /// The stub handler's response and the body it must deliver, paired so every
+    /// handler return already carries the JSON body the test intends.
+    static func response(for request: URLRequest, status: Int, body: Data) -> (HTTPURLResponse, Data) {
+        let response = HTTPURLResponse(
             url: request.url ?? URL(string: "https://example.invalid")!,
             statusCode: status,
             httpVersion: "HTTP/1.1",
             headerFields: ["Content-Type": "application/json"]
         )!
+        return (response, body)
     }
 }
 
