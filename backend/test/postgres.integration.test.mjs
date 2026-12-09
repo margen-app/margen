@@ -50,7 +50,7 @@ test('PostgreSQL schema enforces account dedupe, consent, and anonymous spend re
     const consent = initial.consent;
     assert.equal(consent.granted, true);
     assert.equal(consent.policyVersion, '2026-12-09');
-    assert.ok(consent.updatedAt);
+    assert.match(consent.updatedAt, /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z$/);
 
     // An idempotent grant retry keeps the observed version stable.
     const retriedGrant = await store.compareAndSetConsent({
@@ -73,7 +73,8 @@ test('PostgreSQL schema enforces account dedupe, consent, and anonymous spend re
     });
     assert.equal(revoked.outcome, 'applied');
     assert.equal(revoked.consent.granted, false);
-    assert.ok(new Date(revoked.consent.updatedAt) > new Date(consent.updatedAt));
+    // These fixed-width UTC tokens preserve PostgreSQL microseconds.
+    assert.ok(revoked.consent.updatedAt > consent.updatedAt);
 
     // ...even when it repeats an already-false state.
     const revokedAgain = await store.compareAndSetConsent({
@@ -84,7 +85,7 @@ test('PostgreSQL schema enforces account dedupe, consent, and anonymous spend re
       expectedUpdatedAt: consent.updatedAt,
     });
     assert.equal(revokedAgain.outcome, 'applied');
-    assert.ok(new Date(revokedAgain.consent.updatedAt) > new Date(revoked.consent.updatedAt));
+    assert.ok(revokedAgain.consent.updatedAt > revoked.consent.updatedAt);
 
     // A stale grant that observed the pre-revocation row loses deterministically.
     const staleGrant = await store.compareAndSetConsent({
@@ -108,8 +109,8 @@ test('PostgreSQL schema enforces account dedupe, consent, and anonymous spend re
     });
     assert.equal(regranted.outcome, 'applied');
 
-    // Concurrent stale grant and revoke must always end revoked: the grant may
-    // apply first and be overwritten, or lose the compare-and-set, never win.
+    // A retry of the active grant is unchanged if it gets the lock first.
+    // If the revocation gets there first, the retry must lose the version check.
     for (let attempt = 0; attempt < 10; attempt += 1) {
       const observed = (await store.getConsent(userA)).updatedAt;
       const [grantRace, revokeRace] = await Promise.all([
@@ -128,10 +129,18 @@ test('PostgreSQL schema enforces account dedupe, consent, and anonymous spend re
           expectedUpdatedAt: observed,
         }),
       ]);
-      assert.ok(grantRace.outcome === 'applied' || grantRace.outcome === 'conflict');
       assert.equal(revokeRace.outcome, 'applied');
+      assert.ok(revokeRace.consent.updatedAt > observed);
+      if (grantRace.outcome === 'unchanged') {
+        assert.equal(grantRace.consent.granted, true);
+        assert.equal(grantRace.consent.updatedAt, observed);
+      } else {
+        assert.equal(grantRace.outcome, 'conflict');
+        assert.deepEqual(grantRace.consent, revokeRace.consent);
+      }
       const finalConsent = await store.getConsent(userA);
       assert.equal(finalConsent.granted, false, `race ${attempt}`);
+      assert.deepEqual(finalConsent, revokeRace.consent, `race ${attempt}`);
       if (attempt < 9) {
         await store.compareAndSetConsent({
           userId: userA,
