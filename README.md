@@ -57,13 +57,17 @@ scroll and paged reading modes, a compact paragraph help sheet, playback
 controls, reminders, a reading streak, and saved repaso attempts. EPUB is opened
 through Readium by reading-order resource; PDF text is extracted by page; Vision
 can recognize a small group of already imported pages that lack selectable text.
-Camera capture, accounts, cloud sync, background audio, a PDF editor, and visual
-polish are outside this build. The web prototype remains a reference.
+Camera capture, cloud sync, background audio, a PDF editor, and visual
+polish are outside this build. Optional accounts with Supabase Auth and opt-in,
+structured usage statistics through the Node backend are an approved extension;
+a web dashboard and account administration are not part of this repository.
+[Accounts and statistics](docs/accounts-and-analytics-plan.md)
 
 The interface technology is programmatic UIKit: views are created and
 constrained in Swift code inside the existing iPhone target, and the course
 requires UIKit for the delivery. The integrated app builds and launches on the
-iPhone simulator, and its 57 iOS tests pass. Physical-device checks are pending.
+iPhone simulator, and its 57 verified iOS tests pass; 15 account/statistics
+regressions still need a macOS run. Physical-device checks are pending.
 [Programmatic UIKit interface](docs/uikit-migration.md)
 
 Margen is proposed for Cibertec's Desarrollo de Aplicaciones Móviles II course.
