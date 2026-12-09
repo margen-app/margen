@@ -56,6 +56,47 @@ enum ReviewPayloadCodec {
     }
 }
 
+/// Shuffles each question's option–answer pairs uniformly on the device, so
+/// the correct answer does not predictably sit in the position the generator
+/// was told to use. The shuffled order is what gets persisted: rendering,
+/// reopening, and local scoring all read the stored `correctIndex`, so they
+/// always agree. Saved attempts are never re-shuffled.
+enum ReviewOptionShuffler {
+    /// Uniform Fisher–Yates over the option positions of every question.
+    static func shuffle<G: RandomNumberGenerator>(
+        _ questions: [ReviewQuestion],
+        using generator: inout G
+    ) -> [ReviewQuestion] {
+        questions.map { question in
+            var order = Array(question.options.indices)
+            // Fisher–Yates: position i draws uniformly from 0...i, so every
+            // permutation of the options is equally likely.
+            for i in order.indices.reversed() {
+                let j = Int.random(in: 0...i, using: &generator)
+                order.swapAt(i, j)
+            }
+            let options = order.map { question.options[$0] }
+            guard let correct = order.firstIndex(of: question.correctIndex) else {
+                return question
+            }
+            return ReviewQuestion(
+                id: question.id,
+                prompt: question.prompt,
+                options: options,
+                correctIndex: correct,
+                sourceParagraphID: question.sourceParagraphID,
+                sourceQuote: question.sourceQuote,
+                explanation: question.explanation
+            )
+        }
+    }
+
+    static func shuffle(_ questions: [ReviewQuestion]) -> [ReviewQuestion] {
+        var generator = SystemRandomNumberGenerator()
+        return shuffle(questions, using: &generator)
+    }
+}
+
 enum ReviewValidationError: LocalizedError, Equatable {
     case wrongQuestionCount
     case emptyQuestion
