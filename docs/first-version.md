@@ -109,13 +109,14 @@ uses a REST service.
 | Area | Direction |
 | --- | --- |
 | App | Swift for iPhone, iOS 17 or later, with a programmatic UIKit interface built and constrained in code. The core flow has no Family Controls dependency. |
-| Local data | Core Data for imported documents, sections, paragraphs, reading position, and saved **Repaso** attempts. The schema migrates the v1 store. |
+| Local data | Core Data for imported documents, sections, paragraphs, reading position, saved **Repaso** attempts, bookmarks, highlights and notes, and the prepared-audio manifest. The schema migrates additively from the v1 and v2 stores; old records stay readable. Reader appearance preferences live in `UserDefaults`. |
 | EPUB | Readium Swift Toolkit 3.11.1 (pinned, SwiftPM), reflowable without DRM. Chapters are imported one reading-order resource at a time. |
-| PDF import | PDFKit page by page for digital PDFs. Pages without selectable text are tracked; optional Vision OCR handles a bounded group on the device. |
-| Speech | Deepgram Aura through REST with `AVAudioPlayer`, active-block indication, and consecutive chunks of the consented display block. Offline speech uses `AVSpeechSynthesizer` with word-range highlighting. |
+| PDF import | PDFKit page by page for digital PDFs. Pages without selectable text are tracked; optional Vision OCR handles a bounded group on the device. Bookmarks for a PDF point at the source page, and **Ver página del PDF** shows the original page; extracted text does not claim persistent in-page text ranges. |
+| Speech | Deepgram Aura through REST with `AVAudioPlayer`, active-block indication, and sentence-aware chunks of the consented passage. Successful chunks are cached locally in two stores under one cache root, keyed by a digest of the chunk text, language, encoding, and cache schema, with no raw text in cache metadata. Passage-replay audio is a bounded store that evicts its least-recently-used entries; a chunk counts as ready only after its cache file is written, and a cleared cache returns its manifest record to pending. A finished passage replays from the cache without a new request. Offline speech uses `AVSpeechSynthesizer` with word-range highlighting. Whole-book audio is a separate, per-document opt-in with a bounded, cancellable queue; preparation chunks go through the same display-block chunking as passage playback, so a prepared book's passages hit the cache, a paused or interrupted run continues from its persisted manifest with an explicit **Continuar**, and the queue stores prepared chunks in their own store that the passage-replay bound never evicts, so even a book larger than that bound prepares once, in finite order. Prepared audio stays on the device until the reader deletes the prepared audio or its document, clears the audio cache from settings, or a storage write fails (the failed chunk is reported and retried only on request); deleting a document removes its prepared and on-demand chunks from both stores. |
+| Reading tools | Bookmarks, highlights, and notes persist against the document, paragraph, section, UTF-16 range, and quoted source text. Copy and share pass exactly the selected characters through the system APIs; search runs inside the current document only; translation stays in the system selection menu, so no new paid service is added. |
 | Notifications | `UserNotifications` for the optional local reading reminder. |
 | AI help | Swift app → project REST backend → any configured OpenAI-compatible chat-completions endpoint serving a DeepSeek model. Keep the URL, model, and key on the server. |
-| Review | **Repaso** sends only the chosen, already-read section after its own consent; the app validates the returned questions and citations before saving and scores locally. |
+| Review | **Repaso** sends only the chosen, already-read section after its own consent; the app validates the returned questions and citations before saving, shuffles each question's options on the device so the correct answer is not always first, and scores locally. |
 
 The data model keeps source paragraphs distinct from generated help and saved
 review attempts. Document and paragraph IDs are stable across reopening and
@@ -123,7 +124,10 @@ resuming an interrupted import. Generated **Claro**, **Pista**, and
 **Explícalo tú** text stays in the help sheet; the source paragraph is never
 overwritten. Display-block segmentation is presentation-only: block IDs combine
 the parent paragraph UUID with a range or index, and no schema change is needed
-to read a long paragraph in pieces.
+to read a long paragraph in pieces. Bookmarks, highlights, and notes are additive
+Core Data entities tied to stable paragraph identity; a mark whose quoted text no
+longer matches its paragraph is hidden from the page rather than re-attached to
+different characters.
 
 For paragraph help, the request contains the selected reading block, and the
 explanation the reader chooses to submit when applicable. Each mode is a
@@ -144,7 +148,10 @@ The end-to-end and usability checks are the proposed week 7 targets.
   contract with deterministic provider mocks. Build and run XCTest on an iOS
   simulator with `xcodebuild test -project Margen.xcodeproj -scheme Margen
   -destination 'platform=iOS Simulator,name=iPhone 16'`; the GitHub Actions
-  workflow `Margen CI` also runs both. Upload the `.xcresult` bundle.
+  workflow `Margen CI` also runs both. Upload the `.xcresult` bundle. Focused
+  XCTest suites cover the Repaso option shuffle, the local speech cache and
+  sentence-aware chunking, bookmarks and annotations persistence, the
+  prepared-audio manifest, and migration from a v2 store.
 - **Technical smoke test.** Import TXT, reflowable EPUB, and a digital PDF;
   save and restore progress after relaunch; verify speech highlighting in
   Spanish and English; complete one real REST request when credentials are
