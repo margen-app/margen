@@ -207,7 +207,12 @@ struct ReaderAPI: Sendable {
         let data = try await post("repaso", body: payload, delegate: NoRedirects())
         let response = try decode(ReviewResponse.self, from: data)
         do {
-            return try ReviewValidator.validate(response, section: paragraphs)
+            // Shuffle only after strict validation: the citation and index
+            // checks run on exactly what the server sent, and the shuffled
+            // order is what the caller persists for the new session.
+            return ReviewOptionShuffler.shuffle(
+                try ReviewValidator.validate(response, section: paragraphs)
+            )
         } catch {
             throw ReaderAPIError.server(error.localizedDescription)
         }

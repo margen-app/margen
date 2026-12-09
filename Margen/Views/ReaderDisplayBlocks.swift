@@ -28,6 +28,20 @@ struct ReadingBlock: Identifiable, Hashable, Sendable {
     var id: ReadingBlockID {
         ReadingBlockID(paragraphID: paragraphID, index: index)
     }
+
+    /// Maps a block-local selection range to its parent-paragraph range.
+    /// `UITextView` reports offsets inside this block's own text; saved
+    /// ranges, quotes, search, and sharing all live in paragraph space, so
+    /// any use of the selection must pass through this translation first.
+    /// Returns nil for an empty or out-of-block range.
+    func paragraphRange(forBlockRange local: NSRange) -> NSRange? {
+        guard local.location != NSNotFound,
+              local.location >= 0,
+              local.length > 0,
+              local.location + local.length <= text.utf16.count
+        else { return nil }
+        return NSRange(location: startUTF16 + local.location, length: local.length)
+    }
 }
 
 /// Splits a long paragraph into readable display pieces without changing a

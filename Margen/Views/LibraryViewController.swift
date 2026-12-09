@@ -269,6 +269,8 @@ final class LibraryViewController: UIViewController {
     }
 
     @IBAction private func chooseFile() {
+        guard !importer.hasActiveJob, presentedViewController == nil else { return }
+        importer.beginManualPresentation()
         let picker = UIDocumentPickerViewController(forOpeningContentTypes: allowedTypes, asCopy: true)
         picker.delegate = self
         picker.allowsMultipleSelection = false
@@ -304,6 +306,7 @@ final class LibraryViewController: UIViewController {
 
     private func resume(_ document: ReadingDocument) {
         guard !importer.hasActiveJob else { return }
+        importer.beginManualPresentation()
         importer.resume(
             documentID: document.id,
             context: context,
@@ -335,6 +338,9 @@ final class LibraryViewController: UIViewController {
     /// Deletion never races an active writer for the same document, and the
     /// Core Data removal commits before the irreversible source or reminder
     /// cleanup. A failed save rolls the context back and keeps every asset.
+    /// The document's prepared-audio manifest cascades away with it, and its
+    /// cached audio files — prepared and on-demand passages alike — are
+    /// removed after the deletion commits.
     private func performDeletion() {
         guard let document = documentPendingDeletion else { return }
         documentPendingDeletion = nil
@@ -343,12 +349,52 @@ final class LibraryViewController: UIViewController {
             showError("Se canceló la importación. Espera un momento y vuelve a eliminarlo.")
             return
         }
+        let documentID = document.id
+        AppServices.audioPreparation?.pause(documentID: documentID)
+        let digests = Self.audioDigests(document: document, in: context)
         switch DocumentRemoval.perform(document, in: context) {
         case .deleted:
-            break
+            SpeechAudioCache.remove(digests: digests)
+            // Content-addressed chunks may also be referenced by another
+            // document. If deletion evicted one of those shared files, its
+            // prepared manifest must stop claiming that the audio is ready.
+            BookAudioPreparation.reconcileMissingCachedAudio(context: context)
+            DefaultLibraryImporter.recordBundledDocumentRemoval(documentID)
         case let .failed(message):
             showError(message)
         }
+    }
+
+    /// Every cache digest that belongs to one document: the digests its
+    /// prepared-audio manifest recorded, plus the on-demand passage chunks,
+    /// which have no manifest and are therefore recomputed deterministically
+    /// from the stored source text through the exact playback path
+    /// (display blocks → sentence-aware chunks → digest). Only digests are
+    /// handled here; no raw passage text is stored in file names or
+    /// metadata.
+    ///
+    /// Cache files are content-addressed, so an identical passage shared
+    /// with another document removes one shared entry for both. That never
+    /// breaks the other document: its next playback simply misses the cache
+    /// and asks its own consent again, and any of its prepared chunks are
+    /// reset to pending by the manifest reconciliation and re-requested
+    /// through its already-consented queue.
+    static func audioDigests(document: ReadingDocument, in context: NSManagedObjectContext) -> [String] {
+        var digests = Set<String>()
+
+        let manifestRequest = NSFetchRequest<PreparedAudioChunk>(entityName: "PreparedAudioChunk")
+        manifestRequest.predicate = NSPredicate(format: "document == %@", document)
+        let manifest = (try? context.fetch(manifestRequest)) ?? []
+        for record in manifest where !record.digestHex.isEmpty {
+            digests.insert(record.digestHex)
+        }
+
+        for paragraph in document.orderedParagraphs where paragraph.kind != .image {
+            for chunk in BookAudioPreparation.playbackChunks(for: paragraph.text) {
+                digests.insert(SpeechAudioCache.digest(of: chunk.text, language: chunk.language))
+            }
+        }
+        return Array(digests)
     }
 
     private func showError(_ message: String) {
@@ -490,14 +536,37 @@ extension LibraryViewController: NSFetchedResultsControllerDelegate {
 
 extension LibraryViewController: UIDocumentPickerDelegate {
     func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
-        guard let url = urls.first else { return }
-        if importer.start(url: url, context: context) {
-            presentImportProgress()
-        } else if let message = importer.job?.errorMessage {
-            showError(message)
-        } else {
-            showError("Ya hay una importación en curso.")
+        guard let url = urls.first else {
+            importer.endManualPresentation()
+            return
         }
+        // The whole-book audio choice happens before the import starts, with
+        // a plain statement of what would be sent. Default: off.
+        let options = ImportOptionsViewController(fileName: url.lastPathComponent)
+        options.onConfirm = { [weak self] wantsBookAudio in
+            guard let self else { return }
+            if self.importer.start(url: url, context: self.context, wantsBookAudio: wantsBookAudio) {
+                self.presentImportProgress()
+            } else {
+                let message = self.importer.job?.errorMessage ?? "Ya hay una importación en curso."
+                self.importer.endManualPresentation()
+                self.showError(message)
+            }
+        }
+        options.onCancel = { [weak importer] in
+            importer?.endManualPresentation()
+        }
+        let navigation = UINavigationController(rootViewController: options)
+        navigation.modalPresentationStyle = .pageSheet
+        if let sheet = navigation.sheetPresentationController {
+            sheet.detents = [.medium()]
+            sheet.prefersGrabberVisible = true
+        }
+        present(navigation, animated: true)
+    }
+
+    func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) {
+        importer.endManualPresentation()
     }
 }
 
@@ -744,6 +813,11 @@ final class ImportProgressViewController: UIViewController {
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("Programmatic UI only") }
+
+    override func viewDidDisappear(_ animated: Bool) {
+        super.viewDidDisappear(animated)
+        importer.endManualPresentation()
+    }
 
     override func viewDidLoad() {
         super.viewDidLoad()

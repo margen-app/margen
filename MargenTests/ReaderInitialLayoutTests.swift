@@ -221,6 +221,52 @@ final class ReaderInitialLayoutTests: XCTestCase {
         XCTAssertTrue(actionsRow.isHidden, "The actions stayed visible after clearing the selection.")
     }
 
+    @MainActor
+    func testScrollModeSelectionShowsActionsInTheSameBottomBar() async throws {
+        // Make this test independent of any mode preference touched by a
+        // different reader test or retained from the prior app session.
+        UserDefaults.standard.set("scroll", forKey: "readerDisplayMode")
+        let store = try await makeStore()
+        let id = try await importTXT(into: store, paragraphs: 60)
+        let reader = try await makeWindowedReader(documentID: id)
+        await settle(seconds: 0.5)
+
+        // One tap on a text block: actions appear in the same predictable
+        // bottom-bar row used by the paged mode — no double-tap assumption.
+        let tableView = try XCTUnwrap(findView(ofType: UITableView.self, in: reader.view))
+        let initialContent = try XCTUnwrap(
+            tableView.visibleCells
+                .compactMap { $0 as? ReaderBlockCell }
+                .map(\.content)
+                .first(where: { $0.block != nil && $0.kind != .image }),
+            "The scroll table has no block content."
+        )
+        let blockID = try XCTUnwrap(initialContent.block).id
+        XCTAssertNotNil(initialContent.onSelect, "The visible text block has no selection action.")
+
+        initialContent.onSelect?()
+        await settle(seconds: 0.2)
+
+        let actionsRow = try XCTUnwrap(
+            findView(ofType: ReaderSelectedActionsRow.self, in: reader.view),
+            "The selected-actions row is missing from the bottom bar in scroll mode."
+        )
+        XCTAssertFalse(actionsRow.isHidden, "Escuchar and Entender never appeared for the tapped block.")
+
+        // After the first selection reloads the row, re-fetch its current
+        // cell before tapping again to clear the selection.
+        let selectedContent = try XCTUnwrap(
+            tableView.visibleCells
+                .compactMap { $0 as? ReaderBlockCell }
+                .map(\.content)
+                .first(where: { $0.block?.id == blockID }),
+            "The selected block was not present after the row reload."
+        )
+        selectedContent.onSelect?()
+        await settle(seconds: 0.2)
+        XCTAssertTrue(actionsRow.isHidden, "The actions stayed visible after clearing the selection.")
+    }
+
     // MARK: - Saved and reopened book
 
     @MainActor
@@ -389,7 +435,7 @@ final class ReaderInitialLayoutTests: XCTestCase {
         try openTOC(in: reader)
         await settle(seconds: 0.5)
         let toc = try XCTUnwrap(
-            (reader.presentedViewController as? UINavigationController)?.topViewController as? TOCViewController,
+            (reader.presentedViewController as? UINavigationController)?.topViewController as? ReaderContentsViewController,
             "The Índice sheet did not open."
         )
         XCTAssertEqual(toc.sections.map(\.title), ["Capítulo uno", "Capítulo dos", "Capítulo tres"], "Chapter order is wrong.")
@@ -420,7 +466,7 @@ final class ReaderInitialLayoutTests: XCTestCase {
         try openTOC(in: reader)
         await settle(seconds: 0.5)
         let pagesTOC = try XCTUnwrap(
-            (reader.presentedViewController as? UINavigationController)?.topViewController as? TOCViewController
+            (reader.presentedViewController as? UINavigationController)?.topViewController as? ReaderContentsViewController
         )
         try selectTOCRow(in: pagesTOC, row: 2)
         await settle(seconds: 1.0)
@@ -505,7 +551,7 @@ final class ReaderInitialLayoutTests: XCTestCase {
         try openTOC(in: reader)
         await settle(seconds: 0.5)
         let toc = try XCTUnwrap(
-            (reader.presentedViewController as? UINavigationController)?.topViewController as? TOCViewController
+            (reader.presentedViewController as? UINavigationController)?.topViewController as? ReaderContentsViewController
         )
         XCTAssertEqual(toc.sections.map(\.title), ["Página 1", "Página 2", "Página 3"])
         try selectTOCRow(in: toc, row: 1)
@@ -666,7 +712,7 @@ final class ReaderInitialLayoutTests: XCTestCase {
     }
 
     @MainActor
-    private func selectTOCRow(in toc: TOCViewController, row: Int) throws {
+    private func selectTOCRow(in toc: ReaderContentsViewController, row: Int) throws {
         let table = try XCTUnwrap(findView(ofType: UITableView.self, in: toc.view), "The Índice table is missing.")
         let delegate = try XCTUnwrap(table.delegate, "The Índice table has no delegate.")
         delegate.tableView!(table, didSelectRowAt: IndexPath(row: row, section: 0))

@@ -17,6 +17,10 @@ final class ImportCoordinator: ObservableObject {
         /// Presentation-only: the job ended because the reader cancelled it,
         /// so the sheet can show Cancelado apart from a real interruption.
         var wasCancelled = false
+        /// The reader opted in during import to prepare Deepgram audio for
+        /// the whole book. Recorded before consent is acted on; audio work
+        /// starts only after the import finishes successfully.
+        var wantsBookAudio = false
 
         var fraction: Double {
             guard total > 0 else { return 0 }
@@ -30,8 +34,57 @@ final class ImportCoordinator: ObservableObject {
 
     var hasActiveJob: Bool { task != nil }
 
+    private var manualPresentationWaiters: [CheckedContinuation<Void, Never>] = []
+    private var hasManualPresentation = false
+
+    func beginManualPresentation() {
+        hasManualPresentation = true
+    }
+
+    func endManualPresentation() {
+        hasManualPresentation = false
+        let waiters = manualPresentationWaiters
+        manualPresentationWaiters = []
+        for waiter in waiters {
+            waiter.resume()
+        }
+    }
+
+    func waitForAutomaticImportSlot() async {
+        while hasManualPresentation || hasActiveJob {
+            if hasManualPresentation {
+                await withCheckedContinuation { manualPresentationWaiters.append($0) }
+            } else {
+                await waitForIdle()
+            }
+        }
+    }
+
+    /// True while the manual picker or its progress sheet holds the slot for
+    /// an upcoming or running manual import.
+    var hasManualPresentationHold: Bool { hasManualPresentation }
+
+    /// Synchronous companion to `waitForAutomaticImportSlot`: true when no
+    /// manual presentation holds the coordinator and no job runs. The
+    /// automatic pass re-checks this right before `start`/`resume`; because
+    /// nothing suspends in between on the main actor, the answer cannot go
+    /// stale before the call lands.
+    var isIdleForAutomaticImport: Bool {
+        !hasManualPresentation && !hasActiveJob
+    }
+
+    /// Waits for the current job, including publication of its final state.
+    func waitForIdle() async {
+        await task?.value
+    }
+
     @discardableResult
-    func start(url: URL, context: NSManagedObjectContext) -> Bool {
+    func start(
+        url: URL,
+        context: NSManagedObjectContext,
+        preferredDocumentID: UUID? = nil,
+        wantsBookAudio: Bool = false
+    ) -> Bool {
         guard !hasActiveJob else { return false }
         guard let format = DocumentImporter.format(for: url) else {
             job = Job(
@@ -50,7 +103,8 @@ final class ImportCoordinator: ObservableObject {
             completed: 0,
             total: 0,
             state: .importing,
-            errorMessage: nil
+            errorMessage: nil,
+            wantsBookAudio: wantsBookAudio
         )
 
         task = Task.detached(priority: .userInitiated) { [weak self] in
@@ -62,6 +116,7 @@ final class ImportCoordinator: ObservableObject {
                     from: url,
                     format: format,
                     into: background,
+                    preferredDocumentID: preferredDocumentID,
                     progress: progress
                 )
                 await MainActor.run { self?.finishTask(error: nil, cancelled: false) }

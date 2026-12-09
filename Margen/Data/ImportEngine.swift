@@ -36,10 +36,13 @@ enum ImportEngine {
         format: ReadingFormat,
         into context: NSManagedObjectContext,
         batchSize: Int = 5,
+        preferredDocumentID: UUID? = nil,
         progress: @escaping @Sendable (ImportUpdate) async -> Void
     ) async throws -> UUID {
         try Task.checkCancellation()
-        let documentID = UUID()
+        // Bundled default examples pass a fixed identity so every launch
+        // addresses the same record; ordinary imports generate a new one.
+        let documentID = preferredDocumentID ?? UUID()
         let sourceAccess = sourceURL.startAccessingSecurityScopedResource()
         defer {
             if sourceAccess { sourceURL.stopAccessingSecurityScopedResource() }

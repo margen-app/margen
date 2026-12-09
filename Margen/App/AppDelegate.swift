@@ -19,6 +19,8 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     private let persistence = Persistence()
     private let importer = ImportCoordinator()
     private let client = ReaderAPI()
+    private let audioPreparation = BookAudioPreparation()
+    private lazy var defaultLibrary = DefaultLibraryImporter(importer: importer)
 
     func scene(
         _ scene: UIScene,
@@ -35,8 +37,11 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         window.rootViewController = RootContainerViewController(
             persistence: persistence,
             importer: importer,
-            client: client
+            client: client,
+            defaultLibrary: defaultLibrary
         )
+        AppServices.importer = importer
+        AppServices.audioPreparation = audioPreparation
         window.makeKeyAndVisible()
         self.window = window
     }
@@ -48,15 +53,22 @@ final class RootContainerViewController: UIViewController {
     private let persistence: Persistence
     private let importer: ImportCoordinator
     private let client: ReaderAPI
+    private let defaultLibrary: DefaultLibraryImporter
 
     private var tabController: MargenTabBarController?
     private var launchOverlay: LaunchOverlayView?
     private var cancellables: Set<AnyCancellable> = []
 
-    init(persistence: Persistence, importer: ImportCoordinator, client: ReaderAPI) {
+    init(
+        persistence: Persistence,
+        importer: ImportCoordinator,
+        client: ReaderAPI,
+        defaultLibrary: DefaultLibraryImporter
+    ) {
         self.persistence = persistence
         self.importer = importer
         self.client = client
+        self.defaultLibrary = defaultLibrary
         super.init(nibName: nil, bundle: nil)
     }
 
@@ -73,6 +85,19 @@ final class RootContainerViewController: UIViewController {
                 guard let self else { return }
                 if let context, self.tabController == nil {
                     self.installTabs(context: context)
+                    // The tabs go up first; the bundled examples then import
+                    // one at a time through the normal pipeline. Biblioteca
+                    // observes the gradual Core Data saves, so Inicio and the
+                    // library never wait for the whole batch. Recovery of
+                    // interrupted imports already ran inside Persistence. The
+                    // unit-test host also reaches this point, so the pass
+                    // stays a product behavior and never auto-imports into
+                    // the host app's own store.
+                    if DefaultLibraryImporter.shouldRunAutomatically {
+                        Task { [defaultLibrary] in
+                            await defaultLibrary.importPendingSeeds(context: context)
+                        }
+                    }
                 }
             }
             .store(in: &cancellables)
@@ -98,9 +123,31 @@ final class RootContainerViewController: UIViewController {
             }
             .store(in: &cancellables)
 
+        // Whole-book audio: only a document whose import finished after the
+        // reader opted in at import time starts its preparation queue, once.
+        // Declined or interrupted imports never start it here.
+        importer.$job
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] job in
+                guard let self else { return }
+                guard let job, job.state == .ready, job.wantsBookAudio,
+                      let documentID = job.documentID
+                else { return }
+                guard !self.audioStartedFor.contains(documentID) else { return }
+                self.audioStartedFor.insert(documentID)
+                if let context = self.persistence.context,
+                   let preparation = AppServices.audioPreparation {
+                    preparation.beginPreparation(documentID: documentID, context: context, client: self.client)
+                }
+            }
+            .store(in: &cancellables)
+
         showOpening()
         scheduleLaunchDismiss()
     }
+
+    /// Documents whose opted-in import already started audio preparation.
+    private var audioStartedFor: Set<UUID> = []
 
     // MARK: - States
 
