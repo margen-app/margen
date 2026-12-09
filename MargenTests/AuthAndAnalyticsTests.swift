@@ -1,3 +1,4 @@
+import Network
 import XCTest
 @testable import Margen
 
@@ -209,6 +210,7 @@ final class AuthAndAnalyticsTests: XCTestCase {
 
     @MainActor
     func testFlushNeverSendsAnotherAccountsQueuedEvent() async throws {
+        let operationID = UUID()
         AnalyticsStubURLProtocol.handler = { request in
             if request.httpMethod == "GET", request.url?.path == "/v1/account/session" {
                 return (Self.response(
@@ -227,9 +229,19 @@ final class AuthAndAnalyticsTests: XCTestCase {
             let body = try XCTUnwrap(request.bodyData)
             let object = try XCTUnwrap(JSONSerialization.jsonObject(with: body) as? [String: Any])
             let events = try XCTUnwrap(object["events"] as? [[String: Any]])
+            // The launch flush also reaches this handler with its own single
+            // app-active event; only the import batch carries import fields.
             XCTAssertEqual(events.count, 1)
-            let fields = try XCTUnwrap(events.first?["fields"] as? [String: Any])
-            XCTAssertEqual(fields["result"] as? String, "completed")
+            let event = try XCTUnwrap(events.first)
+            if event["type"] as? String == "import_finished" {
+                let fields = try XCTUnwrap(event["fields"] as? [String: Any])
+                XCTAssertEqual(fields["result"] as? String, "completed")
+                XCTAssertEqual(
+                    fields["operationId"] as? String,
+                    operationID.uuidString.lowercased(),
+                    "the batch carries the event this account just recorded"
+                )
+            }
             return (Self.response(for: request, status: 200, body: Data("{}".utf8)))
         }
 
@@ -258,11 +270,10 @@ final class AuthAndAnalyticsTests: XCTestCase {
         _ = auth
         _ = consent
 
-        // Let the post-sign-in reconcile finish, then enqueue one event for the
-        // signed-in account.
-        try await Task.sleep(nanoseconds: 150_000_000)
+        // `makeService` already awaited the post-sign-in reconciliation, so
+        // the launch event is settled before this account event is queued.
         service.recordImportFinished(
-            operationID: UUID(),
+            operationID: operationID,
             format: .txt,
             origin: .manual,
             result: .completed
@@ -274,6 +285,29 @@ final class AuthAndAnalyticsTests: XCTestCase {
         let remaining = outbox.load()
         XCTAssertEqual(remaining.count, 1)
         XCTAssertEqual(remaining.first?.userID, userB)
+    }
+
+    // MARK: - Launch and connectivity lifecycle
+
+    /// The first path update is the state the app launched with, already
+    /// covered by the session reconciliation. Only regaining connectivity
+    /// schedules a retry; otherwise the launch flush would be cancelled and
+    /// repeated.
+    @MainActor
+    func testConnectivitySchedulesRetryOnlyWhenAPathRecovers() {
+        let gate = AnalyticsConnectivityGate()
+        XCTAssertFalse(
+            gate.shouldScheduleFlush(for: .satisfied),
+            "the launch path must not replace the launch reconcile"
+        )
+        XCTAssertFalse(gate.shouldScheduleFlush(for: .satisfied))
+        XCTAssertFalse(gate.shouldScheduleFlush(for: .unsatisfied))
+        XCTAssertFalse(gate.shouldScheduleFlush(for: .unsatisfied))
+        XCTAssertTrue(
+            gate.shouldScheduleFlush(for: .satisfied),
+            "regaining connectivity retries what was queued offline"
+        )
+        XCTAssertFalse(gate.shouldScheduleFlush(for: .satisfied))
     }
 
     // MARK: - Cross-device consent reconciliation
@@ -299,8 +333,8 @@ final class AuthAndAnalyticsTests: XCTestCase {
             )
         )
         defer { try? FileManager.default.removeItem(at: outboxURL) }
-        // Let the post-sign-in reconcile and its one app-active event finish.
-        try await Task.sleep(nanoseconds: 150_000_000)
+        // `makeService` already awaited the reconcile and its one app-active
+        // event, so the request log starts from a settled account.
         AnalyticsStubURLProtocol.clearRequests()
 
         service.recordImportFinished(
@@ -348,7 +382,7 @@ final class AuthAndAnalyticsTests: XCTestCase {
                 session: AnalyticsStubURLProtocol.session()
             )
         )
-        try await Task.sleep(nanoseconds: 150_000_000)
+        // The launch reconciliation already observed the revoked row.
         AnalyticsStubURLProtocol.clearRequests()
 
         await service.flush()
@@ -405,8 +439,7 @@ final class AuthAndAnalyticsTests: XCTestCase {
                 session: AnalyticsStubURLProtocol.session()
             )
         )
-        try await Task.sleep(nanoseconds: 150_000_000)
-
+        // The launch reconciliation already finished; the queue starts empty.
         service.recordImportFinished(
             operationID: UUID(),
             format: .txt,
@@ -470,7 +503,8 @@ final class AuthAndAnalyticsTests: XCTestCase {
             )
         )
         defer { try? FileManager.default.removeItem(at: outboxURL) }
-        try await Task.sleep(nanoseconds: 150_000_000)
+        // `makeService` already observed the revoked row this device will use as
+        // `expectedUpdatedAt`.
         AnalyticsStubURLProtocol.clearRequests()
 
         await service.setConsent(true)
@@ -546,8 +580,8 @@ final class AuthAndAnalyticsTests: XCTestCase {
             )
         )
         defer { try? FileManager.default.removeItem(at: outboxURL) }
-        // The device observes the account revoked at 09:00, then opts in offline.
-        try await Task.sleep(nanoseconds: 150_000_000)
+        // The launch reconciliation already observed the row revoked at 09:00;
+        // the reader now opts in offline.
         await service.setConsent(true)
         XCTAssertEqual(consent.record(for: userA).pending, AnalyticsPendingConsent.grant)
 
@@ -599,8 +633,8 @@ final class AuthAndAnalyticsTests: XCTestCase {
             )
         )
         defer { try? FileManager.default.removeItem(at: outboxURL) }
-        try await Task.sleep(nanoseconds: 150_000_000)
-
+        // `makeService` already settled the launch grant, so the attribution
+        // checks below start from a confirmed grant.
         let api = ReaderAPI(
             configuredURL: "https://backend.example",
             token: "shared-token",
@@ -672,8 +706,8 @@ final class AuthAndAnalyticsTests: XCTestCase {
             )
         )
         defer { try? FileManager.default.removeItem(at: outboxURL) }
-        // Let the post-sign-in reconcile finish, then queue one event.
-        try await Task.sleep(nanoseconds: 150_000_000)
+        // `makeService` already finished the post-sign-in reconcile; queue one
+        // event for the signed-in account.
         AnalyticsStubURLProtocol.clearRequests()
         service.recordImportFinished(
             operationID: UUID(),
@@ -800,7 +834,7 @@ final class AuthAndAnalyticsTests: XCTestCase {
             )
         )
         defer { try? FileManager.default.removeItem(at: outboxURL) }
-        try await Task.sleep(nanoseconds: 150_000_000)
+        // The launch reconciliation already observed the revoked row at 09:00.
         AnalyticsStubURLProtocol.clearRequests()
         service.scheduleFlush(after: 60)
 
@@ -1139,6 +1173,11 @@ final class AuthAndAnalyticsTests: XCTestCase {
             defaults: defaults
         )
         service.start()
+        // Wait for the launch reconciliation the session change started: the
+        // consent row is observed and the one launch event is queued/uploaded
+        // before a test records or flushes anything. This replaces the previous
+        // fixed 150 ms sleeps, which raced a slow simulator.
+        await service.awaitSessionReconciliation()
         return (auth, consent, service, outboxURL)
     }
 
@@ -1264,12 +1303,43 @@ private final class MemorySessionStorage: SupabaseSessionStoring {
 
 /// Deterministic URLProtocol stub: no test reaches Supabase or the backend.
 final class AnalyticsStubURLProtocol: URLProtocol {
-    static var handler: ((URLRequest) throws -> (HTTPURLResponse, Data))?
-    private(set) static var requests: [URLRequest] = []
+    /// The handler and request log are touched by the main actor and by the
+    /// URL loading thread, so every access goes through one lock instead of
+    /// racing the test's setup and teardown.
+    private static let stateLock = NSLock()
+    private static var storedHandler: ((URLRequest) throws -> (HTTPURLResponse, Data))?
+    private static var storedRequests: [URLRequest] = []
+
+    static var handler: ((URLRequest) throws -> (HTTPURLResponse, Data))? {
+        get {
+            stateLock.lock()
+            defer { stateLock.unlock() }
+            return storedHandler
+        }
+        set {
+            stateLock.lock()
+            defer { stateLock.unlock() }
+            storedHandler = newValue
+        }
+    }
+
+    static var requests: [URLRequest] {
+        stateLock.lock()
+        defer { stateLock.unlock() }
+        return storedRequests
+    }
+
+    private static func record(_ request: URLRequest) {
+        stateLock.lock()
+        defer { stateLock.unlock() }
+        storedRequests.append(request)
+    }
 
     static func reset() {
-        handler = nil
-        requests = []
+        stateLock.lock()
+        defer { stateLock.unlock() }
+        storedHandler = nil
+        storedRequests = []
     }
 
     /// Request lines like `POST /v1/analytics/consent`, in order.
@@ -1278,7 +1348,9 @@ final class AnalyticsStubURLProtocol: URLProtocol {
     }
 
     static func clearRequests() {
-        requests = []
+        stateLock.lock()
+        defer { stateLock.unlock() }
+        storedRequests = []
     }
 
     static func session() -> URLSession {
@@ -1292,13 +1364,14 @@ final class AnalyticsStubURLProtocol: URLProtocol {
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
 
     override func startLoading() {
-        Self.requests.append(request)
+        Self.record(request)
         let request = self.request
+        let handler = Self.handler
         // Deliver off the protocol queue so a test can hold one response while
         // the main actor keeps running. This is the standard async URLProtocol
         // pattern and keeps every existing synchronous handler unchanged.
         DispatchQueue.global(qos: .userInitiated).async {
-            guard let handler = Self.handler else {
+            guard let handler else {
                 self.client?.urlProtocol(self, didFailWithError: URLError(.unsupportedURL))
                 return
             }

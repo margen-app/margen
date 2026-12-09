@@ -530,6 +530,28 @@ struct AnalyticsClient {
     }
 }
 
+/// Decides when a network path update means connectivity came back. The first
+/// status `NWPathMonitor` reports is simply the path the app launched with, and
+/// the session reconciliation already covers it. Scheduling a flush for that
+/// first report would cancel the launch flush and add a second upload; only an
+/// unsatisfied-to-satisfied transition is a recovery that needs a retry.
+final class AnalyticsConnectivityGate: @unchecked Sendable {
+    private let lock = NSLock()
+    private var hasObserved = false
+    private var wasSatisfied = false
+
+    /// True only for a transition into `satisfied` after the first observation.
+    func shouldScheduleFlush(for status: NWPath.Status) -> Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        let satisfied = status == .satisfied
+        let recovered = hasObserved && satisfied && !wasSatisfied
+        hasObserved = true
+        wasSatisfied = satisfied
+        return recovered
+    }
+}
+
 /// Owns consent, the outbox, and the retry loop. The backend row is
 /// account-wide and authoritative, so this device never reasserts cached local
 /// consent: every flush reconciles the account state first, and only a
@@ -559,6 +581,11 @@ final class AnalyticsService: ObservableObject {
     private var cancellables: Set<AnyCancellable> = []
     private var pathMonitor: NWPathMonitor?
     private var flushTask: Task<Void, Never>?
+    /// The reconciliation begun by the latest session change. `start` applies the
+    /// restored session through the same path, so a caller can wait for the
+    /// settled account state instead of racing a timer.
+    private var sessionReconciliation: Task<Void, Never>?
+    private var reconciliationGeneration = 0
     private var isFlushing = false
     private var lastUserID: UUID?
     /// Monotonic per-account revision of explicit local consent changes. It is
@@ -598,8 +625,14 @@ final class AnalyticsService: ObservableObject {
             return self.consent.record(for: userID).granted
         }
 
+        // Apply the session this device already restored before subscribing, so
+        // the launch reconciliation is observable. A session change published
+        // later is delivered on the main queue because `@Published` announces it
+        // before the property is readable.
+        handleSessionChange(auth.session)
         auth.$session
             .removeDuplicates()
+            .dropFirst()
             .receive(on: DispatchQueue.main)
             .sink { [weak self] session in
                 self?.handleSessionChange(session)
@@ -607,8 +640,9 @@ final class AnalyticsService: ObservableObject {
             .store(in: &cancellables)
 
         let monitor = NWPathMonitor()
+        let connectivity = AnalyticsConnectivityGate()
         monitor.pathUpdateHandler = { [weak self] path in
-            guard path.status == .satisfied else { return }
+            guard connectivity.shouldScheduleFlush(for: path.status) else { return }
             Task { @MainActor [weak self] in
                 self?.scheduleFlush()
             }
@@ -941,7 +975,34 @@ final class AnalyticsService: ObservableObject {
         refreshEnabledState()
         if newUser != nil {
             recordAppActive()
-            scheduleFlush(after: 0)
+            startSessionReconciliation()
+        }
+    }
+
+    /// Reconciles the account row (and uploads the one launch event) without
+    /// waiting for the next scheduled retry. Any retry the launch event just
+    /// scheduled is cancelled: this pass covers it.
+    private func startSessionReconciliation() {
+        flushTask?.cancel()
+        flushTask = nil
+        reconciliationGeneration += 1
+        sessionReconciliation = Task { [weak self] in
+            guard let self else { return }
+            await self.flush()
+        }
+    }
+
+    /// Completes when the flush begun by the latest session change has finished.
+    /// A caller that needs the settled account state — the launch event already
+    /// queued or uploaded, the observed consent row stored — can await this
+    /// instead of sleeping and hoping the network finished. If a newer session
+    /// change starts another reconciliation meanwhile, that one is awaited too.
+    func awaitSessionReconciliation() async {
+        for _ in 0..<8 {
+            guard let task = sessionReconciliation else { return }
+            let generation = reconciliationGeneration
+            await task.value
+            if reconciliationGeneration == generation { return }
         }
     }
 
