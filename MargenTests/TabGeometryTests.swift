@@ -210,9 +210,9 @@ final class TabGeometryTests: XCTestCase {
                 let heading = try XCTUnwrap(findSubview(in: content) {
                     ($0 as? UILabel)?.text == "Reconocimiento en el dispositivo"
                 })
-                let recognize = try XCTUnwrap(findSubview(in: content) {
+                let recognize = try XCTUnwrap(findSubview(in: content, matching: {
                     ($0 as? UIButton)?.configuration?.title == "Reconocer texto"
-                })
+                }) as? UIButton)
                 XCTAssertTrue(heading.window === window)
                 XCTAssertTrue(recognize.window === window)
                 XCTAssertTrue(recognize.isEnabled)
