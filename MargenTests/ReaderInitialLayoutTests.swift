@@ -223,6 +223,9 @@ final class ReaderInitialLayoutTests: XCTestCase {
 
     @MainActor
     func testScrollModeSelectionShowsActionsInTheSameBottomBar() async throws {
+        // Make this test independent of any mode preference touched by a
+        // different reader test or retained from the prior app session.
+        UserDefaults.standard.set("scroll", forKey: "readerDisplayMode")
         let store = try await makeStore()
         let id = try await importTXT(into: store, paragraphs: 60)
         let reader = try await makeWindowedReader(documentID: id)
@@ -231,13 +234,17 @@ final class ReaderInitialLayoutTests: XCTestCase {
         // One tap on a text block: actions appear in the same predictable
         // bottom-bar row used by the paged mode — no double-tap assumption.
         let tableView = try XCTUnwrap(findView(ofType: UITableView.self, in: reader.view))
-        let content = try XCTUnwrap(
-            findView(ofType: ReaderBlockContentView.self, in: tableView),
+        let initialContent = try XCTUnwrap(
+            tableView.visibleCells
+                .compactMap { $0 as? ReaderBlockCell }
+                .map(\.content)
+                .first(where: { $0.block != nil && $0.kind != .image }),
             "The scroll table has no block content."
         )
-        let block = try XCTUnwrap(content.block)
+        let blockID = try XCTUnwrap(initialContent.block).id
+        XCTAssertNotNil(initialContent.onSelect, "The visible text block has no selection action.")
 
-        content.onSelect?()
+        initialContent.onSelect?()
         await settle(seconds: 0.2)
 
         let actionsRow = try XCTUnwrap(
@@ -246,8 +253,16 @@ final class ReaderInitialLayoutTests: XCTestCase {
         )
         XCTAssertFalse(actionsRow.isHidden, "Escuchar and Entender never appeared for the tapped block.")
 
-        // Tapping the same block again clears the selection.
-        content.onSelect?()
+        // After the first selection reloads the row, re-fetch its current
+        // cell before tapping again to clear the selection.
+        let selectedContent = try XCTUnwrap(
+            tableView.visibleCells
+                .compactMap { $0 as? ReaderBlockCell }
+                .map(\.content)
+                .first(where: { $0.block?.id == blockID }),
+            "The selected block was not present after the row reload."
+        )
+        selectedContent.onSelect?()
         await settle(seconds: 0.2)
         XCTAssertTrue(actionsRow.isHidden, "The actions stayed visible after clearing the selection.")
     }

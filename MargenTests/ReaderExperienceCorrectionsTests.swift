@@ -237,6 +237,11 @@ final class ReaderExperienceCorrectionsTests: XCTestCase {
         // Nothing pending, or a queue already running: no Continue.
         let request = NSFetchRequest<PreparedAudioChunk>(entityName: "PreparedAudioChunk")
         for record in try context.fetch(request) {
+            try SpeechAudioCache.store(
+                Data([0x49, 0x44, 0x33]),
+                digest: record.digestHex,
+                retention: .prepared
+            )
             record.stateRaw = PreparedAudioChunk.State.ready.rawValue
         }
         try context.save()
@@ -539,9 +544,9 @@ final class ReaderExperienceCorrectionsTests: XCTestCase {
 
         // With every surface inactive, no text is a candidate at all.
         scrollSurface.isHidden = true
+        pagedSurface.isHidden = true
         XCTAssertNil(LineGuideController.textView(under: point, in: container))
         scrollSurface.isHidden = false
-        pagedSurface.isHidden = true
         XCTAssertTrue(LineGuideController.textView(under: point, in: container) === scrollText)
     }
 }
