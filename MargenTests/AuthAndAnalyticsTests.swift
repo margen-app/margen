@@ -951,6 +951,9 @@ final class AuthAndAnalyticsTests: XCTestCase {
             XCTAssertEqual(request.url?.path, "/auth/v1/token")
             XCTAssertEqual(request.url?.query, "grant_type=password")
             XCTAssertEqual(request.value(forHTTPHeaderField: "apikey"), "anon-key")
+            // A publishable key is not a JWT; sending it as Bearer makes the
+            // gateway reject the request, so the key stays in `apikey` only.
+            XCTAssertNil(request.value(forHTTPHeaderField: "Authorization"))
             let body = try XCTUnwrap(request.bodyData)
             let object = try XCTUnwrap(JSONSerialization.jsonObject(with: body) as? [String: Any])
             XCTAssertEqual(object["email"] as? String, "reader@example.com")
@@ -1073,7 +1076,10 @@ final class AuthAndAnalyticsTests: XCTestCase {
         )
         let storage = MemorySessionStorage(session: session)
         AnalyticsStubURLProtocol.handler = { request in
-            (Self.response(for: request, status: 204, body: Data()))
+            XCTAssertEqual(request.url?.path, "/auth/v1/logout")
+            XCTAssertEqual(request.value(forHTTPHeaderField: "apikey"), "anon-key")
+            XCTAssertEqual(request.value(forHTTPHeaderField: "Authorization"), "Bearer access-token")
+            return (Self.response(for: request, status: 204, body: Data()))
         }
         let auth = SupabaseAuthController(
             configuration: SupabaseAuthConfiguration(projectURL: projectURL, apiKey: "anon-key"),

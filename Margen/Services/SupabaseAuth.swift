@@ -415,7 +415,14 @@ final class SupabaseAuthController: ObservableObject {
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         request.setValue(configuration.apiKey, forHTTPHeaderField: "apikey")
-        request.setValue("Bearer \(accessToken ?? configuration.apiKey)", forHTTPHeaderField: "Authorization")
+        // Publishable keys (`sb_publishable_…`) are not JWTs, so the gateway
+        // rejects them as a Bearer token with `Invalid JWT`. Auth only needs
+        // `apikey` when the request does not act as a signed-in user; the
+        // Authorization header carries the user's access token when there is
+        // one. This keeps both publishable and legacy `anon` keys working.
+        if let accessToken {
+            request.setValue("Bearer \(accessToken)", forHTTPHeaderField: "Authorization")
+        }
         request.httpBody = body
 
         let data: Data

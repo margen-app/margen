@@ -68,7 +68,10 @@ configured.
 2. Set the public values on the **Margen** target:
    `MARGEN_SUPABASE_URL=https://<project>.supabase.co` and
    `MARGEN_SUPABASE_ANON_KEY=<publishable key>`. Xcode substitutes them into
-   `Info.plist`; they are public client values.
+   `Info.plist`; they are public client values. The client sends this key only
+   in the `apikey` header, so both a publishable key (`sb_publishable_…`) and a
+   legacy `anon` JWT work; a publishable key must never travel as a Bearer
+   token because it is not a JWT.
 3. On the backend, set `SUPABASE_URL` and either `SUPABASE_JWT_SECRET` (legacy
    HS256 projects) or `SUPABASE_JWKS_URL` (asymmetric keys). Set `DATABASE_URL`
    to the Railway PostgreSQL connection string; `DATABASE_SSL=require` only for
