@@ -593,13 +593,16 @@ final class Persistence: ObservableObject {
     /// change is additive, so v1 and v2 stores migrate through an inferred
     /// mapping and their records stay readable.
     static func makeModel() -> NSManagedObjectModel {
-        let model2 = makeModelVersion2()
-        let entities = model2.entitiesByName
+        // Extend a fresh v2 model in place. Reusing entities owned by the v2
+        // model inside a second NSManagedObjectModel raises Core Data's
+        // "Can't use an entity in two models" exception during app launch.
+        let model = makeModelVersion2()
+        let entities = model.entitiesByName
 
         guard let document = entities["ReadingDocument"] as? NSEntityDescription,
               let paragraph = entities["ReadingParagraph"] as? NSEntityDescription,
               let review = entities["ReviewSession"] as? NSEntityDescription
-        else { return model2 }
+        else { return model }
 
         let bookmark = NSEntityDescription()
         bookmark.name = "ReaderBookmark"
@@ -683,7 +686,6 @@ final class Persistence: ObservableObject {
             chunkOwner,
         ]
 
-        let model = NSManagedObjectModel()
         model.entities = [document, paragraph, review, bookmark, annotation, chunk]
         return model
     }
