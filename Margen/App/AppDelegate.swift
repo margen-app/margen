@@ -19,6 +19,7 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     private let persistence = Persistence()
     private let importer = ImportCoordinator()
     private let client = ReaderAPI()
+    private let audioPreparation = BookAudioPreparation()
     private lazy var defaultLibrary = DefaultLibraryImporter(importer: importer)
 
     func scene(
@@ -39,6 +40,8 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
             client: client,
             defaultLibrary: defaultLibrary
         )
+        AppServices.importer = importer
+        AppServices.audioPreparation = audioPreparation
         window.makeKeyAndVisible()
         self.window = window
     }
@@ -120,9 +123,31 @@ final class RootContainerViewController: UIViewController {
             }
             .store(in: &cancellables)
 
+        // Whole-book audio: only a document whose import finished after the
+        // reader opted in at import time starts its preparation queue, once.
+        // Declined or interrupted imports never start it here.
+        importer.$job
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] job in
+                guard let self else { return }
+                guard let job, job.state == .ready, job.wantsBookAudio,
+                      let documentID = job.documentID
+                else { return }
+                guard !self.audioStartedFor.contains(documentID) else { return }
+                self.audioStartedFor.insert(documentID)
+                if let context = self.persistence.context,
+                   let preparation = AppServices.audioPreparation {
+                    preparation.beginPreparation(documentID: documentID, context: context, client: self.client)
+                }
+            }
+            .store(in: &cancellables)
+
         showOpening()
         scheduleLaunchDismiss()
     }
+
+    /// Documents whose opted-in import already started audio preparation.
+    private var audioStartedFor: Set<UUID> = []
 
     // MARK: - States
 

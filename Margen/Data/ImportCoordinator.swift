@@ -17,6 +17,10 @@ final class ImportCoordinator: ObservableObject {
         /// Presentation-only: the job ended because the reader cancelled it,
         /// so the sheet can show Cancelado apart from a real interruption.
         var wasCancelled = false
+        /// The reader opted in during import to prepare Deepgram audio for
+        /// the whole book. Recorded before consent is acted on; audio work
+        /// starts only after the import finishes successfully.
+        var wantsBookAudio = false
 
         var fraction: Double {
             guard total > 0 else { return 0 }
@@ -78,7 +82,8 @@ final class ImportCoordinator: ObservableObject {
     func start(
         url: URL,
         context: NSManagedObjectContext,
-        preferredDocumentID: UUID? = nil
+        preferredDocumentID: UUID? = nil,
+        wantsBookAudio: Bool = false
     ) -> Bool {
         guard !hasActiveJob else { return false }
         guard let format = DocumentImporter.format(for: url) else {
@@ -98,7 +103,8 @@ final class ImportCoordinator: ObservableObject {
             completed: 0,
             total: 0,
             state: .importing,
-            errorMessage: nil
+            errorMessage: nil,
+            wantsBookAudio: wantsBookAudio
         )
 
         task = Task.detached(priority: .userInitiated) { [weak self] in
