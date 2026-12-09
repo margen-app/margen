@@ -4,6 +4,15 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      mode:
+        description: Full suite, integrated screenshots, OCR only, or inspect an earlier XCTest artifact
+        type: choice
+        options: [full, visual, ocr, inspect]
+        default: full
+      source_run:
+        description: Previous Margen CI run ID for inspect mode
+        type: string
 
 permissions:
   contents: read
@@ -15,6 +24,7 @@ concurrency:
 jobs:
   backend:
     name: Node REST tests
+    if: github.event_name != 'workflow_dispatch' || inputs.mode == 'full'
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -47,12 +57,18 @@ jobs:
   ios:
     name: iOS simulator build and XCTest
     runs-on: macos-15
+    permissions:
+      contents: read
+      actions: read
+    env:
+      MARGEN_CI_MODE: ${{ inputs.mode || 'full' }}
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
 
       - name: Record the checked-out commit and build number
+        if: inputs.mode != 'inspect'
         run: |
           build_number="$GITHUB_RUN_NUMBER.$GITHUB_RUN_ATTEMPT"
           echo "MARGEN_BUILD_NUMBER=$build_number" >> "$GITHUB_ENV"
@@ -82,6 +98,7 @@ jobs:
           xcodebuild -version
 
       - name: Resolve Swift packages
+        if: inputs.mode != 'inspect'
         id: packages
         run: |
           xcodebuild -resolvePackageDependencies \
@@ -90,6 +107,7 @@ jobs:
             -derivedDataPath "$RUNNER_TEMP/MargenDerivedData"
 
       - name: Pick an available iPhone simulator
+        if: inputs.mode != 'inspect'
         id: simulator
         run: |
           UDID=$(python3 - <<'PY'
@@ -105,9 +123,16 @@ jobs:
           echo "udid=$UDID" >> "$GITHUB_OUTPUT"
 
       - name: Build and test on iOS simulator
+        if: inputs.mode != 'inspect'
         id: xctest
+        shell: bash
         run: |
-          xcodebuild test \
+          case "$MARGEN_CI_MODE" in
+            visual) set -- -parallel-testing-enabled NO -only-testing:MargenTests/IntegratedOfflineCaptureTests ;;
+            ocr) set -- -parallel-testing-enabled NO -only-testing:MargenTests/IntegratedOfflineCaptureTests/testCaptureOCR ;;
+            full) set -- ;;
+          esac
+          xcodebuild test "$@" \
             -project Margen.xcodeproj \
             -scheme Margen \
             -configuration Debug \
@@ -124,7 +149,7 @@ jobs:
             MARGEN_SUPABASE_ANON_KEY=
 
       - name: Upload XCTest result bundle
-        if: ${{ always() && hashFiles('TestResults.xcresult/Info.plist') != '' }}
+        if: ${{ !cancelled() && inputs.mode != 'inspect' && hashFiles('TestResults.xcresult/Info.plist') != '' }}
         uses: actions/upload-artifact@v4
         with:
           name: Margen-XCTest-${{ github.sha }}
@@ -134,54 +159,50 @@ jobs:
           if-no-files-found: warn
           retention-days: 3
 
-      - name: Extract the UIKit handoff screenshots
-        id: visual
-        if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' && steps.xctest.outcome == 'success' }}
-        continue-on-error: true
+      - name: Download an earlier XCTest result
+        if: inputs.mode == 'inspect'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_RUN: ${{ inputs.source_run }}
         run: |
-          attachments="$RUNNER_TEMP/MargenAttachments"
-          xcrun xcresulttool export attachments --path TestResults.xcresult --output-path "$attachments"
-          python3 - "$attachments" "$RUNNER_TEMP/MargenVisual" <<'PY'
-          import json
-          import re
-          import shutil
-          import sys
-          from pathlib import Path
+          if [[ ! "$SOURCE_RUN" =~ ^[0-9]+$ ]]; then
+            echo "Inspect mode requires a numeric Margen CI run ID." >&2
+            exit 1
+          fi
+          sha=$(gh run view "$SOURCE_RUN" --repo "$GITHUB_REPOSITORY" --json headSha --jq .headSha)
+          download="$RUNNER_TEMP/MargenHistorical"
+          gh run download "$SOURCE_RUN" --repo "$GITHUB_REPOSITORY" \
+            --name "Margen-XCTest-$sha" --dir "$download"
+          test -s "$download/TestResults.xcresult/Info.plist"
+          mv "$download/TestResults.xcresult" .
+          mv "$download/BUILD-INFO.json" .
 
-          source, target = map(Path, sys.argv[1:])
-          target.mkdir()
-          manifest = json.loads((source / "manifest.json").read_text())
-          for test in manifest:
-              for attachment in test["attachments"]:
-                  match = re.match(
-                      r"^(?:MargenVisual-(?:inicio|biblioteca)-(?:claro|oscuro)-(?:vacio|documentos|racha)"
-                      r"|MargenOffline-[a-z0-9]+(?:-[a-z0-9]+)*)(?=[_.]|$)",
-                      attachment["suggestedHumanReadableName"],
-                  )
-                  if not match:
-                      continue
-                  filename = Path(attachment["exportedFileName"])
-                  if filename.name == str(filename) and filename.suffix == ".png":
-                      shutil.copyfile(source / filename, target / f"{match.group(0)}.png")
-          if not any(target.glob("*.png")):
-              raise SystemExit("The XCTest result did not contain UIKit PNG attachments.")
-          for family in ("MargenVisual", "MargenOffline"):
-              print(f"{family}: {sum(1 for _ in target.glob(f'{family}-*.png'))} PNG attachments")
-          shutil.copyfile("BUILD-INFO.json", target / "BUILD-INFO.json")
-          PY
+      - name: Extract available UIKit evidence and XCTest diagnostics
+        if: >-
+          ${{ !cancelled() && hashFiles('TestResults.xcresult/Info.plist') != '' &&
+          (github.event_name == 'workflow_dispatch' || steps.xctest.outcome == 'failure') }}
+        env:
+          XCTEST_OUTCOME: ${{ steps.xctest.outcome }}
+        run: |
+          if [ "$MARGEN_CI_MODE" = inspect ]; then
+            XCTEST_OUTCOME=historical
+          fi
+          python3 .github/scripts/visual_evidence.py TestResults.xcresult \
+            MargenVisual BUILD-INFO.json "$MARGEN_CI_MODE" "$XCTEST_OUTCOME"
 
-      - name: Upload the UIKit handoff screenshots
-        if: ${{ !cancelled() && steps.visual.outcome == 'success' }}
+      - name: Upload the available UIKit evidence
+        if: ${{ !cancelled() && hashFiles('MargenVisual/MANIFEST.json') != '' }}
         uses: actions/upload-artifact@v4
         with:
           name: Margen-Visual
-          path: ${{ runner.temp }}/MargenVisual/
-          if-no-files-found: warn
+          path: MargenVisual/
+          if-no-files-found: error
           retention-days: 3
 
       - name: Build and package the iOS Simulator app for Appetize
         id: appetize
-        if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' && steps.packages.outcome == 'success' }}
+        if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' && inputs.mode == 'full' && steps.packages.outcome == 'success' }}
         shell: bash
         run: |
           derived_data="$RUNNER_TEMP/MargenDerivedData"

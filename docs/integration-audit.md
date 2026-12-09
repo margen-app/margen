@@ -10,7 +10,7 @@
 | `origin/feat/reader-experience` | `1d3293b282382636cff8e0126120481792806a0d` | Ya incluido en `main`. |
 | `origin/feat/supabase-auth-analytics` | `b18d5f45b762f6490e88070dda2176cd36828b90` | Ocho commits sobre `main`. El PR #12 sigue abierto. GitHub Actions pasó en ese SHA. Integrado localmente en `d136dd8`. |
 
-El trabajo está en `integration/sebastian-margen-final`. `main` local y la rama visual conservan sus punteros. La rama de integración todavía requiere publicación autorizada para compilarla en GitHub Actions. [PR #12](https://github.com/margen-app/margen/pull/12) · [CI de Supabase](https://github.com/margen-app/margen/actions/runs/48296818326) · [CI de V4.3](https://github.com/margen-app/margen/actions/runs/48140635582)
+El trabajo está en `integration/sebastian-margen-final`. `main` local y la rama visual conservan sus punteros. El primer commit integrado se compiló remotamente. La revalidación de las correcciones de XCTest se detalla abajo. [PR #12](https://github.com/margen-app/margen/pull/12) · [CI de Supabase](https://github.com/margen-app/margen/actions/runs/48296818326) · [CI de V4.3](https://github.com/margen-app/margen/actions/runs/48140635582)
 
 ## Resolución de la integración
 
@@ -38,7 +38,7 @@ Los dos Storyboards permanecen iguales a V4.3, siguen siendo editables y conserv
 
 ## Pantallas, funciones y evidencias
 
-`Margen-Visual` está preparado para las nueve capturas V4.3 (`MargenVisual-*`) y 18 vistas integradas (`MargenOffline-*`). Todas se tomarán de vistas UIKit montadas en el simulador. Las primeras nueve usan fixtures de geometría. La nueva galería importa los tres libros distribuidos a un almacén aislado. Los ejemplos de marcadores, resaltados y notas, así como el PDF escaneado, son datos preparados exclusivamente para XCTest y llevan `fixture` en el nombre. La captura de Apertura monta el componente; en Appetize se verifica la transición completa desde un inicio limpio. La primera ejecución integrada y sus PNG siguen pendientes.
+`Margen-Visual` está preparado para las nueve capturas V4.3 (`MargenVisual-*`) y 18 vistas integradas (`MargenOffline-*`). Todas se tomarán de vistas UIKit montadas en el simulador. Las primeras nueve usan fixtures de geometría. La nueva galería importa los tres libros distribuidos a un almacén aislado. Los ejemplos de marcadores, resaltados y notas, así como el PDF escaneado, son datos preparados exclusivamente para XCTest y llevan `fixture` en el nombre. La captura de Apertura monta el componente; en Appetize se verifica la transición completa desde un inicio limpio. Se recuperaron 26 PNG originales del build 38.3. Falta la captura de OCR de ese build.
 
 | Sección | Comportamiento que preserva la integración | Evidencia preparada o revisión pendiente |
 | --- | --- | --- |
@@ -75,7 +75,26 @@ Las referencias de Onlook V3.1, V3.2 y V3.8 y los tableros de fases posteriores 
 
 ## Verificación y ejecución autorizada
 
-En Linux pasaron las 49 pruebas Node, incluidas las dos contra PostgreSQL 17.12 desechable. Las dos pruebas de PostgreSQL pasaron en cinco repeticiones adicionales. También se verificaron las fases del proyecto y sus archivos, hashes de libros, XML, lectura sintáctica de Swift en los cambios, `actionlint`, Bash, Python y la extracción de attachments con un manifiesto sintético. El parser Swift repite dos observaciones preexistentes sobre la sintaxis de las clausuras de traits de UIKit. Quedan por ejecutar la compilación Xcode, XCTest, la galería y la revisión interactiva del nuevo build en Appetize.
+En Linux pasaron las 49 pruebas Node, incluidas las dos contra PostgreSQL 17.12 desechable. Las dos pruebas de PostgreSQL pasaron en cinco repeticiones adicionales. También se verificaron las fases del proyecto y sus archivos, hashes de libros, XML, lectura sintáctica de Swift en los cambios, `actionlint`, Bash, Python y la extracción de attachments con un manifiesto sintético. El parser Swift repite dos observaciones preexistentes sobre la sintaxis de las clausuras de traits de UIKit. En el build 38.3 pasaron el backend y la exportación a Appetize. La suite iOS quedó roja por el incidente descrito abajo.
+
+### Incidente XCTest del build 38.3
+
+El resultado descargado confirma `EXC_CRASH (SIGABRT)` en el proceso Margen (PID `6895`) a las 14:12:30.133 de Lima. La pila del hilo principal pasa por `swift::_swift_task_dealloc_specific`, `TaskLocal.withValue` y `XCTSwiftErrorObservation._observeErrors`. La última evidencia integrada registrada fue `MargenOffline-pdf-original` a las 14:12:29.116. Se recuperaron 17 capturas integradas y las nueve V4.3, con los PNG intactos. La franja confirmada del fallo está entre el PDF original y la finalización de la prueba, sin evidencia de la pantalla OCR. La pila identifica el aborto del runtime de XCTest. Queda por determinar qué operación de la preparación, captura o cierre de OCR lo disparó. Las advertencias de Core Data y UIKit también aparecen en pruebas que pasaron. El informe disponible no atribuye el cierre a presión de memoria ni a un timeout. [Ejecución original](https://github.com/margen-app/margen/actions/runs/48371126007/attempts/3)
+
+`IntegratedOfflineCaptureTests` separa Apertura/Inicio/Biblioteca/Cuenta, modos del lector, índice y anotaciones, ajustes/búsqueda, audio/ayuda, Repaso, PDF y OCR. Cada grupo importa solo sus libros, usa un almacén en memoria y elimina sus archivos por UUID. Las ventanas se montan y desmontan individualmente. Cuenta espera la finalización de su presentación y cierre. El lector devuelve su contexto y modo globales. PDF espera que la imagen real esté disponible. La preparación de OCR parte de una tarea sin los valores locales de la tarea de XCTest y sus errores se registran en la prueba. Cada captura deja etapas `[MargenCapture]` en el log. Este diagnóstico queda en la infraestructura de prueba.
+
+Margen CI tiene cuatro modos de ejecución manual. `ocr` ejecuta una sola prueba, `visual` ejecuta los ocho grupos y `inspect` descarga y extrae un resultado histórico disponible. Estos tres modos omiten el backend y el empaquetado Appetize. `full` ejecuta la suite completa con backend, geometría, galería y Appetize. Si XCTest falla, el extractor sigue publicando los PNG válidos y `MANIFEST.json` con el estado, los archivos disponibles y los faltantes. Si XCTest pasa pero falta una evidencia del alcance seleccionado, la extracción publica el manifiesto y marca el job como fallido. El resultado histórico identificado por `inspect` conserva el `BUILD-INFO.json` original y los diagnósticos disponibles.
+
+Una vez publicada la corrección, ejecuta primero `ocr`, luego `visual` y por último `full`. Usa el mismo SHA y comprueba `BUILD-INFO.json` y `MANIFEST.json` en cada ejecución. El alcance esperado es 1, 18 y 27 PNG respectivamente.
+
+```bash
+branch=integration/sebastian-margen-final
+gh workflow run ios.yml --repo margen-app/margen --ref "$branch" -f mode=ocr
+# Después de validar OCR
+gh workflow run ios.yml --repo margen-app/margen --ref "$branch" -f mode=visual
+# Si necesitas volver a inspeccionar el artifact original antes de que caduque
+gh workflow run ios.yml --repo margen-app/margen --ref "$branch" -f mode=inspect -f source_run=48371126007
+```
 
 Cuando se autorice publicar, usa estos comandos en la terminal de Arch Linux.
 
@@ -85,7 +104,7 @@ branch=integration/sebastian-margen-final
 git status --short --branch
 git log -1 --format=%H "$branch"
 git push --no-follow-tags --set-upstream origin "refs/heads/$branch:refs/heads/$branch"
-gh workflow run ios.yml --repo margen-app/margen --ref "$branch"
+gh workflow run ios.yml --repo margen-app/margen --ref "$branch" -f mode=full
 gh run list --repo margen-app/margen --workflow ios.yml --branch "$branch" --event workflow_dispatch
 ```
 
