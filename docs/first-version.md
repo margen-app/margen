@@ -94,12 +94,17 @@ reliably return to the original.
 5. Test with representative files, deterministic provider mocks, and a small
    group of readers.
 
-The build excludes camera capture and OCR with the camera, a book catalog,
-accounts, cloud sync, whole-document summaries, a PDF editor, manuscript OCR,
-background audio, and visual polish. Scanned PDF OCR is limited to small groups
-of already imported pages and is always optional. EPUB must be reflowable and
-without DRM. See the [product context](product.md) for the purpose and scope of
-each feature.
+The build excludes camera capture and OCR with the camera, a book catalog, cloud
+sync, whole-document summaries, a PDF editor, manuscript OCR, background audio,
+and visual polish. Scanned PDF OCR is limited to small groups of already
+imported pages and is always optional. EPUB must be reflowable and without DRM.
+See the [product context](product.md) for the purpose and scope of each feature.
+
+The approved extension adds optional accounts with Supabase Auth and opt-in,
+structured usage statistics that travel from the app to the Node backend and
+into Railway PostgreSQL. It does not add a web dashboard, account
+administration, or cloud document sync to this repository.
+[Plan de cuentas y estadísticas](accounts-and-analytics-plan.md)
 
 ## Proposed implementation
 
@@ -117,6 +122,8 @@ uses a REST service.
 | Notifications | `UserNotifications` for the optional local reading reminder. |
 | AI help | Swift app → project REST backend → any configured OpenAI-compatible chat-completions endpoint serving a DeepSeek model. Keep the URL, model, and key on the server. |
 | Review | **Repaso** sends only the chosen, already-read section after its own consent; the app validates the returned questions and citations before saving, shuffles each question's options on the device so the correct answer is not always first, and scores locally. |
+| Accounts | Optional Supabase Auth email/password sign-in and sign-up with an optional username. The session lives in the iOS Keychain; guests keep local reading. |
+| Usage statistics | Opt-in, whitelisted events go from the app to the Node backend and then to Railway PostgreSQL. The backend verifies the Supabase token, consent, event shape, and deduplication; the app never connects to the database. |
 
 The data model keeps source paragraphs distinct from generated help and saved
 review attempts. Document and paragraph IDs are stable across reopening and

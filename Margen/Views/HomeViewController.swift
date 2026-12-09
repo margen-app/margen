@@ -11,6 +11,7 @@ final class HomeViewController: UIViewController {
     private let streak: ReadingStreak
     private let onOpenLibrary: () -> Void
     private let onOpenReader: (UUID) -> Void
+    private let onOpenAccount: () -> Void
 
     private lazy var fetchedResultsController: NSFetchedResultsController<ReadingDocument> = {
         let request = NSFetchRequest<ReadingDocument>(entityName: "ReadingDocument")
@@ -56,13 +57,15 @@ final class HomeViewController: UIViewController {
         importer: ImportCoordinator,
         streak: ReadingStreak,
         onOpenLibrary: @escaping () -> Void,
-        onOpenReader: @escaping (UUID) -> Void
+        onOpenReader: @escaping (UUID) -> Void,
+        onOpenAccount: @escaping () -> Void
     ) {
         self.context = context
         self.importer = importer
         self.streak = streak
         self.onOpenLibrary = onOpenLibrary
         self.onOpenReader = onOpenReader
+        self.onOpenAccount = onOpenAccount
         self.streakCard = StreakCardView(streak: streak)
         super.init(nibName: nil, bundle: nil)
         title = AppTab.inicio.title
@@ -74,6 +77,7 @@ final class HomeViewController: UIViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
         buildLayout()
+        buildAccountButton()
 
         try? fetchedResultsController.performFetch()
 
@@ -100,6 +104,16 @@ final class HomeViewController: UIViewController {
     }
 
     // MARK: - Layout
+
+    private func buildAccountButton() {
+        let item = UIBarButtonItem(
+            image: UIImage(systemName: "person.crop.circle"),
+            primaryAction: UIAction { [weak self] _ in self?.onOpenAccount() }
+        )
+        item.accessibilityLabel = "Cuenta"
+        item.accessibilityHint = "Abre el inicio de sesión y las estadísticas opcionales."
+        navigationItem.rightBarButtonItem = item
+    }
 
     private func buildLayout() {
         view.backgroundColor = .systemBackground

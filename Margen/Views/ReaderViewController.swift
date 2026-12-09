@@ -1,3 +1,4 @@
+import AVFoundation
 import Combine
 import CoreData
 import NaturalLanguage
@@ -52,6 +53,9 @@ final class ReaderViewController: UIViewController {
     /// A citation reader opened above Repaso never offers the Repaso shortcut
     /// again, so the same result stays one Back away.
     let showsRepasoShortcut: Bool
+    /// Opt-in activity recording. Nil for guests, tests, and readers who did
+    /// not enable statistics, so it never affects reading.
+    private let analytics: AnalyticsService?
 
     private let model = ReaderViewModel()
     private let speech = ParagraphSpeech()
@@ -61,6 +65,17 @@ final class ReaderViewController: UIViewController {
     /// Selection the reader had before opening a sheet; help and search
     /// return to the same passage.
     private var selectionActions: SelectionActions?
+
+    // Activity intervals: visual reading time while the reader is visible in
+    // the foreground and effective playback time. They are reported
+    // separately; no combined reading+listening total is derived, so
+    // overlapping minutes are never double counted.
+    private let activitySessionID = UUID()
+    private var readingIntervalStartedAt: Date?
+    private var readingIntervalTimer: Timer?
+    private var listeningIntervalStartedAt: Date?
+    private var listeningEngine: VoiceEngine?
+    private var isReaderVisible = false
 
     private var displayMode: DisplayMode {
         DisplayMode(rawValue: UserDefaults.standard.string(forKey: Self.displayModeKey) ?? "") ?? .scroll
@@ -114,12 +129,14 @@ final class ReaderViewController: UIViewController {
         documentID: UUID,
         initialParagraphID: UUID? = nil,
         client: ReaderAPI,
-        showsRepasoShortcut: Bool = true
+        showsRepasoShortcut: Bool = true,
+        analytics: AnalyticsService? = nil
     ) {
         self.documentID = documentID
         self.initialParagraphID = initialParagraphID
         self.client = client
         self.showsRepasoShortcut = showsRepasoShortcut
+        self.analytics = analytics
         super.init(nibName: nil, bundle: nil)
         hidesBottomBarWhenPushed = true
     }
@@ -141,6 +158,7 @@ final class ReaderViewController: UIViewController {
         installLineGuide()
         bindModel()
         bindSpeech()
+        bindActivity()
         observeContextSaves()
 
         guard let context = AppServices.context else { return }
@@ -152,6 +170,12 @@ final class ReaderViewController: UIViewController {
         renderContent(animated: false)
         renderFooter()
         bottomBar.configure(state: bottomBarState())
+    }
+
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        isReaderVisible = true
+        beginReadingIntervalIfNeeded()
     }
 
     /// Applies the persisted reader preferences to the live surface: theme,
@@ -198,6 +222,9 @@ final class ReaderViewController: UIViewController {
 
     override func viewDidDisappear(_ animated: Bool) {
         super.viewDidDisappear(animated)
+        isReaderVisible = false
+        endReadingInterval()
+        endListeningInterval()
         speech.stop()
         hideSelectionBar()
     }
@@ -351,6 +378,148 @@ final class ReaderViewController: UIViewController {
                 self.bottomBar.configure(state: self.bottomBarState())
             }
             .store(in: &cancellables)
+    }
+
+    private func bindActivity() {
+        model.$document
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] document in
+                guard document != nil else { return }
+                self?.beginReadingIntervalIfNeeded()
+            }
+            .store(in: &cancellables)
+
+        speech.$isPlaying
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] playing in
+                guard let self else { return }
+                if playing {
+                    self.beginListeningIntervalIfNeeded()
+                } else {
+                    self.endListeningInterval()
+                }
+            }
+            .store(in: &cancellables)
+
+        speech.$mode
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in
+                guard let self, self.speech.isPlaying else { return }
+                // A mode switch starts a new engine interval.
+                self.endListeningInterval()
+                self.beginListeningIntervalIfNeeded()
+            }
+            .store(in: &cancellables)
+
+        NotificationCenter.default
+            .publisher(for: UIApplication.didBecomeActiveNotification)
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in
+                guard let self, self.isReaderVisible else { return }
+                self.beginReadingIntervalIfNeeded()
+                self.beginListeningIntervalIfNeeded()
+            }
+            .store(in: &cancellables)
+
+        for name in [UIApplication.willResignActiveNotification, UIApplication.didEnterBackgroundNotification] {
+            NotificationCenter.default
+                .publisher(for: name)
+                .receive(on: DispatchQueue.main)
+                .sink { [weak self] _ in
+                    self?.endReadingInterval()
+                    self?.endListeningInterval()
+                }
+                .store(in: &cancellables)
+        }
+
+        // A phone call or another audio interruption ends effective playback.
+        NotificationCenter.default
+            .publisher(for: AVAudioSession.interruptionNotification)
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] notification in
+                guard let self,
+                      let raw = notification.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt,
+                      let type = AVAudioSession.InterruptionType(rawValue: raw)
+                else { return }
+                switch type {
+                case .began:
+                    self.endListeningInterval()
+                case .ended:
+                    self.beginListeningIntervalIfNeeded()
+                @unknown default:
+                    break
+                }
+            }
+            .store(in: &cancellables)
+    }
+
+    // MARK: - Activity intervals
+
+    private func beginReadingIntervalIfNeeded() {
+        guard isReaderVisible,
+              analytics != nil,
+              readingIntervalStartedAt == nil,
+              model.document != nil
+        else { return }
+        readingIntervalStartedAt = Date()
+        let timer = Timer(timeInterval: 60, repeats: true) { [weak self] _ in
+            Task { @MainActor in
+                self?.rollReadingInterval()
+            }
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        readingIntervalTimer = timer
+    }
+
+    private func rollReadingInterval() {
+        guard let startedAt = readingIntervalStartedAt else { return }
+        readingIntervalStartedAt = Date()
+        recordReadingInterval(startedAt: startedAt, endedAt: Date())
+    }
+
+    private func endReadingInterval() {
+        readingIntervalTimer?.invalidate()
+        readingIntervalTimer = nil
+        guard let startedAt = readingIntervalStartedAt else { return }
+        readingIntervalStartedAt = nil
+        recordReadingInterval(startedAt: startedAt, endedAt: Date())
+    }
+
+    private func recordReadingInterval(startedAt: Date, endedAt: Date) {
+        guard let format = model.document?.format else { return }
+        analytics?.recordReadingInterval(
+            sessionID: activitySessionID,
+            format: format,
+            startedAt: startedAt,
+            endedAt: endedAt
+        )
+    }
+
+    private func beginListeningIntervalIfNeeded() {
+        guard analytics != nil,
+              listeningIntervalStartedAt == nil,
+              speech.isPlaying,
+              model.document != nil
+        else { return }
+        listeningIntervalStartedAt = Date()
+        listeningEngine = speech.mode == .cloud ? .deepgram : .native
+    }
+
+    private func endListeningInterval() {
+        guard let startedAt = listeningIntervalStartedAt else { return }
+        listeningIntervalStartedAt = nil
+        guard let engine = listeningEngine, let format = model.document?.format else {
+            listeningEngine = nil
+            return
+        }
+        listeningEngine = nil
+        analytics?.recordListeningInterval(
+            sessionID: activitySessionID,
+            format: format,
+            voiceEngine: engine,
+            startedAt: startedAt,
+            endedAt: Date()
+        )
     }
 
     private func observeContextSaves() {
@@ -1035,6 +1204,7 @@ final class ReaderViewController: UIViewController {
             currentParagraphID: model.currentParagraphID,
             initialSessionID: nil,
             showsCloseButton: true,
+            analytics: analytics,
             onOpenCitation: { [weak self] paragraphID in
                 guard let self else { return }
                 guard let navigation = self.presentedViewController as? UINavigationController else { return }
@@ -1042,7 +1212,11 @@ final class ReaderViewController: UIViewController {
                     documentID: document.id,
                     initialParagraphID: paragraphID,
                     client: self.client,
-                    showsRepasoShortcut: false
+                    showsRepasoShortcut: false,
+                    // The owning reader's interval is still open behind this
+                    // sheet, so a second interval here would double count the
+                    // same foreground reading time.
+                    analytics: nil
                 )
                 reader.hidesBottomBarWhenPushed = true
                 navigation.pushViewController(reader, animated: true)

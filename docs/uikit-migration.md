@@ -27,8 +27,9 @@ offline paths that the [product context](product.md) and
 The iPhone target uses Swift 5 and an iOS 17 deployment target. UIKit already
 appears in the repository where the app needs system colors, text layout, image
 rendering, PDF display, and Vision OCR. The Xcode project pins Readium Swift
-Toolkit 3.11.1 for EPUB, and the repository contains 57 XCTest methods and 17
-backend tests.
+Toolkit 3.11.1 for EPUB, and the repository contains 57 verified XCTest methods
+from the last macOS run plus 15 account/analytics regressions that still need a
+simulator run, and 31 backend tests.
 
 | File | UIKit use |
 | --- | --- |
@@ -123,7 +124,7 @@ device.
 | --- | --- | --- |
 | Build | `xcodebuild -resolvePackageDependencies` and a simulator build of the shared **Margen** scheme. | Build log. |
 | Automated tests | `xcodebuild test` with the repository command in the [development setup](development.md). | `.xcresult` bundle and pass count. |
-| Backend contract | `node --test backend/test/*.test.mjs`. | 17 passing tests at the baseline. |
+| Backend contract | `node --test backend/test/*.test.mjs`. | 31 passing tests at the accounts/statistics baseline; one PostgreSQL integration check is skipped without `MARGEN_TEST_DATABASE_URL`. |
 | Reader path | Import TXT, EPUB, and PDF; scroll, page, reopen, and restore position. | Screenshots or recording. |
 | Help path | Consent, **Pista**, **Claro**, **Original**, **Explícalo tú**, failure and retry. | Screenshots and notes. |
 | Speech | Native word highlighting offline and cloud speech with consent. | Device recording; cloud audio needs a key. |

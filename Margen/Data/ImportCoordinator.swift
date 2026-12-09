@@ -17,6 +17,9 @@ final class ImportCoordinator: ObservableObject {
         /// Presentation-only: the job ended because the reader cancelled it,
         /// so the sheet can show Cancelado apart from a real interruption.
         var wasCancelled = false
+        /// Structured fields for the opt-in import event. Never the file name.
+        var format: ReadingFormat? = nil
+        var origin: ImportOrigin = .manual
         /// The reader opted in during import to prepare Deepgram audio for
         /// the whole book. Recorded before consent is acted on; audio work
         /// starts only after the import finishes successfully.
@@ -31,6 +34,10 @@ final class ImportCoordinator: ObservableObject {
 
     @Published private(set) var job: Job?
     private var task: Task<Void, Never>?
+
+    /// Opt-in activity recording. Injected by the app shell; tests and
+    /// unsigned-in readers leave it nil.
+    var analytics: AnalyticsService?
 
     var hasActiveJob: Bool { task != nil }
 
@@ -83,6 +90,7 @@ final class ImportCoordinator: ObservableObject {
         url: URL,
         context: NSManagedObjectContext,
         preferredDocumentID: UUID? = nil,
+        origin: ImportOrigin = .manual,
         wantsBookAudio: Bool = false
     ) -> Bool {
         guard !hasActiveJob else { return false }
@@ -92,7 +100,9 @@ final class ImportCoordinator: ObservableObject {
                 completed: 0,
                 total: 0,
                 state: .failed,
-                errorMessage: DocumentImporter.ImportError.unsupportedFile.localizedDescription
+                errorMessage: DocumentImporter.ImportError.unsupportedFile.localizedDescription,
+                format: nil,
+                origin: origin
             )
             return false
         }
@@ -104,6 +114,8 @@ final class ImportCoordinator: ObservableObject {
             total: 0,
             state: .importing,
             errorMessage: nil,
+            format: format,
+            origin: origin,
             wantsBookAudio: wantsBookAudio
         )
 
@@ -133,7 +145,14 @@ final class ImportCoordinator: ObservableObject {
         return true
     }
 
-    func resume(documentID: UUID, context: NSManagedObjectContext, title: String, completed: Int, total: Int) {
+    func resume(
+        documentID: UUID,
+        context: NSManagedObjectContext,
+        title: String,
+        completed: Int,
+        total: Int,
+        origin: ImportOrigin = .manual
+    ) {
         guard !hasActiveJob else { return }
         let background = backgroundContext(from: context)
         job = Job(
@@ -142,7 +161,9 @@ final class ImportCoordinator: ObservableObject {
             completed: completed,
             total: total,
             state: .importing,
-            errorMessage: nil
+            errorMessage: nil,
+            format: Self.format(of: documentID, in: context),
+            origin: origin
         )
 
         task = Task.detached(priority: .userInitiated) { [weak self] in
@@ -210,6 +231,36 @@ final class ImportCoordinator: ObservableObject {
             job.wasCancelled = false
         }
         self.job = job
+        recordImportOutcome(job)
+    }
+
+    /// One terminal event per import attempt: format and origin only, never
+    /// the file name or document title.
+    private func recordImportOutcome(_ job: Job) {
+        guard let format = job.format else { return }
+        let result: ImportOutcome
+        if job.wasCancelled {
+            result = .cancelled
+        } else if job.state == .failed {
+            result = .failed
+        } else if job.state == .ready {
+            result = .completed
+        } else {
+            return
+        }
+        analytics?.recordImportFinished(
+            operationID: job.id,
+            format: format,
+            origin: job.origin,
+            result: result
+        )
+    }
+
+    private static func format(of documentID: UUID, in context: NSManagedObjectContext) -> ReadingFormat? {
+        let request = NSFetchRequest<ReadingDocument>(entityName: "ReadingDocument")
+        request.predicate = NSPredicate(format: "id == %@", documentID as CVarArg)
+        request.fetchLimit = 1
+        return (try? context.fetch(request).first)?.format
     }
 
     private func backgroundContext(from context: NSManagedObjectContext) -> NSManagedObjectContext {

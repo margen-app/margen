@@ -2,6 +2,7 @@
 DerivedData/
 build/
 .build/
+node_modules/
 *.xcarchive
 *.xcresult
 xcuserdata/

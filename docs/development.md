@@ -57,6 +57,36 @@ configurable in the same environment file.
 [Deepgram voices](https://developers.deepgram.com/docs/tts-models)
 [Readium Swift Toolkit](https://github.com/readium/swift-toolkit)
 
+### Optional accounts and usage statistics
+
+Reading never requires an account. The **Cuenta** screen appears from the
+person button in **Inicio**, and the feature stays inert until a project is
+configured.
+
+1. Create the team's Supabase project and enable the email/password provider.
+   Keep the service-role secret out of the app.
+2. Set the public values on the **Margen** target:
+   `MARGEN_SUPABASE_URL=https://<project>.supabase.co` and
+   `MARGEN_SUPABASE_ANON_KEY=<publishable key>`. Xcode substitutes them into
+   `Info.plist`; they are public client values.
+3. On the backend, set `SUPABASE_URL` and either `SUPABASE_JWT_SECRET` (legacy
+   HS256 projects) or `SUPABASE_JWKS_URL` (asymmetric keys). Set `DATABASE_URL`
+   to the Railway PostgreSQL connection string; `DATABASE_SSL=require` only for
+   a public proxy, not for `*.railway.internal`.
+4. Install and migrate the backend once:
+   `npm install --prefix backend && npm run migrate --prefix backend`.
+5. Start the server with
+   `node --env-file=backend/.env backend/server.mjs`. Statistics stay disabled
+   until a reader opts in on **Cuenta**.
+
+The app sends the Supabase access token in `X-Supabase-Auth` and keeps
+`MARGEN_API_TOKEN` in `Authorization`. AI and speech still work when the token
+is missing or stale; that spend is stored as unassociated unless the account
+enabled statistics. The analytics
+routes require a verified token and an active consent record. See
+[accounts and statistics](accounts-and-analytics-plan.md) for the event
+whitelist, retention, and the full env table.
+
 On a physical iPhone, select your signing team in **Signing & Capabilities**.
 If needed, give the target a unique bundle identifier. For REST on an iPhone,
 point the `MARGEN_API_BASE_URL` build setting at a reachable HTTPS instance of
@@ -96,6 +126,9 @@ The table maps the files that hold each responsibility.
 | [Review models](../Margen/Data/ReviewModels.swift) | Review/answer payloads, question and citation validation, saved-review validation, and number audit. |
 | [Reader API](../Margen/Services/ReaderAPI.swift) | App-side REST client with request limits, consent-bound payloads, and response validation. |
 | [Speech](../Margen/Services/ParagraphSpeech.swift) | Deepgram MP3 chunks, pause/resume/speed/cancel, and native speech with word highlighting inside the selected display block. |
+| [Auth](../Margen/Services/SupabaseAuth.swift) | Supabase email/password client, Keychain-backed session, refresh, and the optional account entry point for provider attribution. |
+| [Analytics](../Margen/Services/Analytics.swift) | Consent per account, durable outbox, interval events, and opt-in upload to the Node backend. |
+| [Account screen](../Margen/Views/AccountViewController.swift) | Sign-in, sign-up, optional username, statistics consent, and sign-out. |
 | [Reminders](../Margen/Services/ReadingReminder.swift) | Optional local notification to return to the document in 24 hours. |
 | [REST server](../backend/server.mjs) | Node entry point. |
 | [REST routes](../backend/app.mjs) | Validation, provider adapters, timeouts, response checks, and audio forwarding. |
@@ -110,12 +143,30 @@ The server exposes:
 | `POST /v1/explica` | `{"paragraph":"...","explanation":"..."}` | strengths, gaps, and verified quotes |
 | `POST /v1/repaso` | `{"title":"...","paragraphs":[{"id":"...","text":"..."}]}` | three validated questions |
 | `POST /v1/speech` | `{"paragraph":"...","language":"es"}` | MP3 audio |
+| `POST /v1/analytics/consent` | `{"granted":true,"policyVersion":"2026-12-09","expectedUpdatedAt":"<observed ISO row>"}` | consent state, or `409 consent_conflict` with the current state |
+| `POST /v1/analytics/events` | `{"events":[{"id":"...","type":"app_active","occurredAt":"...","schemaVersion":1,"fields":{}}]}` | `{"accepted":n,"inserted":n}` |
+| `GET /v1/account/session` | — | account and consent state |
 
 Each AI request carries only the reader-selected reading block, explanation, or
 already-read section. The reader consents at the action. The app treats the
 imported text as data and never sends a whole document. Long paragraphs are
 split only for display; the original paragraph, saved position, and citations
 keep their identity.
+
+The statistics consent row is account-wide. The app reads it with
+`GET /v1/account/session` before any batch, only writes it for an explicit change
+the reader made (with `expectedUpdatedAt` protecting an unseen revocation), and
+sends `X-Margen-Analytics-Consent: denied` on AI and speech requests while a
+local opt-out is still syncing. The backend still requires a verified identity
+and its own active grant, so that header can only restrict attribution. The
+consent decision is a single atomic compare-and-set in the persistence layer:
+a grant applies only against the row it observed, a revocation always applies,
+and every explicit opt-out advances `updatedAt`, so a stale in-flight grant
+cannot revive a revoked account. The event batch and provider attribution use
+the same row as a write gate: they lock it and re-check the current grant and
+policy version in the transaction that writes, so an opt-out cannot commit
+between a check and its write. A write that already committed (an event or an
+attributed usage row) stays, which is the documented in-flight boundary.
 
 To demonstrate the REST path without the app, with the server running:
 
@@ -140,6 +191,25 @@ services:
 node --test backend/test/*.test.mjs
 ```
 
+The accounts and statistics checks add token verification (HS256 and JWKS),
+consent, the event allowlist, deduplication, request limits, and reported token
+usage. They also cover the atomic consent compare-and-set: one store call per
+decision, a stale grant losing to a revocation, an already-false opt-out still
+advancing the version, initial opt-in, and harmless retries. The write gate has
+its own regressions: the event insert and the provider usage attribution are
+decided inside the store write, so a revocation committed before them writes no
+event and leaves the usage unassociated, while a committed write stays. A
+scripted pool checks that the PostgreSQL adapter locks the consent row and
+writes in one transaction. Two PostgreSQL integration tests check the migration,
+unique keys, cascade behavior, the concurrent grant/revoke race, and the
+event/revocation and usage/revocation interleaving. They run only when
+`MARGEN_TEST_DATABASE_URL` points at a disposable database:
+
+```sh
+MARGEN_TEST_DATABASE_URL=postgresql://user:pass@localhost:5432/margen_test \
+  node --test backend/test/postgres.integration.test.mjs
+```
+
 The iOS build and XCTest check runs on macOS:
 
 ```sh
@@ -162,7 +232,13 @@ display-block segmentation and exact reconstruction; block paging within a
 paragraph, across paragraphs, and across window edges; tab and citation routes
 and their shared citation context; Claro/Pista/Explícito request bodies; network
 failure mapping; review validation and saved attempts; citation and number
-checks; and Deepgram chunking. Speech session transitions that require audio
+checks; and Deepgram chunking. The account/analytics regressions cover the
+whitelisted event wire shape, per-account consent, the durable outbox, dropping a
+previous account's queue on sign-out, Supabase password and refresh grants, error
+mapping, reconciling a cached grant against a server revocation, never rewriting
+consent on a normal flush, an immediate opt-out with a retried revocation, an
+opt-in that uploads nothing before confirmation, adopting a `409` conflict, and
+the restrictive attribution header. Speech session transitions that require audio
 hardware remain a simulator/device check.
 
 A Linux environment has no Xcode, Apple SDK, Swift compiler, or simulator. A
