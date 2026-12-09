@@ -183,7 +183,15 @@ final class ReadingToolsTests: XCTestCase {
             paragraphID: paragraph.id,
             overlapping: NSRange(location: 0, length: 20)
         )
-        XCTAssertTrue(store.localRanges(forParagraph: paragraph.id, block: covering, paragraphText: text).isEmpty)
+        XCTAssertFalse(
+            store.hasAnnotation(inParagraph: paragraph.id, overlapping: range),
+            "Removing the selected range should remove its highlight."
+        )
+        XCTAssertEqual(
+            store.localRanges(forParagraph: paragraph.id, block: covering, paragraphText: text).count,
+            1,
+            "The unrelated clamped annotation at the paragraph end must remain."
+        )
     }
 
     // MARK: - Prepared audio manifest
