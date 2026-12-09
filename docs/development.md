@@ -68,13 +68,19 @@ configured.
 2. Set the public values on the **Margen** target:
    `MARGEN_SUPABASE_URL=https://<project>.supabase.co` and
    `MARGEN_SUPABASE_ANON_KEY=<publishable key>`. Xcode substitutes them into
-   `Info.plist`; they are public client values.
+   `Info.plist`; they are public client values. The client sends this key only
+   in the `apikey` header, so both a publishable key (`sb_publishable_…`) and a
+   legacy `anon` JWT work; a publishable key must never travel as a Bearer
+   token because it is not a JWT.
 3. On the backend, set `SUPABASE_URL` and either `SUPABASE_JWT_SECRET` (legacy
    HS256 projects) or `SUPABASE_JWKS_URL` (asymmetric keys). Set `DATABASE_URL`
    to the Railway PostgreSQL connection string; `DATABASE_SSL=require` only for
    a public proxy, not for `*.railway.internal`.
-4. Install and migrate the backend once:
-   `npm install --prefix backend && npm run migrate --prefix backend`.
+4. Install the backend once:
+   `npm install --prefix backend`. Pending migrations run when the server
+   starts, so a Railway deploy applies them automatically; for a local
+   database you can also apply them by hand with
+   `npm run migrate --prefix backend`.
 5. Start the server with
    `node --env-file=backend/.env backend/server.mjs`. Statistics stay disabled
    until a reader opts in on **Cuenta**.

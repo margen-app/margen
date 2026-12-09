@@ -1,11 +1,11 @@
 import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const migrationsDir = fileURLToPath(new URL('../migrations/', import.meta.url));
 
-function sslFor(url) {
-  const raw = process.env.DATABASE_SSL;
+function sslFor(url, env) {
+  const raw = env.DATABASE_SSL;
   if (raw === 'disable') return false;
   if (raw === 'require') return { rejectUnauthorized: false };
   let host = '';
@@ -20,34 +20,39 @@ function sslFor(url) {
   return { rejectUnauthorized: false };
 }
 
-async function main() {
-  const connectionString = process.env.DATABASE_URL?.trim();
+/// Applies every migration the database has not recorded yet. The server calls
+/// this at boot so a deploy cannot start against empty tables; the CLI keeps
+/// the same entry point for local databases. Applying an already-recorded
+/// migration is a no-op.
+export async function runMigrations({
+  connectionString = process.env.DATABASE_URL?.trim(),
+  env = process.env,
+  log = console.log,
+} = {}) {
   if (!connectionString) {
-    console.error('DATABASE_URL is not set. Point it at the Railway PostgreSQL service.');
-    process.exitCode = 1;
-    return;
+    throw new Error('DATABASE_URL is not set. Point it at the Railway PostgreSQL service.');
   }
   let pg;
   try {
     pg = await import('pg');
   } catch {
-    console.error('Install the backend dependencies first: npm install --prefix backend');
-    process.exitCode = 1;
-    return;
+    throw new Error('Install the backend dependencies first: npm install --prefix backend');
   }
   const Pool = pg.default?.Pool ?? pg.Pool;
   const pool = new Pool({
     connectionString,
-    ssl: sslFor(connectionString),
+    ssl: sslFor(connectionString, env),
     max: 1,
     application_name: 'margen-migrate',
   });
 
+  const applied = [];
+  const skipped = [];
   try {
     await pool.query(
       'create table if not exists margen_schema_migrations (version text primary key, applied_at timestamptz not null default now())'
     );
-    const applied = new Set(
+    const recorded = new Set(
       (await pool.query('select version from margen_schema_migrations')).rows.map((row) => row.version)
     );
     const files = (await readdir(migrationsDir))
@@ -55,8 +60,9 @@ async function main() {
       .sort();
     for (const file of files) {
       const version = file.replace(/\.sql$/, '');
-      if (applied.has(version)) {
-        console.log(`skip ${version}`);
+      if (recorded.has(version)) {
+        skipped.push(version);
+        log(`skip ${version}`);
         continue;
       }
       const sql = await readFile(join(migrationsDir, file), 'utf8');
@@ -69,7 +75,8 @@ async function main() {
           [version]
         );
         await client.query('commit');
-        console.log(`applied ${version}`);
+        applied.push(version);
+        log(`applied ${version}`);
       } catch (error) {
         await client.query('rollback').catch(() => {});
         throw error;
@@ -80,9 +87,18 @@ async function main() {
   } finally {
     await pool.end().catch(() => {});
   }
+  return { applied, skipped };
 }
 
-main().catch((error) => {
-  console.error(`Migration failed: ${error?.message ?? error}`);
-  process.exitCode = 1;
-});
+async function main() {
+  try {
+    await runMigrations();
+  } catch (error) {
+    console.error(`Migration failed: ${error?.message ?? error}`);
+    process.exitCode = 1;
+  }
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  main();
+}
