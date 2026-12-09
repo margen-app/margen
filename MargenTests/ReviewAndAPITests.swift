@@ -416,7 +416,7 @@ final class ReviewAndAPITests: XCTestCase {
     }
 }
 
-private final class StubURLProtocol: URLProtocol {
+final class StubURLProtocol: URLProtocol {
     typealias Handler = (URLRequest) throws -> (HTTPURLResponse, Data)
     private static let lock = NSLock()
     private static var handler: Handler?

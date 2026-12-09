@@ -165,7 +165,7 @@ final class ReadingToolsTests: XCTestCase {
         )
 
         // An out-of-bounds range is clamped, never stored as garbage.
-        let clamped = store.addAnnotation(
+        let clamped = try store.addAnnotation(
             document: document,
             paragraphID: paragraph.id,
             sectionIndex: 0,
@@ -194,7 +194,6 @@ final class ReadingToolsTests: XCTestCase {
             .appendingPathComponent("AudioManifest-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let storeURL = directory.appendingPathComponent("Margen.sqlite")
-        let documentID = UUID()
 
         do {
             let container = try await makeStore(storeURL: storeURL)
