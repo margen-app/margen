@@ -76,8 +76,11 @@ configured.
    HS256 projects) or `SUPABASE_JWKS_URL` (asymmetric keys). Set `DATABASE_URL`
    to the Railway PostgreSQL connection string; `DATABASE_SSL=require` only for
    a public proxy, not for `*.railway.internal`.
-4. Install and migrate the backend once:
-   `npm install --prefix backend && npm run migrate --prefix backend`.
+4. Install the backend once:
+   `npm install --prefix backend`. Pending migrations run when the server
+   starts, so a Railway deploy applies them automatically; for a local
+   database you can also apply them by hand with
+   `npm run migrate --prefix backend`.
 5. Start the server with
    `node --env-file=backend/.env backend/server.mjs`. Statistics stay disabled
    until a reader opts in on **Cuenta**.
