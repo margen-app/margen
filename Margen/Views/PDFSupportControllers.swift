@@ -33,6 +33,7 @@ final class ScannedPagesViewController: UIViewController {
     private let workingLabel = UILabel()
     private let previewStack = UIStackView()
     private let failedLabel = UILabel()
+    private var phaseWidthConstraints: [NSLayoutConstraint] = []
 
     init(documentID: UUID, pdfURL: URL, pages: [Int], context: NSManagedObjectContext) {
         self.documentID = documentID
@@ -101,12 +102,13 @@ final class ScannedPagesViewController: UIViewController {
             contentStack.bottomAnchor.constraint(equalTo: scrollView.contentLayoutGuide.bottomAnchor, constant: -22),
             contentStack.centerXAnchor.constraint(equalTo: scrollView.frameLayoutGuide.centerXAnchor),
             contentStack.widthAnchor.constraint(lessThanOrEqualToConstant: 620),
-            failedLabel.widthAnchor.constraint(lessThanOrEqualTo: contentStack.widthAnchor, constant: -22),
             preferredWidth,
         ])
     }
 
     private func render() {
+        NSLayoutConstraint.deactivate(phaseWidthConstraints)
+        phaseWidthConstraints.removeAll()
         contentStack.arrangedSubviews.forEach {
             contentStack.removeArrangedSubview($0)
             $0.removeFromSuperview()
@@ -130,6 +132,9 @@ final class ScannedPagesViewController: UIViewController {
         case let .failed(message):
             contentStack.addArrangedSubview(failedContent(message))
         }
+
+        // Phase content must share an ancestor with contentStack before activating widths.
+        NSLayoutConstraint.activate(phaseWidthConstraints)
     }
 
     // MARK: - Phases
@@ -231,6 +236,9 @@ final class ScannedPagesViewController: UIViewController {
         row.alignment = .top
         row.spacing = 6
         stack.addArrangedSubview(row)
+        phaseWidthConstraints.append(failedLabel.widthAnchor.constraint(
+            lessThanOrEqualTo: contentStack.widthAnchor, constant: -22
+        ))
         stack.addArrangedSubview(borderButton("Reintentar", destructive: false) { [weak self] in self?.recognize() })
         stack.addArrangedSubview(borderButton("Cerrar", destructive: false) { [weak self] in
             self?.dismiss(animated: true)
@@ -313,7 +321,9 @@ final class ScannedPagesViewController: UIViewController {
         label.font = MargenTheme.sans(.headline)
         label.numberOfLines = 0
         label.adjustsFontForContentSizeCategory = true
-        label.widthAnchor.constraint(lessThanOrEqualTo: contentStack.widthAnchor, constant: -22).isActive = true
+        phaseWidthConstraints.append(label.widthAnchor.constraint(
+            lessThanOrEqualTo: contentStack.widthAnchor, constant: -22
+        ))
         let row = UIStackView(arrangedSubviews: [icon(symbol, 14, .label), label])
         row.axis = .horizontal
         row.alignment = .center
@@ -330,7 +340,7 @@ final class ScannedPagesViewController: UIViewController {
         label.adjustsFontForContentSizeCategory = true
         // The outer stack aligns to the leading edge, so a long note needs an
         // explicit width cap to wrap instead of running off the screen.
-        label.widthAnchor.constraint(lessThanOrEqualTo: contentStack.widthAnchor).isActive = true
+        phaseWidthConstraints.append(label.widthAnchor.constraint(lessThanOrEqualTo: contentStack.widthAnchor))
         return label
     }
 
@@ -349,7 +359,7 @@ final class ScannedPagesViewController: UIViewController {
             ]
         )
         view.translatesAutoresizingMaskIntoConstraints = false
-        view.widthAnchor.constraint(equalTo: contentStack.widthAnchor).isActive = true
+        phaseWidthConstraints.append(view.widthAnchor.constraint(equalTo: contentStack.widthAnchor))
         return view
     }
 

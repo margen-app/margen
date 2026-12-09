@@ -198,6 +198,32 @@ final class TabGeometryTests: XCTestCase {
         XCTAssertTrue(capsule.bounds.contains(selection.frame), file: file, line: line)
     }
 
+    func testScannedPagesReadyScreenLoadsAndFits() throws {
+        let source = FileManager.default.temporaryDirectory.appendingPathComponent("scanned-pages-layout.pdf")
+        let context = NSManagedObjectContext(concurrencyType: .mainQueueConcurrencyType)
+        for width in [CGFloat(320), 393] {
+            let controller = ScannedPagesViewController(documentID: UUID(), pdfURL: source, pages: [0], context: context)
+            controller.loadViewIfNeeded()
+
+            try withWindow(root: UINavigationController(rootViewController: controller), width: width) { window in
+                let content = try XCTUnwrap(controller.viewIfLoaded)
+                let heading = try XCTUnwrap(findSubview(in: content) {
+                    ($0 as? UILabel)?.text == "Reconocimiento en el dispositivo"
+                })
+                let recognize = try XCTUnwrap(findSubview(in: content) {
+                    ($0 as? UIButton)?.configuration?.title == "Reconocer texto"
+                })
+                XCTAssertTrue(heading.window === window)
+                XCTAssertTrue(recognize.window === window)
+                XCTAssertTrue(recognize.isEnabled)
+                XCTAssertGreaterThanOrEqual(recognize.bounds.height, 44)
+                let frame = heading.convert(heading.bounds, to: content)
+                XCTAssertGreaterThan(frame.width, 0)
+                XCTAssertTrue(content.bounds.contains(frame))
+            }
+        }
+    }
+
     func testCaptureVisualHandoff() async throws {
         for hasDocuments in [false, true] {
             let container = try await store(populated: hasDocuments, compactTitles: true)
