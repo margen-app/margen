@@ -137,7 +137,12 @@ final class DefaultLibraryImporter {
             return
         case .absent:
             guard let url = locateResource(seed),
-                  importer.start(url: url, context: context, preferredDocumentID: seed.documentID) else {
+                  importer.start(
+                    url: url,
+                    context: context,
+                    preferredDocumentID: seed.documentID,
+                    origin: .bundledExample
+                  ) else {
                 logger.error("El ejemplo «\(seed.expectedTitle, privacy: .public)» no se pudo encolar; se reintenta en el próximo inicio.")
                 return
             }
@@ -147,7 +152,8 @@ final class DefaultLibraryImporter {
                 context: context,
                 title: title,
                 completed: completed,
-                total: total
+                total: total,
+                origin: .bundledExample
             )
         case .unrecoverable:
             logger.error("El ejemplo «\(seed.expectedTitle, privacy: .public)» quedó sin archivo de origen; se conserva su estado.")

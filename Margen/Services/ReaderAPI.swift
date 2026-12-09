@@ -93,13 +93,19 @@ struct ReaderAPI: Sendable {
     private let baseURL: URL?
     private let token: String?
     private let session: URLSession
+    /// Reads the current Supabase access token, when an account is signed in.
+    /// It travels in a dedicated header so the shared MARGEN_API_TOKEN keeps
+    /// its existing Authorization slot.
+    private let identityToken: (@Sendable () async -> String?)?
 
     init(
         configuredURL: String? = Bundle.main.object(forInfoDictionaryKey: "MargenAPIBaseURL") as? String,
         token: String? = Bundle.main.object(forInfoDictionaryKey: "MargenAPIToken") as? String,
-        session: URLSession = .shared
+        session: URLSession = .shared,
+        identityToken: (@Sendable () async -> String?)? = nil
     ) {
         self.session = session
+        self.identityToken = identityToken
         let trimmedToken = token?.trimmingCharacters(in: .whitespacesAndNewlines)
         self.token = (trimmedToken?.isEmpty == false) ? trimmedToken : nil
         let url = configuredURL.flatMap { URL(string: $0) }
@@ -264,6 +270,15 @@ struct ReaderAPI: Sendable {
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         if let token {
             request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        }
+        if let identityToken, let accessToken = await identityToken(), !accessToken.isEmpty {
+            request.setValue("Bearer \(accessToken)", forHTTPHeaderField: "X-Supabase-Auth")
+            // Restrictive only: a local opt-out suppresses per-account spend
+            // even while the server revocation is pending. A grant is never
+            // asserted here.
+            if await AccountSession.currentAnalyticsConsent() == false {
+                request.setValue("denied", forHTTPHeaderField: "X-Margen-Analytics-Consent")
+            }
         }
         request.httpBody = try JSONEncoder().encode(body)
 
