@@ -355,8 +355,9 @@ async function review(input, response, services, usage) {
   const result = await services.ai.chatJSON({
     system: `${DATA_SYSTEM} Genera exactamente tres preguntas de opción múltiple sobre la sección proporcionada. ` +
       'Cada pregunta debe tener cuatro alternativas, una sola correcta y una cita literal de uno de los párrafos. ' +
+      'La alternativa correcta puede estar en cualquier posición; no la pongas siempre en la misma. ' +
       'No inventes información externa. Usa el mismo idioma de la sección. ' +
-      'Devuelve exactamente {"questions":[{"prompt":"...","options":["..."],"correctIndex":0,' +
+      'Devuelve exactamente {"questions":[{"prompt":"...","options":["..."],"correctIndex":<índice de la alternativa correcta>,' +
       '"sourceParagraphId":"<id exacto de la sección>","sourceQuote":"<cita literal>","explanation":"..."}]}.',
     user: section,
     maxTokens: 1_800,

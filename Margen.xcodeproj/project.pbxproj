@@ -55,6 +55,18 @@
 		D1A0DE0011223344556677D4 /* AuthAndAnalyticsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1A0DE0011223344556677C4 /* AuthAndAnalyticsTests.swift */; };
 		794E0D85F02348D49FDC86A7 /* ReadiumShared in Frameworks */ = {isa = PBXBuildFile; productRef = 00D7F0553574484C85196390 /* ReadiumShared */; };
 		7DFF5836108146938F648256 /* ReadiumStreamer in Frameworks */ = {isa = PBXBuildFile; productRef = 2D0E658FC8A247AAAF533C7D /* ReadiumStreamer */; };
+		A7F5C0000000000000000A12 /* ReadingAnnotations.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7F5C0000000000000000A11 /* ReadingAnnotations.swift */; };
+		A7F5C0000000000000000A22 /* SpeechAudioCache.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7F5C0000000000000000A21 /* SpeechAudioCache.swift */; };
+		A7F5C0000000000000000A32 /* BookAudioPreparation.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7F5C0000000000000000A31 /* BookAudioPreparation.swift */; };
+		A7F5C0000000000000000A42 /* ReaderSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7F5C0000000000000000A41 /* ReaderSettings.swift */; };
+		A7F5C0000000000000000A52 /* ReaderSettingsViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7F5C0000000000000000A51 /* ReaderSettingsViewController.swift */; };
+		A7F5C0000000000000000A62 /* LineGuideView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7F5C0000000000000000A61 /* LineGuideView.swift */; };
+		A7F5C0000000000000000A72 /* ReaderSheets.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7F5C0000000000000000A71 /* ReaderSheets.swift */; };
+		A7F5C0000000000000000B12 /* RepasoShuffleTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7F5C0000000000000000B11 /* RepasoShuffleTests.swift */; };
+		A7F5C0000000000000000B22 /* SpeechAudioCacheTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7F5C0000000000000000B21 /* SpeechAudioCacheTests.swift */; };
+		A7F5C0000000000000000B32 /* ReadingToolsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7F5C0000000000000000B31 /* ReadingToolsTests.swift */; };
+		A7F5C0000000000000000B42 /* ReaderExperienceCorrectionsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7F5C0000000000000000B41 /* ReaderExperienceCorrectionsTests.swift */; };
+		A7F5C0000000000000000B52 /* CacheCapacityTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7F5C0000000000000000B51 /* CacheCapacityTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -118,6 +130,18 @@
 		D1A0DE0011223344556677C2 /* Analytics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Analytics.swift; sourceTree = "<group>"; };
 		D1A0DE0011223344556677C3 /* AccountViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountViewController.swift; sourceTree = "<group>"; };
 		D1A0DE0011223344556677C4 /* AuthAndAnalyticsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AuthAndAnalyticsTests.swift; sourceTree = "<group>"; };
+		A7F5C0000000000000000A11 /* ReadingAnnotations.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReadingAnnotations.swift; sourceTree = "<group>"; };
+		A7F5C0000000000000000A21 /* SpeechAudioCache.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpeechAudioCache.swift; sourceTree = "<group>"; };
+		A7F5C0000000000000000A31 /* BookAudioPreparation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BookAudioPreparation.swift; sourceTree = "<group>"; };
+		A7F5C0000000000000000A41 /* ReaderSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReaderSettings.swift; sourceTree = "<group>"; };
+		A7F5C0000000000000000A51 /* ReaderSettingsViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReaderSettingsViewController.swift; sourceTree = "<group>"; };
+		A7F5C0000000000000000A61 /* LineGuideView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LineGuideView.swift; sourceTree = "<group>"; };
+		A7F5C0000000000000000A71 /* ReaderSheets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReaderSheets.swift; sourceTree = "<group>"; };
+		A7F5C0000000000000000B11 /* RepasoShuffleTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RepasoShuffleTests.swift; sourceTree = "<group>"; };
+		A7F5C0000000000000000B21 /* SpeechAudioCacheTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpeechAudioCacheTests.swift; sourceTree = "<group>"; };
+		A7F5C0000000000000000B31 /* ReadingToolsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReadingToolsTests.swift; sourceTree = "<group>"; };
+		A7F5C0000000000000000B41 /* ReaderExperienceCorrectionsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReaderExperienceCorrectionsTests.swift; sourceTree = "<group>"; };
+		A7F5C0000000000000000B51 /* CacheCapacityTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CacheCapacityTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -141,6 +165,11 @@
 				C1A0DE0011223344556677B6 /* ReaderPageLayoutTests.swift */,
 				A7C0DE001122334455667789 /* RepasoViewTests.swift */,
 				D1A0DE0011223344556677C4 /* AuthAndAnalyticsTests.swift */,
+				A7F5C0000000000000000B11 /* RepasoShuffleTests.swift */,
+				A7F5C0000000000000000B21 /* SpeechAudioCacheTests.swift */,
+				A7F5C0000000000000000B31 /* ReadingToolsTests.swift */,
+				A7F5C0000000000000000B41 /* ReaderExperienceCorrectionsTests.swift */,
+				A7F5C0000000000000000B51 /* CacheCapacityTests.swift */,
 			);
 			path = MargenTests;
 			sourceTree = "<group>";
@@ -199,6 +228,7 @@
 				DC29A4BEAFD84D60B569DCE8 /* ReviewModels.swift */,
 				CC3C6CEDCA21424A892F224E /* ScannedPageOCR.swift */,
 				0DFDC8CBA75B4C90B12AB630 /* StableIdentifier.swift */,
+				A7F5C0000000000000000A11 /* ReadingAnnotations.swift */,
 			);
 			path = Data;
 			sourceTree = "<group>";
@@ -212,6 +242,8 @@
 				C1A0DE0011223344556677B4 /* ReadingStreak.swift */,
 				D1A0DE0011223344556677C1 /* SupabaseAuth.swift */,
 				D1A0DE0011223344556677C2 /* Analytics.swift */,
+				A7F5C0000000000000000A21 /* SpeechAudioCache.swift */,
+				A7F5C0000000000000000A31 /* BookAudioPreparation.swift */,
 			);
 			path = Services;
 			sourceTree = "<group>";
@@ -233,6 +265,10 @@
 				C1A0DE0011223344556677B2 /* ReaderBlockViews.swift */,
 				C1A0DE0011223344556677B3 /* StreakCardView.swift */,
 				D1A0DE0011223344556677C3 /* AccountViewController.swift */,
+				A7F5C0000000000000000A41 /* ReaderSettings.swift */,
+				A7F5C0000000000000000A51 /* ReaderSettingsViewController.swift */,
+				A7F5C0000000000000000A61 /* LineGuideView.swift */,
+				A7F5C0000000000000000A71 /* ReaderSheets.swift */,
 			);
 			path = Views;
 			sourceTree = "<group>";
@@ -326,7 +362,7 @@
 		DA3E817AD94E41A880BC9708 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
-			files = (DA3E817AD94E41A880BC9701 /* ReaderFlowTests.swift in Sources */, 92E7CEB5B53447AAAA30701B /* ImportAndMigrationTests.swift in Sources */, 4F1A2B3C4D5E6F7A8B9C0D02 /* DefaultLibraryTests.swift in Sources */, 574504B0A22145CF8C36BEA5 /* ReviewAndAPITests.swift in Sources */, B4C0DE001122334455667788 /* ReaderNavigationTests.swift in Sources */, B6C0DE001122334455667788 /* LibraryDeletionTests.swift in Sources */, C1A0DE0011223344556677A5 /* ReadingStreakTests.swift in Sources */, C1A0DE0011223344556677A6 /* ReaderPageLayoutTests.swift in Sources */, D3A0DE001122334455667788 /* ReaderInitialLayoutTests.swift in Sources */, B7C0DE001122334455667789 /* RepasoViewTests.swift in Sources */, D1A0DE0011223344556677D4 /* AuthAndAnalyticsTests.swift in Sources */, );
+			files = (DA3E817AD94E41A880BC9701 /* ReaderFlowTests.swift in Sources */, 92E7CEB5B53447AAAA30701B /* ImportAndMigrationTests.swift in Sources */, 4F1A2B3C4D5E6F7A8B9C0D02 /* DefaultLibraryTests.swift in Sources */, 574504B0A22145CF8C36BEA5 /* ReviewAndAPITests.swift in Sources */, B4C0DE001122334455667788 /* ReaderNavigationTests.swift in Sources */, B6C0DE001122334455667788 /* LibraryDeletionTests.swift in Sources */, C1A0DE0011223344556677A5 /* ReadingStreakTests.swift in Sources */, C1A0DE0011223344556677A6 /* ReaderPageLayoutTests.swift in Sources */, D3A0DE001122334455667788 /* ReaderInitialLayoutTests.swift in Sources */, B7C0DE001122334455667789 /* RepasoViewTests.swift in Sources */, D1A0DE0011223344556677D4 /* AuthAndAnalyticsTests.swift in Sources */, A7F5C0000000000000000B12 /* RepasoShuffleTests.swift in Sources */, A7F5C0000000000000000B22 /* SpeechAudioCacheTests.swift in Sources */, A7F5C0000000000000000B32 /* ReadingToolsTests.swift in Sources */, A7F5C0000000000000000B42 /* ReaderExperienceCorrectionsTests.swift in Sources */, A7F5C0000000000000000B52 /* CacheCapacityTests.swift in Sources */, );
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		BCE16DD0260827ECF338C787 /* Sources */ = {
@@ -366,6 +402,13 @@
 				D1A0DE0011223344556677D1 /* SupabaseAuth.swift in Sources */,
 				D1A0DE0011223344556677D2 /* Analytics.swift in Sources */,
 				D1A0DE0011223344556677D3 /* AccountViewController.swift in Sources */,
+				A7F5C0000000000000000A12 /* ReadingAnnotations.swift in Sources */,
+				A7F5C0000000000000000A22 /* SpeechAudioCache.swift in Sources */,
+				A7F5C0000000000000000A32 /* BookAudioPreparation.swift in Sources */,
+				A7F5C0000000000000000A42 /* ReaderSettings.swift in Sources */,
+				A7F5C0000000000000000A52 /* ReaderSettingsViewController.swift in Sources */,
+				A7F5C0000000000000000A62 /* LineGuideView.swift in Sources */,
+				A7F5C0000000000000000A72 /* ReaderSheets.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

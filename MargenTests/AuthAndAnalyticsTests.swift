@@ -10,7 +10,7 @@ final class AuthAndAnalyticsTests: XCTestCase {
     private let projectURL = URL(string: "https://test.supabase.co")!
 
     override func tearDown() {
-        StubURLProtocol.reset()
+        AnalyticsStubURLProtocol.reset()
         super.tearDown()
     }
 
@@ -104,7 +104,7 @@ final class AuthAndAnalyticsTests: XCTestCase {
     @MainActor
     func testAnalyticsClientPostsBatchWithTheIdentityHeaderOnly() async throws {
         let event = AnalyticsEventFactory.appActive(userID: userA, at: Date())
-        StubURLProtocol.handler = { request in
+        AnalyticsStubURLProtocol.handler = { request in
             XCTAssertEqual(request.url?.path, "/v1/analytics/events")
             XCTAssertEqual(request.value(forHTTPHeaderField: "X-Supabase-Auth"), "Bearer access-token")
             XCTAssertEqual(request.value(forHTTPHeaderField: "Authorization"), "Bearer shared-token")
@@ -118,10 +118,10 @@ final class AuthAndAnalyticsTests: XCTestCase {
         let client = AnalyticsClient(
             configuredURL: "https://backend.example",
             token: "shared-token",
-            session: StubURLProtocol.session()
+            session: AnalyticsStubURLProtocol.session()
         )
         try await client.send(events: [event], accessToken: "access-token")
-        XCTAssertEqual(StubURLProtocol.requests.count, 1)
+        XCTAssertEqual(AnalyticsStubURLProtocol.requests.count, 1)
     }
 
     // MARK: - Consent and outbox
@@ -194,7 +194,7 @@ final class AuthAndAnalyticsTests: XCTestCase {
     func testServiceDropsThePreviousAccountQueueOnSignOut() async throws {
         let (auth, _, service, outboxURL) = try await makeService(
             consentGranted: true,
-            analyticsClient: AnalyticsClient(configuredURL: nil, token: nil, session: StubURLProtocol.session())
+            analyticsClient: AnalyticsClient(configuredURL: nil, token: nil, session: AnalyticsStubURLProtocol.session())
         )
         defer { try? FileManager.default.removeItem(at: outboxURL) }
         service.recordAppActive()
@@ -209,7 +209,7 @@ final class AuthAndAnalyticsTests: XCTestCase {
 
     @MainActor
     func testFlushNeverSendsAnotherAccountsQueuedEvent() async throws {
-        StubURLProtocol.handler = { request in
+        AnalyticsStubURLProtocol.handler = { request in
             if request.httpMethod == "GET", request.url?.path == "/v1/account/session" {
                 return (Self.response(
                     for: request,
@@ -252,7 +252,7 @@ final class AuthAndAnalyticsTests: XCTestCase {
             analyticsClient: AnalyticsClient(
                 configuredURL: "https://backend.example",
                 token: "shared-token",
-                session: StubURLProtocol.session()
+                session: AnalyticsStubURLProtocol.session()
             )
         )
         _ = auth
@@ -280,7 +280,7 @@ final class AuthAndAnalyticsTests: XCTestCase {
 
     @MainActor
     func testNormalFlushReconcilesConsentAndNeverRewritesIt() async throws {
-        StubURLProtocol.handler = { request in
+        AnalyticsStubURLProtocol.handler = { request in
             if request.httpMethod == "GET", request.url?.path == "/v1/account/session" {
                 return (Self.response(
                     for: request,
@@ -295,13 +295,13 @@ final class AuthAndAnalyticsTests: XCTestCase {
             analyticsClient: AnalyticsClient(
                 configuredURL: "https://backend.example",
                 token: "shared-token",
-                session: StubURLProtocol.session()
+                session: AnalyticsStubURLProtocol.session()
             )
         )
         defer { try? FileManager.default.removeItem(at: outboxURL) }
         // Let the post-sign-in reconcile and its one app-active event finish.
         try await Task.sleep(nanoseconds: 150_000_000)
-        StubURLProtocol.clearRequests()
+        AnalyticsStubURLProtocol.clearRequests()
 
         service.recordImportFinished(
             operationID: UUID(),
@@ -311,7 +311,7 @@ final class AuthAndAnalyticsTests: XCTestCase {
         )
         await service.flush()
 
-        let calls = StubURLProtocol.calls
+        let calls = AnalyticsStubURLProtocol.calls
         XCTAssertEqual(calls.filter { $0 == "POST /v1/analytics/consent" }.count, 0)
         XCTAssertEqual(calls.filter { $0 == "POST /v1/analytics/events" }.count, 1)
         XCTAssertTrue(calls.contains("GET /v1/account/session"))
@@ -328,7 +328,7 @@ final class AuthAndAnalyticsTests: XCTestCase {
             AnalyticsEventFactory.appActive(userID: userA, at: Date())
         ])
 
-        StubURLProtocol.handler = { request in
+        AnalyticsStubURLProtocol.handler = { request in
             if request.httpMethod == "GET", request.url?.path == "/v1/account/session" {
                 return (Self.response(
                     for: request,
@@ -345,11 +345,11 @@ final class AuthAndAnalyticsTests: XCTestCase {
             analyticsClient: AnalyticsClient(
                 configuredURL: "https://backend.example",
                 token: "shared-token",
-                session: StubURLProtocol.session()
+                session: AnalyticsStubURLProtocol.session()
             )
         )
         try await Task.sleep(nanoseconds: 150_000_000)
-        StubURLProtocol.clearRequests()
+        AnalyticsStubURLProtocol.clearRequests()
 
         await service.flush()
 
@@ -359,7 +359,7 @@ final class AuthAndAnalyticsTests: XCTestCase {
         XCTAssertEqual(consent.record(for: userA).serverUpdatedAt, "2026-12-09T11:00:00.000Z")
         XCTAssertEqual(service.pendingCount, 0, "the account's queued events are discarded")
         XCTAssertEqual(outbox.load().count, 0)
-        XCTAssertFalse(StubURLProtocol.calls.contains("POST /v1/analytics/events"))
+        XCTAssertFalse(AnalyticsStubURLProtocol.calls.contains("POST /v1/analytics/events"))
     }
 
     @MainActor
@@ -369,7 +369,7 @@ final class AuthAndAnalyticsTests: XCTestCase {
             var accepted = false
         }
         let attempts = Attempts()
-        StubURLProtocol.handler = { request in
+        AnalyticsStubURLProtocol.handler = { request in
             if request.httpMethod == "GET", request.url?.path == "/v1/account/session" {
                 return (Self.response(
                     for: request,
@@ -402,7 +402,7 @@ final class AuthAndAnalyticsTests: XCTestCase {
             analyticsClient: AnalyticsClient(
                 configuredURL: "https://backend.example",
                 token: "shared-token",
-                session: StubURLProtocol.session()
+                session: AnalyticsStubURLProtocol.session()
             )
         )
         try await Task.sleep(nanoseconds: 150_000_000)
@@ -426,12 +426,12 @@ final class AuthAndAnalyticsTests: XCTestCase {
 
         // On reconnect the revocation is delivered without any event batch.
         attempts.accepted = true
-        StubURLProtocol.clearRequests()
+        AnalyticsStubURLProtocol.clearRequests()
         await service.flush()
         XCTAssertFalse(service.isConsentPending)
         XCTAssertFalse(consent.isGranted(for: userA))
-        XCTAssertTrue(StubURLProtocol.calls.contains("POST /v1/analytics/consent"))
-        XCTAssertFalse(StubURLProtocol.calls.contains("POST /v1/analytics/events"))
+        XCTAssertTrue(AnalyticsStubURLProtocol.calls.contains("POST /v1/analytics/consent"))
+        XCTAssertFalse(AnalyticsStubURLProtocol.calls.contains("POST /v1/analytics/events"))
     }
 
     @MainActor
@@ -440,7 +440,7 @@ final class AuthAndAnalyticsTests: XCTestCase {
             var accepted = false
         }
         let attempts = Attempts()
-        StubURLProtocol.handler = { request in
+        AnalyticsStubURLProtocol.handler = { request in
             if request.httpMethod == "GET", request.url?.path == "/v1/account/session" {
                 return (Self.response(
                     for: request,
@@ -466,12 +466,12 @@ final class AuthAndAnalyticsTests: XCTestCase {
             analyticsClient: AnalyticsClient(
                 configuredURL: "https://backend.example",
                 token: "shared-token",
-                session: StubURLProtocol.session()
+                session: AnalyticsStubURLProtocol.session()
             )
         )
         defer { try? FileManager.default.removeItem(at: outboxURL) }
         try await Task.sleep(nanoseconds: 150_000_000)
-        StubURLProtocol.clearRequests()
+        AnalyticsStubURLProtocol.clearRequests()
 
         await service.setConsent(true)
 
@@ -481,7 +481,7 @@ final class AuthAndAnalyticsTests: XCTestCase {
         XCTAssertTrue(service.isConsentPending)
         XCTAssertEqual(consent.record(for: userA).pending, AnalyticsPendingConsent.grant)
         XCTAssertEqual(service.pendingCount, 0)
-        XCTAssertFalse(StubURLProtocol.calls.contains("POST /v1/analytics/events"))
+        XCTAssertFalse(AnalyticsStubURLProtocol.calls.contains("POST /v1/analytics/events"))
         service.recordImportFinished(
             operationID: UUID(),
             format: .txt,
@@ -499,7 +499,7 @@ final class AuthAndAnalyticsTests: XCTestCase {
         XCTAssertEqual(consent.record(for: userA).serverUpdatedAt, "2026-12-09T13:00:00.000Z")
 
         // Retry order: the consent write always precedes the first batch.
-        let calls = StubURLProtocol.calls
+        let calls = AnalyticsStubURLProtocol.calls
         let consentIndex = try XCTUnwrap(calls.firstIndex(of: "POST /v1/analytics/consent"))
         if let eventIndex = calls.firstIndex(of: "POST /v1/analytics/events") {
             XCTAssertLessThan(consentIndex, eventIndex)
@@ -512,7 +512,7 @@ final class AuthAndAnalyticsTests: XCTestCase {
             var conflict = false
         }
         let attempts = Attempts()
-        StubURLProtocol.handler = { request in
+        AnalyticsStubURLProtocol.handler = { request in
             if request.httpMethod == "GET", request.url?.path == "/v1/account/session" {
                 return (Self.response(
                     for: request,
@@ -542,7 +542,7 @@ final class AuthAndAnalyticsTests: XCTestCase {
             analyticsClient: AnalyticsClient(
                 configuredURL: "https://backend.example",
                 token: "shared-token",
-                session: StubURLProtocol.session()
+                session: AnalyticsStubURLProtocol.session()
             )
         )
         defer { try? FileManager.default.removeItem(at: outboxURL) }
@@ -553,19 +553,19 @@ final class AuthAndAnalyticsTests: XCTestCase {
 
         // Meanwhile another device revoked it again at 10:30.
         attempts.conflict = true
-        StubURLProtocol.clearRequests()
+        AnalyticsStubURLProtocol.clearRequests()
         await service.flush()
 
         XCTAssertFalse(service.isEnabled)
         XCTAssertFalse(service.isGranted(for: userA))
         XCTAssertNil(consent.record(for: userA).pending)
         XCTAssertEqual(consent.record(for: userA).serverUpdatedAt, "2026-12-09T10:30:00.000Z")
-        XCTAssertFalse(StubURLProtocol.calls.contains("POST /v1/analytics/events"))
+        XCTAssertFalse(AnalyticsStubURLProtocol.calls.contains("POST /v1/analytics/events"))
     }
 
     @MainActor
     func testLocalOptOutSendsOnlyARestrictiveAttributionSignal() async throws {
-        StubURLProtocol.handler = { request in
+        AnalyticsStubURLProtocol.handler = { request in
             if request.httpMethod == "GET", request.url?.path == "/v1/account/session" {
                 return (Self.response(
                     for: request,
@@ -595,7 +595,7 @@ final class AuthAndAnalyticsTests: XCTestCase {
             analyticsClient: AnalyticsClient(
                 configuredURL: "https://backend.example",
                 token: "shared-token",
-                session: StubURLProtocol.session()
+                session: AnalyticsStubURLProtocol.session()
             )
         )
         defer { try? FileManager.default.removeItem(at: outboxURL) }
@@ -604,22 +604,22 @@ final class AuthAndAnalyticsTests: XCTestCase {
         let api = ReaderAPI(
             configuredURL: "https://backend.example",
             token: "shared-token",
-            session: StubURLProtocol.session(),
+            session: AnalyticsStubURLProtocol.session(),
             identityToken: { () async -> String? in "access-token" }
         )
 
-        StubURLProtocol.clearRequests()
+        AnalyticsStubURLProtocol.clearRequests()
         _ = try? await api.hint("Texto con cuatro unidades.")
-        let grantedRequest = try XCTUnwrap(StubURLProtocol.requests.first)
+        let grantedRequest = try XCTUnwrap(AnalyticsStubURLProtocol.requests.first)
         XCTAssertNil(
             grantedRequest.value(forHTTPHeaderField: "X-Margen-Analytics-Consent"),
             "a client grant is never asserted to the server"
         )
 
         await service.setConsent(false)
-        StubURLProtocol.clearRequests()
+        AnalyticsStubURLProtocol.clearRequests()
         _ = try? await api.hint("Texto con cuatro unidades.")
-        let deniedRequest = try XCTUnwrap(StubURLProtocol.requests.first)
+        let deniedRequest = try XCTUnwrap(AnalyticsStubURLProtocol.requests.first)
         XCTAssertEqual(
             deniedRequest.value(forHTTPHeaderField: "X-Margen-Analytics-Consent"),
             "denied"
@@ -635,7 +635,7 @@ final class AuthAndAnalyticsTests: XCTestCase {
     func testStaleConsentReadCannotEraseAnOptOutEnteredDuringTheAwait() async throws {
         let gate = ConsentRequestGate()
         let releaseFetch = DispatchSemaphore(value: 0)
-        StubURLProtocol.handler = { request in
+        AnalyticsStubURLProtocol.handler = { request in
             if request.httpMethod == "GET", request.url?.path == "/v1/account/session" {
                 if gate.shouldHoldFetch() {
                     _ = releaseFetch.wait(timeout: .now() + 5)
@@ -668,13 +668,13 @@ final class AuthAndAnalyticsTests: XCTestCase {
             analyticsClient: AnalyticsClient(
                 configuredURL: "https://backend.example",
                 token: "shared-token",
-                session: StubURLProtocol.session()
+                session: AnalyticsStubURLProtocol.session()
             )
         )
         defer { try? FileManager.default.removeItem(at: outboxURL) }
         // Let the post-sign-in reconcile finish, then queue one event.
         try await Task.sleep(nanoseconds: 150_000_000)
-        StubURLProtocol.clearRequests()
+        AnalyticsStubURLProtocol.clearRequests()
         service.recordImportFinished(
             operationID: UUID(),
             format: .txt,
@@ -698,7 +698,7 @@ final class AuthAndAnalyticsTests: XCTestCase {
         XCTAssertEqual(consent.record(for: userA).pending, .revoke)
         XCTAssertTrue(service.isConsentPending)
         XCTAssertEqual(service.pendingCount, 0, "the queue is cleared immediately")
-        XCTAssertFalse(StubURLProtocol.calls.contains("POST /v1/analytics/events"))
+        XCTAssertFalse(AnalyticsStubURLProtocol.calls.contains("POST /v1/analytics/events"))
 
         // The stale grant answer arrives now.
         releaseFetch.signal()
@@ -706,7 +706,7 @@ final class AuthAndAnalyticsTests: XCTestCase {
         // The stale answer was rejected and the newer opt-out was retried as a
         // consent write; no batch may have been issued instead.
         try await waitUntil("the newer opt-out to be retried") {
-            StubURLProtocol.calls.contains("POST /v1/analytics/consent")
+            AnalyticsStubURLProtocol.calls.contains("POST /v1/analytics/consent")
         }
 
         XCTAssertEqual(
@@ -721,21 +721,21 @@ final class AuthAndAnalyticsTests: XCTestCase {
         XCTAssertEqual(service.pendingCount, 0)
         XCTAssertEqual(AnalyticsOutbox(fileURL: outboxURL).load().count, 0)
         XCTAssertFalse(
-            StubURLProtocol.calls.contains("POST /v1/analytics/events"),
+            AnalyticsStubURLProtocol.calls.contains("POST /v1/analytics/events"),
             "no batch may be issued before the revocation is confirmed"
         )
 
         // Once the server accepts the revocation, it settles and still no batch
         // is uploaded for the revoked account.
         gate.acceptConsent()
-        StubURLProtocol.clearRequests()
+        AnalyticsStubURLProtocol.clearRequests()
         await service.flush()
         XCTAssertNil(consent.record(for: userA).pending)
         XCTAssertFalse(consent.record(for: userA).granted)
         XCTAssertFalse(service.isConsentPending)
         XCTAssertFalse(service.isEnabled)
-        XCTAssertTrue(StubURLProtocol.calls.contains("POST /v1/analytics/consent"))
-        XCTAssertFalse(StubURLProtocol.calls.contains("POST /v1/analytics/events"))
+        XCTAssertTrue(AnalyticsStubURLProtocol.calls.contains("POST /v1/analytics/consent"))
+        XCTAssertFalse(AnalyticsStubURLProtocol.calls.contains("POST /v1/analytics/events"))
     }
 
     /// The inverse: a stale revoked read must not erase an opt-in entered while
@@ -745,7 +745,7 @@ final class AuthAndAnalyticsTests: XCTestCase {
     func testStaleConsentReadCannotEraseAnOptInEnteredDuringTheAwait() async throws {
         let gate = ConsentRequestGate()
         let releaseFetch = DispatchSemaphore(value: 0)
-        StubURLProtocol.handler = { request in
+        AnalyticsStubURLProtocol.handler = { request in
             if request.httpMethod == "GET", request.url?.path == "/v1/account/session" {
                 if gate.shouldHoldFetch() {
                     _ = releaseFetch.wait(timeout: .now() + 5)
@@ -796,12 +796,12 @@ final class AuthAndAnalyticsTests: XCTestCase {
             analyticsClient: AnalyticsClient(
                 configuredURL: "https://backend.example",
                 token: "shared-token",
-                session: StubURLProtocol.session()
+                session: AnalyticsStubURLProtocol.session()
             )
         )
         defer { try? FileManager.default.removeItem(at: outboxURL) }
         try await Task.sleep(nanoseconds: 150_000_000)
-        StubURLProtocol.clearRequests()
+        AnalyticsStubURLProtocol.clearRequests()
         service.scheduleFlush(after: 60)
 
         gate.holdNextFetch()
@@ -820,7 +820,7 @@ final class AuthAndAnalyticsTests: XCTestCase {
         releaseFetch.signal()
         await flushing.value
         try await waitUntil("the newer opt-in to be retried") {
-            StubURLProtocol.calls.contains("POST /v1/analytics/consent")
+            AnalyticsStubURLProtocol.calls.contains("POST /v1/analytics/consent")
         }
 
         XCTAssertEqual(
@@ -837,14 +837,14 @@ final class AuthAndAnalyticsTests: XCTestCase {
         XCTAssertTrue(service.isGranted(for: userA), "the reader's choice is preserved")
         XCTAssertFalse(service.isEnabled, "nothing is active until the server confirms")
         XCTAssertFalse(
-            StubURLProtocol.calls.contains("POST /v1/analytics/events"),
+            AnalyticsStubURLProtocol.calls.contains("POST /v1/analytics/events"),
             "no batch may be issued before the grant is confirmed"
         )
 
         // The server stores the grant: activation now takes effect, and any
         // later batch is ordered after the consent write.
         gate.acceptConsent()
-        StubURLProtocol.clearRequests()
+        AnalyticsStubURLProtocol.clearRequests()
         await service.flush()
         XCTAssertTrue(service.isEnabled)
         XCTAssertFalse(service.isConsentPending)
@@ -852,7 +852,7 @@ final class AuthAndAnalyticsTests: XCTestCase {
         XCTAssertEqual(consent.record(for: userA).serverUpdatedAt, "2026-12-09T13:00:00.000Z")
 
         await service.flush()
-        let calls = StubURLProtocol.calls
+        let calls = AnalyticsStubURLProtocol.calls
         let consentIndex = try XCTUnwrap(calls.firstIndex(of: "POST /v1/analytics/consent"))
         if let eventIndex = calls.firstIndex(of: "POST /v1/analytics/events") {
             XCTAssertLessThan(consentIndex, eventIndex, "consent is written before any batch")
@@ -913,7 +913,7 @@ final class AuthAndAnalyticsTests: XCTestCase {
     @MainActor
     func testSignInStoresTheSessionAndSendsThePasswordGrant() async throws {
         let storage = MemorySessionStorage()
-        StubURLProtocol.handler = { request in
+        AnalyticsStubURLProtocol.handler = { request in
             XCTAssertEqual(request.url?.path, "/auth/v1/token")
             XCTAssertEqual(request.url?.query, "grant_type=password")
             XCTAssertEqual(request.value(forHTTPHeaderField: "apikey"), "anon-key")
@@ -926,7 +926,7 @@ final class AuthAndAnalyticsTests: XCTestCase {
         let auth = SupabaseAuthController(
             configuration: SupabaseAuthConfiguration(projectURL: projectURL, apiKey: "anon-key"),
             storage: storage,
-            urlSession: StubURLProtocol.session()
+            urlSession: AnalyticsStubURLProtocol.session()
         )
         try await auth.signIn(email: "Reader@Example.com", password: "secret1")
 
@@ -938,7 +938,7 @@ final class AuthAndAnalyticsTests: XCTestCase {
     @MainActor
     func testSignUpSendsOptionalUsernameAndHandlesConfirmationRequired() async throws {
         let storage = MemorySessionStorage()
-        StubURLProtocol.handler = { request in
+        AnalyticsStubURLProtocol.handler = { request in
             XCTAssertEqual(request.url?.path, "/auth/v1/signup")
             let body = try XCTUnwrap(request.bodyData)
             let object = try XCTUnwrap(JSONSerialization.jsonObject(with: body) as? [String: Any])
@@ -955,7 +955,7 @@ final class AuthAndAnalyticsTests: XCTestCase {
         let auth = SupabaseAuthController(
             configuration: SupabaseAuthConfiguration(projectURL: projectURL, apiKey: "anon-key"),
             storage: storage,
-            urlSession: StubURLProtocol.session()
+            urlSession: AnalyticsStubURLProtocol.session()
         )
         let outcome = try await auth.signUp(
             email: "reader@example.com",
@@ -980,7 +980,7 @@ final class AuthAndAnalyticsTests: XCTestCase {
             )
         )
         let storage = MemorySessionStorage(session: expired)
-        StubURLProtocol.handler = { request in
+        AnalyticsStubURLProtocol.handler = { request in
             XCTAssertEqual(request.url?.path, "/auth/v1/token")
             XCTAssertEqual(request.url?.query, "grant_type=refresh_token")
             let body = try XCTUnwrap(request.bodyData)
@@ -991,7 +991,7 @@ final class AuthAndAnalyticsTests: XCTestCase {
         let auth = SupabaseAuthController(
             configuration: SupabaseAuthConfiguration(projectURL: projectURL, apiKey: "anon-key"),
             storage: storage,
-            urlSession: StubURLProtocol.session()
+            urlSession: AnalyticsStubURLProtocol.session()
         )
         await auth.restore()
 
@@ -999,7 +999,7 @@ final class AuthAndAnalyticsTests: XCTestCase {
         XCTAssertEqual(storage.session?.accessToken, "access-token")
         let token = await auth.validAccessToken()
         XCTAssertEqual(token, "access-token")
-        XCTAssertEqual(StubURLProtocol.requests.count, 1, "a fresh token must not refresh again")
+        XCTAssertEqual(AnalyticsStubURLProtocol.requests.count, 1, "a fresh token must not refresh again")
     }
 
     @MainActor
@@ -1007,9 +1007,9 @@ final class AuthAndAnalyticsTests: XCTestCase {
         let auth = SupabaseAuthController(
             configuration: SupabaseAuthConfiguration(projectURL: projectURL, apiKey: "anon-key"),
             storage: MemorySessionStorage(),
-            urlSession: StubURLProtocol.session()
+            urlSession: AnalyticsStubURLProtocol.session()
         )
-        StubURLProtocol.handler = { request in
+        AnalyticsStubURLProtocol.handler = { request in
             (Self.response(
                 for: request,
                 status: 400,
@@ -1038,13 +1038,13 @@ final class AuthAndAnalyticsTests: XCTestCase {
             )
         )
         let storage = MemorySessionStorage(session: session)
-        StubURLProtocol.handler = { request in
+        AnalyticsStubURLProtocol.handler = { request in
             (Self.response(for: request, status: 204, body: Data()))
         }
         let auth = SupabaseAuthController(
             configuration: SupabaseAuthConfiguration(projectURL: projectURL, apiKey: "anon-key"),
             storage: storage,
-            urlSession: StubURLProtocol.session()
+            urlSession: AnalyticsStubURLProtocol.session()
         )
         await auth.restore()
         XCTAssertTrue(auth.isSignedIn)
@@ -1058,7 +1058,7 @@ final class AuthAndAnalyticsTests: XCTestCase {
         let auth = SupabaseAuthController(
             configuration: nil,
             storage: MemorySessionStorage(),
-            urlSession: StubURLProtocol.session()
+            urlSession: AnalyticsStubURLProtocol.session()
         )
         XCTAssertFalse(auth.isConfigured)
         do {
@@ -1108,15 +1108,15 @@ final class AuthAndAnalyticsTests: XCTestCase {
             )
         )
         let storage = MemorySessionStorage(session: session)
-        if StubURLProtocol.handler == nil {
-            StubURLProtocol.handler = { request in
+        if AnalyticsStubURLProtocol.handler == nil {
+            AnalyticsStubURLProtocol.handler = { request in
                 (Self.response(for: request, status: 200, body: Data("{}".utf8)))
             }
         }
         let auth = SupabaseAuthController(
             configuration: SupabaseAuthConfiguration(projectURL: projectURL, apiKey: "anon-key"),
             storage: storage,
-            urlSession: StubURLProtocol.session()
+            urlSession: AnalyticsStubURLProtocol.session()
         )
         await auth.restore()
 
@@ -1134,7 +1134,7 @@ final class AuthAndAnalyticsTests: XCTestCase {
             client: analyticsClient ?? AnalyticsClient(
                 configuredURL: "https://backend.example",
                 token: "shared-token",
-                session: StubURLProtocol.session()
+                session: AnalyticsStubURLProtocol.session()
             ),
             defaults: defaults
         )
@@ -1260,7 +1260,7 @@ private final class MemorySessionStorage: SupabaseSessionStoring {
 }
 
 /// Deterministic URLProtocol stub: no test reaches Supabase or the backend.
-final class StubURLProtocol: URLProtocol {
+final class AnalyticsStubURLProtocol: URLProtocol {
     static var handler: ((URLRequest) throws -> (HTTPURLResponse, Data))?
     private(set) static var requests: [URLRequest] = []
 
@@ -1280,7 +1280,7 @@ final class StubURLProtocol: URLProtocol {
 
     static func session() -> URLSession {
         let configuration = URLSessionConfiguration.ephemeral
-        configuration.protocolClasses = [StubURLProtocol.self]
+        configuration.protocolClasses = [AnalyticsStubURLProtocol.self]
         return URLSession(configuration: configuration)
     }
 

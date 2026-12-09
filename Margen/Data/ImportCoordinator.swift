@@ -20,6 +20,10 @@ final class ImportCoordinator: ObservableObject {
         /// Structured fields for the opt-in import event. Never the file name.
         var format: ReadingFormat? = nil
         var origin: ImportOrigin = .manual
+        /// The reader opted in during import to prepare Deepgram audio for
+        /// the whole book. Recorded before consent is acted on; audio work
+        /// starts only after the import finishes successfully.
+        var wantsBookAudio = false
 
         var fraction: Double {
             guard total > 0 else { return 0 }
@@ -86,7 +90,8 @@ final class ImportCoordinator: ObservableObject {
         url: URL,
         context: NSManagedObjectContext,
         preferredDocumentID: UUID? = nil,
-        origin: ImportOrigin = .manual
+        origin: ImportOrigin = .manual,
+        wantsBookAudio: Bool = false
     ) -> Bool {
         guard !hasActiveJob else { return false }
         guard let format = DocumentImporter.format(for: url) else {
@@ -110,7 +115,8 @@ final class ImportCoordinator: ObservableObject {
             state: .importing,
             errorMessage: nil,
             format: format,
-            origin: origin
+            origin: origin,
+            wantsBookAudio: wantsBookAudio
         )
 
         task = Task.detached(priority: .userInitiated) { [weak self] in

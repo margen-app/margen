@@ -279,13 +279,23 @@ final class BlockTextView: UITextView {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("Programmatic UI only") }
 
-    func render(text: String, kind: ParagraphKind, highlight: NSRange?) {
-        attributedText = Self.attributed(text: text, kind: kind, highlight: highlight)
+    func render(text: String, kind: ParagraphKind, highlight: NSRange?, annotationRanges: [NSRange] = []) {
+        attributedText = Self.attributed(
+            text: text,
+            kind: kind,
+            highlight: highlight,
+            annotationRanges: annotationRanges
+        )
     }
 
-    static func attributed(text: String, kind: ParagraphKind, highlight: NSRange?) -> NSAttributedString {
+    static func attributed(
+        text: String,
+        kind: ParagraphKind,
+        highlight: NSRange?,
+        annotationRanges: [NSRange] = []
+    ) -> NSAttributedString {
         let paragraphStyle = NSMutableParagraphStyle()
-        paragraphStyle.lineSpacing = 5
+        paragraphStyle.lineSpacing = ReaderSettings.current().spacing.lineSpacing
 
         var font = ReaderPageLayout.uiFont(for: kind)
         if kind == .quote, let descriptor = font.fontDescriptor.withSymbolicTraits(.traitItalic) {
@@ -298,6 +308,21 @@ final class BlockTextView: UITextView {
             .foregroundColor: UIColor.label,
         ]
         let attributed = NSMutableAttributedString(string: text, attributes: base)
+        // Reader highlights persist behind the spoken-word highlight, so the
+        // current word stays readable while both are visible.
+        let limit = text.utf16.count
+        for range in annotationRanges where range.length > 0 && range.location >= 0 && range.location + range.length <= limit {
+            attributed.addAttribute(
+                .backgroundColor,
+                value: UIColor.systemYellow.withAlphaComponent(0.28),
+                range: range
+            )
+            attributed.addAttribute(
+                .underlineStyle,
+                value: NSUnderlineStyle.single.rawValue,
+                range: range
+            )
+        }
         if let highlight,
            Range(highlight, in: text) != nil,
            highlight.location + highlight.length <= text.utf16.count,
@@ -336,10 +361,16 @@ final class ReaderBlockContentView: UIView {
     /// highlight while its actions stay visible.
     private var isSelected = false
 
-    private var onSelect: (() -> Void)?
+    var onSelect: (() -> Void)?
     private var onListenDevice: (() -> Void)?
     private var onListenCloud: (() -> Void)?
     private var onUnderstand: (() -> Void)?
+    /// Precise-range selection inside the block (paragraph-space range), so
+    /// the reader gets highlight, note, copy, share, and search actions.
+    /// A whole-block tap never reports itself as a selection.
+    var onSelectionChanged: ((ReadingBlock, NSRange?) -> Void)?
+    private var annotationRanges: [NSRange] = []
+    private var preferredVoice = "device"
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -351,6 +382,9 @@ final class ReaderBlockContentView: UIView {
         addSubview(contentStack)
 
         contentStack.addArrangedSubview(textView)
+        // Selection changes surface the reader's text actions for the exact
+        // range; the measurement path never sets a delegate.
+        textView.delegate = self
 
         actionsRow.axis = .horizontal
         actionsRow.spacing = 10
@@ -433,6 +467,8 @@ final class ReaderBlockContentView: UIView {
         isSpeaking: Bool,
         wordRange: NSRange?,
         speechState: (label: String, symbol: String)?,
+        annotationRanges: [NSRange] = [],
+        preferredVoice: String = "device",
         showsInlineActions: Bool = true,
         onSelect: @escaping () -> Void,
         onListenDevice: @escaping () -> Void,
@@ -445,6 +481,8 @@ final class ReaderBlockContentView: UIView {
         self.onListenDevice = onListenDevice
         self.onListenCloud = onListenCloud
         self.onUnderstand = onUnderstand
+        self.annotationRanges = annotationRanges
+        self.preferredVoice = preferredVoice
 
         if kind == .image {
             if imageView?.relativePath != block.text {
@@ -468,9 +506,15 @@ final class ReaderBlockContentView: UIView {
         imageView?.removeFromSuperview()
         imageView = nil
         textView.isHidden = false
-        textView.render(text: block.text, kind: kind, highlight: isSpeaking ? wordRange : nil)
+        textView.render(
+            text: block.text,
+            kind: kind,
+            highlight: isSpeaking ? wordRange : nil,
+            annotationRanges: annotationRanges
+        )
         textView.accessibilityTraits = kind == .heading ? .header : .none
 
+        rebuildListenMenu()
         actionsRow.isHidden = !isSelected || !showsInlineActions
         statusRow.isHidden = !isSpeaking
         self.isSelected = isSelected
@@ -497,7 +541,12 @@ final class ReaderBlockContentView: UIView {
         guard let block, kind != .image else { return }
         let speaking = speechState != nil
         isShowingSpeech = speaking
-        textView.render(text: block.text, kind: kind, highlight: speaking ? wordRange : nil)
+        textView.render(
+            text: block.text,
+            kind: kind,
+            highlight: speaking ? wordRange : nil,
+            annotationRanges: annotationRanges
+        )
         statusRow.isHidden = !speaking || !showsInlineStatus
         if let speechState {
             statusIcon.image = UIImage(systemName: speechState.symbol)
@@ -522,5 +571,43 @@ final class ReaderBlockContentView: UIView {
             return
         }
         onSelect?()
+    }
+
+    /// The reader's remembered voice ("device" or "cloud") drives the order
+    /// and checkmark of the Escuchar menu, so the last choice stays one tap
+    /// away.
+    private func rebuildListenMenu() {
+        let device = UIAction(
+            title: "Voz del iPhone",
+            image: UIImage(systemName: "speaker.wave.2"),
+            state: preferredVoice == "device" ? .on : .off
+        ) { [weak self] _ in
+            self?.onListenDevice?()
+        }
+        let cloud = UIAction(
+            title: "Deepgram (nube)",
+            image: UIImage(systemName: "waveform"),
+            state: preferredVoice == "cloud" ? .on : .off
+        ) { [weak self] _ in
+            self?.onListenCloud?()
+        }
+        listenButton.menu = UIMenu(children: preferredVoice == "cloud" ? [cloud, device] : [device, cloud])
+        listenButton.showsMenuAsPrimaryAction = true
+    }
+}
+
+/// Reports precise text selections out of the block so the reader can offer
+/// highlight, note, search, copy, and share on the exact range.
+extension ReaderBlockContentView: UITextViewDelegate {
+    func textViewDidChangeSelection(_ textView: UITextView) {
+        guard let block, kind != .image else { return }
+        let selected = textView.selectedRange
+        guard selected.length > 0, selected.location != NSNotFound,
+              selected.location + selected.length <= block.text.utf16.count
+        else {
+            onSelectionChanged?(block, nil)
+            return
+        }
+        onSelectionChanged?(block, selected)
     }
 }

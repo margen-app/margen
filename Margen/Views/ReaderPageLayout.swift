@@ -40,9 +40,10 @@ struct ReaderPage: Identifiable, Hashable {
 enum ReaderPageLayout {
     static let paragraphGap: CGFloat = 20
     static let blockGap: CGFloat = 6
-    /// Page-level insets `ReaderPageContentView` applies: 26 pt on each side,
-    /// 16 pt above the first block, 12 pt kept below the last one.
-    static let contentInset: CGFloat = 26
+    /// Page-level insets `ReaderPageContentView` applies, from the reader's
+    /// margin preference (16/26/38 pt per side), with 16 pt above the first
+    /// block, 12 pt kept below the last one.
+    static var contentInset: CGFloat { ReaderSettings.current().margins.inset }
     static let topInset: CGFloat = 16
     static let bottomInset: CGFloat = 12
     /// What `ReaderBlockContentView` adds inside each block.
@@ -140,8 +141,11 @@ enum ReaderPageLayout {
     }
 
     /// The UIKit counterpart of the reader's SwiftUI serif fonts, including
-    /// the current Dynamic Type size, so estimates track the user's settings.
+    /// the current Dynamic Type size and the reader's typographic preferences
+    /// (serif or sans, relative text size), so estimates track the user's
+    /// settings.
     static func uiFont(for kind: ParagraphKind) -> UIFont {
+        let settings = ReaderSettings.current()
         let base: UIFont
         switch kind {
         case .heading:
@@ -151,13 +155,17 @@ enum ReaderPageLayout {
         default:
             base = UIFont.preferredFont(forTextStyle: .body)
         }
+        let scaled = base.pointSize * settings.textSize.scale
+        if settings.fontChoice == .sans {
+            return base.withSize(scaled)
+        }
         let descriptor = base.fontDescriptor
             .withDesign(.serif)?
             .addingAttributes([.traits: [UIFontDescriptor.TraitKey.weight:
                 kind == .heading ? UIFont.Weight.semibold : UIFont.Weight.regular]])
         if let descriptor {
-            return UIFont(descriptor: descriptor, size: base.pointSize)
+            return UIFont(descriptor: descriptor, size: scaled)
         }
-        return base
+        return base.withSize(scaled)
     }
 }
