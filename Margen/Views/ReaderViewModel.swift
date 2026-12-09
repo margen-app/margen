@@ -242,6 +242,19 @@ final class ReaderViewModel: ObservableObject {
         focusParagraph(paragraph, context: context, document: document)
     }
 
+    /// Jumps to an exact block inside a paragraph — a bookmark saved on a
+    /// later fragment of a long paragraph reopens on that fragment, not on
+    /// the paragraph's first block. An index that no longer exists (the
+    /// source changed) falls back to the paragraph's first block.
+    func jump(to paragraphID: UUID, blockIndex: Int) {
+        guard let context, let document else { return }
+        guard let paragraph = fetchParagraph(context: context, id: paragraphID, document: document) else {
+            errorMessage = "No se encontró el párrafo."
+            return
+        }
+        focusParagraph(paragraph, context: context, document: document, blockIndex: blockIndex)
+    }
+
     func reloadDocument() {
         guard let context, let documentID else { return }
         guard let document = fetchDocument(context: context, id: documentID) else { return }
@@ -451,11 +464,17 @@ final class ReaderViewModel: ObservableObject {
     private func focusParagraph(
         _ paragraph: ReadingParagraph,
         context: NSManagedObjectContext,
-        document: ReadingDocument
+        document: ReadingDocument,
+        blockIndex: Int = 0
     ) {
         currentParagraphID = paragraph.id
         loadWindow(around: paragraph, context: context, document: document)
-        currentBlockID = firstBlockID(in: paragraph.id)
+        let blocks = displayBlocks(for: paragraph)
+        if blocks.indices.contains(blockIndex) {
+            currentBlockID = blocks[blockIndex].id
+        } else {
+            currentBlockID = blocks.first?.id
+        }
         requestScrollToCurrentBlock()
     }
 

@@ -61,11 +61,14 @@ room. The launch animation is a transition into **Inicio**.
 | --- | --- | --- |
 | Launch and home | See a brief launch animation, then continue the latest document from **Inicio** or open **Biblioteca**. | First-version design |
 | Library and progress | Import `.txt`, reflowable EPUB without DRM, or a simple digital PDF and resume at the last saved position. EPUB is read by chapter and PDF by page. | First version |
-| Reading blocks | Long paragraphs are displayed as bounded blocks that favor sentence and whitespace breaks. The reader scrolls freely in the default mode or swipes one full page at a time in the paged mode; both load the next bounded window at the edges. Tapping a block reveals **Escuchar** and **Entender**; they stay hidden otherwise. The imported paragraph, saved position, and citations keep their original identity. | First version |
+| Reading blocks | Long paragraphs are displayed as bounded blocks that favor sentence and whitespace breaks. The reader scrolls freely in the default mode or swipes one full page at a time in the paged mode; both load the next bounded window at the edges. Tapping a block reveals **Escuchar** and **Entender** in the same bottom-bar place in both modes; they stay hidden otherwise. The imported paragraph, saved position, and citations keep their original identity. | First version |
 | Reading modes | Choose between **scroll** (vertical, continuous) and **pages** (horizontal, full-page swipes with a page and section cue) from the reader toolbar. The choice is remembered and the saved position works in both. | First version |
 | Images in EPUB | Figures embedded in a reflowable EPUB are exported during import and shown in reading order, with a full-screen preview. PDF pages keep the existing page-image view and scanned-page recognition. | First version |
 | Scanned PDF pages | On demand, recognize text from a small group of already imported pages without selectable text, preview it, and keep it or discard it. No camera. | Best effort, first version |
-| Read aloud | Choose Deepgram for cloud audio with an active-block indicator or listen offline with the iPhone voice and word highlighting. The player bar mirrors Apple Books: speed, elapsed and remaining time, ±15-second skips and a central play/pause. Pause, resume, and stop are available. | First version |
+| Read aloud | Choose Deepgram for cloud audio with an active-block indicator or listen offline with the iPhone voice and word highlighting. The player bar mirrors Apple Books: speed, elapsed and remaining time, ±15-second skips and a central play/pause that becomes **Repetir** after a natural finish. Finished passages replay from the local audio cache without asking Deepgram again, and successfully received passage chunks are cached in a bounded store that evicts the least recently used ones. The cache can be cleared from **Temas y ajustes** — this empties both cache stores — and deleting a document removes its cached chunks from both stores. Pause, resume, stop, and retry are available. | First version |
+| Whole-book audio | During import, an off-by-default choice offers to prepare Deepgram audio for the entire book. The sheet states, before consent, that the document text will be sent to Deepgram in chunks. Preparation runs as a bounded, cancellable queue with per-chunk state, progress, retry, and deletion; a paused or interrupted run continues from its persisted manifest with an explicit **Continuar**, and a chunk counts as ready only once its audio is stored on the device. Prepared chunks live in their own cache store that the passage-replay limit never evicts, so a book whose audio outgrows that limit still prepares once and stays complete; prepared audio remains available until the reader deletes it (per document), deletes the document, clears the audio cache, or the device refuses the write — a failed write is reported on the chunk, and only the reader's retry requests it again. Import and reading continue normally without it. The reader's **Audio del libro** sheet offers the same consent per document, including bundled examples. | First version |
+| Reading tools | Place bookmarks from the reader menu and find them in **Contenidos** next to the section index; reopening a bookmark returns to the exact saved block of its paragraph. Select text to highlight it, attach a note, remove a highlight, search in the book, copy, share, or ask **Entender** about the exact range; the system selection menu still offers the platform Translate. Highlights and notes persist with the paragraph, the section, and a UTF-16 range plus the quoted source text, a mark whose quoted text no longer matches the current paragraph stops rendering, and **Contenidos** routes each item back to its passage. Digital PDFs get page-level bookmarks and the original-page view; extracted PDF text does not claim persistent text ranges. | First version |
+| Themes and line guide | **Temas y ajustes** offers text size, serif or sans type, line spacing, margins, a theme (system, light, dark, sepia), and slide, curl, fade, or no-animation page turns. Reduce Motion disables page-turn animation. Preferences persist and reopen applies them; changing them keeps the reading anchor. The Line Guide dims the page except one draggable, VoiceOver-adjustable reading line. | First version |
 | Reading streak | Opening the app once a day builds a streak, celebrated at milestones (3, 7, 14, 30, 50, 100, 365 days). **Inicio** shows the streak with a small 13-week calendar of active days, Anki style. Everything stays on the device. | First version |
 | **Explícalo tú** | Check your understanding in your own words. The AI describes what you covered and what you missed, quoting the selected reading block. You can skip this step. | First version |
 | **Pista** | Get a hint about which idea or relationship to look for, then take another pass at the paragraph. | First version |
@@ -74,7 +77,7 @@ room. The launch animation is a transition into **Inicio**.
 | Reading reminder | Set an optional local reminder to return to a text. | First version |
 | **Clave / Ejemplo** | Identify the main idea or see a concrete example of an abstract idea. | Later |
 | Review marks | Revisit the paragraphs where you asked for help so you know where to focus a second reading. | Later |
-| **Repaso** | In the **Repaso** tab, pick a real document, choose a bounded section you already read, answer three multiple-choice questions, and open the exact source paragraph for anything you missed. Attempts are saved locally and readable offline. The **Repaso** sheet opened from the reader uses the same citation route and Back returns to the same result. | First version |
+| **Repaso** | In the **Repaso** tab, pick a real document, choose a bounded section you already read, answer three multiple-choice questions, and open the exact source paragraph for anything you missed. Attempts are saved locally and readable offline. The app shuffles each question's options on the device before saving, so the correct answer does not always appear first; the shuffled order is what reopening and scoring read. The **Repaso** sheet opened from the reader uses the same citation route and Back returns to the same result. | First version |
 
 ## Reader control and source fidelity
 
@@ -86,7 +89,9 @@ scroll mode the reader moves freely and loads more at the edges; in the paged
 mode one swipe flips a full page and the indicator names the section and page.
 Long paragraphs may be split for display, but the imported string, logical
 paragraph, saved position, and review citations keep the original paragraph
-identity. **Explícalo tú** is an invitation. Readers can open **Pista** or
+identity. When a reader selects a smaller text range and chooses **Entender**
+from its selection actions, help uses that exact selected text. **Explícalo tú**
+is an invitation. Readers can open **Pista** or
 **Claro** directly, ask for help after an attempt, or go straight back to
 reading.
 
@@ -99,6 +104,17 @@ the reader can keep reading and listening. AI requests are per-action: only the
 selected reading block, or the reader-selected section for **Repaso**, leaves
 the device after explicit consent. The iPhone keeps the source file, paragraphs,
 reading position, and saved reviews locally.
+
+Whole-book audio is a separate, explicit consent path. It never runs because of
+a paragraph **Escuchar** request or a **Repaso** generation: a reader opts in
+once per document, on the import sheet or in **Audio del libro**, and the
+disclosure states plainly that the document text will be sent to Deepgram in
+chunks. Bundled examples are never pre-generated; they ask the same way. Cached
+audio stays on the device and replays without a new request or a new consent,
+because nothing leaves the device on a replay. Deepgram's text-to-speech
+response provides audio without word timestamps, so cloud playback shows an
+honest block-level indicator while the offline iPhone voice keeps its word
+highlighting.
 
 ## Product objectives
 

@@ -57,6 +57,15 @@ final class ReadingDocument: NSManagedObject {
     @NSManaged var missingPagesData: Data?
     @NSManaged var reviews: Set<ReviewSession>
 
+    // Added with the reading-tools model. All are optional or carry defaults
+    // so a v2 SQLite store migrates with Core Data's inferred mapping.
+    /// When the reader opted in during or after import to prepare Deepgram
+    /// audio for the whole book. Nil means the book never opted in.
+    @NSManaged var audioOptInAt: Date?
+    @NSManaged var bookmarks: Set<ReaderBookmark>
+    @NSManaged var annotations: Set<ReaderAnnotation>
+    @NSManaged var preparedChunks: Set<PreparedAudioChunk>
+
     var format: ReadingFormat {
         ReadingFormat(rawValue: formatRaw ?? "") ?? .txt
     }
@@ -182,6 +191,73 @@ final class ReviewSession: NSManagedObject {
     var isCompleted: Bool { completedAt != nil && answersData != nil }
 }
 
+/// A reader-placed bookmark. Explicitly distinct from the automatic reading
+/// progress: it routes back into this document at a stable location.
+@objc(ReaderBookmark)
+final class ReaderBookmark: NSManagedObject {
+    @NSManaged var id: UUID
+    @NSManaged var createdAt: Date
+    @NSManaged var sectionIndex: Int64
+    @NSManaged var sectionTitle: String?
+    /// The paragraph (and display block inside it) the bookmark points at.
+    /// For a digital PDF the paragraph is the first of the source page, so a
+    /// bookmark is honestly a page bookmark there.
+    @NSManaged var paragraphID: UUID
+    @NSManaged var blockIndex: Int64
+    @NSManaged var label: String?
+    @NSManaged var document: ReadingDocument?
+}
+
+/// A highlight or a note over an exact UTF-16 range of one imported
+/// paragraph. The quoted source text is stored with it, so a reflow or theme
+/// change can re-attach the mark to the same characters or discard it instead
+/// of pointing at different text.
+@objc(ReaderAnnotation)
+final class ReaderAnnotation: NSManagedObject {
+    @NSManaged var id: UUID
+    @NSManaged var createdAt: Date
+    @NSManaged var updatedAt: Date
+    @NSManaged var sectionIndex: Int64
+    @NSManaged var paragraphID: UUID
+    /// UTF-16 location and length inside the parent paragraph text.
+    @NSManaged var rangeLocation: Int64
+    @NSManaged var rangeLength: Int64
+    /// The exact source characters the mark covers, kept for validation.
+    @NSManaged var quotedText: String
+    @NSManaged var noteText: String?
+    @NSManaged var document: ReadingDocument?
+
+    var paragraphRange: NSRange {
+        NSRange(location: Int(rangeLocation), length: Int(rangeLength))
+    }
+}
+
+/// One sentence-aware TTS chunk of a book that opted in to prepared audio.
+/// The manifest persists pending/ready/failed per chunk so a relaunch never
+/// duplicates completed requests. `digestHex` keys the cached audio file; the
+/// chunk text itself is recomputed from the stored paragraphs.
+@objc(PreparedAudioChunk)
+final class PreparedAudioChunk: NSManagedObject {
+    enum State: String {
+        case pending
+        case ready
+        case failed
+    }
+
+    @NSManaged var id: UUID
+    @NSManaged var chunkIndex: Int64
+    @NSManaged var digestHex: String
+    @NSManaged var stateRaw: String
+    @NSManaged var byteCount: Int64
+    @NSManaged var errorText: String?
+    @NSManaged var updatedAt: Date?
+    @NSManaged var document: ReadingDocument?
+
+    var state: State {
+        State(rawValue: stateRaw) ?? .pending
+    }
+}
+
 @MainActor
 final class Persistence: ObservableObject {
     @Published private(set) var context: NSManagedObjectContext?
@@ -263,9 +339,10 @@ final class Persistence: ObservableObject {
         }
     }
 
-    /// A v1 store has no model file in the bundle, so lightweight migration is
-    /// performed explicitly from the reproduced v1 model. Only additive
-    /// changes are expected; anything else surfaces as a load error instead of
+    /// A v1 or v2 store has no current model file in the bundle, so
+    /// lightweight migration is performed explicitly from the reproduced
+    /// source model of its own generation. Only additive changes are
+    /// expected; anything else surfaces as a load error instead of
     /// discarding the reader's documents.
     static func migrateStoreIfNeeded(at storeURL: URL) throws {
         try recoverInterruptedMigration(at: storeURL)
@@ -280,7 +357,24 @@ final class Persistence: ObservableObject {
             return
         }
 
-        let source = makeLegacyModel()
+        // Try the newest known generation first so a v2 store migrates from
+        // its own model, and an original v1 store from the legacy one.
+        for source in [makeModelVersion2(), makeLegacyModel()] {
+            guard source.isConfiguration(withName: nil, compatibleWithStoreMetadata: metadata) else {
+                continue
+            }
+            try migrateStore(at: storeURL, from: source, to: destination)
+            return
+        }
+        // No known source model matches; leave the store untouched and let
+        // loadPersistentStores surface the incompatibility.
+    }
+
+    private static func migrateStore(
+        at storeURL: URL,
+        from source: NSManagedObjectModel,
+        to destination: NSManagedObjectModel
+    ) throws {
         let mapping = try NSMappingModel.inferredMappingModel(
             forSourceModel: source,
             destinationModel: destination
@@ -395,10 +489,9 @@ final class Persistence: ObservableObject {
         NSPersistentContainer.defaultDirectoryURL().appendingPathComponent("Margen.sqlite")
     }
 
-    /// Model version 2. `ReadingDocument` and `ReadingParagraph` keep every v1
-    /// attribute; the additions are optional or carry defaults for lightweight
-    /// migration. `ReviewSession` is a new, additive entity.
-    static func makeModel() -> NSManagedObjectModel {
+    /// Model version 2, kept only as a migration source: a store created by
+    /// the first-version branch migrates to the current model from here.
+    static func makeModelVersion2() -> NSManagedObjectModel {
         let document = NSEntityDescription()
         document.name = "ReadingDocument"
         document.managedObjectClassName = NSStringFromClass(ReadingDocument.self)
@@ -490,6 +583,110 @@ final class Persistence: ObservableObject {
 
         let model = NSManagedObjectModel()
         model.entities = [document, paragraph, review]
+        return model
+    }
+
+    /// Model version 3, the current store. Everything from version 2 keeps
+    /// its identity; the additions are the reading tools (`ReaderBookmark`,
+    /// `ReaderAnnotation`), the prepared-audio manifest (`PreparedAudioChunk`),
+    /// and the recorded whole-book audio opt-in on `ReadingDocument`. Every
+    /// change is additive, so v1 and v2 stores migrate through an inferred
+    /// mapping and their records stay readable.
+    static func makeModel() -> NSManagedObjectModel {
+        // Extend a fresh v2 model in place. Reusing entities owned by the v2
+        // model inside a second NSManagedObjectModel raises Core Data's
+        // "Can't use an entity in two models" exception during app launch.
+        let model = makeModelVersion2()
+        let entities = model.entitiesByName
+
+        guard let document = entities["ReadingDocument"] as? NSEntityDescription,
+              let paragraph = entities["ReadingParagraph"] as? NSEntityDescription,
+              let review = entities["ReviewSession"] as? NSEntityDescription
+        else { return model }
+
+        let bookmark = NSEntityDescription()
+        bookmark.name = "ReaderBookmark"
+        bookmark.managedObjectClassName = NSStringFromClass(ReaderBookmark.self)
+
+        let annotation = NSEntityDescription()
+        annotation.name = "ReaderAnnotation"
+        annotation.managedObjectClassName = NSStringFromClass(ReaderAnnotation.self)
+
+        let chunk = NSEntityDescription()
+        chunk.name = "PreparedAudioChunk"
+        chunk.managedObjectClassName = NSStringFromClass(PreparedAudioChunk.self)
+
+        func ownedRelationship(
+            _ name: String,
+            destination: NSEntityDescription,
+            inverse inverseName: String
+        ) -> (NSRelationshipDescription, NSRelationshipDescription) {
+            let toMany = NSRelationshipDescription()
+            toMany.name = name
+            toMany.destinationEntity = destination
+            toMany.minCount = 0
+            toMany.maxCount = 0
+            toMany.deleteRule = .cascadeDeleteRule
+            toMany.isOptional = true
+
+            let owner = NSRelationshipDescription()
+            owner.name = inverseName
+            owner.destinationEntity = document
+            owner.minCount = 1
+            owner.maxCount = 1
+            owner.deleteRule = .nullifyDeleteRule
+            toMany.inverseRelationship = owner
+            owner.inverseRelationship = toMany
+            return (toMany, owner)
+        }
+
+        let (bookmarks, bookmarkOwner) = ownedRelationship("bookmarks", destination: bookmark, inverse: "document")
+        let (annotations, annotationOwner) = ownedRelationship("annotations", destination: annotation, inverse: "document")
+        let (preparedChunks, chunkOwner) = ownedRelationship("preparedChunks", destination: chunk, inverse: "document")
+
+        var documentProperties = document.properties
+        let audioOptIn = NSAttributeDescription()
+        audioOptIn.name = "audioOptInAt"
+        audioOptIn.attributeType = .dateAttributeType
+        audioOptIn.isOptional = true
+        documentProperties.append(audioOptIn)
+        documentProperties.append(contentsOf: [bookmarks, annotations, preparedChunks])
+        document.properties = documentProperties
+
+        bookmark.properties = [
+            attribute("id", .UUIDAttributeType),
+            attribute("createdAt", .dateAttributeType),
+            attribute("sectionIndex", .integer64AttributeType, defaultValue: 0),
+            attribute("sectionTitle", .stringAttributeType, optional: true),
+            attribute("paragraphID", .UUIDAttributeType),
+            attribute("blockIndex", .integer64AttributeType, defaultValue: 0),
+            attribute("label", .stringAttributeType, optional: true),
+            bookmarkOwner,
+        ]
+        annotation.properties = [
+            attribute("id", .UUIDAttributeType),
+            attribute("createdAt", .dateAttributeType),
+            attribute("updatedAt", .dateAttributeType),
+            attribute("sectionIndex", .integer64AttributeType, defaultValue: 0),
+            attribute("paragraphID", .UUIDAttributeType),
+            attribute("rangeLocation", .integer64AttributeType, defaultValue: 0),
+            attribute("rangeLength", .integer64AttributeType, defaultValue: 0),
+            attribute("quotedText", .stringAttributeType, defaultValue: ""),
+            attribute("noteText", .stringAttributeType, optional: true),
+            annotationOwner,
+        ]
+        chunk.properties = [
+            attribute("id", .UUIDAttributeType),
+            attribute("chunkIndex", .integer64AttributeType, defaultValue: 0),
+            attribute("digestHex", .stringAttributeType, defaultValue: ""),
+            attribute("stateRaw", .stringAttributeType, defaultValue: PreparedAudioChunk.State.pending.rawValue),
+            attribute("byteCount", .integer64AttributeType, defaultValue: 0),
+            attribute("errorText", .stringAttributeType, optional: true),
+            attribute("updatedAt", .dateAttributeType, optional: true),
+            chunkOwner,
+        ]
+
+        model.entities = [document, paragraph, review, bookmark, annotation, chunk]
         return model
     }
 
