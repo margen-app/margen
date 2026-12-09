@@ -129,7 +129,9 @@ jobs:
         run: |
           case "$MARGEN_CI_MODE" in
             visual) set -- -parallel-testing-enabled NO -only-testing:MargenTests/IntegratedOfflineCaptureTests ;;
-            ocr) set -- -parallel-testing-enabled NO -only-testing:MargenTests/IntegratedOfflineCaptureTests/testCaptureOCR ;;
+            ocr) set -- -parallel-testing-enabled NO \
+              -only-testing:MargenTests/IntegratedOfflineCaptureTests/testCaptureOCR \
+              -only-testing:MargenTests/TabGeometryTests/testScannedPagesReadyScreenLoadsAndFits ;;
             full) set -- ;;
           esac
           xcodebuild test "$@" \

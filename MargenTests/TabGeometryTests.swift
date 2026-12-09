@@ -594,20 +594,15 @@ final class IntegratedOfflineCaptureTests: XCTestCase {
         }
     }
 
-    func testCaptureOCR() async {
-        // The original abort was in XCTest's task-local error observer. Keep
-        // the OCR setup on its own task without inheriting that task-local scope.
-        let worker = Task.detached { @MainActor [self] in
-            await runGroup("ocr") { try await self.captureOCR() }
-        }
-        await withTaskCancellationHandler {
-            await worker.value
-        } onCancel: {
-            worker.cancel()
-        }
+    func testCaptureOCR() async throws {
+        let name = "MargenOffline-ocr-antes-de-reconocer-fixture"
+        captureLog("group ocr: begin")
+        let png = try await captureOCR(named: name)
+        attachCapture(png, named: name)
+        captureLog("group ocr: complete")
     }
 
-    private func captureOCR() async throws {
+    private func captureOCR(named name: String) async throws -> Data {
         try await withLibrary([]) { context, _, _, scratch in
             let url = scratch.appendingPathComponent("Pagina escaneada.pdf")
             let id = UUID()
@@ -631,9 +626,16 @@ final class IntegratedOfflineCaptureTests: XCTestCase {
                 throw CaptureError.notReady("OCR expected one scanned page, got \(scanned.missingPages)")
             }
             let source = try XCTUnwrap(scanned.storedSourceURL)
+            captureLog("ocr controller: instantiate begin")
             let ocr = ScannedPagesViewController(documentID: id, pdfURL: source, pages: [0], context: context)
-            try await self.capture("MargenOffline-ocr-antes-de-reconocer-fixture",
-                                   root: UINavigationController(rootViewController: ocr))
+            captureLog("ocr controller: instantiate complete")
+            captureLog("ocr controller: loadViewIfNeeded begin")
+            ocr.loadViewIfNeeded()
+            captureLog("ocr controller: loadViewIfNeeded complete")
+
+            return try await withCaptureWindow(root: UINavigationController(rootViewController: ocr), name: name) { window in
+                try await capturePNG(named: name, in: window)
+            }
         }
     }
 
@@ -648,10 +650,10 @@ final class IntegratedOfflineCaptureTests: XCTestCase {
         }
     }
 
-    private func withLibrary(
+    private func withLibrary<Result>(
         _ formats: Set<ReadingFormat>,
-        _ body: (NSManagedObjectContext, UserDefaults, [ReadingFormat: ReadingDocument], URL) async throws -> Void
-    ) async throws {
+        _ body: (NSManagedObjectContext, UserDefaults, [ReadingFormat: ReadingDocument], URL) async throws -> Result
+    ) async throws -> Result {
         let suite = "MargenOffline-\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
         let scratch = FileManager.default.temporaryDirectory.appendingPathComponent(suite, isDirectory: true)
@@ -689,7 +691,7 @@ final class IntegratedOfflineCaptureTests: XCTestCase {
             throw CaptureError.notReady("Imported document IDs, formats or states did not match the fixture")
         }
         let books = Dictionary(uniqueKeysWithValues: documents.map { ($0.format, $0) })
-        try await body(context, defaults, books, scratch)
+        return try await body(context, defaults, books, scratch)
     }
 
     private func readingExcerpt(from book: ReadingDocument, in context: NSManagedObjectContext) throws -> ReadingParagraph {
@@ -733,8 +735,7 @@ final class IntegratedOfflineCaptureTests: XCTestCase {
     }
 
     private func capture(_ name: String, root: UIViewController) async throws {
-        captureLog("\(name): mount")
-        try await withCaptureWindow(root: root) { window in
+        try await withCaptureWindow(root: root, name: name) { window in
             try await self.capture(name, window: window)
         }
     }
@@ -753,26 +754,31 @@ private enum CaptureError: LocalizedError {
 }
 
 @MainActor
-private func withCaptureWindow(
-    root: UIViewController, _ body: (UIWindow) async throws -> Void
-) async throws {
+private func withCaptureWindow<Result>(
+    root: UIViewController, name: String? = nil, _ body: (UIWindow) async throws -> Result
+) async throws -> Result {
+    let label = name ?? String(describing: type(of: root))
     let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
     let scene = try XCTUnwrap(scenes.first { $0.activationState == .foregroundActive } ?? scenes.first,
                              "Simulator has no connected scene for captures")
     let previous = scene.windows.first(where: \.isKeyWindow)
     let window = UIWindow(windowScene: scene)
     window.overrideUserInterfaceStyle = .light
-    window.rootViewController = root
-    window.makeKeyAndVisible()
     defer {
+        captureLog("\(label): unmount window begin")
         window.isHidden = true
         window.rootViewController = nil
         previous?.makeKey()
+        captureLog("\(label): unmount window complete")
     }
-    try await waitForCapture("\(type(of: root)) attached to its window") {
+    captureLog("\(label): mount window begin")
+    window.rootViewController = root
+    window.makeKeyAndVisible()
+    try await waitForCapture("\(label) attached to its window") {
         root.viewIfLoaded?.window === window
     }
-    try await body(window)
+    captureLog("\(label): mount window complete")
+    return try await body(window)
 }
 
 @MainActor
@@ -797,32 +803,65 @@ private func captureLog(_ message: String) {
     FileHandle.standardError.write(Data("[MargenCapture] \(message)\n".utf8))
 }
 
+@MainActor
+private func capturePNG(named name: String, in window: UIWindow) async throws -> Data {
+    captureLog("\(name): verify window begin")
+    var visibleController = window.rootViewController
+    while let presented = visibleController?.presentedViewController {
+        visibleController = presented
+    }
+    guard !window.isHidden, visibleController?.viewIfLoaded?.window === window,
+          window.bounds.width > 0, window.bounds.height > 0 else {
+        throw CaptureError.notReady("\(name) has no visible window")
+    }
+    captureLog("\(name): verify window complete")
+
+    captureLog("\(name): layoutIfNeeded begin")
+    window.layoutIfNeeded()
+    captureLog("\(name): layoutIfNeeded complete")
+
+    captureLog("\(name): Task.sleep begin")
+    try await Task.sleep(for: .milliseconds(250))
+    captureLog("\(name): Task.sleep complete")
+
+    let png: Data? = autoreleasepool {
+        captureLog("\(name): UIGraphicsImageRenderer init begin")
+        let renderer = UIGraphicsImageRenderer(size: window.bounds.size)
+        captureLog("\(name): UIGraphicsImageRenderer init complete")
+        var complete = false
+        captureLog("\(name): renderer.image begin")
+        let image = renderer.image { _ in
+            captureLog("\(name): drawHierarchy begin")
+            complete = window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
+            captureLog("\(name): drawHierarchy complete (\(complete))")
+        }
+        captureLog("\(name): renderer.image complete")
+        guard complete else { return nil }
+        captureLog("\(name): pngData begin")
+        let data = image.pngData()
+        captureLog("\(name): pngData complete (\(data?.count ?? 0) bytes)")
+        return data
+    }
+    guard let png else { throw CaptureError.image(name) }
+    return png
+}
+
 private extension XCTestCase {
     @MainActor
     func capture(_ name: String, window: UIWindow) async throws {
-        captureLog("\(name): begin")
-        var visibleController = window.rootViewController
-        while let presented = visibleController?.presentedViewController {
-            visibleController = presented
-        }
-        guard !window.isHidden, visibleController?.viewIfLoaded?.window === window,
-              window.bounds.width > 0, window.bounds.height > 0 else {
-            throw CaptureError.notReady("\(name) has no visible window")
-        }
-        window.layoutIfNeeded()
-        try await Task.sleep(for: .milliseconds(250))
-        let png: Data? = autoreleasepool {
-            var complete = false
-            let image = UIGraphicsImageRenderer(size: window.bounds.size).image { _ in
-                complete = window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
-            }
-            return complete ? image.pngData() : nil
-        }
-        guard let png else { throw CaptureError.image(name) }
+        let png = try await capturePNG(named: name, in: window)
+        attachCapture(png, named: name)
+    }
+
+    @MainActor
+    func attachCapture(_ png: Data, named name: String) {
+        captureLog("\(name): XCTAttachment init begin")
         let attachment = XCTAttachment(data: png, uniformTypeIdentifier: "public.png")
+        captureLog("\(name): XCTAttachment init complete")
         attachment.name = name
         attachment.lifetime = .keepAlways
+        captureLog("\(name): add(attachment) begin")
         add(attachment)
-        captureLog("\(name): attached \(png.count) bytes")
+        captureLog("\(name): add(attachment) complete (\(png.count) bytes)")
     }
 }
