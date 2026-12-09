@@ -18,7 +18,11 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
 
     private let persistence = Persistence()
     private let importer = ImportCoordinator()
-    private let client = ReaderAPI()
+    private let auth = SupabaseAuthController()
+    private let client = ReaderAPI(identityToken: {
+        await AccountSession.currentAccessToken()
+    })
+    private lazy var analytics = AnalyticsService(auth: auth)
     private let audioPreparation = BookAudioPreparation()
     private lazy var defaultLibrary = DefaultLibraryImporter(importer: importer)
 
@@ -33,17 +37,32 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         // One open per day feeds the reading streak shown on Inicio.
         ReadingStreak.shared.recordOpen()
 
+        // The account session is optional. Provider requests keep working
+        // without it and their spend is recorded as unassociated.
+        let auth = self.auth
+        AccountSession.accessTokenProvider = { await auth.validAccessToken() }
+        analytics.start()
+        importer.analytics = analytics
+        Task { await auth.restore() }
+
         let window = UIWindow(windowScene: windowScene)
         window.rootViewController = RootContainerViewController(
             persistence: persistence,
             importer: importer,
             client: client,
-            defaultLibrary: defaultLibrary
+            defaultLibrary: defaultLibrary,
+            auth: auth,
+            analytics: analytics
         )
         AppServices.importer = importer
         AppServices.audioPreparation = audioPreparation
         window.makeKeyAndVisible()
         self.window = window
+    }
+
+    func sceneDidBecomeActive(_ scene: UIScene) {
+        analytics.recordAppActive()
+        analytics.scheduleFlush(after: 0.5)
     }
 }
 
@@ -54,6 +73,8 @@ final class RootContainerViewController: UIViewController {
     private let importer: ImportCoordinator
     private let client: ReaderAPI
     private let defaultLibrary: DefaultLibraryImporter
+    private let auth: SupabaseAuthController
+    private let analytics: AnalyticsService
 
     private var tabController: MargenTabBarController?
     private var launchOverlay: LaunchOverlayView?
@@ -63,12 +84,16 @@ final class RootContainerViewController: UIViewController {
         persistence: Persistence,
         importer: ImportCoordinator,
         client: ReaderAPI,
-        defaultLibrary: DefaultLibraryImporter
+        defaultLibrary: DefaultLibraryImporter,
+        auth: SupabaseAuthController,
+        analytics: AnalyticsService
     ) {
         self.persistence = persistence
         self.importer = importer
         self.client = client
         self.defaultLibrary = defaultLibrary
+        self.auth = auth
+        self.analytics = analytics
         super.init(nibName: nil, bundle: nil)
     }
 
@@ -221,7 +246,8 @@ final class RootContainerViewController: UIViewController {
                 streak: ReadingStreak.shared,
                 onOpenLibrary: { [weak self] in self?.selectTab(.biblioteca) },
                 onOpenReader: { [weak self] id in self?.openReader(id, on: .inicio) },
-                onOpenRepaso: { [weak self] in self?.selectTab(.repaso) }
+                onOpenRepaso: { [weak self] in self?.selectTab(.repaso) },
+                onOpenAccount: { [weak self] in self?.presentAccount() }
             )
         }
         let libraryController = UIStoryboard(name: "Biblioteca", bundle: nil).instantiateViewController(
@@ -278,7 +304,7 @@ final class RootContainerViewController: UIViewController {
     private func openReader(_ documentID: UUID, on tab: AppTab) {
         selectTab(tab)
         guard let navigation = tabController?.viewControllers?[tab.index] as? UINavigationController else { return }
-        let reader = ReaderViewController(documentID: documentID, client: client)
+        let reader = ReaderViewController(documentID: documentID, client: client, analytics: analytics)
         reader.hidesBottomBarWhenPushed = true
         navigation.pushViewController(reader, animated: true)
     }
@@ -290,10 +316,18 @@ final class RootContainerViewController: UIViewController {
             documentID: documentID,
             initialParagraphID: paragraphID,
             client: client,
-            showsRepasoShortcut: false
+            showsRepasoShortcut: false,
+            analytics: analytics
         )
         reader.hidesBottomBarWhenPushed = true
         navigation.pushViewController(reader, animated: true)
+    }
+
+    private func presentAccount() {
+        let account = AccountViewController(auth: auth, analytics: analytics)
+        let navigation = UINavigationController(rootViewController: account)
+        navigation.modalPresentationStyle = .pageSheet
+        present(navigation, animated: true)
     }
 
     /// Routes inside the **Repaso** tab: the quiz sits above the chooser and a
@@ -312,6 +346,7 @@ final class RootContainerViewController: UIViewController {
                 currentParagraphID: currentParagraphID,
                 initialSessionID: initialSessionID,
                 showsCloseButton: false,
+                analytics: analytics,
                 onOpenCitation: { [weak self] paragraphID in
                     self?.pushRepasoRoute(RepasoRouting.citationRoute(
                         documentID: documentID,

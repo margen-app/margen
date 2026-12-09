@@ -10,6 +10,7 @@ final class HomeViewController: UIViewController {
     private let onOpenLibrary: () -> Void
     private let onOpenReader: (UUID) -> Void
     private let onOpenRepaso: (() -> Void)?
+    private let onOpenAccount: (() -> Void)?
     private typealias Theme = MargenTheme.TabContent
 
     private lazy var fetchedResultsController: NSFetchedResultsController<ReadingDocument> = {
@@ -65,7 +66,8 @@ final class HomeViewController: UIViewController {
         streak: ReadingStreak,
         onOpenLibrary: @escaping () -> Void,
         onOpenReader: @escaping (UUID) -> Void,
-        onOpenRepaso: (() -> Void)? = nil
+        onOpenRepaso: (() -> Void)? = nil,
+        onOpenAccount: (() -> Void)? = nil
     ) {
         self.context = context
         self.importer = importer
@@ -73,6 +75,7 @@ final class HomeViewController: UIViewController {
         self.onOpenLibrary = onOpenLibrary
         self.onOpenReader = onOpenReader
         self.onOpenRepaso = onOpenRepaso
+        self.onOpenAccount = onOpenAccount
         self.streakCard = StreakCardView(streak: streak)
         super.init(nibName: nil, bundle: nil)
         title = AppTab.inicio.title
@@ -85,7 +88,8 @@ final class HomeViewController: UIViewController {
         streak: ReadingStreak,
         onOpenLibrary: @escaping () -> Void,
         onOpenReader: @escaping (UUID) -> Void,
-        onOpenRepaso: @escaping () -> Void
+        onOpenRepaso: @escaping () -> Void,
+        onOpenAccount: (() -> Void)? = nil
     ) {
         self.context = context
         self.importer = importer
@@ -93,6 +97,7 @@ final class HomeViewController: UIViewController {
         self.onOpenLibrary = onOpenLibrary
         self.onOpenReader = onOpenReader
         self.onOpenRepaso = onOpenRepaso
+        self.onOpenAccount = onOpenAccount
         self.streakCard = StreakCardView(streak: streak)
         super.init(coder: coder)
         title = AppTab.inicio.title
@@ -108,6 +113,7 @@ final class HomeViewController: UIViewController {
         }
         constrainScrollContent()
         styleLayout()
+        installAccountButton()
 
         try? fetchedResultsController.performFetch()
 
@@ -149,6 +155,26 @@ final class HomeViewController: UIViewController {
     }
 
     // MARK: - Layout
+
+    private func installAccountButton() {
+        guard let onOpenAccount, let brand = wordmarkLabel.superview as? UIStackView else { return }
+        let button = UIButton(type: .system, primaryAction: UIAction { _ in onOpenAccount() })
+        var appearance = UIButton.Configuration.plain()
+        appearance.image = UIImage(systemName: "person.crop.circle")
+        appearance.baseForegroundColor = Theme.text
+        appearance.background.backgroundColor = Theme.raisedSurface
+        appearance.cornerStyle = .capsule
+        button.configuration = appearance
+        button.accessibilityLabel = "Cuenta"
+        button.accessibilityIdentifier = "Inicio.Cuenta"
+        button.accessibilityHint = "Abre el inicio de sesión y las estadísticas opcionales."
+        wordmarkLabel.setContentHuggingPriority(.defaultLow, for: .horizontal)
+        brand.addArrangedSubview(button)
+        NSLayoutConstraint.activate([
+            button.widthAnchor.constraint(equalToConstant: 44),
+            button.heightAnchor.constraint(equalToConstant: 44),
+        ])
+    }
 
     private func constrainScrollContent() {
         // The viewport already ends at the safe area above the tab bar.

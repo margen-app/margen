@@ -24,6 +24,10 @@
     <string>$(MARGEN_API_BASE_URL)</string>
     <key>MargenAPIToken</key>
     <string>$(MARGEN_API_TOKEN)</string>
+    <key>MargenSupabaseURL</key>
+    <string>$(MARGEN_SUPABASE_URL)</string>
+    <key>MargenSupabaseAnonKey</key>
+    <string>$(MARGEN_SUPABASE_ANON_KEY)</string>
     <key>NSAppTransportSecurity</key>
     <dict>
         <key>NSAllowsLocalNetworking</key>

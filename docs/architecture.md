@@ -20,6 +20,12 @@ reviews. The backend owns provider credentials and forwards only the content the
 reader consented to send. Reading, saved progress, native speech, Vision OCR,
 and saved **Repaso** attempts keep working when the backend is stopped.
 
+Accounts and usage statistics are an optional extension. Supabase Auth issues
+sessions; app activity travels from the app to the Node backend and then to
+Railway PostgreSQL only when a reader signs in and enables statistics. The app
+never connects to the database and guests keep every local feature.
+[Accounts and statistics](accounts-and-analytics-plan.md)
+
 ```text
 Files
   -> Biblioteca / import coordinator
@@ -52,6 +58,7 @@ lists the concrete files; this table keeps the responsibilities clear.
 | Speech | Plays on-device speech with word highlighting or cloud MP3 chunks, with shared play, pause, speed, and skip controls. |
 | Reminders | Schedules or cancels one optional local notification 24 hours ahead. |
 | Reading streak | Records one app open per local day and derives milestones and a 13-week calendar. |
+| Accounts and analytics | Optional Supabase email/password session in the Keychain, per-account statistics consent, a durable outbox, and whitelisted event upload through the backend. |
 | Backend | Validates requests, calls the configured providers, enforces timeouts and limits, and keeps credentials server-side. |
 
 ## Import pipeline
@@ -188,6 +195,28 @@ chat-completions endpoint. The app never receives the provider key.
 | `POST /v1/explica` | Feedback on the reader's explanation | `{"paragraph":"...","explanation":"..."}` | `{"strengths":[],"gaps":[],"citations":[{"quote":"...","verified":true}]}` |
 | `POST /v1/repaso` | Three questions for a section | `{"title":"...","paragraphs":[{"id":"...","text":"..."}]}` | `{"questions":[...]}` |
 | `POST /v1/speech` | Cloud audio | `{"paragraph":"...","language":"es"}` | `audio/mpeg` |
+| `POST /v1/analytics/consent` | Opt-in statistics, own consent | `{"granted":true,"policyVersion":"2026-12-09","expectedUpdatedAt":"<observed ISO row>"}` | Consent state, or `409 consent_conflict` with the current state |
+| `POST /v1/analytics/events` | Whitelisted activity batch | `{"events":[...]}` | `{"accepted":n,"inserted":n}` |
+| `GET /v1/account/session` | Session and consent state | None | account and consent state |
+
+Statistics routes require `X-Supabase-Auth: Bearer <access token>`; the backend
+verifies the signature, issuer, audience, and expiry, and takes the account UUID
+from the token instead of the body. Because the consent row is account-wide, the
+app reconciles `GET /v1/account/session` before any batch and never rewrites
+cached local consent; the backend decides and writes the row in one atomic
+compare-and-set, so a stale opt-in over a newer revocation is refused with
+`409 consent_conflict` even under concurrent requests, while a revocation is
+always accepted and always advances the row's version. The writes consent
+protects use the same row as their gate: an event batch and a provider
+attribution re-check the current grant and policy version inside the transaction
+that writes, so a revocation cannot commit between the check and the write. A
+write that already committed keeps its rows and attribution; an opt-out never
+rewrites history. AI and speech treat the same header as optional so a stale
+session never blocks reading; their spend is recorded without an account unless
+that account enabled statistics, and a restrictive
+`X-Margen-Analytics-Consent: denied` from the client keeps it unassociated while
+a local opt-out is still syncing. The shared `MARGEN_API_TOKEN` stays in
+`Authorization` and is not treated as user identity.
 
 The server treats the request body as data, not instructions. Its system prompt
 tells the provider to ignore instructions inside imported text and to answer with
@@ -217,6 +246,9 @@ The server reads `DEEPSEEK_API_KEY`, `DEEPSEEK_BASE_URL`, `DEEPSEEK_MODEL`,
 `MARGEN_API_TOKEN` from the environment. `DEEPSEEK_BASE_URL` must be HTTPS; the
 server appends `/chat/completions`. The model identifier is passed through
 unchanged. Local development keeps these values in an ignored `backend/.env`.
+Accounts and statistics add `SUPABASE_URL` with either `SUPABASE_JWT_SECRET` or
+`SUPABASE_JWKS_URL`, and `DATABASE_URL` for Railway PostgreSQL. Run
+`npm run migrate --prefix backend` once per database.
 
 When `MARGEN_API_TOKEN` is set, every `/v1` route requires
 `Authorization: Bearer <token>` or `X-Margen-Token`. `/health` stays public. The
@@ -238,8 +270,9 @@ help request can be retried on the same block.
 ## Privacy and consent
 
 Imported files are user data. Margen keeps the source copy, paragraphs, reading
-position, saved reviews, and streak on the device. It has no accounts, cloud
-sync, analytics, or whole-document upload in this version.
+position, saved reviews, and streak on the device. Accounts and opt-in usage
+statistics are optional; cloud document sync and whole-document upload do not
+exist.
 
 | Data | Stays on device | Leaves only when |
 | --- | --- | --- |
@@ -250,6 +283,8 @@ sync, analytics, or whole-document upload in this version.
 | Reader's explanation | Yes | The reader enables the **Explícalo tú** consent toggle and submits |
 | A bounded, already-read section | Yes | The reader accepts the separate **Repaso** consent, which names the paragraph and character count |
 | One display block for speech | Yes | The reader confirms **Deepgram (nube)** for that block |
+| Email and password | The password only in Supabase Auth; the session in the iOS Keychain | The reader chooses to create an account or sign in |
+| Whitelisted activity events | Yes, in a local outbox | The reader enables statistics for that account, is signed in, and recovery retries the batch |
 
 Generated content is labeled as AI-generated. **Claro** keeps **Original** one
 tap away and flags added or removed numbers. **Explícalo tú** quotes the selected
@@ -289,7 +324,9 @@ local calendar and contain no account or device identifier.
 ## Validation status
 
 The integrated app passes 57 XCTest cases on an iPhone 17 Pro simulator with
-iOS 26.3. The 17 backend tests pass against deterministic provider mocks. The
+iOS 26.3. The 31 backend tests pass against deterministic provider mocks, and an
+optional PostgreSQL integration check runs when `MARGEN_TEST_DATABASE_URL` is
+set. The
 [development setup](development.md) lists the commands and smoke checks.
 
 ## Known gaps
@@ -299,8 +336,11 @@ iOS 26.3. The 17 backend tests pass against deterministic provider mocks. The
 - Provider cost, quota, retention, and regional availability are not recorded in
   the repository.
 - Scanned-page OCR is best effort and bounded to small groups of already imported
-  pages. Camera capture and manuscript OCR are out of scope.
-- There is no background audio, account system, cloud sync, or PDF editor.
+  pages. Camera capture, manuscript OCR, and cloud document sync are out of
+  scope.
+- There is no background audio or PDF editor. Accounts and opt-in statistics
+  exist as an optional extension; a dashboard, account administration, bans, and
+  account deletion remain outside this repository.
 
 For the course deliverables that depend on this architecture, see the
 [Cibertec report guide](course-report-guide.md).

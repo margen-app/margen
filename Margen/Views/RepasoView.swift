@@ -14,6 +14,7 @@ final class RepasoViewController: UIViewController {
     private let initialSessionID: UUID?
     private let showsCloseButton: Bool
     private let onOpenCitation: (UUID) -> Void
+    private let analytics: AnalyticsService?
 
     private let model = RepasoViewModel()
     private var cancellables = Set<AnyCancellable>()
@@ -33,6 +34,7 @@ final class RepasoViewController: UIViewController {
         currentParagraphID: UUID?,
         initialSessionID: UUID? = nil,
         showsCloseButton: Bool = true,
+        analytics: AnalyticsService? = nil,
         onOpenCitation: @escaping (UUID) -> Void
     ) {
         self.context = context
@@ -41,6 +43,7 @@ final class RepasoViewController: UIViewController {
         self.currentParagraphID = currentParagraphID
         self.initialSessionID = initialSessionID
         self.showsCloseButton = showsCloseButton
+        self.analytics = analytics
         self.onOpenCitation = onOpenCitation
         super.init(nibName: nil, bundle: nil)
     }
@@ -56,6 +59,7 @@ final class RepasoViewController: UIViewController {
         navigationItem.largeTitleDisplayMode = .never
         view.backgroundColor = .systemBackground
         view.tintColor = MargenTheme.accent
+        model.analytics = analytics
         updateBarButtons()
 
         // @Published changes are announced before the values mutate, so the
@@ -1101,6 +1105,10 @@ final class RepasoViewModel: ObservableObject {
     private var started = false
     private var openedInitialSession = false
 
+    /// Opt-in, aggregate-only Repaso counter. It never receives the document,
+    /// section, questions, answers, citations, or score.
+    var analytics: AnalyticsService?
+
     var sectionParagraphCount: Int { sectionParagraphs.count }
     var sectionCharacterCount: Int { sectionParagraphs.reduce(0) { $0 + $1.text.count } }
     var score: Int {
@@ -1234,6 +1242,11 @@ final class RepasoViewModel: ObservableObject {
                 answers = Array(repeating: nil, count: generated.count)
                 phase = .quiz
                 refreshSavedSessions()
+                // Aggregate only: a count with no attempt, document, section,
+                // question, answer, citation, or score link.
+                analytics?.recordReviewStarted(
+                    questionCount: generated.count
+                )
             } catch {
                 if !Task.isCancelled, phase == .generating {
                     phase = .consent
@@ -1250,6 +1263,10 @@ final class RepasoViewModel: ObservableObject {
             session.completedAt = .now
             try context.save()
             phase = .results
+            analytics?.recordReviewCompleted(
+                questionCount: questions.count,
+                duration: Date.now.timeIntervalSince(session.createdAt)
+            )
         } catch {
             errorMessage = error.localizedDescription
         }
