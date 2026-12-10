@@ -144,6 +144,7 @@ final class TabGeometryTests: XCTestCase {
                         let speed = try assertAudioControl("Velocidad de reproducción", in: bar)
                         XCTAssertEqual(speed.currentTitle, "1,25×")
                         XCTAssertGreaterThan(speed.convert(speed.bounds, to: bar).midX, bar.bounds.midX)
+                        XCTAssertLessThan(speed.bounds.width, bar.bounds.width * 0.45)
                         let play = try assertAudioControl(playing ? "Pausar" : "Reanudar", in: bar)
                         XCTAssertEqual(play.isEnabled, !loading)
                         XCTAssertEqual(try assertAudioControl("Retroceder 15 segundos", in: bar).isEnabled, !loading)
@@ -165,11 +166,18 @@ final class TabGeometryTests: XCTestCase {
                     let detail = try assertReadableAudioLabel("reader.audio.error.message", in: bar)
                     XCTAssertEqual(detail.text, message)
                     XCTAssertGreaterThan(detail.bounds.width, bar.bounds.width * 0.72)
-                    try assertAudioControl("Reintentar", in: bar).sendActions(for: .primaryActionTriggered)
-                    try assertAudioControl("Cerrar", in: bar).sendActions(for: .primaryActionTriggered)
+                    let retry = try assertAudioControl("Reintentar", in: bar)
+                    retry.sendActions(for: .primaryActionTriggered)
                     XCTAssertTrue(retried)
+
+                    state.speechError = .init(message: message, onRetry: nil, onClose: { closed = true })
+                    bar.configure(state: state)
+                    window.layoutIfNeeded()
+                    XCTAssertTrue(retry.isHidden)
+                    try assertAudioControl("Cerrar", in: bar).sendActions(for: .primaryActionTriggered)
                     XCTAssertTrue(closed)
-                    XCTAssertGreaterThan(readingSurface.bounds.height, root.view.bounds.height / 2)
+                    XCTAssertGreaterThan(readingSurface.bounds.height, root.view.bounds.height * 0.30)
+                    XCTAssertEqual(readingSurface.frame.maxY, bar.frame.minY, accuracy: 1)
                 }
             }
         }
@@ -182,8 +190,9 @@ final class TabGeometryTests: XCTestCase {
         XCTAssertFalse(label.adjustsFontSizeToFitWidth, identifier)
         let frame = label.convert(label.bounds, to: bar)
         XCTAssertTrue(bar.bounds.insetBy(dx: -1, dy: -1).contains(frame), identifier)
+        let font = try XCTUnwrap(label.font)
         for word in string.split(whereSeparator: \.isWhitespace) {
-            let width = (String(word) as NSString).size(withAttributes: [.font: label.font as UIFont]).width
+            let width = (String(word) as NSString).size(withAttributes: [.font: font]).width
             XCTAssertGreaterThanOrEqual(label.bounds.width + 1, width, "\(identifier): \(word)")
         }
         let fittedHeight = label.sizeThatFits(CGSize(width: label.bounds.width, height: .greatestFiniteMagnitude)).height
@@ -265,7 +274,12 @@ final class TabGeometryTests: XCTestCase {
 
         try withWindow(root: tabs, width: 393) { window in
             let bar = tabs.tabBar
-            let capsule = try view("Margen.TabCapsule", in: bar)
+            let capsule = try XCTUnwrap(view("Margen.TabCapsule", in: bar) as? UIVisualEffectView)
+            tabs.updateCapsuleMaterial(reduceTransparency: false)
+            XCTAssertTrue(capsule.effect is UIBlurEffect)
+            tabs.updateCapsuleMaterial(reduceTransparency: true)
+            XCTAssertNil(capsule.effect)
+            tabs.updateCapsuleMaterial()
             let selection = try view("Margen.TabSelection", in: capsule)
             XCTAssertFalse(capsule.isUserInteractionEnabled)
             XCTAssertTrue(capsule.accessibilityElementsHidden)
@@ -867,14 +881,28 @@ final class IntegratedOfflineCaptureTests: XCTestCase {
                         XCTAssertTrue(nav.popViewController(animated: false) === reader)
 
                         UserDefaults.standard.set(true, forKey: "readerLineGuide")
-                        let guided = ReaderViewController(documentID: book.id, initialParagraphID: excerpt.id, client: self.client)
-                        nav.pushViewController(guided, animated: false)
-                        try await self.capture("MargenOffline-lector-guia-linea-sepia", window: window) {
-                            let handle = try XCTUnwrap(findSubview(in: guided.view) { $0 is LineGuideHandleView })
-                            XCTAssertFalse(handle.isHidden)
-                            XCTAssertTrue(handle.accessibilityTraits.contains(.adjustable))
+                        for (theme, suffix, style) in [
+                            (ReaderSettings.Theme.sepia, "sepia", UIUserInterfaceStyle.light),
+                            (.light, "claro", .light),
+                            (.dark, "oscuro", .dark),
+                        ] {
+                            UserDefaults.standard.set(theme.rawValue, forKey: "readerTheme")
+                            window.overrideUserInterfaceStyle = style
+                            let guided = ReaderViewController(
+                                documentID: book.id, initialParagraphID: excerpt.id, client: self.client
+                            )
+                            nav.pushViewController(guided, animated: false)
+                            try await self.capture("MargenOffline-lector-guia-linea-\(suffix)", window: window) {
+                                let handle = try XCTUnwrap(findSubview(in: guided.view) {
+                                    $0 is LineGuideHandleView
+                                } as? LineGuideHandleView)
+                                XCTAssertFalse(handle.isHidden)
+                                XCTAssertTrue(handle.accessibilityTraits.contains(.adjustable))
+                                XCTAssertNotNil(handle.controller?.highlightedLine)
+                                XCTAssertEqual(guided.view.overrideUserInterfaceStyle, style)
+                            }
+                            XCTAssertTrue(nav.popViewController(animated: false) === guided)
                         }
-                        XCTAssertTrue(nav.popViewController(animated: false) === guided)
                     }
                 }
             }
@@ -882,23 +910,37 @@ final class IntegratedOfflineCaptureTests: XCTestCase {
     }
 
     private func capturePlayerFixtures(bottom: ReaderBottomBarView, window: UIWindow) async throws {
-        for loading in [true, false] {
+        for (loading, playing, status, name) in [
+            (true, false, "Preparando audio…", "preparacion"),
+            (false, true, "Reproduciendo fragmento", "reproduccion"),
+            (false, false, "Fragmento en pausa", "pausa"),
+        ] {
             var state = ReaderBottomBarState.hidden
             state.player = ReaderBottomBarState.PlayerState(
                 speed: 1, speedOptions: [0.75, 1, 1.25, 1.5],
                 elapsed: loading ? 0 : 6, remaining: loading ? nil : 11,
-                isLoading: loading, isPlaying: !loading, isFinished: false,
+                isLoading: loading, isPlaying: playing, isFinished: false,
                 canSkipBack: !loading, canSkipForward: !loading,
                 onSpeed: { _ in }, onSkipBack: {}, onPlayPause: {}, onSkipForward: {}, onStop: {}
             )
             bottom.configure(state: state)
-            let status = loading ? "Preparando audio…" : "Reproduciendo fragmento"
-            let name = loading ? "preparacion" : "reproduccion"
             try await capture("MargenOffline-escuchar-\(name)-fixture", window: window) {
-                let label = try XCTUnwrap(findSubview(in: bottom) { ($0 as? UILabel)?.text == status })
+                let label = try XCTUnwrap(view("reader.audio.status", in: bottom) as? UILabel)
+                XCTAssertEqual(label.text, status)
                 XCTAssertTrue(label.window === window)
                 XCTAssertFalse(bottom.isHidden)
+                XCTAssertGreaterThan(label.bounds.width, bottom.bounds.width * 0.55)
             }
+        }
+        var state = ReaderBottomBarState.hidden
+        state.speechError = .init(
+            message: "No se pudo acceder al audio. Comprueba tu conexión e inténtalo nuevamente.",
+            onRetry: {}, onClose: {}
+        )
+        bottom.configure(state: state)
+        try await capture("MargenOffline-escuchar-error-fixture", window: window) {
+            let message = try XCTUnwrap(view("reader.audio.error.message", in: bottom) as? UILabel)
+            XCTAssertGreaterThan(message.bounds.width, bottom.bounds.width * 0.72)
         }
     }
 

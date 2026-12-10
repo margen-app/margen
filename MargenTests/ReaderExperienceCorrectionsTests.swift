@@ -588,7 +588,7 @@ final class ReaderExperienceCorrectionsTests: XCTestCase {
             let text = NSAttributedString(string: string, attributes: [
                 .font: UIFont.systemFont(ofSize: pointSize), .paragraphStyle: paragraph,
             ])
-            for (block, origin) in [(first, CGFloat(16)), (second, size.height / 2 + 44)] {
+            for (block, origin) in [(first, CGFloat(8)), (second, size.height / 2 + 35)] {
                 block.attributedText = text
                 let width = size.width - 48
                 let height = block.sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude)).height

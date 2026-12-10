@@ -2497,22 +2497,17 @@ final class ReaderSpeechErrorRow: UIView {
         closeButton.contentHorizontalAlignment = .leading
         actionsRow.addArrangedSubview(retryButton)
         actionsRow.addArrangedSubview(closeButton)
-        actionsRow.axis = .horizontal
-        actionsRow.spacing = MargenTheme.Spacing.l
-        actionsRow.alignment = .fill
-
         let stack = UIStackView(arrangedSubviews: [titleRow, messageLabel, actionsRow])
         stack.axis = .vertical
         stack.spacing = 6
         stack.translatesAutoresizingMaskIntoConstraints = false
         stack.isLayoutMarginsRelativeArrangement = true
         stack.layoutMargins = UIEdgeInsets(top: 8, left: 16, bottom: 8, right: 16)
-        actionsRow.distribution = .fillEqually
         MargenTheme.Interface.card(stack, fill: MargenTheme.Interface.warning)
         addSubview(stack)
         updateActionsLayout()
-        registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (self: ReaderSpeechErrorRow, _) in
-            self.updateActionsLayout()
+        registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (row: ReaderSpeechErrorRow, _) in
+            row.updateActionsLayout()
         }
 
         NSLayoutConstraint.activate([
@@ -2522,7 +2517,7 @@ final class ReaderSpeechErrorRow: UIView {
             stack.trailingAnchor.constraint(equalTo: safeAreaLayoutGuide.trailingAnchor, constant: -16),
             icon.widthAnchor.constraint(equalToConstant: 16),
             icon.heightAnchor.constraint(equalToConstant: 16),
-            retryButton.heightAnchor.constraint(greaterThanOrEqualToConstant: 44),
+            retryButton.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).withFallbackPriority(),
             closeButton.heightAnchor.constraint(greaterThanOrEqualToConstant: 44),
         ])
     }
@@ -2593,7 +2588,7 @@ final class ReaderPlayerBarView: UIView {
         speedButton.titleLabel?.font = MargenTheme.TabContent.font(.subheadline, weight: .semibold)
         speedButton.titleLabel?.adjustsFontForContentSizeCategory = true
         speedButton.showsMenuAsPrimaryAction = true
-        speedButton.setContentHuggingPriority(.required, for: .horizontal)
+        speedButton.setContentHuggingPriority(UILayoutPriority(999), for: .horizontal)
         speedButton.setContentCompressionResistancePriority(.required, for: .horizontal)
         speedButton.accessibilityLabel = "Velocidad de reproducción"
         speedButton.translatesAutoresizingMaskIntoConstraints = false
@@ -2659,8 +2654,8 @@ final class ReaderPlayerBarView: UIView {
         addSubview(stack)
 
         updateMetadataLayout()
-        registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (self: ReaderPlayerBarView, _) in
-            self.updateMetadataLayout()
+        registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (player: ReaderPlayerBarView, _) in
+            player.updateMetadataLayout()
         }
 
         playPauseButton.layer.cornerRadius = 24
