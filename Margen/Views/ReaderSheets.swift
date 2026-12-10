@@ -145,6 +145,14 @@ final class ReaderContentsViewController: UIViewController, UITableViewDataSourc
         case index
         case bookmarks
         case annotations
+
+        var title: String {
+            switch self {
+            case .index: "Índice"
+            case .bookmarks: "Marcadores"
+            case .annotations: "Notas"
+            }
+        }
     }
 
     let sections: [DocumentSection]
@@ -156,7 +164,8 @@ final class ReaderContentsViewController: UIViewController, UITableViewDataSourc
 
     private let bookmarkRows: [BookmarkRow]
     private let annotationRows: [AnnotationRow]
-    private let segmentControl = UISegmentedControl(items: ["Índice", "Marcadores", "Notas"])
+    private let segmentControl = UISegmentedControl(items: Segment.allCases.map(\.title))
+    private let accessibleSegments = UIStackView()
     private let table = UITableView(frame: .zero, style: .plain)
 
     init(
@@ -194,8 +203,30 @@ final class ReaderContentsViewController: UIViewController, UITableViewDataSourc
             .foregroundColor: palette.ink,
         ], for: .selected)
         segmentControl.selectedSegmentIndex = Segment.index.rawValue
-        segmentControl.translatesAutoresizingMaskIntoConstraints = false
+        segmentControl.accessibilityIdentifier = "reader.contents.segments"
         segmentControl.addAction(UIAction { [weak self] _ in self?.reload() }, for: .valueChanged)
+        let compactHeight = segmentControl.heightAnchor.constraint(greaterThanOrEqualToConstant: 44)
+        compactHeight.priority = UILayoutPriority(999)
+        compactHeight.isActive = true
+        accessibleSegments.axis = .vertical
+        accessibleSegments.spacing = 4
+        for destination in Segment.allCases {
+            let button = UIButton(type: .system)
+            button.accessibilityIdentifier = "reader.contents.segment.\(destination.rawValue)"
+            let height = button.heightAnchor.constraint(greaterThanOrEqualToConstant: 44)
+            height.priority = UILayoutPriority(999)
+            height.isActive = true
+            button.addAction(UIAction { [weak self] _ in
+                guard let self else { return }
+                self.segmentControl.selectedSegmentIndex = destination.rawValue
+                self.reload()
+            }, for: .primaryActionTriggered)
+            accessibleSegments.addArrangedSubview(button)
+        }
+        let selector = UIStackView(arrangedSubviews: [segmentControl, accessibleSegments])
+        selector.axis = .vertical
+        selector.translatesAutoresizingMaskIntoConstraints = false
+        renderSelector()
 
         table.backgroundColor = .clear
         table.separatorStyle = .none
@@ -205,15 +236,14 @@ final class ReaderContentsViewController: UIViewController, UITableViewDataSourc
         table.estimatedRowHeight = 52
         table.translatesAutoresizingMaskIntoConstraints = false
 
-        view.addSubview(segmentControl)
+        view.addSubview(selector)
         view.addSubview(table)
         NSLayoutConstraint.activate([
-            segmentControl.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: 8),
-            segmentControl.leadingAnchor.constraint(equalTo: view.layoutMarginsGuide.leadingAnchor),
-            segmentControl.trailingAnchor.constraint(equalTo: view.layoutMarginsGuide.trailingAnchor),
-            segmentControl.heightAnchor.constraint(greaterThanOrEqualToConstant: 44),
+            selector.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: 8),
+            selector.leadingAnchor.constraint(equalTo: view.layoutMarginsGuide.leadingAnchor),
+            selector.trailingAnchor.constraint(equalTo: view.layoutMarginsGuide.trailingAnchor),
 
-            table.topAnchor.constraint(equalTo: segmentControl.bottomAnchor, constant: 8),
+            table.topAnchor.constraint(equalTo: selector.bottomAnchor, constant: 8),
             table.leadingAnchor.constraint(equalTo: view.layoutMarginsGuide.leadingAnchor),
             table.trailingAnchor.constraint(equalTo: view.layoutMarginsGuide.trailingAnchor),
             table.bottomAnchor.constraint(equalTo: view.bottomAnchor),
@@ -225,7 +255,25 @@ final class ReaderContentsViewController: UIViewController, UITableViewDataSourc
         Segment(rawValue: max(0, segmentControl.selectedSegmentIndex)) ?? .index
     }
 
+    private func renderSelector() {
+        let expanded = traitCollection.preferredContentSizeCategory.isAccessibilityCategory
+        segmentControl.isHidden = expanded
+        accessibleSegments.isHidden = !expanded
+        guard expanded else { return }
+        for (option, view) in zip(Segment.allCases, accessibleSegments.arrangedSubviews) {
+            guard let button = view as? UIButton else { continue }
+            let selected = option == segment
+            button.configuration = MargenTheme.Interface.action(
+                option.title, symbol: selected ? "checkmark" : nil,
+                fill: selected ? MargenTheme.Interface.selection : MargenTheme.TabContent.surface,
+                foreground: MargenTheme.TabContent.text
+            )
+            button.accessibilityTraits = selected ? [.button, .selected] : .button
+        }
+    }
+
     private func reload() {
+        renderSelector()
         table.reloadData()
         let state: (isEmpty: Bool, title: String, detail: String, symbol: String)
         switch segment {
@@ -315,6 +363,14 @@ final class ReaderContentsViewController: UIViewController, UITableViewDataSourc
             onSelectBookmark?(bookmarkRows[indexPath.row])
         case .annotations:
             onSelectAnnotation?(annotationRows[indexPath.row])
+        }
+    }
+
+    override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
+        super.traitCollectionDidChange(previousTraitCollection)
+        if isViewLoaded, previousTraitCollection?.preferredContentSizeCategory != traitCollection.preferredContentSizeCategory {
+            renderSelector()
+            table.reloadData()
         }
     }
 
