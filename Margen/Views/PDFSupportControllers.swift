@@ -489,7 +489,14 @@ final class PDFPageImageViewController: UIViewController, UIScrollViewDelegate {
                       !pdf.isLocked,
                       let page = pdf.page(at: index)
                 else { return nil }
-                return page.thumbnail(of: CGSize(width: 1_400, height: 1_800), for: .cropBox)
+                let crop = page.bounds(for: .cropBox).size
+                let rotated = page.rotation % 180 != 0
+                let width = rotated ? crop.height : crop.width
+                let height = rotated ? crop.width : crop.height
+                guard width.isFinite, height.isFinite, width > 0, height > 0 else { return nil }
+                let scale = min(1_400 / width, 1_800 / height)
+                let size = CGSize(width: max(1, (width * scale).rounded()), height: max(1, (height * scale).rounded()))
+                return page.thumbnail(of: size, for: .cropBox)
             }()
             DispatchQueue.main.async {
                 guard let self else { return }

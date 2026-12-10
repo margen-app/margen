@@ -1,4 +1,5 @@
 import CoreData
+import PDFKit
 import UIKit
 import XCTest
 @testable import Margen
@@ -728,6 +729,9 @@ final class IntegratedOfflineCaptureTests: XCTestCase {
             try await self.withLibrary([.pdf]) { _, _, books, _ in
                 let book = try XCTUnwrap(books[.pdf])
                 let source = try XCTUnwrap(book.storedSourceURL)
+                let sourceDocument = try XCTUnwrap(PDFDocument(url: source))
+                let sourcePage = try XCTUnwrap(sourceDocument.page(at: 0))
+                let crop = sourcePage.bounds(for: .cropBox)
                 let pdf = PDFPageImageViewController(url: source, pageIndex: 0)
                 try await withCaptureWindow(root: UINavigationController(rootViewController: pdf)) { window in
                     try await waitForCapture("PDF thumbnail fitted in its viewport") {
@@ -741,6 +745,7 @@ final class IntegratedOfflineCaptureTests: XCTestCase {
                         let frame = page.convert(page.bounds, to: viewport)
                         XCTAssertTrue(viewport.bounds.insetBy(dx: -1, dy: -1).contains(frame))
                         XCTAssertEqual(frame.width / frame.height, image.size.width / image.size.height, accuracy: 0.01)
+                        XCTAssertEqual(frame.width / frame.height, crop.width / crop.height, accuracy: 0.01)
                         XCTAssertEqual(frame.midX, viewport.bounds.midX, accuracy: 1)
                         XCTAssertEqual(frame.midY, viewport.bounds.midY, accuracy: 1)
                     }
