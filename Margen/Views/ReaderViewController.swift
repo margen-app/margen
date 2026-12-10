@@ -832,52 +832,41 @@ final class ReaderViewController: UIViewController {
         tocItem.isEnabled = !model.sections.isEmpty
         items.append(tocItem)
 
-        // Keep the document title, the native Back button and the two
-        // reading tools in one line. Repaso remains available in More.
-        var menuChildren: [UIMenuElement] = []
-        if showsRepasoShortcut {
-            let repaso = UIAction(
-                title: "Repaso", image: UIImage(systemName: "checkmark.circle"),
-                attributes: model.currentParagraphID == nil ? [.disabled] : []
-            ) { [weak self] _ in self?.showRepaso() }
-            menuChildren.append(repaso)
-        }
-        if model.format == .pdf {
-            let pdfAction = UIAction(
-                title: "Ver página del PDF",
-                image: UIImage(systemName: "doc.text.magnifyingglass")
-            ) { [weak self] _ in self?.showPDFPage() }
-            pdfAction.attributes = model.sourceURL == nil ? [.disabled] : []
-            menuChildren.append(pdfAction)
-            menuChildren.append(UIMenu(options: .displayInline, children: []))
-        }
-
         let bookmarkTitled = currentLocationBookmarked
         let bookmarkAction = UIAction(
             title: bookmarkTitled ? "Quitar marcador" : "Agregar marcador",
             image: UIImage(systemName: bookmarkTitled ? "bookmark.slash" : "bookmark"),
             attributes: model.currentParagraphID == nil ? [.disabled] : []
         ) { [weak self] _ in self?.toggleBookmark() }
-        menuChildren.append(bookmarkAction)
 
         let searchAction = UIAction(
             title: "Buscar en el libro",
             image: UIImage(systemName: "magnifyingglass")
         ) { [weak self] _ in self?.showSearch() }
-        menuChildren.append(searchAction)
 
         let audioAction = UIAction(
             title: "Audio del libro",
             image: UIImage(systemName: "waveform.circle")
         ) { [weak self] _ in self?.showBookAudio() }
-        menuChildren.append(audioAction)
 
         let settingsAction = UIAction(
             title: "Temas y ajustes",
             image: UIImage(systemName: "textformat")
         ) { [weak self] _ in self?.showSettings() }
-        menuChildren.append(settingsAction)
-        menuChildren.append(UIMenu(options: .displayInline, children: []))
+        var navigationActions: [UIMenuElement] = [bookmarkAction, searchAction]
+        if model.format == .pdf {
+            navigationActions.append(UIAction(
+                title: "Ver página del PDF", image: UIImage(systemName: "doc.text.magnifyingglass"),
+                attributes: model.sourceURL == nil ? [.disabled] : []
+            ) { [weak self] _ in self?.showPDFPage() })
+        }
+        var readingActions: [UIMenuElement] = [settingsAction, audioAction]
+        if showsRepasoShortcut {
+            readingActions.append(UIAction(
+                title: "Repaso", image: UIImage(systemName: "checkmark.circle"),
+                attributes: model.currentParagraphID == nil ? [.disabled] : []
+            ) { [weak self] _ in self?.showRepaso() })
+        }
 
         let reminderMenu = UIMenu(
             title: "Recordatorio",
@@ -893,11 +882,15 @@ final class ReaderViewController: UIViewController {
                 },
             ]
         )
-        menuChildren.append(reminderMenu)
+        let groups: [UIMenuElement] = [
+            UIMenu(options: .displayInline, children: navigationActions),
+            UIMenu(options: .displayInline, children: readingActions),
+            reminderMenu,
+        ]
 
         let moreItem = UIBarButtonItem(
             image: UIImage(systemName: "ellipsis.circle"),
-            menu: UIMenu(children: menuChildren)
+            menu: UIMenu(children: groups)
         )
         moreItem.accessibilityLabel = "Más opciones"
         items.append(moreItem)
@@ -1208,6 +1201,8 @@ final class ReaderViewController: UIViewController {
         if let sheet = navigation.sheetPresentationController {
             sheet.detents = [.medium(), .large()]
             sheet.prefersGrabberVisible = true
+            sheet.preferredCornerRadius = 26
+            sheet.prefersScrollingExpandsWhenScrolledToEdge = true
         }
         present(navigation, animated: true)
     }
