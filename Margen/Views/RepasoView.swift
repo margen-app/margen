@@ -57,8 +57,9 @@ final class RepasoViewController: UIViewController {
         super.viewDidLoad()
         title = "Repaso"
         navigationItem.largeTitleDisplayMode = .never
-        view.backgroundColor = .systemBackground
-        view.tintColor = MargenTheme.accent
+        view.backgroundColor = MargenTheme.TabContent.canvas
+        view.tintColor = MargenTheme.TabContent.accentText
+        MargenTheme.Interface.styleNavigation(navigationItem)
         model.analytics = analytics
         updateBarButtons()
 
@@ -338,7 +339,7 @@ private final class ConsentScreen: RepasoScrollScreen {
 
         var disclosureConfiguration = UIButton.Configuration.plain()
         disclosureConfiguration.title = "Ver el texto que se enviará"
-        disclosureConfiguration.baseForegroundColor = MargenTheme.accent
+        disclosureConfiguration.baseForegroundColor = MargenTheme.TabContent.accentText
         disclosureConfiguration.image = UIImage(systemName: "chevron.right")
         disclosureConfiguration.imagePlacement = .trailing
         disclosureConfiguration.imagePadding = 6
@@ -368,6 +369,9 @@ private final class ConsentScreen: RepasoScrollScreen {
         toggleRow.spacing = 12
         contentStack.addArrangedSubview(toggleRow)
 
+        consentSwitch.onTintColor = MargenTheme.TabContent.accentText
+        consentSwitch.accessibilityLabel = consentLabel.text
+        consentLabel.isAccessibilityElement = false
         consentSwitch.addAction(UIAction { [weak self] _ in
             guard let self else { return }
             onToggleConsent?(consentSwitch.isOn)
@@ -376,12 +380,9 @@ private final class ConsentScreen: RepasoScrollScreen {
         errorRow.isHidden = true
         contentStack.addArrangedSubview(errorRow)
 
-        var generateConfiguration = UIButton.Configuration.borderedProminent()
-        generateConfiguration.title = "Generar 3 preguntas"
-        generateConfiguration.contentInsets = NSDirectionalEdgeInsets(
-            top: 10, leading: 16, bottom: 10, trailing: 16
+        generateButton.configuration = MargenTheme.Interface.action(
+            "Generar 3 preguntas", symbol: "sparkles"
         )
-        generateButton.configuration = generateConfiguration
         generateButton.translatesAutoresizingMaskIntoConstraints = false
         generateButton.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
         generateButton.addAction(UIAction { [weak self] _ in
@@ -566,17 +567,13 @@ private final class QuizScreen: RepasoScrollScreen {
             optionButtons.append(rowButtons)
             block.addArrangedSubview(options)
 
+            styleReviewCard(block, fill: index.isMultiple(of: 2)
+                ? MargenTheme.Interface.selection : MargenTheme.TabContent.surface)
             contentStack.addArrangedSubview(block)
-            contentStack.addArrangedSubview(makeDivider())
         }
 
         let submit = UIButton(type: .system)
-        var submitConfiguration = UIButton.Configuration.borderedProminent()
-        submitConfiguration.title = "Comprobar respuestas"
-        submitConfiguration.contentInsets = NSDirectionalEdgeInsets(
-            top: 10, leading: 16, bottom: 10, trailing: 16
-        )
-        submit.configuration = submitConfiguration
+        submit.configuration = MargenTheme.Interface.action("Comprobar respuestas", symbol: "checkmark")
         submit.translatesAutoresizingMaskIntoConstraints = false
         submit.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
         submit.addAction(UIAction { [weak self] _ in
@@ -636,12 +633,13 @@ private final class QuizScreen: RepasoScrollScreen {
     }
 
     private func styleRadio(_ button: UIButton, title: String, selected: Bool) {
-        let accent = MargenTheme.accent
+        let accent = MargenTheme.TabContent.accentText
         var configuration = button.configuration ?? .plain()
         configuration.image = UIImage(systemName: selected ? "largecircle.fill.circle" : "circle")
         configuration.baseForegroundColor = selected ? accent : .secondaryLabel
-        configuration.background.backgroundColor = selected ? accent.withAlphaComponent(0.10) : .clear
-        configuration.background.strokeColor = selected ? accent.withAlphaComponent(0.4) : .clear
+        configuration.background.backgroundColor = selected
+            ? MargenTheme.TabContent.selectedTab : MargenTheme.TabContent.surface
+        configuration.background.strokeColor = selected ? MargenTheme.TabContent.lavender : .clear
         configuration.background.strokeWidth = selected ? 1 : 0
         var attributes = AttributeContainer()
         attributes.font = scaledFont(.body)
@@ -676,16 +674,23 @@ private final class ResultsScreen: RepasoScrollScreen {
 
         let scoreLabel = UILabel()
         scoreLabel.text = "\(model.score) de \(model.questions.count)"
-        scoreLabel.font = scaledFont(.largeTitle, weight: .semibold, design: .serif)
+        scoreLabel.font = scaledFont(.largeTitle, weight: .bold)
         scoreLabel.numberOfLines = 0
-        contentStack.addArrangedSubview(scoreLabel)
+        scoreLabel.textColor = .white
+        let resultsLabel = makeHeader("Tu repaso")
+        resultsLabel.font = scaledFont(.title2, weight: .bold)
+        contentStack.addArrangedSubview(resultsLabel)
 
         let sectionLabel = UILabel()
         sectionLabel.text = model.sectionTitle
         sectionLabel.font = scaledFont(.body)
-        sectionLabel.textColor = .secondaryLabel
+        sectionLabel.textColor = MargenTheme.Interface.playerSecondary
         sectionLabel.numberOfLines = 0
-        contentStack.addArrangedSubview(sectionLabel)
+        let scoreCard = UIStackView(arrangedSubviews: [scoreLabel, sectionLabel])
+        scoreCard.axis = .vertical
+        scoreCard.spacing = 4
+        styleReviewCard(scoreCard, fill: MargenTheme.Interface.player)
+        contentStack.addArrangedSubview(scoreCard)
 
         for (index, question) in model.questions.enumerated() {
             let answer = index < model.answers.count ? model.answers[index] : nil
@@ -700,7 +705,7 @@ private final class ResultsScreen: RepasoScrollScreen {
                 correct ? "checkmark.circle.fill" : "xmark.circle",
                 correct ? "Correcta" : "Por revisar",
                 font: scaledFont(.caption1, weight: .semibold),
-                color: correct ? .systemGreen : .systemOrange
+                color: correct ? .label : MargenTheme.TabContent.accentText
             ))
 
             let prompt = UILabel()
@@ -750,7 +755,7 @@ private final class ResultsScreen: RepasoScrollScreen {
             citationConfiguration.contentInsets = .zero
             var titleAttributes = AttributeContainer()
             titleAttributes.font = scaledFont(.footnote, weight: .semibold)
-            titleAttributes.foregroundColor = MargenTheme.accent
+            titleAttributes.foregroundColor = MargenTheme.TabContent.accentText
             citationConfiguration.attributedTitle = AttributedString("Ver párrafo", attributes: titleAttributes)
             let citationButton = UIButton(configuration: citationConfiguration, primaryAction: UIAction { [weak self] _ in
                 self?.onOpenCitation(question.sourceParagraphID)
@@ -760,8 +765,8 @@ private final class ResultsScreen: RepasoScrollScreen {
             citationButton.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
             block.addArrangedSubview(citationButton)
 
+            styleReviewCard(block, fill: correct ? MargenTheme.Interface.selection : MargenTheme.Interface.warning)
             contentStack.addArrangedSubview(block)
-            contentStack.addArrangedSubview(makeDivider())
         }
 
         contentStack.addArrangedSubview(borderedButton(title: "Repetir este repaso") { [weak self] in
@@ -771,9 +776,7 @@ private final class ResultsScreen: RepasoScrollScreen {
 
     private func makeQuoteCard(_ quote: String) -> UIView {
         let card = UIView()
-        card.backgroundColor = .quaternarySystemFill
-        card.layer.cornerRadius = MargenTheme.cardRadius
-        card.layer.cornerCurve = .continuous
+        MargenTheme.Interface.card(card)
         card.directionalLayoutMargins = NSDirectionalEdgeInsets(
             top: MargenTheme.Spacing.m,
             leading: MargenTheme.Spacing.m,
@@ -857,17 +860,15 @@ private func scaledFont(
     weight: UIFont.Weight = .regular,
     design: UIFontDescriptor.SystemDesign? = nil
 ) -> UIFont {
-    let base = UIFont.preferredFont(forTextStyle: textStyle)
-    var descriptor = base.fontDescriptor
-    if let design, let designed = descriptor.withDesign(design) {
-        descriptor = designed
-    }
-    if weight != .regular {
-        descriptor = descriptor.addingAttributes([
-            .traits: [UIFontDescriptor.TraitKey.weight: weight]
-        ])
-    }
-    return UIFont(descriptor: descriptor, size: base.pointSize)
+    if design == .serif { return MargenTheme.serif(textStyle, weight: weight) }
+    return MargenTheme.TabContent.font(textStyle, weight: weight)
+}
+
+@MainActor
+private func styleReviewCard(_ stack: UIStackView, fill: UIColor) {
+    stack.isLayoutMarginsRelativeArrangement = true
+    stack.directionalLayoutMargins = NSDirectionalEdgeInsets(top: 14, leading: 14, bottom: 14, trailing: 14)
+    MargenTheme.Interface.card(stack, fill: fill, radius: MargenTheme.TabContent.tileRadius)
 }
 
 private func makeHeader(_ text: String) -> UILabel {
@@ -875,6 +876,7 @@ private func makeHeader(_ text: String) -> UILabel {
     label.text = text
     label.font = scaledFont(.headline)
     label.numberOfLines = 0
+    label.adjustsFontForContentSizeCategory = true
     label.accessibilityTraits = .header
     return label
 }
@@ -1006,23 +1008,15 @@ private func makeEmptyState(title: String, description: String) -> UIView {
     return stack
 }
 
+@MainActor
 private func borderedButton(
     title: String,
     systemImage: String? = nil,
     action: @escaping () -> Void
 ) -> UIButton {
-    var configuration = UIButton.Configuration.bordered()
-    configuration.title = title
-    configuration.titleLineBreakMode = .byWordWrapping
-    configuration.titleAlignment = .leading
-    configuration.contentInsets = NSDirectionalEdgeInsets(
-        top: 10, leading: 16, bottom: 10, trailing: 16
+    let configuration = MargenTheme.Interface.action(
+        title, symbol: systemImage, fill: MargenTheme.TabContent.raisedSurface, foreground: MargenTheme.TabContent.text
     )
-    if let systemImage {
-        configuration.image = UIImage(systemName: systemImage)
-        configuration.imagePlacement = .leading
-        configuration.imagePadding = 6
-    }
     let button = UIButton(configuration: configuration, primaryAction: UIAction { _ in action() })
     button.translatesAutoresizingMaskIntoConstraints = false
     button.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
