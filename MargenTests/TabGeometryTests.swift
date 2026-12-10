@@ -36,15 +36,22 @@ final class TabGeometryTests: XCTestCase {
                             let importFrame = importButton.convert(importButton.bounds, to: column)
                             let libraryFrame = library.convert(library.bounds, to: column)
                             let reviewFrame = review.convert(review.bounds, to: column)
-                            XCTAssertGreaterThanOrEqual(reviewFrame.height, 44)
-                            XCTAssertGreaterThanOrEqual(reviewFrame.minY + 1, libraryFrame.maxY)
+                            for frame in [importFrame, libraryFrame, reviewFrame] {
+                                XCTAssertGreaterThanOrEqual(frame.width, 44)
+                                XCTAssertGreaterThanOrEqual(frame.height, 44)
+                                XCTAssertTrue(column.bounds.insetBy(dx: -1, dy: -1).contains(frame))
+                            }
+                            let margi = try view("Inicio.Margi", in: column)
+                            XCTAssertTrue(margi.accessibilityElementsHidden)
+                            XCTAssertFalse(margi.hasAmbiguousLayout)
                             if large {
                                 XCTAssertGreaterThanOrEqual(libraryFrame.minY + 1, importFrame.maxY)
+                                XCTAssertGreaterThanOrEqual(reviewFrame.minY + 1, libraryFrame.maxY)
                                 XCTAssertEqual(importFrame.width, column.bounds.width, accuracy: 1)
                             } else {
                                 XCTAssertGreaterThanOrEqual(libraryFrame.minX + 1, importFrame.maxX)
-                                XCTAssertEqual(libraryFrame.minY, importFrame.minY, accuracy: 1)
-                                XCTAssertEqual(reviewFrame.maxY, importFrame.maxY, accuracy: 1)
+                                XCTAssertGreaterThanOrEqual(reviewFrame.minX + 1, libraryFrame.maxX)
+                                XCTAssertEqual(reviewFrame.midY, importFrame.midY, accuracy: 1)
                             }
                             let heatmap = try XCTUnwrap(view("Inicio.Calendario", in: column) as? UIStackView)
                             XCTAssertEqual(heatmap.arrangedSubviews.count, 13)
@@ -479,6 +486,73 @@ final class TabGeometryTests: XCTestCase {
         return 0.2126 * linear(red) + 0.7152 * linear(green) + 0.0722 * linear(blue)
     }
 
+    func testCompanionContrastAcrossSurfaces() {
+        let palette = MargenTheme.Companion.self
+        for appearance in [UIUserInterfaceStyle.light, .dark] {
+            let traits = UITraitCollection(userInterfaceStyle: appearance)
+            for (foreground, background) in [
+                (palette.text, palette.canvas), (palette.muted, palette.canvas),
+                (palette.text, palette.lilac), (palette.muted, palette.lilac),
+                (palette.olive, palette.journal), (palette.ink, palette.marker),
+                (palette.muted, palette.tabMaterial), (palette.text, palette.tabSelection),
+            ] {
+                let fg = luminance(foreground.resolvedColor(with: traits))
+                let bg = luminance(background.resolvedColor(with: traits))
+                XCTAssertGreaterThanOrEqual((max(fg, bg) + 0.05) / (min(fg, bg) + 0.05), 4.5)
+            }
+        }
+    }
+
+    func testInicioKeepsImportAndLibraryAsDistinctActions() async throws {
+        let container = try await store(populated: false)
+        let streak = try makeStreak()
+        var opened: [String] = []
+        let controller = UIStoryboard(name: "Inicio", bundle: nil).instantiateViewController(
+            identifier: "HomeViewController"
+        ) { coder in
+            HomeViewController(
+                coder: coder, context: container.viewContext, importer: ImportCoordinator(), streak: streak,
+                onOpenLibrary: { opened.append("library") }, onOpenReader: { _ in },
+                onOpenRepaso: { opened.append("review") }, onImport: { opened.append("import") }
+            )
+        }
+        try withWindow(root: controller, width: 320) { _ in
+            for id in ["Inicio.Biblioteca", "Inicio.Importar", "Inicio.Repaso"] {
+                let button = try XCTUnwrap(view(id, in: controller.view) as? UIButton)
+                button.sendActions(for: .touchUpInside)
+            }
+            XCTAssertEqual(opened, ["library", "import", "review"])
+        }
+    }
+
+    func testCompanionReviewUsesSavedPositionForTheNextStep() async throws {
+        let container = try await store(populated: true)
+        let context = container.viewContext
+        let documents = try context.fetch(NSFetchRequest<ReadingDocument>(entityName: "ReadingDocument"))
+        let book = try XCTUnwrap(documents.first { $0.resumableParagraphID != nil })
+        let position = try XCTUnwrap(book.resumableParagraphID)
+        for document in documents {
+            document.lastParagraphID = nil
+        }
+        try context.save()
+
+        let review = RepasoHomeViewController(
+            context: context, onOpenLibrary: {}, onOpenRepaso: { _ in }, onOpenReader: { _, _ in }
+        )
+        review.traitOverrides.preferredContentSizeCategory = .accessibilityExtraExtraExtraLarge
+        try withWindow(root: review, width: 320) { window in
+            let column = try view("Repaso.Contenido", in: review.view)
+            XCTAssertFalse(try view("Repaso.SinAvance", in: column).hasAmbiguousLayout)
+            try book.savePosition(position)
+            context.processPendingChanges()
+            window.layoutIfNeeded()
+            let opportunity = try view("Repaso.Avance", in: column)
+            XCTAssertEqual(opportunity.bounds.width, column.bounds.width, accuracy: 1)
+            XCTAssertFalse(opportunity.hasAmbiguousLayout)
+            XCTAssertNotNil(try view("Repaso.Guardados", in: column))
+        }
+    }
+
     func testCaptureVisualHandoff() async throws {
         for hasDocuments in [false, true] {
             let container = try await store(populated: hasDocuments, compactTitles: true)
@@ -740,6 +814,69 @@ final class IntegratedOfflineCaptureTests: XCTestCase {
                         }
                     }
                     try await self.capture("MargenOffline-biblioteca-epub-pdf-txt", window: window, validate: verifyLibrary)
+                }
+            }
+        }
+    }
+
+    func testCaptureCompanionPhaseOne() async {
+        await runGroup("v6-companion") {
+            try await self.withLibrary([.epub, .pdf, .txt]) { context, defaults, books, _ in
+                let book = try XCTUnwrap(books[.epub])
+                let session = try self.savedRepasoFixture(book: book, context: context)
+                try book.savePosition(session.lastParagraphID)
+                book.lastOpenedAt = Date()
+                try context.save()
+
+                let streak = ReadingStreak(defaults: defaults)
+                let today = Date()
+                for offset in [-2, -1, 0] {
+                    if let day = Calendar.current.date(byAdding: .day, value: offset, to: today) {
+                        streak.recordOpen(on: day)
+                    }
+                }
+                streak.dismissCelebration()
+                let home = makeHome(context, streak: streak, storyboard: true)
+                let library = makeLibrary(context, storyboard: true)
+                let repaso = RepasoHomeViewController(
+                    context: context, onOpenLibrary: {}, onOpenRepaso: { _ in }, onOpenReader: { _, _ in }
+                )
+                let tabs = makeTabs(home: home, library: library, repaso: repaso)
+                try await withCaptureWindow(root: tabs) { window in
+                    for (style, appearance) in [(UIUserInterfaceStyle.light, "claro"), (.dark, "oscuro")] {
+                        window.overrideUserInterfaceStyle = style
+                        tabs.selectedIndex = AppTab.inicio.index
+                        try await waitForCapture("Real EPUB cover in Inicio") {
+                            guard let card = findSubview(in: home.view, matching: {
+                                $0.accessibilityIdentifier == "Inicio.Continuar"
+                            }),
+                            let cover = findSubview(in: card, matching: { $0 is CompanionDocumentArtworkView })
+                                as? CompanionDocumentArtworkView else { return false }
+                            return cover.hasPreview
+                        }
+                        try await self.capture("MargenOffline-v6-inicio-\(appearance)", window: window)
+
+                        tabs.selectedIndex = AppTab.biblioteca.index
+                        let table = try XCTUnwrap(view("Biblioteca.Lista", in: library.view) as? UITableView)
+                        try await waitForCapture("Real EPUB and PDF previews plus the TXT jacket") {
+                            let artwork = table.visibleCells.compactMap { cell in
+                                findSubview(in: cell) { $0 is CompanionDocumentArtworkView } as? CompanionDocumentArtworkView
+                            }
+                            return artwork.count == books.count && artwork.filter { $0.hasPreview }.count == 2
+                        }
+                        try await self.capture("MargenOffline-v6-biblioteca-\(appearance)", window: window)
+
+                        tabs.selectedIndex = AppTab.repaso.index
+                        try await waitForCapture("Repaso opportunity and saved attempts") {
+                            findSubview(in: repaso.view) { $0.accessibilityIdentifier == "Repaso.Avance" } != nil
+                                && findSubview(in: repaso.view) { $0.accessibilityIdentifier == "Repaso.Guardados" } != nil
+                        }
+                        try await self.capture("MargenOffline-v6-repaso-\(appearance)", window: window)
+                    }
+                    window.overrideUserInterfaceStyle = .light
+                    tabs.selectedIndex = AppTab.inicio.index
+                    home.traitOverrides.preferredContentSizeCategory = .accessibilityExtraExtraExtraLarge
+                    try await self.capture("MargenOffline-v6-inicio-texto-grande", window: window)
                 }
             }
         }
@@ -1098,11 +1235,13 @@ final class IntegratedOfflineCaptureTests: XCTestCase {
                 let results = RepasoViewController(
                     context: context, documentID: book.id, client: self.client,
                     currentParagraphID: session.lastParagraphID, initialSessionID: session.id,
+                    usesCompanionResults: true,
                     onOpenCitation: { _ in }
                 )
                 try await withCaptureWindow(root: UINavigationController(rootViewController: results)) { window in
                     try await waitForCapture("Saved Repaso score and citation") {
                         findSubview(in: results.view) { ($0 as? UILabel)?.text == "2 de 3" } != nil
+                            && findSubview(in: results.view) { $0.accessibilityIdentifier == "Repaso.Completado" } != nil
                             && findSubview(in: results.view) {
                                 guard let title = ($0 as? UIButton)?.configuration?.attributedTitle else { return false }
                                 return String(title.characters) == "Ver párrafo"
