@@ -3,12 +3,13 @@
 The course instructor requires UIKit, and the team builds the Margen interface
 with programmatic UIKit. This page records that decision, the UIKit foundation
 already in the repository, the behavior the interface must preserve, and the
-verification that is still pending.
+verification evidence available from the integration baseline.
 
 > **Status:** the interface technology is programmatic UIKit: views are created
-> and constrained in Swift code inside the existing iPhone target. The integrated
-> app builds, opens in the iPhone simulator, and passes 57 XCTest cases.
-> Physical-device smoke checks are pending.
+> and constrained in Swift code inside the existing iPhone target. The
+> integration baseline records a simulator build and 57 passing XCTest cases.
+> This is a historical result, not a fresh verification of every change in the
+> current repository. Physical-device smoke checks are pending.
 
 ## Decision
 
@@ -24,12 +25,11 @@ offline paths that the [product context](product.md) and
 
 ## UIKit foundation
 
-The iPhone target uses Swift 5 and an iOS 17 deployment target. UIKit already
-appears in the repository where the app needs system colors, text layout, image
-rendering, PDF display, and Vision OCR. The Xcode project pins Readium Swift
-Toolkit 3.11.1 for EPUB, and the repository contains 57 verified XCTest methods
-from the last macOS run plus 15 account/analytics regressions that still need a
-simulator run, and 31 backend tests.
+The iPhone target uses Swift 5 and an iOS 17 deployment target. UIKit appears in
+the repository where the app needs system colors, text layout, image rendering,
+PDF display, and Vision OCR. The Xcode project pins Readium Swift Toolkit 3.11.1
+for EPUB. The integration baseline records 57 passing XCTest cases and 31
+passing backend tests; later repository changes require their own verification.
 
 | File | UIKit use |
 | --- | --- |
@@ -101,7 +101,7 @@ checkpoints, not as class names or a promised file layout.
 | 4 | Block actions, paragraph help sheet, consent, playback controls, reminder menu | Integrated |
 | 5 | **Repaso** tab, consent, quiz, saved attempts, citation reader | Integrated |
 | 6 | Accessibility pass, Dynamic Type, VoiceOver, Reduce Motion, dark mode | Device verification pending |
-| 7 | Full build, XCTest, simulator and device smoke checks, documentation reconciliation | Build and XCTest passed; device checks pending |
+| 7 | Full build, XCTest, simulator and device smoke checks, documentation reconciliation | Integration-baseline build and XCTest passed; device checks pending; verify newer checkouts separately |
 
 ## Programmatic constraints
 
@@ -124,7 +124,7 @@ device.
 | --- | --- | --- |
 | Build | `xcodebuild -resolvePackageDependencies` and a simulator build of the shared **Margen** scheme. | Build log. |
 | Automated tests | `xcodebuild test` with the repository command in the [development setup](development.md). | `.xcresult` bundle and pass count. |
-| Backend contract | `node --test backend/test/*.test.mjs`. | 31 passing tests at the accounts/statistics baseline; one PostgreSQL integration check is skipped without `MARGEN_TEST_DATABASE_URL`. |
+| Backend contract | `node --test backend/test/*.test.mjs`. | Historical record: 31 passing backend tests at the accounts/statistics baseline; four PostgreSQL integration test cases run only when `MARGEN_TEST_DATABASE_URL` is set. Re-run for the checkout you plan to deliver. |
 | Reader path | Import TXT, EPUB, and PDF; scroll, page, reopen, and restore position. | Screenshots or recording. |
 | Help path | Consent, **Pista**, **Claro**, **Original**, **Explícalo tú**, failure and retry. | Screenshots and notes. |
 | Speech | Native word highlighting offline and cloud speech with consent. | Device recording; cloud audio needs a key. |
@@ -135,19 +135,20 @@ device.
 The [smoke checks](development.md#smoke-checks) remain the source of truth for
 the end-to-end path.
 
-## Reconciliation after integration
+## Keeping documentation current
 
-These pages describe the planned interface. Update them from the merged code and
-real check output, not from assumptions.
+Update these pages from the implementation and recorded check output whenever
+the interface or its verification status changes. Keep historical results tied
+to the checkout that produced them.
 
 | Location | What to update |
 | --- | --- |
-| [README](../README.md) | Replace the pending-verification note with the merged state and the verified check result. |
-| [Development setup](development.md) | Update the code map and any framework-specific launch notes; keep the Railway, token, and tailnet guidance. |
-| [First-version plan](first-version.md) | Update the design handoff and the app row in the implementation table once the interface lands. |
-| [Architecture](architecture.md) | Update the baseline box, runtime component table, test count, and known gaps. |
-| [User journeys and demo](demo.md) | Re-run the journeys and the demo; adjust any step that changed. |
-| [Cibertec report guide](course-report-guide.md) | Update the evidence table and status column with the merged commit and verified results. |
+| [README](../README.md) | Keep the implementation summary and known gaps aligned with the repository. |
+| [Development setup](development.md) | Update the code map, launch notes, and checks; retain applicable deployment guidance. |
+| [First-version plan](first-version.md) | Record changes to scope, technical direction, or decisions. |
+| [Architecture](architecture.md) | Update data flow, limits, REST behavior, and privacy details. |
+| [User journeys and demo](demo.md) | Re-run changed journeys before presenting them and mark remaining device checks. |
+| [Cibertec report guide](course-report-guide.md) | Replace pending evidence only with results tied to a commit and environment. |
 
 Do not remove the historical [Sunday milestone](sunday-milestone.md); it records
 the 50% delivery and remains useful context for the report.
@@ -166,8 +167,8 @@ the 50% delivery and remains useful context for the report.
   observation need explicit components in UIKit.
 - **Tests tied to presentation.** Keep logic tests framework-agnostic. Add UI
   checks only where the behavior cannot be tested below the view layer.
-- **Documentation drift.** The pending notes are deliberate. Reconcile them
-  after the merge rather than claiming the interface early.
+- **Documentation drift.** Keep the implementation description current, and
+  label recorded checks with the checkout or milestone they verify.
 
 ## Current status
 
@@ -176,5 +177,5 @@ the 50% delivery and remains useful context for the report.
 | Programmatic UIKit decision | Active for the course delivery |
 | Baseline commit recorded | `757fb11931fd72b63ac1312c9cea821696f979e5` |
 | UIKit interface implementation | Integrated |
-| Simulator build and XCTest | 57 passed, including reader actions and help content |
+| Simulator build and XCTest | Integration baseline: 57 passed, including reader actions and help content; not a fresh run of the current checkout |
 | Device smoke checks | Pending |
