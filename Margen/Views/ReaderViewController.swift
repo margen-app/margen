@@ -2,6 +2,7 @@ import AVFoundation
 import Combine
 import CoreData
 import NaturalLanguage
+import os
 import UIKit
 
 /// **Lector**: the open document in the default vertical **scroll** mode or
@@ -11,6 +12,23 @@ import UIKit
 /// support sheets. View models, persistence, import, and providers are
 /// reused unchanged from the previous interface.
 final class ReaderViewController: UIViewController {
+    private static let timing = OSLog(subsystem: "Margen", category: .pointsOfInterest)
+    private var audioStart: OSSignpostID?
+    private var speechRenderScheduled = false
+    private var lastSpeechPresentation: SpeechPresentation?
+    private var lastHighlightRange: NSRange?
+
+    private struct SpeechPresentation: Equatable {
+        let block: ReadingBlockID?
+        let loading: Bool
+        let playing: Bool
+        let finished: Bool
+        let canSkipBack: Bool
+        let canSkipForward: Bool
+        let speed: Double
+        let error: String?
+    }
+
     /// The last playback the reader asked for, so a failed request can be
     /// retried on the exact same fragment and through the same consent.
     private struct SpeechRequest {
@@ -154,6 +172,9 @@ final class ReaderViewController: UIViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
+        let trace = OSSignpostID(log: Self.timing)
+        os_signpost(.begin, log: Self.timing, name: "Reader setup", signpostID: trace)
+        defer { os_signpost(.end, log: Self.timing, name: "Reader setup", signpostID: trace) }
         view.backgroundColor = .systemBackground
         navigationItem.backButtonDisplayMode = .minimal
         navigationItem.largeTitleDisplayMode = .never
@@ -208,6 +229,7 @@ final class ReaderViewController: UIViewController {
     /// the current block.
     private func applyReaderSettings(animated: Bool) {
         readerSettings = ReaderSettings.load()
+        view.backgroundColor = readerSettings.backgroundOverride ?? .systemBackground
         view.overrideUserInterfaceStyle = readerSettings.interfaceStyle
         if let paper = readerSettings.backgroundOverride {
             tableView.backgroundColor = paper
@@ -257,6 +279,7 @@ final class ReaderViewController: UIViewController {
         isReaderVisible = false
         endReadingInterval()
         endListeningInterval()
+        endAudioTiming()
         speech.stop()
         hideSelectionBar()
     }
@@ -386,30 +409,39 @@ final class ReaderViewController: UIViewController {
     }
 
     private func bindSpeech() {
-        speech.$wordRange
-            .receive(on: DispatchQueue.main)
-            .sink { [weak self] _ in self?.updateSpeechHighlights() }
-            .store(in: &cancellables)
-
-        // objectWillChange lands before the new values do; one run-loop hop
-        // later the bar reads the settled playback state.
+        // AV publishes elapsed, remaining, highlight and state separately.
+        // Settle the burst once on main, and only rebuild menus when their
+        // presentation changes. Position ticks still update the readouts.
         speech.objectWillChange
-            .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in
-                DispatchQueue.main.async {
+                guard let self, !self.speechRenderScheduled else { return }
+                self.speechRenderScheduled = true
+                DispatchQueue.main.async { [weak self] in
                     guard let self else { return }
-                    self.bottomBar.configure(state: self.bottomBarState())
+                    self.speechRenderScheduled = false
+                    self.renderSpeech()
                 }
             }
             .store(in: &cancellables)
+    }
 
-        speech.$errorMessage
-            .receive(on: DispatchQueue.main)
-            .sink { [weak self] _ in
-                guard let self else { return }
-                self.bottomBar.configure(state: self.bottomBarState())
-            }
-            .store(in: &cancellables)
+    private func renderSpeech() {
+        let current = SpeechPresentation(
+            block: speech.activeBlockID, loading: speech.isLoading, playing: speech.isPlaying,
+            finished: speech.isFinished, canSkipBack: speech.canSkipBack, canSkipForward: speech.canSkipForward,
+            speed: speech.speed, error: speech.errorMessage
+        )
+        let change = lastSpeechPresentation != current
+        if change {
+            lastSpeechPresentation = current
+            bottomBar.configure(state: bottomBarState())
+        }
+        if change || lastHighlightRange != speech.wordRange {
+            lastHighlightRange = speech.wordRange
+            updateSpeechHighlights()
+        }
+        bottomBar.updatePlayback(elapsed: speech.elapsed, remaining: speech.remaining)
+        if current.playing || current.error != nil { endAudioTiming() }
     }
 
     private func bindActivity() {
@@ -974,7 +1006,6 @@ final class ReaderViewController: UIViewController {
         if displayMode == .page {
             pager.updateSpeech(activeBlockID: speech.activeBlockID, wordRange: range, state: state)
         }
-        bottomBar.updatePlayback()
     }
 
     // MARK: - Scroll mode
@@ -1069,6 +1100,7 @@ final class ReaderViewController: UIViewController {
         hideSelectionBar()
         lastReportedTopBlock = nil
         lastPageSignature = nil
+        os_signpost(.event, log: Self.timing, name: "Reading mode changed")
         let next: DisplayMode = displayMode == .scroll ? .page : .scroll
         UserDefaults.standard.set(next.rawValue, forKey: Self.displayModeKey)
         if next == .scroll {
@@ -1077,7 +1109,7 @@ final class ReaderViewController: UIViewController {
         renderToolbar()
         UIView.transition(
             with: containerView,
-            duration: 0.2,
+            duration: UIAccessibility.isReduceMotionEnabled ? 0 : 0.2,
             options: [.transitionCrossDissolve, .curveEaseInOut]
         ) {
             self.renderContent(animated: true)
@@ -1278,7 +1310,22 @@ final class ReaderViewController: UIViewController {
         present(navigation, animated: true)
     }
 
+    private func beginAudioTiming() {
+        endAudioTiming()
+        let trace = OSSignpostID(log: Self.timing)
+        audioStart = trace
+        os_signpost(.begin, log: Self.timing, name: "Audio command to playback state", signpostID: trace)
+    }
+
+    private func endAudioTiming() {
+        guard let trace = audioStart else { return }
+        audioStart = nil
+        os_signpost(.end, log: Self.timing, name: "Audio command to playback state", signpostID: trace)
+    }
+
     private func playBlockOnDevice(block: ReadingBlock, paragraphID: UUID) {
+        os_signpost(.event, log: Self.timing, name: "On-device voice selected")
+        beginAudioTiming()
         savePosition(paragraphID)
         lastSpeechRequest = SpeechRequest(block: block, paragraphID: paragraphID, cloud: false)
         preferredSpeechVoice = "device"
@@ -1294,9 +1341,15 @@ final class ReaderViewController: UIViewController {
         // Audio already cached locally plays without any request and without
         // asking again; only a chunk that would leave the device needs the
         // explicit per-passage consent.
-        if cloudPassageNeedsNetwork(block: block) {
+        let trace = OSSignpostID(log: Self.timing)
+        os_signpost(.begin, log: Self.timing, name: "Audio cache preflight", signpostID: trace)
+        let needsNetwork = cloudPassageNeedsNetwork(block: block)
+        os_signpost(.end, log: Self.timing, name: "Audio cache preflight", signpostID: trace)
+        if needsNetwork {
             presentCloudConsent(block: block)
         } else {
+            os_signpost(.event, log: Self.timing, name: "Cached cloud voice selected")
+            beginAudioTiming()
             speech.playDeepgram(id: block.id, text: block.text, client: client)
         }
     }
@@ -1322,6 +1375,8 @@ final class ReaderViewController: UIViewController {
         )
         alert.addAction(UIAlertAction(title: "Enviar y escuchar", style: .default) { [weak self] _ in
             guard let self else { return }
+            os_signpost(.event, log: Self.timing, name: "Cloud voice consent granted")
+            self.beginAudioTiming()
             self.speech.playDeepgram(id: block.id, text: block.text, client: self.client)
         })
         alert.addAction(UIAlertAction(title: "Cancelar", style: .cancel))
@@ -1574,7 +1629,10 @@ final class ReaderViewController: UIViewController {
                     }
                 },
                 onSkipForward: { [weak self] in self?.speech.skip(bySeconds: ParagraphSpeech.skipSeconds) },
-                onStop: { [weak self] in self?.speech.stop() }
+                onStop: { [weak self] in
+                    self?.endAudioTiming()
+                    self?.speech.stop()
+                }
             )
         }
         if showsIndicator {
@@ -2312,19 +2370,14 @@ struct ReaderBottomBarState {
 /// in the middle, the remaining time on the right. Controls stay at or above
 /// 44 pt for larger text and one-hand reach.
 final class ReaderBottomBarView: UIView {
-    private let blurView: UIVisualEffectView
     private let contentStack = UIStackView()
     private let errorRow = ReaderSpeechErrorRow()
     private let playerRow = ReaderPlayerBarView()
     private let selectedActionsRow = ReaderSelectedActionsRow()
     private let indicatorRow = ReaderPageIndicatorView()
     override init(frame: CGRect) {
-        blurView = UIVisualEffectView(effect: UIBlurEffect(style: .systemChromeMaterial))
         super.init(frame: frame)
         translatesAutoresizingMaskIntoConstraints = false
-
-        blurView.translatesAutoresizingMaskIntoConstraints = false
-        addSubview(blurView)
 
         contentStack.axis = .vertical
         contentStack.spacing = 4
@@ -2336,11 +2389,6 @@ final class ReaderBottomBarView: UIView {
         contentStack.addArrangedSubview(indicatorRow)
 
         NSLayoutConstraint.activate([
-            blurView.topAnchor.constraint(equalTo: topAnchor),
-            blurView.leadingAnchor.constraint(equalTo: leadingAnchor),
-            blurView.trailingAnchor.constraint(equalTo: trailingAnchor),
-            blurView.bottomAnchor.constraint(equalTo: bottomAnchor),
-
             contentStack.topAnchor.constraint(equalTo: topAnchor),
             contentStack.leadingAnchor.constraint(equalTo: leadingAnchor),
             contentStack.trailingAnchor.constraint(equalTo: trailingAnchor),
@@ -2372,8 +2420,9 @@ final class ReaderBottomBarView: UIView {
     }
 
     /// Cheap in-place refresh while a chunk plays: only the time readouts.
-    func updatePlayback() {
-        playerRow.updatePlayback()
+    func updatePlayback(elapsed: TimeInterval, remaining: TimeInterval?) {
+        guard !playerRow.isHidden else { return }
+        playerRow.updatePlayback(elapsed: elapsed, remaining: remaining)
     }
 
     /// Where VoiceOver returns after a sheet closes: the bar's Entender
@@ -2619,19 +2668,20 @@ final class ReaderPlayerBarView: UIView {
         playPauseButton.isEnabled = !state.isLoading
         playPauseButton.backgroundColor = state.isLoading
             ? MargenTheme.TabContent.orange.withAlphaComponent(0.5) : MargenTheme.TabContent.orange
-        updatePlayback()
-    }
-
-    func updatePlayback() {
-        guard let state else { return }
-        elapsedLabel.text = timeLabel(state.elapsed)
-        remainingLabel.text = state.remaining.map { "-" + timeLabel($0) }
-        remainingLabel.isHidden = state.remaining == nil
+        updatePlayback(elapsed: state.elapsed, remaining: state.remaining)
         let symbol = state.isFinished ? "arrow.counterclockwise" : (state.isPlaying ? "pause.fill" : "play.fill")
         playPauseButton.setImage(UIImage(systemName: symbol), for: .normal)
         playPauseButton.accessibilityLabel = state.isFinished
             ? "Repetir"
             : (state.isPlaying ? "Pausar" : "Reanudar")
+    }
+
+    func updatePlayback(elapsed: TimeInterval, remaining: TimeInterval?) {
+        let elapsedText = timeLabel(elapsed)
+        let remainingText = remaining.map { "-" + timeLabel($0) }
+        if elapsedLabel.text != elapsedText { elapsedLabel.text = elapsedText }
+        if remainingLabel.text != remainingText { remainingLabel.text = remainingText }
+        remainingLabel.isHidden = remaining == nil
     }
 
     private func speedLabel(_ value: Double) -> String {
