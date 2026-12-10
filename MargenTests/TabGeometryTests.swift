@@ -267,7 +267,7 @@ final class TabGeometryTests: XCTestCase {
         settings.traitOverrides.preferredContentSizeCategory = .accessibilityExtraExtraExtraLarge
         try withWindow(root: UINavigationController(rootViewController: settings), width: 320) { window in
             let table = try XCTUnwrap(view("reader.settings", in: settings.view) as? UITableView)
-            let themeRow = IndexPath(row: 0, section: 2)
+            let themeRow = IndexPath(row: 0, section: 1)
             table.scrollToRow(at: themeRow, at: .top, animated: false)
             window.layoutIfNeeded()
             let sepia = try XCTUnwrap(view("reader.settings.theme.3", in: table) as? UIButton)
@@ -702,7 +702,7 @@ final class IntegratedOfflineCaptureTests: XCTestCase {
                 try await self.capture("MargenOffline-personalizacion", window: window)
                 let table = try XCTUnwrap(settings.view.subviews.compactMap { $0 as? UITableView }.first)
                 XCTAssertTrue(table.window === window)
-                table.scrollToRow(at: IndexPath(row: 0, section: 2), at: .top, animated: false)
+                table.scrollToRow(at: IndexPath(row: 0, section: 1), at: .top, animated: false)
                 try await self.capture("MargenOffline-ajustes-muestras-de-tema", window: window) {
                     for index in ReaderSettings.Theme.allCases.indices {
                         _ = try view("reader.settings.theme.\(index)", in: table)

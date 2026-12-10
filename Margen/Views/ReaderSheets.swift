@@ -27,11 +27,8 @@ final class SelectionActionsBar: UIView {
     private let highlightButton = UIButton(type: .system)
     private let noteButton = UIButton(type: .system)
     private let removeButton = UIButton(type: .system)
-    private let searchButton = UIButton(type: .system)
-    private let copyButton = UIButton(type: .system)
-    private let shareButton = UIButton(type: .system)
+    private let utilityButton = UIButton(type: .system)
     private let understandButton = UIButton(type: .system)
-    private let divider = UIView()
     private var actions: SelectionActions?
 
     override init(frame: CGRect) {
@@ -42,8 +39,8 @@ final class SelectionActionsBar: UIView {
                 title, symbol: symbol,
                 fill: MargenTheme.TabContent.raisedSurface, foreground: MargenTheme.TabContent.text
             )
-            configuration.imagePlacement = .top
-            configuration.imagePadding = 3
+            configuration.imagePlacement = .leading
+            configuration.imagePadding = 5
             configuration.titleAlignment = .center
             configuration.contentInsets = NSDirectionalEdgeInsets(top: 6, leading: 4, bottom: 6, trailing: 4)
             button.configuration = configuration
@@ -55,59 +52,42 @@ final class SelectionActionsBar: UIView {
         styled(highlightButton, title: "Resaltar", symbol: "highlighter")
         styled(noteButton, title: "Nota", symbol: "note.text")
         styled(removeButton, title: "Quitar", symbol: "highlighter.slash", hint: "Quitar resaltado")
-        styled(searchButton, title: "Buscar", symbol: "magnifyingglass", hint: "Buscar en el libro")
-        styled(copyButton, title: "Copiar", symbol: "doc.on.doc")
-        styled(shareButton, title: "Compartir", symbol: "square.and.arrow.up")
+        styled(utilityButton, title: "Más", symbol: "ellipsis", hint: "Más acciones para la selección")
+        utilityButton.showsMenuAsPrimaryAction = true
+        utilityButton.menu = UIMenu(children: [
+            UIAction(title: "Buscar en el libro", image: UIImage(systemName: "magnifyingglass")) { [weak self] _ in self?.actions?.onSearch() },
+            UIAction(title: "Copiar", image: UIImage(systemName: "doc.on.doc")) { [weak self] _ in self?.actions?.onCopy() },
+            UIAction(title: "Compartir", image: UIImage(systemName: "square.and.arrow.up")) { [weak self] _ in self?.actions?.onShare() },
+        ])
         styled(understandButton, title: "Entender", symbol: "text.bubble")
 
-        let editRow = UIStackView(arrangedSubviews: [highlightButton, removeButton, noteButton, understandButton])
-        let shareRow = UIStackView(arrangedSubviews: [searchButton, copyButton, shareButton])
-        for row in [editRow, shareRow] {
+        let editRow = UIStackView(arrangedSubviews: [highlightButton, removeButton, noteButton])
+        let toolsRow = UIStackView(arrangedSubviews: [understandButton, utilityButton])
+        for row in [editRow, toolsRow] {
             row.distribution = .fillEqually
             row.spacing = 4
         }
-        let stack = UIStackView(arrangedSubviews: [editRow, shareRow])
+        let stack = UIStackView(arrangedSubviews: [editRow, toolsRow])
         stack.axis = .vertical
         stack.spacing = 4
         stack.translatesAutoresizingMaskIntoConstraints = false
         stack.isLayoutMarginsRelativeArrangement = true
         stack.layoutMargins = UIEdgeInsets(top: 4, left: 12, bottom: 4, right: 12)
 
-        let blur = UIVisualEffectView(effect: UIBlurEffect(style: .systemChromeMaterial))
-        blur.translatesAutoresizingMaskIntoConstraints = false
-        addSubview(blur)
+        accessibilityIdentifier = "reader.textSelection.actions"
         addSubview(stack)
-        layer.cornerRadius = MargenTheme.cardRadius
-        layer.cornerCurve = .continuous
-        layer.masksToBounds = true
-
-        divider.backgroundColor = .separator
-        divider.isHidden = true
-        divider.translatesAutoresizingMaskIntoConstraints = false
-        addSubview(divider)
+        MargenTheme.Interface.card(self, radius: 20)
 
         NSLayoutConstraint.activate([
-            blur.topAnchor.constraint(equalTo: topAnchor),
-            blur.leadingAnchor.constraint(equalTo: leadingAnchor),
-            blur.trailingAnchor.constraint(equalTo: trailingAnchor),
-            blur.bottomAnchor.constraint(equalTo: bottomAnchor),
-
             stack.topAnchor.constraint(equalTo: topAnchor),
             stack.leadingAnchor.constraint(equalTo: leadingAnchor),
             stack.trailingAnchor.constraint(equalTo: trailingAnchor),
             stack.bottomAnchor.constraint(equalTo: bottomAnchor),
-            divider.topAnchor.constraint(equalTo: topAnchor),
-            divider.heightAnchor.constraint(equalToConstant: 0.5),
-            divider.leadingAnchor.constraint(equalTo: leadingAnchor),
-            divider.trailingAnchor.constraint(equalTo: trailingAnchor),
         ])
 
         highlightButton.addAction(UIAction { [weak self] _ in self?.actions?.onHighlight() }, for: .primaryActionTriggered)
         noteButton.addAction(UIAction { [weak self] _ in self?.actions?.onNote() }, for: .primaryActionTriggered)
         removeButton.addAction(UIAction { [weak self] _ in self?.actions?.onRemoveHighlight() }, for: .primaryActionTriggered)
-        searchButton.addAction(UIAction { [weak self] _ in self?.actions?.onSearch() }, for: .primaryActionTriggered)
-        copyButton.addAction(UIAction { [weak self] _ in self?.actions?.onCopy() }, for: .primaryActionTriggered)
-        shareButton.addAction(UIAction { [weak self] _ in self?.actions?.onShare() }, for: .primaryActionTriggered)
         understandButton.addAction(UIAction { [weak self] _ in self?.actions?.onUnderstand() }, for: .primaryActionTriggered)
     }
 

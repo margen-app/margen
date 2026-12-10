@@ -12,7 +12,7 @@ final class ReaderSettingsViewController: UIViewController, UITableViewDataSourc
     private typealias Interface = MargenTheme.Interface
 
     private enum Section: Int, CaseIterable {
-        case preview, text, layout, movement, guide, storage
+        case preview, layout, text, movement, guide, storage
     }
 
     init(settings: ReaderSettings, defaults: UserDefaults = .standard) {
@@ -203,7 +203,10 @@ final class ReaderSettingsViewController: UIViewController, UITableViewDataSourc
         name: (Value) -> String,
         sample: ((Value) -> Sample)? = nil
     ) -> UITableViewCell {
-        let columns = traitCollection.preferredContentSizeCategory.isAccessibilityCategory ? 1 : (values.count == 3 ? 3 : 2)
+        // Keep margins on full-width rows. In particular, a selection icon
+        // must not steal the space needed for «Normales» on compact phones.
+        let singleColumn = id == "margins" || traitCollection.preferredContentSizeCategory.isAccessibilityCategory
+        let columns = singleColumn ? 1 : 2
         let rows = stride(from: 0, to: values.count, by: columns).map { start in
             let buttons = values[start..<min(start + columns, values.count)].enumerated().map { offset, value in
                 let selected = value == settings[keyPath: field]
@@ -221,7 +224,8 @@ final class ReaderSettingsViewController: UIViewController, UITableViewDataSourc
                 config.background.strokeWidth = selected ? 2 : 1
                 config.contentInsets = NSDirectionalEdgeInsets(top: 8, leading: 6, bottom: 8, trailing: 6)
                 config.titleAlignment = .center
-                config.imagePadding = 4
+                config.imagePadding = 5
+                if visual == nil, id != "margins" { config.imagePlacement = .top }
                 if let visual {
                     var attrs = AttributeContainer()
                     attrs.font = visual.font

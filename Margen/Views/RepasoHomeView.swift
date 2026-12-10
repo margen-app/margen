@@ -202,7 +202,8 @@ final class RepasoHomeViewController: UIViewController {
 
     private func subtitle(_ document: ReadingDocument) -> String {
         var parts = [document.format.displayName]
-        if document.resumableParagraphID != nil {
+        let hasSavedPosition = document.resumableParagraphID != nil
+        if hasSavedPosition {
             parts.append("Guardado")
         }
         if document.importState == .importing {
@@ -213,7 +214,7 @@ final class RepasoHomeViewController: UIViewController {
             }
         } else if document.importState == .partial {
             parts.append("Importación incompleta")
-        } else if document.lastOpenedAt == nil {
+        } else if !hasSavedPosition, document.lastOpenedAt == nil {
             parts.append("Sin empezar")
         }
         return parts.joined(separator: " · ")
