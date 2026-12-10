@@ -1,6 +1,7 @@
 import { createServer } from 'node:http';
 import { TextDecoder } from 'node:util';
 import { AuthError, bearerToken, createSupabaseAuth } from './auth.mjs';
+import { AdminError, createAdminService } from './admin.mjs';
 import { AnalyticsError, createAnalyticsService } from './analytics.mjs';
 import { newAttemptId } from './store.mjs';
 
@@ -445,6 +446,14 @@ async function readInput(request, maxBodyBytes) {
   return input;
 }
 
+/// Moderation routes such as `unban` have no required fields, so a request with
+/// no body at all is accepted as `{}` instead of failing as malformed JSON.
+async function readOptionalInput(request, maxBodyBytes) {
+  const type = (request.headers['content-type'] || '').split(';')[0].trim().toLowerCase();
+  if (!type) return {};
+  return readInput(request, maxBodyBytes);
+}
+
 // A shared secret is optional for local development. When MARGEN_API_TOKEN is
 // set, every /v1 route requires `Authorization: Bearer <token>` (or the
 // X-Margen-Token header). /health stays public for platform checks.
@@ -475,6 +484,11 @@ export function createMargenServer({
     // bodies, tokens, and provider content are never logged.
     console.error(`Margen: no se pudo registrar el consumo del proveedor (${error?.name ?? 'error'}).`);
   },
+  onAdminError = (error) => {
+    // Same rule for moderation: the error class only, never the reason, the
+    // operator, the token, or the account.
+    console.error(`Margen: no se pudo completar la acción administrativa (${error?.name ?? 'error'}).`);
+  },
   now = () => new Date(),
 } = {}) {
   const config = loadConfig(env);
@@ -484,6 +498,11 @@ export function createMargenServer({
     now: () => now().getTime(),
   });
   const analytics = analyticsStore ? createAnalyticsService({ store: analyticsStore, now }) : null;
+  // Moderation shares the same durable store. Without a database no ban can be
+  // remembered, so the admin routes report 503 instead of pretending to work.
+  const admin = analyticsStore
+    ? createAdminService({ store: analyticsStore, env, fetchImpl, now, log: onAdminError })
+    : null;
   const services = {
     config,
     fetchImpl,
@@ -666,11 +685,49 @@ export function createMargenServer({
     return new RequestError(503, 'Configura la base de datos de estadísticas en el servidor.', 'analytics_not_configured');
   }
 
+  function moderationUnavailable() {
+    return new RequestError(503, 'Configura la base de datos de estadísticas en el servidor.', 'store_not_configured');
+  }
+
+  /// Dispatches `/v1/admin/*`. Unknown subpaths still require the admin token
+  /// first, so probing the route table reveals nothing.
+  async function handleAdmin(request, pathname, service) {
+    const action = /^\/v1\/admin\/accounts\/([^/]+)\/(ban|unban|delete)$/.exec(pathname);
+    if (action) {
+      if (request.method !== 'POST') throw new RequestError(405, 'Usa POST para esta ruta.');
+      const input = await readOptionalInput(request, MAX_BODY_BYTES);
+      const userId = action[1];
+      if (action[2] === 'ban') return service.ban({ userId, input });
+      if (action[2] === 'unban') return service.unban({ userId, input });
+      return service.remove({ userId, input });
+    }
+    const single = /^\/v1\/admin\/accounts\/([^/]+)$/.exec(pathname);
+    if (single) {
+      if (request.method !== 'GET') throw new RequestError(405, 'Usa GET para esta ruta.');
+      return service.account({ userId: single[1] });
+    }
+    if (pathname === '/v1/admin/deletions') {
+      if (request.method !== 'GET') throw new RequestError(405, 'Usa GET para esta ruta.');
+      const url = new URL(request.url || '/', 'http://localhost');
+      return service.pendingDeletions({ state: url.searchParams.get('state') || 'pending' });
+    }
+    throw new RequestError(404, 'Ruta desconocida.');
+  }
+
   return createServer(async (request, response) => {
     try {
       const pathname = new URL(request.url || '/', 'http://localhost').pathname;
       if (request.method === 'GET' && pathname === '/health') {
         return send(response, 200, { status: 'ok' });
+      }
+      // Moderation resolves before the shared app token on purpose: the token
+      // that ships inside the iPhone build must never be able to ban or delete
+      // an account. Its own secret is checked here, and it fails closed.
+      if (pathname === '/v1/admin' || pathname.startsWith('/v1/admin/')) {
+        if (!admin) throw moderationUnavailable();
+        admin.requireAdmin(request);
+        const result = await handleAdmin(request, pathname, admin);
+        return send(response, result.status, result.body);
       }
       if (!isAuthorized(request, config.apiToken)) {
         throw new RequestError(401, 'Falta el token de acceso o no es válido.', 'unauthorized');
@@ -679,6 +736,7 @@ export function createMargenServer({
         if (request.method !== 'GET') throw new RequestError(405, 'Usa GET para esta ruta.');
         if (!analytics) throw analyticsUnavailable();
         const identity = await requiredIdentity(request);
+        if (admin) await admin.assertActive(identity, { required: true });
         return send(response, 200, await analytics.session(identity));
       }
       const route = routes.get(pathname);
@@ -689,6 +747,9 @@ export function createMargenServer({
       const identity = route.identity === 'required'
         ? await requiredIdentity(request)
         : await optionalIdentity(request);
+      // Refused before the body is read, so a banned account never reaches a
+      // provider and never records a usage row.
+      if (admin) await admin.assertActive(identity, { required: route.identity === 'required' });
       const input = await readInput(request, route.maxBodyBytes ?? MAX_BODY_BYTES);
       if (route.usage) {
         const model = route.usage.modelFor ? route.usage.modelFor(input) : route.usage.model;
@@ -711,6 +772,8 @@ export function createMargenServer({
           ? { error: error.message, code: error.code }
           : { error: error.message });
       } else if (error instanceof AuthError) {
+        send(response, error.status, { error: error.message, code: error.code });
+      } else if (error instanceof AdminError) {
         send(response, error.status, { error: error.message, code: error.code });
       } else if (error instanceof AnalyticsError) {
         send(response, error.status, error.analyticsConsent
