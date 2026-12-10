@@ -154,6 +154,7 @@ final class ScannedPagesViewController: UIViewController {
         illustration.contentMode = .scaleAspectFit
         illustration.accessibilityElementsHidden = true
         illustration.heightAnchor.constraint(equalToConstant: 82).isActive = true
+        illustration.widthAnchor.constraint(equalToConstant: 116).isActive = true
 
         let heading = headline("Reconocimiento en el dispositivo", symbol: "text.viewfinder", horizontalPadding: 24)
         let hero = UIStackView(arrangedSubviews: [illustration, heading])
