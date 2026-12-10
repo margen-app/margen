@@ -313,3 +313,65 @@ extension MargenTheme {
         }
     }
 }
+
+extension MargenTheme {
+    /// Reading Companion colors for the three root tabs and their shared
+    /// navigation capsule. The reader and its sheets own their existing themes.
+    @MainActor
+    enum Companion {
+        typealias Typography = TabContent
+
+        static let canvas = Typography.adaptive(light: 0xFFFBF3, dark: 0x21172B)
+        static let text = Typography.adaptive(light: 0x2E163A, dark: 0xFFF1E4)
+        static let muted = Typography.adaptive(light: 0x66506F, dark: 0xD2BDDA)
+        static let lilac = Typography.adaptive(light: 0xECDFF4, dark: 0x3A2947)
+        static let marker = Typography.adaptive(light: 0xF5BD68, dark: 0xF4BD7E)
+        static let ink = Typography.color(0x2E163A)
+        static let olive = Typography.adaptive(light: 0x676133, dark: 0xDFD199)
+        static let journal = Typography.adaptive(light: 0xF1EEDC, dark: 0x342F29)
+        static let rule = Typography.adaptive(light: 0xD9C8DB, dark: 0x665170)
+        static let inactiveDay = Typography.adaptive(light: 0xDDD8BF, dark: 0x544F42)
+        static let tabMaterial = Typography.adaptive(light: 0xF6ECF5, dark: 0x31223E)
+        static let tabSelection = Typography.adaptive(light: 0xE8D3F1, dark: 0x574064)
+        static let formatPDF = Typography.adaptive(light: 0xEAE7CF, dark: 0x463D30)
+        static let formatTXT = Typography.adaptive(light: 0xF9E8CF, dark: 0x523525)
+        static let marginal = Typography.adaptive(light: 0x745080, dark: 0xDAC1E8)
+
+        static func primary(_ title: String, symbol: String = "arrow.right") -> UIButton.Configuration {
+            Typography.button(title, symbol: symbol, fill: marker, foreground: ink)
+        }
+
+        static func link(_ title: String, symbol: String? = nil) -> UIButton.Configuration {
+            var configuration = UIButton.Configuration.plain()
+            configuration.title = title
+            configuration.image = symbol.flatMap { UIImage(systemName: $0) }
+            configuration.imagePlacement = .leading
+            configuration.imagePadding = 6
+            configuration.baseForegroundColor = text
+            configuration.titleLineBreakMode = .byWordWrapping
+            configuration.contentInsets = NSDirectionalEdgeInsets(top: 9, leading: 4, bottom: 9, trailing: 4)
+            configuration.titleTextAttributesTransformer = .init { attributes in
+                var result = attributes
+                result.font = Typography.font(.footnote, weight: .semibold)
+                return result
+            }
+            return configuration
+        }
+
+        static func margi() -> UIImageView {
+            let art = UIImageView(image: UIImage(named: "MargiPresentation"))
+            art.contentMode = .scaleAspectFit
+            art.isAccessibilityElement = false
+            art.accessibilityElementsHidden = true
+            return art
+        }
+
+        static func divider() -> UIView {
+            let line = UIView()
+            line.backgroundColor = rule
+            line.heightAnchor.constraint(equalToConstant: 1).isActive = true
+            line.isAccessibilityElement = false
+            return line
+        }
+    }
+}

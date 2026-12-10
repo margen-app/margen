@@ -401,9 +401,8 @@ final class MargenTabBarController: UITabBarController, UITabBarControllerDelega
     func updateCapsuleMaterial(reduceTransparency: Bool? = nil) {
         let opaque = reduceTransparency ?? UIAccessibility.isReduceTransparencyEnabled
         capsule.effect = opaque ? nil : UIBlurEffect(style: .systemChromeMaterial)
-        let dark = traitCollection.userInterfaceStyle == .dark
-        capsule.contentView.backgroundColor = Theme.tabCapsule.withAlphaComponent(opaque ? 1 : (dark ? 0.83 : 0.80))
-        capsule.layer.borderColor = Theme.tabEdge.resolvedColor(with: traitCollection).cgColor
+        capsule.contentView.backgroundColor = MargenTheme.Companion.tabMaterial.withAlphaComponent(opaque ? 1 : 0.88)
+        capsule.layer.borderColor = MargenTheme.Companion.rule.resolvedColor(with: traitCollection).cgColor
     }
 
     override var selectedIndex: Int {
@@ -423,7 +422,7 @@ final class MargenTabBarController: UITabBarController, UITabBarControllerDelega
         capsule.layer.cornerCurve = .continuous
         capsule.layer.borderWidth = 1 / max(traitCollection.displayScale, 1)
         capsule.clipsToBounds = true
-        selection.backgroundColor = Theme.selectedTab
+        selection.backgroundColor = MargenTheme.Companion.tabSelection
         selection.accessibilityIdentifier = "Margen.TabSelection"
         selection.layer.cornerCurve = .continuous
         capsule.contentView.addSubview(selection)
@@ -466,15 +465,15 @@ final class MargenTabBarController: UITabBarController, UITabBarControllerDelega
         tabBar.itemPositioning = .centered
         let metrics = UIFontMetrics(forTextStyle: .caption2)
         for layout in [appearance.stackedLayoutAppearance, appearance.inlineLayoutAppearance, appearance.compactInlineLayoutAppearance] {
-            layout.normal.iconColor = Theme.secondaryText
+            layout.normal.iconColor = MargenTheme.Companion.muted
             layout.normal.titleTextAttributes = [
-                .foregroundColor: Theme.secondaryText,
+                .foregroundColor: MargenTheme.Companion.muted,
                 .font: metrics.scaledFont(for: Theme.unscaledFont(11, weight: .medium),
                                           maximumPointSize: 15, compatibleWith: traitCollection),
             ]
-            layout.selected.iconColor = Theme.text
+            layout.selected.iconColor = MargenTheme.Companion.text
             layout.selected.titleTextAttributes = [
-                .foregroundColor: Theme.text,
+                .foregroundColor: MargenTheme.Companion.text,
                 .font: metrics.scaledFont(for: Theme.unscaledFont(11, weight: .bold),
                                           maximumPointSize: 15, compatibleWith: traitCollection),
             ]
