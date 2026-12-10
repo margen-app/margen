@@ -1,17 +1,18 @@
 import UIKit
 
-/// A short, static-friendly transition. Reduce Motion shortens it to a brief
-/// static mark in the root container instead of an animated reveal. The
-/// wordmark registers once; secondary promotional copy stays out of the
-/// launch.
+/// The native launch screen remains static. This view owns the app's branded
+/// loading state while the store opens and can host Villa's artwork later.
 final class LaunchOverlayView: UIView {
-    private let markView: UIImageView = {
-        let view = UIImageView()
-        MargenTheme.TabContent.styleMark(view)
-        view.preferredSymbolConfiguration = UIImage.SymbolConfiguration(pointSize: 28, weight: .semibold)
-        view.layer.cornerRadius = 22
-        return view
-    }()
+    private static func makeArtwork() -> UIView {
+        let artwork = UIImageView(image: UIImage(named: "MargiOfficial"))
+        artwork.contentMode = .scaleAspectFit
+        artwork.accessibilityIdentifier = "Margen.MargiArtwork"
+        artwork.layer.cornerCurve = .continuous
+        artwork.layer.cornerRadius = 24
+        artwork.clipsToBounds = true
+        artwork.accessibilityElementsHidden = true
+        return artwork
+    }
 
     private let wordmarkLabel: UILabel = {
         let label = UILabel()
@@ -23,11 +24,16 @@ final class LaunchOverlayView: UIView {
         return label
     }()
 
-    override init(frame: CGRect) {
+    override convenience init(frame: CGRect) {
+        self.init(frame: frame, artwork: Self.makeArtwork())
+    }
+
+    init(frame: CGRect, artwork: UIView) {
         super.init(frame: frame)
         backgroundColor = MargenTheme.TabContent.canvas
+        isUserInteractionEnabled = false
 
-        let stack = UIStackView(arrangedSubviews: [markView, wordmarkLabel])
+        let stack = UIStackView(arrangedSubviews: [artwork, wordmarkLabel])
         stack.axis = .vertical
         stack.alignment = .center
         stack.spacing = MargenTheme.Spacing.m
@@ -44,8 +50,9 @@ final class LaunchOverlayView: UIView {
             stack.centerYAnchor.constraint(equalTo: safeAreaLayoutGuide.centerYAnchor),
             stack.leadingAnchor.constraint(greaterThanOrEqualTo: safeAreaLayoutGuide.leadingAnchor, constant: 20),
             stack.trailingAnchor.constraint(lessThanOrEqualTo: safeAreaLayoutGuide.trailingAnchor, constant: -20),
-            markView.widthAnchor.constraint(equalToConstant: 62),
-            markView.heightAnchor.constraint(equalTo: markView.widthAnchor),
+            artwork.widthAnchor.constraint(equalToConstant: 184).withFallbackPriority(),
+            artwork.widthAnchor.constraint(lessThanOrEqualTo: safeAreaLayoutGuide.heightAnchor, multiplier: 0.48),
+            artwork.heightAnchor.constraint(equalTo: artwork.widthAnchor),
         ])
     }
 

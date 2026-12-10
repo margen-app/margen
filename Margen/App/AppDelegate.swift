@@ -167,8 +167,7 @@ final class RootContainerViewController: UIViewController {
             }
             .store(in: &cancellables)
 
-        showOpening()
-        scheduleLaunchDismiss()
+        presentLaunchOverlay()
     }
 
     /// Documents whose opted-in import already started audio preparation.
@@ -176,28 +175,10 @@ final class RootContainerViewController: UIViewController {
 
     // MARK: - States
 
-    private func showOpening() {
-        let spinner = UIActivityIndicatorView(style: .medium)
-        spinner.startAnimating()
-        let label = UILabel()
-        label.text = "Abriendo biblioteca…"
-        label.font = MargenTheme.sans(.subheadline)
-        label.textColor = .secondaryLabel
-        label.adjustsFontForContentSizeCategory = true
-
-        let stack = UIStackView(arrangedSubviews: [spinner, label])
-        stack.axis = .horizontal
-        stack.spacing = MargenTheme.Spacing.s
-        stack.translatesAutoresizingMaskIntoConstraints = false
-        view.addSubview(stack)
-        NSLayoutConstraint.activate([
-            stack.centerXAnchor.constraint(equalTo: view.centerXAnchor),
-            stack.centerYAnchor.constraint(equalTo: view.centerYAnchor),
-        ])
-    }
-
     private func showUnavailable(message: String) {
         guard tabController == nil else { return }
+        launchOverlay?.removeFromSuperview()
+        launchOverlay = nil
         view.subviews.forEach { $0.removeFromSuperview() }
 
         let icon = UIImageView(image: UIImage(systemName: "externaldrive.badge.exclamationmark"))
@@ -232,7 +213,6 @@ final class RootContainerViewController: UIViewController {
     }
 
     private func installTabs(context: NSManagedObjectContext) {
-        view.subviews.forEach { $0.removeFromSuperview() }
         AppServices.context = context
         AppServices.importer = importer
 
@@ -289,8 +269,7 @@ final class RootContainerViewController: UIViewController {
         tabController.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         tabController.didMove(toParent: self)
         self.tabController = tabController
-
-        presentLaunchOverlay()
+        dismissLaunch()
     }
 
     // MARK: - Cross-tab navigation
@@ -364,31 +343,22 @@ final class RootContainerViewController: UIViewController {
     private func presentLaunchOverlay() {
         let overlay = LaunchOverlayView(frame: view.bounds)
         overlay.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-        let tap = UITapGestureRecognizer(target: self, action: #selector(dismissLaunch))
-        overlay.addGestureRecognizer(tap)
         view.addSubview(overlay)
         launchOverlay = overlay
     }
 
-    private func scheduleLaunchDismiss() {
-        let reduceMotion = UIAccessibility.isReduceMotionEnabled
-        DispatchQueue.main.asyncAfter(deadline: .now() + (reduceMotion ? 0.45 : 1.15)) { [weak self] in
-            guard let overlay = self?.launchOverlay, overlay.superview != nil else { return }
-            if reduceMotion {
-                self?.dismissLaunch()
-            } else {
-                UIView.transition(
-                    with: overlay,
-                    duration: 0.3,
-                    options: [.transitionCrossDissolve, .curveEaseOut]
-                ) {} completion: { _ in self?.dismissLaunch() }
-            }
-        }
-    }
-
-    @objc private func dismissLaunch() {
-        launchOverlay?.removeFromSuperview()
+    private func dismissLaunch() {
+        guard let overlay = launchOverlay else { return }
         launchOverlay = nil
+        view.bringSubviewToFront(overlay)
+        overlay.accessibilityElementsHidden = true
+        if UIAccessibility.isReduceMotionEnabled {
+            overlay.removeFromSuperview()
+        } else {
+            UIView.animate(withDuration: 0.18, delay: 0, options: [.allowUserInteraction]) {
+                overlay.alpha = 0
+            } completion: { _ in overlay.removeFromSuperview() }
+        }
     }
 }
 
