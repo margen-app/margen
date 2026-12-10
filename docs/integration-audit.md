@@ -160,3 +160,7 @@ La auditoría contrastó los 41 PNG de ese build con Onlook V3.1–V3.8 y Duonot
 Los tres PNG añadidos cubren las acciones Entender y Escuchar junto a un fragmento seleccionado, las cuatro muestras de tema y Mi repaso con una posición guardada y una sesión de prueba. Los 41 nombres de V5 permanecen en el manifiesto. La selección de texto y los documentos de las capturas proceden de la biblioteca de prueba. Los ejemplos de anotaciones, OCR y sesiones de Repaso permanecen en XCTest.
 
 V5.1 conserva las 164 pruebas iOS y las 49 de backend. Añade regresiones para los ajustes discretos y el contraste en claro y oscuro, y amplía las comprobaciones de retorno, foco del editor, acceso al consentimiento y etiquetas de OCR. Los pares de texto normal auditados con los valores sRGB de los estilos compartidos miden entre **5,47:1 y 13,82:1**. La compilación y la revisión real de V5.1 en macOS siguen pendientes, incluida la interacción con el teclado y VoiceOver. El reconocimiento y guardado de OCR y los servicios externos siguen requiriendo validación separada. Villavicencio mantiene a cargo el logotipo y personaje definitivos.
+
+## Margen V5.2
+
+La rama `feat/sebastian-margen-v5-2` integra el último `origin/main` verificado y conserva la referencia validada de V5.1. El alcance de CI pasa a 43 PNG en `visual` y 52 PNG en `full`, pendientes de ejecución en macOS. La matriz funcional, el diagnóstico de audio, los recursos de marca y los pasos para el entorno autorizado se detallan en [Verificación de Margen V5.2](v5-2-verification.md).
