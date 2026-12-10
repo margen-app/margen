@@ -299,8 +299,7 @@ final class RootContainerViewController: UIViewController {
         tabController?.selectedIndex = tab.index
     }
 
-    /// Opening Biblioteca from Inicio switches tabs; a reader is always
-    /// pushed on the Biblioteca stack, so Back returns to the list.
+    /// Push on the originating tab so UIKit Back restores that same stack.
     private func openReader(_ documentID: UUID, on tab: AppTab) {
         selectTab(tab)
         guard let navigation = tabController?.viewControllers?[tab.index] as? UINavigationController else { return }

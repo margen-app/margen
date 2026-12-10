@@ -58,8 +58,6 @@ final class ReaderViewController: UIViewController {
     private let analytics: AnalyticsService?
 
     private let model = ReaderViewModel()
-    private let toolbarTitle = UILabel()
-    private let toolbarSection = UILabel()
     private var previousBarTint: UIColor?
     private var hasReaderBarTint = false
     private let speech = ParagraphSpeech()
@@ -160,7 +158,6 @@ final class ReaderViewController: UIViewController {
         navigationItem.backButtonDisplayMode = .minimal
         navigationItem.largeTitleDisplayMode = .never
         buildLayout()
-        buildToolbarTitle()
         installSelectionBar()
         installLineGuide()
         bindModel()
@@ -171,7 +168,7 @@ final class ReaderViewController: UIViewController {
         guard let context = AppServices.context else { return }
         model.start(context: context, documentID: documentID, initialParagraphID: initialParagraphID)
         annotationsStore.start(context: context, documentID: documentID)
-        renderToolbarTitle()
+        navigationItem.title = model.document?.title
         applyReaderSettings(animated: false)
         renderContent(animated: false)
         renderFooter()
@@ -180,6 +177,10 @@ final class ReaderViewController: UIViewController {
 
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
+        if let stack = navigationController?.viewControllers,
+           let index = stack.firstIndex(where: { $0 === self }), index > stack.startIndex {
+            stack[index - 1].navigationItem.backButtonDisplayMode = .minimal
+        }
         if let bar = navigationController?.navigationBar, !hasReaderBarTint {
             previousBarTint = bar.tintColor
             hasReaderBarTint = true
@@ -223,7 +224,6 @@ final class ReaderViewController: UIViewController {
             navigationController?.navigationBar.tintColor = readerChromeColor(.label)
         }
         renderToolbar()
-        renderToolbarTitle()
         pager.turnStyle = readerSettings.effectivePageTurn
         lineGuide.setEnabled(readerSettings.lineGuideEnabled)
         lastPageSignature = nil
@@ -265,8 +265,7 @@ final class ReaderViewController: UIViewController {
         super.traitCollectionDidChange(previousTraitCollection)
         if previousTraitCollection?.preferredContentSizeCategory
             != traitCollection.preferredContentSizeCategory {
-            renderToolbarTitle()
-            // Font metrics changed: both the scroll rows and the page
+                // Font metrics changed: both the scroll rows and the page
             // estimates need a fresh pass.
             lastPageSignature = nil
             lastScrollSignature = nil
@@ -578,9 +577,9 @@ final class ReaderViewController: UIViewController {
     private func modelDidChange() {
         if navigationItem.title != model.document?.title
             || lastToolbarSectionCount != model.sections.count {
+            navigationItem.title = model.document?.title
             renderToolbar()
         }
-        renderToolbarTitle()
         renderContent(animated: true)
         renderFooter()
         bottomBar.configure(state: bottomBarState())
@@ -807,35 +806,6 @@ final class ReaderViewController: UIViewController {
         return color.resolvedColor(with: UITraitCollection(userInterfaceStyle: readerSettings.interfaceStyle))
     }
 
-    private func buildToolbarTitle() {
-        MargenTheme.TabContent.style(toolbarTitle, as: .subheadline, weight: .bold)
-        MargenTheme.TabContent.style(toolbarSection, as: .caption2, weight: .medium)
-        for label in [toolbarTitle, toolbarSection] {
-            label.numberOfLines = 1
-            label.lineBreakMode = .byTruncatingTail
-            label.textAlignment = .center
-            label.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-        }
-        let title = UIStackView(arrangedSubviews: [toolbarTitle, toolbarSection])
-        title.axis = .vertical
-        title.spacing = 1
-        title.isAccessibilityElement = true
-        title.accessibilityTraits = .header
-        navigationItem.titleView = title
-    }
-
-    private func renderToolbarTitle() {
-        let document = model.document?.title
-        let section = model.sectionContextLabel
-        navigationItem.title = document
-        toolbarTitle.text = document
-        toolbarTitle.textColor = readerChromeColor(.label)
-        toolbarSection.text = section
-        toolbarSection.textColor = readerChromeColor(.secondaryLabel)
-        toolbarSection.isHidden = section == nil || traitCollection.preferredContentSizeCategory.isAccessibilityCategory
-        navigationItem.titleView?.accessibilityLabel = [document, section].compactMap { $0 }.joined(separator: ". ")
-    }
-
     private func renderToolbar() {
         lastToolbarSectionCount = model.sections.count
         var items: [UIBarButtonItem] = []
@@ -862,21 +832,16 @@ final class ReaderViewController: UIViewController {
         tocItem.isEnabled = !model.sections.isEmpty
         items.append(tocItem)
 
-        if showsRepasoShortcut {
-            let repasoItem = UIBarButtonItem(
-                image: UIImage(systemName: "checkmark.circle"),
-                style: .plain,
-                target: self,
-                action: #selector(showRepaso)
-            )
-            repasoItem.accessibilityLabel = "Repaso"
-            repasoItem.isEnabled = model.currentParagraphID != nil
-            items.append(repasoItem)
-        }
-
-        // Secondary actions live in one labeled overflow so the top bar stays
-        // calm at narrow widths.
+        // Keep the document title, the native Back button and the two
+        // reading tools in one line. Repaso remains available in More.
         var menuChildren: [UIMenuElement] = []
+        if showsRepasoShortcut {
+            let repaso = UIAction(
+                title: "Repaso", image: UIImage(systemName: "checkmark.circle"),
+                attributes: model.currentParagraphID == nil ? [.disabled] : []
+            ) { [weak self] _ in self?.showRepaso() }
+            menuChildren.append(repaso)
+        }
         if model.format == .pdf {
             let pdfAction = UIAction(
                 title: "Ver página del PDF",
@@ -2784,15 +2749,15 @@ final class ReaderPageIndicatorView: UIView {
         let label = UILabel()
         label.numberOfLines = 1
         label.font = MargenTheme.TabContent.font(.caption1)
-        label.textColor = .secondaryLabel
+        label.textColor = MargenTheme.TabContent.secondaryText
         label.adjustsFontForContentSizeCategory = true
         return label
     }()
     private let pageLabel: UILabel = {
         let label = UILabel()
         label.numberOfLines = 1
-        label.font = MargenTheme.TabContent.font(.caption1)
-        label.textColor = .secondaryLabel
+        label.font = MargenTheme.TabContent.font(.caption1, weight: .semibold)
+        label.textColor = MargenTheme.TabContent.text
         label.adjustsFontForContentSizeCategory = true
         return label
     }()
@@ -2814,6 +2779,8 @@ final class ReaderPageIndicatorView: UIView {
         addSubview(stack)
 
         pageLabel.setContentHuggingPriority(.required, for: .horizontal)
+        pageLabel.setContentCompressionResistancePriority(.required, for: .horizontal)
+        cueLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
 
         NSLayoutConstraint.activate([
             stack.topAnchor.constraint(equalTo: topAnchor),
@@ -2836,7 +2803,6 @@ final class ReaderPageIndicatorView: UIView {
         }
         pageLabel.text = pageNumber
         isAccessibilityElement = pageNumber != nil
-        accessibilityValue = pageNumber.map { $0 }
         accessibilityLabel = [cue?.label, pageNumber].compactMap { $0 }.joined(separator: ". ")
     }
 }
