@@ -6,6 +6,10 @@ import { createPostgresStoreFromPool } from '../store.mjs';
 
 const connectionString = process.env.MARGEN_TEST_DATABASE_URL?.trim() || '';
 const migration = await readFile(new URL('../migrations/001_analytics.sql', import.meta.url), 'utf8');
+const statusMigration = await readFile(
+  new URL('../migrations/002_account_status.sql', import.meta.url),
+  'utf8'
+);
 
 /// Optional integration check for a real PostgreSQL (Railway or local). It is
 /// skipped when MARGEN_TEST_DATABASE_URL is not set, so the default suite stays
@@ -26,6 +30,7 @@ test('PostgreSQL schema enforces account dedupe, consent, and anonymous spend re
   });
   try {
     await pool.query(migration);
+    await pool.query(statusMigration);
 
     const store = createPostgresStoreFromPool(pool);
     const userA = randomUUID();
@@ -307,6 +312,7 @@ test('PostgreSQL consent gate serializes event inserts and usage attribution aga
 
   try {
     await pool.query(migration);
+    await pool.query(statusMigration);
     store = createPostgresStoreFromPool(pool);
     assert.ok(store);
 
@@ -474,6 +480,241 @@ test('PostgreSQL consent gate serializes event inserts and usage attribution aga
       [attributedAttempt]
     );
     assert.equal(preserved.rows[0].user_id, userId);
+  } finally {
+    await pool.end().catch(() => {});
+    await setup.query(`drop schema if exists ${schema} cascade`).catch(() => {});
+    await setup.end().catch(() => {});
+  }
+});
+
+/// Moderation against a real PostgreSQL: the tombstone must outlive the account
+/// row, the cascades must remove consent and events while keeping anonymous
+/// spend, and a purge must serialize against an in-flight account write.
+test('PostgreSQL moderation bans, deletes, and keeps a tombstone that blocks resurrection', {
+  skip: connectionString ? false : 'Set MARGEN_TEST_DATABASE_URL to run against PostgreSQL.',
+  timeout: 60_000,
+}, async () => {
+  const pg = await import('pg');
+  const Pool = pg.default?.Pool ?? pg.Pool;
+  const schema = `margen_admin_${randomUUID().replace(/-/g, '').slice(0, 12)}`;
+  const setup = new Pool({ connectionString, max: 1 });
+  await setup.query(`create schema ${schema}`);
+  const pool = new Pool({
+    connectionString,
+    max: 4,
+    options: `-c search_path=${schema}`,
+  });
+  const userId = randomUUID();
+  const otherId = randomUUID();
+  const attemptId = randomUUID();
+  const policyVersion = '2026-12-09';
+
+  try {
+    await pool.query(migration);
+    await pool.query(statusMigration);
+    // The migration is additive and re-runnable: the server applies it on every
+    // boot, and the version table only records it once.
+    await pool.query(statusMigration);
+
+    const store = createPostgresStoreFromPool(pool);
+    assert.deepEqual(
+      await store.getAccountState(userId),
+      { state: 'absent', bannedAt: null, banUntil: null, banReason: null }
+    );
+
+    // A ban creates the row even for an account that never used the backend.
+    const banned = await store.setAccountBan({
+      userId,
+      reason: 'Abuso de /v1/claro',
+      until: null,
+    });
+    assert.equal(banned.state, 'banned');
+    assert.equal(banned.changed, true);
+    assert.ok(banned.bannedAt);
+    assert.equal(banned.banUntil, null);
+    assert.equal(banned.banReason, 'Abuso de /v1/claro');
+
+    const repeated = await store.setAccountBan({ userId, reason: 'otra vez' });
+    assert.equal(repeated.changed, false, 'a repeated ban is a retry, not a new ban');
+    assert.equal(repeated.bannedAt, banned.bannedAt, 'the first ban time sticks');
+
+    // A temporary ban whose instant is in the past is still recorded, and the
+    // timestamp is returned in the same opaque microsecond format as consent.
+    const temporary = await store.setAccountBan({
+      userId,
+      until: new Date(Date.now() - 60_000).toISOString(),
+    });
+    assert.ok(temporary.banUntil);
+    assert.match(temporary.banUntil, /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z$/);
+
+    const cleared = await store.clearAccountBan({ userId });
+    assert.equal(cleared.changed, true);
+    assert.equal(cleared.state, 'active');
+
+    // Seed the data that a deletion must purge.
+    await store.compareAndSetConsent({
+      userId,
+      username: 'lectora',
+      granted: true,
+      policyVersion,
+    });
+    assert.deepEqual(await store.insertEvents({
+      userId,
+      username: 'lectora',
+      events: [{
+        id: randomUUID(),
+        type: 'app_active',
+        occurredAt: new Date().toISOString(),
+        schemaVersion: 1,
+        fields: { localDate: '2026-12-09', timeZone: 'America/Lima' },
+      }],
+      policyVersion,
+    }), { outcome: 'stored', inserted: 1 });
+    await store.insertProviderUsage({
+      attemptId,
+      userId,
+      username: 'lectora',
+      policyVersion,
+      action: 'claro',
+      provider: 'deepseek',
+      model: 'deepseek-test',
+      outcome: 'ok',
+      latencyMs: 80,
+      totalTokens: 5,
+      usageKnown: true,
+    });
+
+    // Step 1 of the saga: the tombstone and the revoked state commit together.
+    const begun = await store.beginAccountDeletion({ userId });
+    assert.equal(begun.created, true);
+    assert.equal(begun.alreadyPurged, false);
+    assert.equal((await store.getAccountState(userId)).state, 'deleted');
+
+    await store.markSupabaseDeleted({ userId });
+    const removed = await store.purgeAccountData({ userId });
+    assert.deepEqual(removed, { account: true, consent: 1, events: 1, usageUnassociated: 1 });
+
+    // The row is gone, the tombstone is not, and the token gate still sees it.
+    const accountRows = await pool.query(
+      'select count(*)::int as count from margen_accounts where user_id = $1',
+      [userId]
+    );
+    assert.equal(accountRows.rows[0].count, 0);
+    assert.equal((await store.getAccountState(userId)).state, 'deleted');
+
+    const consentRows = await pool.query(
+      'select count(*)::int as count from analytics_consent where user_id = $1',
+      [userId]
+    );
+    const eventRows = await pool.query(
+      'select count(*)::int as count from analytics_events where user_id = $1',
+      [userId]
+    );
+    assert.equal(consentRows.rows[0].count, 0);
+    assert.equal(eventRows.rows[0].count, 0);
+
+    // Spend survives without the account link: only anonymous totals remain.
+    const spend = await pool.query(
+      'select user_id, total_tokens from provider_usage where attempt_id = $1',
+      [attemptId]
+    );
+    assert.equal(spend.rows[0].user_id, null);
+    assert.equal(spend.rows[0].total_tokens, 5);
+
+    // A retry resumes idempotently from the recorded tombstone.
+    const retried = await store.beginAccountDeletion({ userId });
+    assert.equal(retried.created, false);
+    assert.equal(retried.alreadyPurged, true);
+    assert.ok(retried.tombstone.supabaseDeletedAt);
+    assert.ok(retried.tombstone.dataPurgedAt);
+
+    assert.equal((await store.listAccountDeletions({ state: 'pending' })).length, 0);
+    assert.equal((await store.listAccountDeletions({ state: 'all' })).length, 1);
+
+    // The audit trail survives the account it describes.
+    await store.recordAdminAction({
+      targetUserId: userId,
+      action: 'delete',
+      reason: 'Solicitud del usuario',
+      actor: 'ana@equipo',
+      outcome: 'applied',
+    });
+    const actions = await pool.query(
+      'select action, actor, outcome from margen_admin_actions where target_user_id = $1',
+      [userId]
+    );
+    assert.equal(actions.rowCount, 1);
+    assert.equal(actions.rows[0].actor, 'ana@equipo');
+
+    // A purge waits for an account row held by an in-flight write, then removes
+    // it. No event can commit into a deleted account.
+    await store.ensureAccount({ userId: otherId, username: 'otro' });
+    await store.beginAccountDeletion({ userId: otherId });
+    const inFlight = await pool.connect();
+    let purge;
+    try {
+      await inFlight.query('begin');
+      await inFlight.query(
+        'select user_id from margen_accounts where user_id = $1 for update',
+        [otherId]
+      );
+      let settled = false;
+      purge = store.purgeAccountData({ userId: otherId });
+      purge.then(() => { settled = true; }, () => { settled = true; });
+      await delay(150);
+      assert.equal(settled, false, 'the purge waits for the in-flight account lock');
+      await inFlight.query('commit');
+    } finally {
+      inFlight.release();
+    }
+    assert.equal((await purge).account, true);
+    assert.equal((await store.getAccountState(otherId)).state, 'deleted');
+  } finally {
+    await pool.end().catch(() => {});
+    await setup.query(`drop schema if exists ${schema} cascade`).catch(() => {});
+    await setup.end().catch(() => {});
+  }
+});
+
+/// The tombstone must also stop the store itself, not just the request gate:
+/// a write that was already in flight when the deletion committed must not
+/// recreate the account row.
+test('PostgreSQL never recreates a tombstoned account from a late write', {
+  skip: connectionString ? false : 'Set MARGEN_TEST_DATABASE_URL to run against PostgreSQL.',
+  timeout: 60_000,
+}, async () => {
+  const pg = await import('pg');
+  const Pool = pg.default?.Pool ?? pg.Pool;
+  const schema = `margen_tomb_${randomUUID().replace(/-/g, '').slice(0, 12)}`;
+  const setup = new Pool({ connectionString, max: 1 });
+  await setup.query(`create schema ${schema}`);
+  const pool = new Pool({ connectionString, max: 2, options: `-c search_path=${schema}` });
+  const userId = randomUUID();
+  try {
+    await pool.query(migration);
+    await pool.query(statusMigration);
+    const store = createPostgresStoreFromPool(pool);
+
+    await store.beginAccountDeletion({ userId });
+    await store.purgeAccountData({ userId });
+
+    await store.ensureAccount({ userId, username: 'lectora' });
+    const rows = await pool.query(
+      'select count(*)::int as count from margen_accounts where user_id = $1',
+      [userId]
+    );
+    assert.equal(rows.rows[0].count, 0);
+
+    assert.equal(
+      (await store.compareAndSetConsent({ userId, granted: true, policyVersion: '2026-12-09' })).outcome,
+      'conflict'
+    );
+    assert.equal(
+      (await store.insertEvents({ userId, events: [], policyVersion: '2026-12-09' })).outcome,
+      'consent_required'
+    );
+    assert.equal((await store.setAccountBan({ userId })).blocked, true);
+    assert.equal((await store.getAccountState(userId)).state, 'deleted');
   } finally {
     await pool.end().catch(() => {});
     await setup.query(`drop schema if exists ${schema} cascade`).catch(() => {});

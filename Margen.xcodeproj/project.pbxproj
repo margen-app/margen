@@ -540,8 +540,8 @@
 				MARGEN_API_BASE_URL = "http://localhost:8787";
 				MARGEN_API_TOKEN = "6bf3500fbc39b62b64231a2509d703ce";
 				"MARGEN_API_BASE_URL[sdk=iphoneos*]" = "https://margen-production-6f5805be.up.railway.app";
-				MARGEN_SUPABASE_URL = "";
-				MARGEN_SUPABASE_ANON_KEY = "";
+				MARGEN_SUPABASE_URL = "https://xtofkzjuzajpzmqbhxgu.supabase.co";
+				MARGEN_SUPABASE_ANON_KEY = "sb_publishable_EXxCq-XLVRFr022NT7SlMA_wZNOdONf";
 				MARKETING_VERSION = 0.1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = app.margen.reader;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -561,8 +561,8 @@
 				INFOPLIST_FILE = Margen/App/Info.plist;
 				MARGEN_API_BASE_URL = "https://margen-production-6f5805be.up.railway.app";
 				MARGEN_API_TOKEN = "6bf3500fbc39b62b64231a2509d703ce";
-				MARGEN_SUPABASE_URL = "";
-				MARGEN_SUPABASE_ANON_KEY = "";
+				MARGEN_SUPABASE_URL = "https://xtofkzjuzajpzmqbhxgu.supabase.co";
+				MARGEN_SUPABASE_ANON_KEY = "sb_publishable_EXxCq-XLVRFr022NT7SlMA_wZNOdONf";
 				MARKETING_VERSION = 0.1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = app.margen.reader;
 				PRODUCT_NAME = "$(TARGET_NAME)";

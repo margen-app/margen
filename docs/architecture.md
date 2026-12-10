@@ -339,8 +339,9 @@ set. The
   pages. Camera capture, manuscript OCR, and cloud document sync are out of
   scope.
 - There is no background audio or PDF editor. Accounts and opt-in statistics
-  exist as an optional extension; a dashboard, account administration, bans, and
-  account deletion remain outside this repository.
+  exist as an optional extension. The backend owns the ban and deletion logic;
+  the dashboard and the account administration screen remain outside this
+  repository. See [account bans and deletion](account-ban-and-deletion-plan.md).
 
 For the course deliverables that depend on this architecture, see the
 [Cibertec report guide](course-report-guide.md).

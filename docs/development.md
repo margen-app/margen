@@ -68,16 +68,38 @@ configured.
 2. Set the public values on the **Margen** target:
    `MARGEN_SUPABASE_URL=https://<project>.supabase.co` and
    `MARGEN_SUPABASE_ANON_KEY=<publishable key>`. Xcode substitutes them into
-   `Info.plist`; they are public client values.
+   `Info.plist`; they are public client values. The client sends this key only
+   in the `apikey` header, so both a publishable key (`sb_publishable_…`) and a
+   legacy `anon` JWT work; a publishable key must never travel as a Bearer
+   token because it is not a JWT.
 3. On the backend, set `SUPABASE_URL` and either `SUPABASE_JWT_SECRET` (legacy
    HS256 projects) or `SUPABASE_JWKS_URL` (asymmetric keys). Set `DATABASE_URL`
    to the Railway PostgreSQL connection string; `DATABASE_SSL=require` only for
    a public proxy, not for `*.railway.internal`.
-4. Install and migrate the backend once:
-   `npm install --prefix backend && npm run migrate --prefix backend`.
+4. Install the backend once:
+   `npm install --prefix backend`. Pending migrations run when the server
+   starts, so a Railway deploy applies them automatically; for a local
+   database you can also apply them by hand with
+   `npm run migrate --prefix backend`.
 5. Start the server with
    `node --env-file=backend/.env backend/server.mjs`. Statistics stay disabled
    until a reader opts in on **Cuenta**.
+6. Moderation is separate from the reader. Set `MARGEN_ADMIN_TOKEN` (at least 32
+   random bytes) and `SUPABASE_SERVICE_ROLE_KEY` on the backend only. The
+   dashboard sends the admin token as `Authorization: Bearer …` to
+   `/v1/admin/accounts/{userId}/ban`, `/unban`, or `/delete`; it never receives
+   the service-role key. A ban applies on the next request because the backend
+   stores and checks the state, and Supabase is updated afterwards only so
+   credentials stop refreshing. See
+   [account bans and deletion](account-ban-and-deletion-plan.md) for the full
+   contract.
+
+```sh
+curl -s -X POST "$MARGEN_API_BASE_URL/v1/admin/accounts/$USER_ID/ban" \
+  -H "Authorization: Bearer $MARGEN_ADMIN_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"reason":"abuso"}'
+```
 
 The app sends the Supabase access token in `X-Supabase-Auth` and keeps
 `MARGEN_API_TOKEN` in `Authorization`. AI and speech still work when the token
@@ -200,9 +222,11 @@ its own regressions: the event insert and the provider usage attribution are
 decided inside the store write, so a revocation committed before them writes no
 event and leaves the usage unassociated, while a committed write stays. A
 scripted pool checks that the PostgreSQL adapter locks the consent row and
-writes in one transaction. Two PostgreSQL integration tests check the migration,
-unique keys, cascade behavior, the concurrent grant/revoke race, and the
-event/revocation and usage/revocation interleaving. They run only when
+writes in one transaction. Four PostgreSQL integration tests check the migration,
+unique keys, cascade behavior, the concurrent grant/revoke race, the
+event/revocation and usage/revocation interleaving, and the moderation saga:
+tombstone survival, cascades, anonymous spend retention, and a purge waiting on
+an in-flight account lock. They run only when
 `MARGEN_TEST_DATABASE_URL` points at a disposable database:
 
 ```sh
