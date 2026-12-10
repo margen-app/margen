@@ -15,8 +15,10 @@ final class ReaderSettingsViewController: UIViewController, UITableViewDataSourc
 
     private var settings: ReaderSettings
     private let table = UITableView(frame: .zero, style: .insetGrouped)
+    private let palette = MargenTheme.TabContent.self
 
     private enum Section: Int, CaseIterable {
+        case preview
         case text
         case layout
         case movement
@@ -36,11 +38,15 @@ final class ReaderSettingsViewController: UIViewController, UITableViewDataSourc
     override func viewDidLoad() {
         super.viewDidLoad()
         navigationItem.largeTitleDisplayMode = .never
-        view.backgroundColor = .systemBackground
+        view.backgroundColor = palette.canvas
+        MargenTheme.Interface.styleNavigation(navigationItem)
         navigationItem.rightBarButtonItem = UIBarButtonItem(title: "Listo", primaryAction: UIAction { [weak self] _ in
             self?.dismiss(animated: true)
         })
 
+        table.backgroundColor = palette.canvas
+        table.separatorColor = palette.raisedSurface
+        table.cellLayoutMarginsFollowReadableWidth = true
         table.dataSource = self
         table.delegate = self
         table.rowHeight = UITableView.automaticDimension
@@ -69,6 +75,8 @@ final class ReaderSettingsViewController: UIViewController, UITableViewDataSourc
 
     private func rows(for section: Section) -> [Row] {
         switch section {
+        case .preview:
+            return []
         case .text:
             return [
                 Row(kind: .choice(
@@ -175,41 +183,53 @@ final class ReaderSettingsViewController: UIViewController, UITableViewDataSourc
         case .movement: "Movimiento"
         case .guide: "Lectura guiada"
         case .storage: "Almacenamiento"
-        case .none: nil
+        case .preview, .none: nil
         }
     }
 
     func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int {
         guard let section = Section(rawValue: section) else { return 0 }
-        return rows(for: section).count
+        return section == .preview ? 1 : rows(for: section).count
     }
 
     func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
         guard let section = Section(rawValue: indexPath.section) else {
             return UITableViewCell()
         }
+        if section == .preview { return makePreviewCell() }
         let row = rows(for: section)[indexPath.row]
         let cell = UITableViewCell(style: .default, reuseIdentifier: "SettingsCell")
-        var configuration = UIListContentConfiguration.valueCell()
+        cell.backgroundColor = palette.surface
+        var configuration = UIListContentConfiguration.subtitleCell()
+        configuration.textProperties.color = palette.text
+        configuration.secondaryTextProperties.color = palette.secondaryText
+        configuration.secondaryTextProperties.font = palette.font(.subheadline)
+        configuration.textToSecondaryTextVerticalPadding = 3
         configuration.textProperties.numberOfLines = 0
         configuration.secondaryTextProperties.numberOfLines = 0
-        configuration.textProperties.font = MargenTheme.sans(.body)
+        configuration.textProperties.font = palette.font(.body)
 
         switch row.kind {
         case let .choice(title, options, selectedIndex, _):
             configuration.text = title
             configuration.secondaryText = options[selectedIndex]
+            configuration.secondaryTextProperties.color = palette.accentText
+            configuration.secondaryTextProperties.font = palette.font(.subheadline, weight: .bold)
+            configuration.image = UIImage(systemName: "arrow.trianglehead.clockwise")
+                ?? UIImage(systemName: "arrow.clockwise")
+            configuration.imageProperties.tintColor = palette.accentText
             cell.contentConfiguration = configuration
-            cell.accessoryView = nil
+            cell.accessibilityHint = "Cambia a la siguiente opción"
         case let .toggle(title, isOn, note, _):
             configuration.text = title
             if let note {
                 configuration.secondaryText = note
-                configuration.secondaryTextProperties.color = .secondaryLabel
+                configuration.secondaryTextProperties.color = palette.secondaryText
             }
             cell.contentConfiguration = configuration
             let toggle = UISwitch()
             toggle.isOn = isOn
+            toggle.onTintColor = palette.accentText
             toggle.addAction(UIAction { [weak self, weak toggle] _ in
                 guard let self, let row = self.row(at: indexPath), case let .toggle(_, _, _, handler) = row.kind else { return }
                 handler(toggle?.isOn ?? false)
@@ -220,11 +240,11 @@ final class ReaderSettingsViewController: UIViewController, UITableViewDataSourc
             configuration.text = title
             if let note {
                 configuration.secondaryText = note
-                configuration.secondaryTextProperties.color = .secondaryLabel
+                configuration.secondaryTextProperties.color = palette.secondaryText
             }
             if destructive {
                 configuration.textProperties.color = .systemRed
-                configuration.textProperties.font = MargenTheme.sans(.body, weight: .semibold)
+                configuration.textProperties.font = palette.font(.body, weight: .semibold)
             }
             cell.contentConfiguration = configuration
             cell.accessoryView = nil
@@ -237,6 +257,30 @@ final class ReaderSettingsViewController: UIViewController, UITableViewDataSourc
         case .toggle:
             break
         }
+        return cell
+    }
+
+    private func makePreviewCell() -> UITableViewCell {
+        let cell = UITableViewCell()
+        cell.selectionStyle = .none
+        let previewTraits = settings.interfaceStyle == .unspecified
+            ? traitCollection : UITraitCollection(userInterfaceStyle: settings.interfaceStyle)
+        cell.backgroundColor = settings.backgroundOverride ?? UIColor.systemBackground.resolvedColor(with: previewTraits)
+        var configuration = UIListContentConfiguration.cell()
+        let base = UIFont.preferredFont(forTextStyle: .title1, compatibleWith: traitCollection)
+        let descriptor = settings.fontChoice == .serif ? base.fontDescriptor.withDesign(.serif) : base.fontDescriptor
+        configuration.text = "Aa"
+        configuration.textProperties.font = UIFont(
+            descriptor: descriptor ?? base.fontDescriptor, size: base.pointSize * settings.textSize.scale
+        )
+        configuration.textProperties.color = UIColor.label.resolvedColor(with: previewTraits)
+        configuration.secondaryText = "\(settings.fontChoice.displayName) · \(settings.theme.displayName)"
+        configuration.secondaryTextProperties.font = palette.font(.footnote, weight: .semibold)
+        configuration.secondaryTextProperties.color = UIColor.secondaryLabel.resolvedColor(with: previewTraits)
+        cell.contentConfiguration = configuration
+        cell.isAccessibilityElement = true
+        cell.accessibilityLabel = "Vista previa"
+        cell.accessibilityValue = configuration.secondaryText
         return cell
     }
 
