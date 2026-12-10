@@ -143,3 +143,20 @@ La imagen de Biblioteca exige que Cuenta esté desmontada y que los títulos de 
 La apertura usa la marca provisional compartida con Inicio. El logotipo y el personaje definitivos quedan pendientes de la entrega de Villavicencio.
 
 Una vez autorizado el push, desde el repositorio ejecuta `git push --no-follow-tags --set-upstream origin feat/sebastian-margen-v5`. Usa esa rama en **Actions → Margen CI → Run workflow**. Ejecuta `visual` y luego `full` sobre el mismo SHA. El comando equivalente es `gh workflow run ios.yml --repo margen-app/margen --ref feat/sebastian-margen-v5 -f mode=visual`. Para el empaquetado cambia el modo a `full`. Antes de comparar capturas, comprueba el SHA en `BUILD-INFO.json` y el alcance en `MANIFEST.json`.
+
+## Margen V5 y refinamiento V5.1
+
+La rama de trabajo es `feat/sebastian-margen-v5`. El build **48.1** del commit `9503716da0258d79c5cc24ea55331e75e15ad2c2` compiló en macOS, aprobó 164 pruebas iOS y 49 de backend, y exportó 41 de 41 PNG con manifiesto completo y un ZIP ARM64 para Appetize. [Margen CI 48.1](https://github.com/margen-app/margen/actions/runs/48594118823/attempts/1)
+
+La auditoría contrastó los 41 PNG de ese build con Onlook V3.1–V3.8 y Duonote. Las capturas del lector montaban el controlador como raíz, así que carecían de una pantalla anterior. También dejaron en blanco el título de la cabecera personalizada. V5.1 usa el título nativo de UIKit, reserva espacio para el regreso y conserva la acción Repaso en Más opciones. La evidencia de lectura ahora utiliza una pila con Biblioteca como origen y comprueba título, regreso y destino al desapilar.
+
+| Modo | V5 | V5.1 previsto |
+| --- | --- | --- |
+| `ocr` | 1 PNG | 1 PNG y las dos pruebas de apertura |
+| `visual` | 32 PNG | 35 PNG |
+| `full` | 41 PNG | 44 PNG, suite completa y ZIP ARM64 |
+| `inspect` | Alcance histórico | Exporta también las evidencias de V5.1 si existen en el resultado histórico |
+
+Los tres PNG añadidos cubren las acciones Entender y Escuchar junto a un fragmento seleccionado, las cuatro muestras de tema y Mi repaso con una posición guardada y una sesión de prueba. Los 41 nombres de V5 permanecen en el manifiesto. La selección de texto y los documentos de las capturas proceden de la biblioteca de prueba. Los ejemplos de anotaciones, OCR y sesiones de Repaso permanecen en XCTest.
+
+V5.1 conserva las 164 pruebas iOS y las 49 de backend. Añade regresiones para los ajustes discretos y el contraste en claro y oscuro, y amplía las comprobaciones de retorno, foco del editor, acceso al consentimiento y etiquetas de OCR. Los pares de texto normal auditados con los valores sRGB de los estilos compartidos miden entre **5,47:1 y 13,82:1**. La compilación y la revisión real de V5.1 en macOS siguen pendientes, incluida la interacción con el teclado y VoiceOver. El reconocimiento y guardado de OCR y los servicios externos siguen requiriendo validación separada. Villavicencio mantiene a cargo el logotipo y personaje definitivos.
