@@ -38,6 +38,7 @@ Files
   -> Lector
        -> AVSpeechSynthesizer (offline)
        -> ReaderAPI -> backend -> AI or Deepgram provider
+       -> explicit whole-book opt-in -> bounded Deepgram audio queue
 ```
 
 ## Runtime components
@@ -52,12 +53,12 @@ lists the concrete files; this table keeps the responsibilities clear.
 | Import coordinator | Tracks active imports, exposes progress, and lets the reader open the first available text. |
 | Import engine | Copies the source, creates the document record, imports bounded batches, saves each batch, and resumes from a cursor. |
 | Format readers | Decode TXT, extract PDF page text with PDFKit, and open reflowable EPUB through Readium one resource at a time. |
-| Persistence | Owns the programmatic Core Data model, the v1-to-v2 migration, stable IDs, and saved reviews. |
+| Persistence | Owns the programmatic Core Data model, v1/v2-to-v3 migrations, stable IDs, annotations, saved reviews, and prepared-audio state. |
 | Reader window | Loads 40 paragraphs around the saved position, segments long paragraphs for display, and saves the parent paragraph. |
 | Reader presentation | UIKit views draw scroll and paged reading, block actions, playback controls, the reminder menu, and the **Repaso** shortcut. |
 | Paragraph help | Presents **Pista**, **Claro**, and optional **Explícalo tú** for one display block after consent. |
 | Review | Generates, validates, scores, and stores three questions for a bounded, already-read section. |
-| Speech | Plays on-device speech with word highlighting or cloud MP3 chunks, with shared play, pause, speed, and skip controls. |
+| Speech | Plays on-device speech with word highlighting or consented cloud MP3 chunks, with shared play, pause, speed, and skip controls. A separate opt-in queue can prepare audio for a whole document. |
 | Reminders | Schedules or cancels one optional local notification 24 hours ahead. |
 | Reading streak | Records one app open per local day and derives milestones and a 13-week calendar. |
 | Accounts and analytics | Optional Supabase email/password session in the Keychain, per-account statistics consent, a durable outbox, and whitelisted event upload through the backend. |
@@ -98,15 +99,20 @@ exactly.
 
 ## Core Data model
 
-The store uses a programmatic model rather than a bundled `.xcdatamodeld`. Model
-version 2 adds saved reviews while keeping the version 1 entities and fields.
-There are three entities.
+The store uses a programmatic model rather than a bundled `.xcdatamodeld`.
+Current model version 3 adds bookmarks, text annotations, and prepared-audio
+manifest records to the version 2 document, paragraph, and review entities.
+The migration flow explicitly recognizes the reproduced v1 and v2 stores and
+uses Core Data's inferred mapping to migrate them to v3.
 
 | Entity | Purpose | Key fields |
 | --- | --- | --- |
 | `ReadingDocument` | One imported document and its import state. | `id`, `title`, `importedAt`, `originalText`, `lastParagraphID`, `lastOpenedAt`, `formatRaw`, `sourceFileName`, `sourceRelativePath`, `importStateRaw`, `importCursor`, `importTotal`, `importError`, `paragraphCount`, `sectionsData`, `missingPagesData` |
 | `ReadingParagraph` | One stable, imported paragraph in reading order. | `id`, `position`, `text`, `sectionIndex`, `sectionTitle`, `orderInSection`, `kindRaw`, `document` |
 | `ReviewSession` | One generated and saved **Repaso** attempt. | `id`, `createdAt`, `sectionIndex`, `sectionTitle`, `firstParagraphID`, `lastParagraphID`, `questionsData`, `answersData`, `completedAt`, `document` |
+| `ReaderBookmark` | A local bookmark at a stable paragraph and display-block location. | `id`, `createdAt`, `sectionIndex`, `paragraphID`, `blockIndex`, `label`, `document` |
+| `ReaderAnnotation` | A local highlight or note anchored to source text. | `id`, `sectionIndex`, `paragraphID`, `rangeLocation`, `rangeLength`, `quotedText`, `noteText`, `document` |
+| `PreparedAudioChunk` | Per-document state for whole-book speech preparation. | `id`, `chunkIndex`, `digestHex`, `stateRaw`, `byteCount`, `errorText`, `updatedAt`, `document` |
 
 The reader never rewrites `originalText` or a paragraph's `text`. Generated
 **Claro**, **Pista**, and **Explícalo tú** content stays in the help sheet and is
@@ -118,10 +124,11 @@ on the device.
 
 A version 1 store has no model file in the bundle. On launch, the app checks the
 store metadata and performs an explicit inferred migration from the reproduced
-v1 model into model version 2. Only additive changes are expected. The original
-store is copied to a backup before replacement, and an interrupted migration is
-recovered from that backup if the primary store is missing. A failed migration
-surfaces as a load error; the app does not silently discard documents.
+v1 or v2 store into the current model version 3 using Core Data's inferred
+mapping. Only additive changes are expected. The original store is copied to a
+backup before replacement, and an interrupted migration is recovered from that
+backup if the primary store is missing. A failed migration surfaces as a load
+error; the app does not silently discard documents.
 
 An import cannot outlive the process. Any document still marked as importing
 when the store opens becomes partial, keeps its cursor, and shows a message that
@@ -272,19 +279,22 @@ help request can be retried on the same block.
 ## Privacy and consent
 
 Imported files are user data. Margen keeps the source copy, paragraphs, reading
-position, saved reviews, and streak on the device. Accounts and opt-in usage
-statistics are optional; cloud document sync and whole-document upload do not
-exist.
+position, saved reviews, annotations, and streak on the device. Accounts and
+opt-in usage statistics are optional, and cloud document sync is not
+implemented. The source file is not uploaded as one file. A distinct,
+off-by-default whole-book audio action sends document text to Deepgram in
+bounded chunks only after its separate disclosure and opt-in.
 
 | Data | Stays on device | Leaves only when |
 | --- | --- | --- |
-| Source file and imported paragraphs | Yes | Never as a whole document |
+| Source file and imported paragraphs | Yes | The source file is never uploaded as one file; whole-book audio sends its text in bounded chunks after separate opt-in |
 | Reading position, sections, saved reviews | Yes | Never |
 | Streak days | Yes, in local defaults | Never |
 | One display block | Yes | The reader accepts the **Pista**, **Claro**, or **Explícalo tú** consent for that action |
 | Reader's explanation | Yes | The reader enables the **Explícalo tú** consent toggle and submits |
 | A bounded, already-read section | Yes | The reader accepts the separate **Repaso** consent, which names the paragraph and character count |
 | One display block for speech | Yes | The reader confirms **Deepgram (nube)** for that block |
+| Whole-book audio text | Yes | The reader explicitly opts in after a disclosure; the app sends bounded speech chunks to Deepgram |
 | Email and password | The password only in Supabase Auth; the session in the iOS Keychain | The reader chooses to create an account or sign in |
 | Whitelisted activity events | Yes, in a local outbox | The reader enables statistics for that account, is signed in, and recovery retries the batch |
 
@@ -325,10 +335,10 @@ local calendar and contain no account or device identifier.
 
 ## Recorded validation
 
-The UIKit integration notes record a simulator run of 57 XCTest cases and 31
-backend tests against deterministic provider mocks. Those are historical
-results tied to the integration work, not a fresh run of every test currently
-in the repository. The optional PostgreSQL integration suite runs when
+The UIKit integration notes record 57 XCTest cases and the course report guide
+records backend test results from earlier checkouts. They are historical
+results, not a fresh run of the suites in this checkout. The optional
+PostgreSQL integration suite runs when
 `MARGEN_TEST_DATABASE_URL` is set. See
 [development setup](development.md#automated-checks) for reproducible commands
 and current check requirements.

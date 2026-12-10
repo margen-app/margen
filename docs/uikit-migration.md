@@ -28,8 +28,12 @@ offline paths that the [product context](product.md) and
 The iPhone target uses Swift 5 and an iOS 17 deployment target. UIKit appears in
 the repository where the app needs system colors, text layout, image rendering,
 PDF display, and Vision OCR. The Xcode project pins Readium Swift Toolkit 3.11.1
-for EPUB. The integration baseline records 57 passing XCTest cases and 31
-passing backend tests; later repository changes require their own verification.
+for EPUB. The integration record ties 57 passing XCTest cases to commit
+`757fb11931fd72b63ac1312c9cea821696f979e5` and an iPhone 17 Pro simulator with
+iOS 26.3. The Xcode version for that run is not recorded. Older notes mention
+31 passing backend tests but do not identify the tested commit or environment;
+do not use that count as delivery evidence. Verify later repository changes
+separately.
 
 | File | UIKit use |
 | --- | --- |
@@ -124,7 +128,7 @@ device.
 | --- | --- | --- |
 | Build | `xcodebuild -resolvePackageDependencies` and a simulator build of the shared **Margen** scheme. | Build log. |
 | Automated tests | `xcodebuild test` with the repository command in the [development setup](development.md). | `.xcresult` bundle and pass count. |
-| Backend contract | `node --test backend/test/*.test.mjs`. | Historical record: 31 passing backend tests at the accounts/statistics baseline; four PostgreSQL integration test cases run only when `MARGEN_TEST_DATABASE_URL` is set. Re-run for the checkout you plan to deliver. |
+| Backend contract | `node --test backend/test/*.test.mjs`. | Four PostgreSQL integration test cases run only when `MARGEN_TEST_DATABASE_URL` is set. No backend result is claimed for the current checkout; record the commit and Node version when you run it. |
 | Reader path | Import TXT, EPUB, and PDF; scroll, page, reopen, and restore position. | Screenshots or recording. |
 | Help path | Consent, **Pista**, **Claro**, **Original**, **Explícalo tú**, failure and retry. | Screenshots and notes. |
 | Speech | Native word highlighting offline and cloud speech with consent. | Device recording; cloud audio needs a key. |
@@ -176,6 +180,7 @@ the 50% delivery and remains useful context for the report.
 | --- | --- |
 | Programmatic UIKit decision | Active for the course delivery |
 | Baseline commit recorded | `757fb11931fd72b63ac1312c9cea821696f979e5` |
+| Recorded test environment | iPhone 17 Pro simulator, iOS 26.3; Xcode version not recorded |
 | UIKit interface implementation | Integrated |
-| Simulator build and XCTest | Integration baseline: 57 passed, including reader actions and help content; not a fresh run of the current checkout |
+| Simulator build and XCTest | Historical baseline: 57 passed, including reader actions and help content; not a fresh run of the current checkout |
 | Device smoke checks | Pending |
