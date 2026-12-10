@@ -88,6 +88,120 @@ final class TabGeometryTests: XCTestCase {
         }
     }
 
+    func testSpeechPlayerKeepsStatusTimesAndControlsReadable() throws {
+        for width in widths {
+            for category in categories {
+                let root = UIViewController()
+                root.traitOverrides.preferredContentSizeCategory = category
+                let readingSurface = UIView()
+                readingSurface.translatesAutoresizingMaskIntoConstraints = false
+                let bar = ReaderBottomBarView()
+                root.view.addSubview(readingSurface)
+                root.view.addSubview(bar)
+                let safe = root.view.safeAreaLayoutGuide
+                NSLayoutConstraint.activate([
+                    readingSurface.topAnchor.constraint(equalTo: safe.topAnchor),
+                    readingSurface.leadingAnchor.constraint(equalTo: safe.leadingAnchor),
+                    readingSurface.trailingAnchor.constraint(equalTo: safe.trailingAnchor),
+                    readingSurface.bottomAnchor.constraint(equalTo: bar.topAnchor),
+                    bar.leadingAnchor.constraint(equalTo: safe.leadingAnchor),
+                    bar.trailingAnchor.constraint(equalTo: safe.trailingAnchor),
+                    bar.bottomAnchor.constraint(equalTo: safe.bottomAnchor),
+                ])
+
+                try withWindow(root: root, width: width) { window in
+                    for (loading, playing, expected) in [
+                        (true, false, "Preparando audio…"),
+                        (false, true, "Reproduciendo fragmento"),
+                        (false, false, "Fragmento en pausa"),
+                    ] {
+                        var state = ReaderBottomBarState.hidden
+                        state.player = .init(
+                            speed: 1.25, speedOptions: [0.75, 1, 1.25, 1.5],
+                            elapsed: loading ? 0 : 3_601, remaining: loading ? nil : 3_780,
+                            isLoading: loading, isPlaying: playing, isFinished: false,
+                            canSkipBack: !loading, canSkipForward: !loading,
+                            onSpeed: { _ in }, onSkipBack: {}, onPlayPause: {}, onSkipForward: {}, onStop: {}
+                        )
+                        bar.configure(state: state)
+                        window.layoutIfNeeded()
+                        let status = try assertReadableAudioLabel("reader.audio.status", in: bar)
+                        XCTAssertEqual(status.text, expected)
+                        XCTAssertGreaterThan(status.bounds.width, bar.bounds.width * 0.55)
+                        if !category.isAccessibilityCategory {
+                            XCTAssertLessThanOrEqual(status.bounds.height, status.font.lineHeight + 2)
+                            XCTAssertLessThanOrEqual(bar.bounds.height, 120)
+                        } else {
+                            XCTAssertLessThanOrEqual(bar.bounds.height, 250)
+                        }
+                        let elapsed = try assertReadableAudioLabel("reader.audio.elapsed", in: bar)
+                        XCTAssertEqual(elapsed.text, loading ? "0:00" : "60:01")
+                        let remaining = try view("reader.audio.remaining", in: bar)
+                        XCTAssertEqual(remaining.isHidden, loading)
+                        if !loading {
+                            XCTAssertEqual(try assertReadableAudioLabel("reader.audio.remaining", in: bar).text, "-63:00")
+                        }
+                        let speed = try assertAudioControl("Velocidad de reproducción", in: bar)
+                        XCTAssertEqual(speed.currentTitle, "1,25×")
+                        XCTAssertGreaterThan(speed.convert(speed.bounds, to: bar).midX, bar.bounds.midX)
+                        let play = try assertAudioControl(playing ? "Pausar" : "Reanudar", in: bar)
+                        XCTAssertEqual(play.isEnabled, !loading)
+                        XCTAssertEqual(try assertAudioControl("Retroceder 15 segundos", in: bar).isEnabled, !loading)
+                        XCTAssertEqual(try assertAudioControl("Avanzar 15 segundos", in: bar).isEnabled, !loading)
+                        XCTAssertTrue(try assertAudioControl("Detener", in: bar).isEnabled)
+                        XCTAssertGreaterThan(readingSurface.bounds.height, root.view.bounds.height / 2)
+                        XCTAssertEqual(readingSurface.frame.maxY, bar.frame.minY, accuracy: 1)
+                    }
+
+                    let message = "No se pudo acceder al audio. Comprueba tu conexión e inténtalo nuevamente."
+                    var state = ReaderBottomBarState.hidden
+                    var retried = false
+                    var closed = false
+                    state.speechError = .init(message: message, onRetry: { retried = true }, onClose: { closed = true })
+                    bar.configure(state: state)
+                    window.layoutIfNeeded()
+                    let title = try assertReadableAudioLabel("reader.audio.error.title", in: bar)
+                    XCTAssertEqual(title.text, "No se pudo reproducir el audio")
+                    let detail = try assertReadableAudioLabel("reader.audio.error.message", in: bar)
+                    XCTAssertEqual(detail.text, message)
+                    XCTAssertGreaterThan(detail.bounds.width, bar.bounds.width * 0.72)
+                    try assertAudioControl("Reintentar", in: bar).sendActions(for: .primaryActionTriggered)
+                    try assertAudioControl("Cerrar", in: bar).sendActions(for: .primaryActionTriggered)
+                    XCTAssertTrue(retried)
+                    XCTAssertTrue(closed)
+                    XCTAssertGreaterThan(readingSurface.bounds.height, root.view.bounds.height / 2)
+                }
+            }
+        }
+    }
+
+    private func assertReadableAudioLabel(_ identifier: String, in bar: UIView) throws -> UILabel {
+        let label = try XCTUnwrap(view(identifier, in: bar) as? UILabel)
+        let string = try XCTUnwrap(label.text)
+        XCTAssertFalse(label.hasAmbiguousLayout, identifier)
+        XCTAssertFalse(label.adjustsFontSizeToFitWidth, identifier)
+        let frame = label.convert(label.bounds, to: bar)
+        XCTAssertTrue(bar.bounds.insetBy(dx: -1, dy: -1).contains(frame), identifier)
+        for word in string.split(whereSeparator: \.isWhitespace) {
+            let width = (String(word) as NSString).size(withAttributes: [.font: label.font as UIFont]).width
+            XCTAssertGreaterThanOrEqual(label.bounds.width + 1, width, "\(identifier): \(word)")
+        }
+        let fittedHeight = label.sizeThatFits(CGSize(width: label.bounds.width, height: .greatestFiniteMagnitude)).height
+        XCTAssertGreaterThanOrEqual(label.bounds.height + 1, fittedHeight, identifier)
+        return label
+    }
+
+    private func assertAudioControl(_ label: String, in bar: UIView) throws -> UIButton {
+        let button = try XCTUnwrap(findSubview(in: bar) {
+            guard let button = $0 as? UIButton else { return false }
+            return button.accessibilityLabel == label || button.currentTitle == label
+        } as? UIButton)
+        XCTAssertGreaterThanOrEqual(button.bounds.width + 0.5, 44, label)
+        XCTAssertGreaterThanOrEqual(button.bounds.height + 0.5, 44, label)
+        XCTAssertTrue(bar.bounds.insetBy(dx: -1, dy: -1).contains(button.convert(button.bounds, to: bar)), label)
+        return button
+    }
+
     func testBundledTypographyLoadsAllFourFaces() {
         for (weight, face) in [
             (UIFont.Weight.regular, "Regular"), (.medium, "Medium"), (.semibold, "SemiBold"), (.bold, "Bold"),

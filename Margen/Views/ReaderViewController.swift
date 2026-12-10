@@ -2370,10 +2370,8 @@ struct ReaderBottomBarState {
 }
 
 /// Preparing, speaking, paused and stopped each read at a glance; a failed
-/// request moves to the error row with retry. The layout mirrors the Apple
-/// Books player: speed and elapsed time on the left, the transport controls
-/// in the middle, the remaining time on the right. Controls stay at or above
-/// 44 pt for larger text and one-hand reach.
+/// request moves to the error row with retry. Playback controls keep at
+/// least 44 pt of touch area.
 final class ReaderBottomBarView: UIView {
     private let contentStack = UIStackView()
     private let errorRow = ReaderSpeechErrorRow()
@@ -2450,6 +2448,7 @@ final class ReaderSpeechErrorRow: UIView {
     private let titleLabel: UILabel = {
         let label = UILabel()
         label.text = "No se pudo reproducir el audio"
+        label.accessibilityIdentifier = "reader.audio.error.title"
         label.numberOfLines = 0
         label.font = MargenTheme.TabContent.font(.footnote, weight: .semibold)
         label.adjustsFontForContentSizeCategory = true
@@ -2460,6 +2459,7 @@ final class ReaderSpeechErrorRow: UIView {
         let label = UILabel()
         label.font = MargenTheme.TabContent.font(.caption1)
         label.textColor = .secondaryLabel
+        label.accessibilityIdentifier = "reader.audio.error.message"
         label.numberOfLines = 0
         label.adjustsFontForContentSizeCategory = true
         return label
@@ -2467,6 +2467,7 @@ final class ReaderSpeechErrorRow: UIView {
 
     private let retryButton = UIButton(type: .system)
     private let closeButton = UIButton(type: .system)
+    private let actionsRow = UIStackView()
 
     private static let retryActionID = UIAction.Identifier("ReaderSpeechErrorRow.retry")
     private static let closeActionID = UIAction.Identifier("ReaderSpeechErrorRow.close")
@@ -2486,13 +2487,15 @@ final class ReaderSpeechErrorRow: UIView {
         retryButton.setTitle("Reintentar", for: .normal)
         retryButton.tintColor = MargenTheme.TabContent.accentText
         retryButton.titleLabel?.font = MargenTheme.TabContent.font(.footnote, weight: .semibold)
-        retryButton.contentHorizontalAlignment = .left
+        retryButton.titleLabel?.adjustsFontForContentSizeCategory = true
+        retryButton.contentHorizontalAlignment = .leading
         closeButton.setTitle("Cerrar", for: .normal)
         closeButton.tintColor = MargenTheme.TabContent.text
         closeButton.titleLabel?.font = MargenTheme.TabContent.font(.footnote)
-        closeButton.contentHorizontalAlignment = .left
-
-        let actionsRow = UIStackView(arrangedSubviews: [retryButton, closeButton])
+        closeButton.titleLabel?.adjustsFontForContentSizeCategory = true
+        closeButton.contentHorizontalAlignment = .leading
+        actionsRow.addArrangedSubview(retryButton)
+        actionsRow.addArrangedSubview(closeButton)
         actionsRow.axis = .horizontal
         actionsRow.spacing = MargenTheme.Spacing.l
         actionsRow.alignment = .fill
@@ -2506,12 +2509,17 @@ final class ReaderSpeechErrorRow: UIView {
         actionsRow.distribution = .fillEqually
         MargenTheme.Interface.card(stack, fill: MargenTheme.Interface.warning)
         addSubview(stack)
+        updateActionsLayout()
+        registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (self: ReaderSpeechErrorRow, _) in
+            self.updateActionsLayout()
+        }
 
         NSLayoutConstraint.activate([
             stack.topAnchor.constraint(equalTo: topAnchor),
             stack.bottomAnchor.constraint(equalTo: bottomAnchor).withFallbackPriority(),
             stack.leadingAnchor.constraint(equalTo: safeAreaLayoutGuide.leadingAnchor, constant: 16),
             stack.trailingAnchor.constraint(equalTo: safeAreaLayoutGuide.trailingAnchor, constant: -16),
+            icon.widthAnchor.constraint(equalToConstant: 16),
             icon.heightAnchor.constraint(equalToConstant: 16),
             retryButton.heightAnchor.constraint(greaterThanOrEqualToConstant: 44),
             closeButton.heightAnchor.constraint(greaterThanOrEqualToConstant: 44),
@@ -2520,6 +2528,13 @@ final class ReaderSpeechErrorRow: UIView {
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("Programmatic UI only") }
+
+    private func updateActionsLayout() {
+        let accessible = traitCollection.preferredContentSizeCategory.isAccessibilityCategory
+        actionsRow.axis = accessible ? .vertical : .horizontal
+        actionsRow.distribution = accessible ? .fill : .fillEqually
+        actionsRow.spacing = accessible ? 2 : MargenTheme.Spacing.l
+    }
 
     func configure(_ error: ReaderBottomBarState.SpeechError) {
         messageLabel.text = error.message
@@ -2564,6 +2579,10 @@ final class ReaderPlayerBarView: UIView {
     }()
     private let stopButton = UIButton(type: .system)
     private let statusLabel = UILabel()
+    private let timeline = UIStackView()
+    private let timelineSpacer = UIView()
+    private let metadata = UIStackView()
+    private let stack = UIStackView()
 
     private var state: ReaderBottomBarState.PlayerState?
 
@@ -2571,14 +2590,17 @@ final class ReaderPlayerBarView: UIView {
         super.init(frame: frame)
 
         speedButton.titleLabel?.font = MargenTheme.TabContent.font(.subheadline, weight: .semibold)
+        speedButton.titleLabel?.adjustsFontForContentSizeCategory = true
         speedButton.showsMenuAsPrimaryAction = true
+        speedButton.setContentHuggingPriority(.required, for: .horizontal)
+        speedButton.setContentCompressionResistancePriority(.required, for: .horizontal)
         speedButton.accessibilityLabel = "Velocidad de reproducción"
         speedButton.translatesAutoresizingMaskIntoConstraints = false
         speedButton.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
         speedButton.widthAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
 
-        elapsedLabel.adjustsFontSizeToFitWidth = true
-        remainingLabel.adjustsFontSizeToFitWidth = true
+        elapsedLabel.accessibilityIdentifier = "reader.audio.elapsed"
+        remainingLabel.accessibilityIdentifier = "reader.audio.remaining"
 
         skipBackButton.setImage(UIImage(systemName: "gobackward.15"), for: .normal)
         skipBackButton.accessibilityLabel = "Retroceder 15 segundos"
@@ -2609,9 +2631,14 @@ final class ReaderPlayerBarView: UIView {
         }
         MargenTheme.TabContent.style(statusLabel, as: .caption1, weight: .bold)
         statusLabel.textColor = .white
-        let timeline = UIStackView(arrangedSubviews: [elapsedLabel, remainingLabel])
+        statusLabel.accessibilityIdentifier = "reader.audio.status"
+        statusLabel.lineBreakMode = .byWordWrapping
+        statusLabel.setContentHuggingPriority(.defaultLow, for: .horizontal)
+        for view in [elapsedLabel, remainingLabel, timelineSpacer] {
+            timeline.addArrangedSubview(view)
+        }
         timeline.spacing = 8
-        let metadata = UIStackView(arrangedSubviews: [statusLabel, timeline])
+        metadata.addArrangedSubview(timeline)
         metadata.axis = .vertical
         metadata.spacing = 2
         let transport = UIStackView(arrangedSubviews: [skipBackButton, playPauseButton, skipForwardButton, stopButton])
@@ -2621,13 +2648,19 @@ final class ReaderPlayerBarView: UIView {
         details.alignment = .center
         details.spacing = 8
 
-        let stack = UIStackView(arrangedSubviews: [details, transport])
+        stack.addArrangedSubview(details)
+        stack.addArrangedSubview(transport)
         stack.axis = .vertical
         stack.translatesAutoresizingMaskIntoConstraints = false
         stack.isLayoutMarginsRelativeArrangement = true
         stack.directionalLayoutMargins = NSDirectionalEdgeInsets(top: 3, leading: 14, bottom: 8, trailing: 14)
         MargenTheme.Interface.card(stack, fill: MargenTheme.Interface.player, radius: 20)
         addSubview(stack)
+
+        updateMetadataLayout()
+        registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (self: ReaderPlayerBarView, _) in
+            self.updateMetadataLayout()
+        }
 
         playPauseButton.layer.cornerRadius = 24
         playPauseButton.layer.masksToBounds = true
@@ -2648,11 +2681,25 @@ final class ReaderPlayerBarView: UIView {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("Programmatic UI only") }
 
+    private func updateMetadataLayout() {
+        let accessible = traitCollection.preferredContentSizeCategory.isAccessibilityCategory
+        let statusStack = accessible ? stack : metadata
+        if statusLabel.superview !== statusStack {
+            statusLabel.removeFromSuperview()
+            statusStack.insertArrangedSubview(statusLabel, at: 0)
+        }
+        // In the horizontal layout the spacer absorbs surplus width, keeping
+        // the times together and the speed control at its intrinsic width.
+        timeline.axis = accessible ? .vertical : .horizontal
+        timeline.spacing = accessible ? 2 : 8
+        timelineSpacer.isHidden = accessible
+    }
+
     func configure(_ state: ReaderBottomBarState.PlayerState) {
         self.state = state
 
         speedButton.removeTarget(nil, action: nil, for: .primaryActionTriggered)
-        speedButton.setTitle(" \(speedLabel(state.speed))", for: .normal)
+        speedButton.setTitle(speedLabel(state.speed), for: .normal)
         speedButton.setTitleColor(MargenTheme.TabContent.peach, for: .normal)
         let children = state.speedOptions.map { value -> UIAction in
             UIAction(title: speedLabel(value), state: value == state.speed ? .on : .off) { [weak self] _ in
