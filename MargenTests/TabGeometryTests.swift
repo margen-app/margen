@@ -344,7 +344,7 @@ final class TabGeometryTests: XCTestCase {
                             let capsule = try view("Margen.TabCapsule", in: tabs.tabBar)
                             let capsuleTop = capsule.convert(capsule.bounds, to: window).minY
                             let streakBottom = streak.convert(streak.bounds, to: window).maxY
-                            XCTAssertGreaterThanOrEqual(capsuleTop - streakBottom, 36)
+                            XCTAssertGreaterThanOrEqual(capsuleTop - streakBottom, 39)
                             try await capture("MargenVisual-inicio-claro-racha", window: window)
                             scroll.setContentOffset(CGPoint(x: 0, y: -insets.top), animated: false)
                         }

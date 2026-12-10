@@ -16,6 +16,7 @@ final class LineGuideController: NSObject {
     private let outlineLayer = CAShapeLayer()
     private var lastMaskBounds = CGRect.null
     private var lastHole = CGRect.null
+    private var lastOutline = CGRect.null
     private weak var container: UIView?
 
     /// Vertical center of the emphasized line, as a fraction of the reading
@@ -98,16 +99,17 @@ final class LineGuideController: NSObject {
                 width: container.bounds.width,
                 height: lineRect.height + 2 * pad
             )
-            updateMask(bounds: container.bounds, hole: hole, traits: container.traitCollection)
+            updateMask(bounds: container.bounds, hole: hole, outline: hole, traits: container.traitCollection)
             positionHandle(at: hole.midY)
             handle.accessibilityValue = accessibilityPosition(in: container)
         } else {
-            updateMask(bounds: container.bounds, hole: .zero, traits: container.traitCollection)
+            let strip = CGRect(x: 0, y: point.y - 22, width: container.bounds.width, height: 44)
+            updateMask(bounds: container.bounds, hole: .zero, outline: strip, traits: container.traitCollection)
             positionHandle(at: point.y)
         }
     }
 
-    private func updateMask(bounds: CGRect, hole: CGRect, traits: UITraitCollection) {
+    private func updateMask(bounds: CGRect, hole: CGRect, outline: CGRect, traits: UITraitCollection) {
         let color = MargenTheme.TabContent.accentText.resolvedColor(with: traits).withAlphaComponent(0.72).cgColor
         CATransaction.begin()
         CATransaction.setDisableActions(true)
@@ -118,8 +120,12 @@ final class LineGuideController: NSObject {
             dimLayer.frame = bounds
             outlineLayer.frame = bounds
             dimLayer.path = holePath(over: bounds, hole: hole)
-            outlineLayer.path = hole.isEmpty ? nil
-                : UIBezierPath(roundedRect: hole.insetBy(dx: 7, dy: 0), cornerRadius: min(12, hole.height / 2)).cgPath
+        }
+        if lastOutline != outline {
+            lastOutline = outline
+            outlineLayer.path = UIBezierPath(
+                roundedRect: outline.insetBy(dx: 7, dy: 0), cornerRadius: min(12, outline.height / 2)
+            ).cgPath
         }
         CATransaction.commit()
     }

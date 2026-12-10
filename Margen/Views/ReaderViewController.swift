@@ -1380,6 +1380,11 @@ final class ReaderViewController: UIViewController {
             self.speech.playDeepgram(id: block.id, text: block.text, client: self.client)
         })
         alert.addAction(UIAlertAction(title: "Cancelar", style: .cancel))
+        if let popover = alert.popoverPresentationController {
+            let source = bottomBar.isHidden ? view! : bottomBar
+            popover.sourceView = source
+            popover.sourceRect = source.bounds
+        }
         present(alert, animated: true)
     }
 

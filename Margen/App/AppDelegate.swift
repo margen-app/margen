@@ -1,6 +1,7 @@
 import Combine
 import CoreData
 import UIKit
+import os
 
 /// UIKit app lifecycle entry point. The scene owns the single window; the
 /// shared persistence, importer, and API client live for the whole session
@@ -76,6 +77,8 @@ final class RootContainerViewController: UIViewController {
     private let auth: SupabaseAuthController
     private let analytics: AnalyticsService
 
+    private static let launchTiming = OSLog(subsystem: "Margen", category: .pointsOfInterest)
+    private var launchTrace: OSSignpostID?
     private var tabController: MargenTabBarController?
     private var launchOverlay: LaunchOverlayView?
     private var cancellables: Set<AnyCancellable> = []
@@ -103,6 +106,9 @@ final class RootContainerViewController: UIViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = .systemBackground
+        let trace = OSSignpostID(log: Self.launchTiming)
+        launchTrace = trace
+        os_signpost(.begin, log: Self.launchTiming, name: "Root to tabs ready", signpostID: trace)
 
         persistence.$context
             .receive(on: DispatchQueue.main)
@@ -120,7 +126,10 @@ final class RootContainerViewController: UIViewController {
                     // the host app's own store.
                     if DefaultLibraryImporter.shouldRunAutomatically {
                         Task { [defaultLibrary] in
+                            let trace = OSSignpostID(log: Self.launchTiming)
+                            os_signpost(.begin, log: Self.launchTiming, name: "Bundled library import", signpostID: trace)
                             await defaultLibrary.importPendingSeeds(context: context)
+                            os_signpost(.end, log: Self.launchTiming, name: "Bundled library import", signpostID: trace)
                         }
                     }
                 }
@@ -177,6 +186,7 @@ final class RootContainerViewController: UIViewController {
 
     private func showUnavailable(message: String) {
         guard tabController == nil else { return }
+        finishLaunchTrace()
         launchOverlay?.removeFromSuperview()
         launchOverlay = nil
         view.subviews.forEach { $0.removeFromSuperview() }
@@ -269,6 +279,7 @@ final class RootContainerViewController: UIViewController {
         tabController.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         tabController.didMove(toParent: self)
         self.tabController = tabController
+        finishLaunchTrace()
         dismissLaunch()
     }
 
@@ -340,6 +351,12 @@ final class RootContainerViewController: UIViewController {
 
     // MARK: - Launch transition
 
+    private func finishLaunchTrace() {
+        guard let trace = launchTrace else { return }
+        launchTrace = nil
+        os_signpost(.end, log: Self.launchTiming, name: "Root to tabs ready", signpostID: trace)
+    }
+
     private func presentLaunchOverlay() {
         let overlay = LaunchOverlayView(frame: view.bounds)
         overlay.autoresizingMask = [.flexibleWidth, .flexibleHeight]
@@ -375,7 +392,7 @@ extension RootContainerViewController: UINavigationControllerDelegate {
 
 final class MargenTabBarController: UITabBarController, UITabBarControllerDelegate {
     private typealias Theme = MargenTheme.TabContent
-    private let capsule = UIVisualEffectView()
+    private let capsule = UIVisualEffectView(effect: nil)
     private let selection = UIView()
     private var nativeItemWidth: CGFloat = 0
     private var reservedOverlap: CGFloat = 0
