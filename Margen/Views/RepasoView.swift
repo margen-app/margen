@@ -233,6 +233,9 @@ private final class ChooseScreen: RepasoScrollScreen {
             view.removeFromSuperview()
         }
 
+        let title = makeHeader("Elige una sección")
+        title.font = scaledFont(.title2, weight: .bold)
+        contentStack.addArrangedSubview(title)
         contentStack.addArrangedSubview(makeNote(
             "Elige una sección que ya leíste. Se enviarán solo sus párrafos a un servicio externo de IA para generar tres preguntas. El repaso y tus respuestas se guardan en este iPhone."
         ))
@@ -250,20 +253,18 @@ private final class ChooseScreen: RepasoScrollScreen {
             contentStack.addArrangedSubview(makeHeader("Secciones leídas"))
             let list = UIStackView()
             list.axis = .vertical
-            list.spacing = 0
+            list.spacing = 8
             for section in model.readableSections {
                 let row = rowButton(
                     title: section.title,
                     subtitle: sectionTitleDetail(section, model),
                     chevron: true,
+                    featured: section.index == model.currentSectionIndex,
                     action: { [weak self] in
                         self?.onSelectSection?(section)
                     }
                 )
                 list.addArrangedSubview(row)
-                if section.index != model.readableSections.last?.index {
-                    list.addArrangedSubview(makeDivider())
-                }
             }
             contentStack.addArrangedSubview(list)
         }
@@ -273,7 +274,7 @@ private final class ChooseScreen: RepasoScrollScreen {
             contentStack.addArrangedSubview(makeHeader("Repasos guardados"))
             let list = UIStackView()
             list.axis = .vertical
-            list.spacing = 0
+            list.spacing = 8
             for session in model.savedSessions {
                 list.addArrangedSubview(rowButton(
                     title: session.sectionTitle,
@@ -1025,16 +1026,20 @@ private func borderedButton(
 
 /// A quiet list row: main title plus optional caption subtitle and trailing
 /// chevron, with the former 8 pt vertical padding and 44 pt minimum height.
+@MainActor
 private func rowButton(
     title: String,
     subtitle: String? = nil,
     chevron: Bool = false,
+    featured: Bool = false,
     action: @escaping () -> Void
 ) -> UIButton {
     var configuration = UIButton.Configuration.plain()
     configuration.contentInsets = NSDirectionalEdgeInsets(
-        top: 8, leading: 0, bottom: 8, trailing: 0
+        top: 10, leading: 12, bottom: 10, trailing: 12
     )
+    configuration.background.backgroundColor = featured ? MargenTheme.Interface.selection : MargenTheme.TabContent.surface
+    configuration.background.cornerRadius = MargenTheme.TabContent.rowRadius
     configuration.titleAlignment = .leading
     configuration.titleLineBreakMode = .byWordWrapping
     configuration.subtitleLineBreakMode = .byWordWrapping
