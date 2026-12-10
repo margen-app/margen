@@ -2194,14 +2194,14 @@ final class ReaderFooterView: UIView {
             statusStack.bottomAnchor.constraint(equalTo: bottomAnchor),
 
             ocrContent.topAnchor.constraint(equalTo: ocrBox.topAnchor),
-            ocrContent.bottomAnchor.constraint(equalTo: ocrBox.bottomAnchor),
+            ocrContent.bottomAnchor.constraint(equalTo: ocrBox.bottomAnchor).withFallbackPriority(),
             ocrContent.leadingAnchor.constraint(equalTo: ocrBox.leadingAnchor),
             ocrContent.trailingAnchor.constraint(equalTo: ocrBox.trailingAnchor),
             ocrBox.trailingAnchor.constraint(equalTo: statusStack.layoutMarginsGuide.trailingAnchor),
 
             ocrButton.heightAnchor.constraint(greaterThanOrEqualToConstant: 44),
-            cancelImportButton.heightAnchor.constraint(greaterThanOrEqualToConstant: 44),
-            continueImportButton.heightAnchor.constraint(greaterThanOrEqualToConstant: 44),
+            cancelImportButton.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).withFallbackPriority(),
+            continueImportButton.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).withFallbackPriority(),
         ])
 
         cancelImportButton.addAction(UIAction { [weak self] _ in self?.cancelAction?() }, for: .primaryActionTriggered)
@@ -2436,6 +2436,7 @@ final class ReaderSpeechErrorRow: UIView {
     private let titleLabel: UILabel = {
         let label = UILabel()
         label.text = "No se pudo reproducir el audio"
+        label.numberOfLines = 0
         label.font = MargenTheme.TabContent.font(.footnote, weight: .semibold)
         label.adjustsFontForContentSizeCategory = true
         return label
@@ -2460,7 +2461,7 @@ final class ReaderSpeechErrorRow: UIView {
         super.init(frame: frame)
 
         let icon = UIImageView(image: UIImage(systemName: "exclamationmark.triangle"))
-        icon.tintColor = .label
+        icon.tintColor = MargenTheme.TabContent.accentText
         icon.contentMode = .center
         icon.accessibilityElementsHidden = true
         let titleRow = UIStackView(arrangedSubviews: [icon, titleLabel])
@@ -2469,9 +2470,11 @@ final class ReaderSpeechErrorRow: UIView {
         titleRow.alignment = .center
 
         retryButton.setTitle("Reintentar", for: .normal)
+        retryButton.tintColor = MargenTheme.TabContent.accentText
         retryButton.titleLabel?.font = MargenTheme.TabContent.font(.footnote, weight: .semibold)
         retryButton.contentHorizontalAlignment = .left
         closeButton.setTitle("Cerrar", for: .normal)
+        closeButton.tintColor = MargenTheme.TabContent.text
         closeButton.titleLabel?.font = MargenTheme.TabContent.font(.footnote)
         closeButton.contentHorizontalAlignment = .left
 
@@ -2482,18 +2485,19 @@ final class ReaderSpeechErrorRow: UIView {
 
         let stack = UIStackView(arrangedSubviews: [titleRow, messageLabel, actionsRow])
         stack.axis = .vertical
-        stack.alignment = .leading
         stack.spacing = 6
         stack.translatesAutoresizingMaskIntoConstraints = false
         stack.isLayoutMarginsRelativeArrangement = true
         stack.layoutMargins = UIEdgeInsets(top: 8, left: 16, bottom: 8, right: 16)
+        actionsRow.distribution = .fillEqually
+        MargenTheme.Interface.card(stack, fill: MargenTheme.Interface.warning)
         addSubview(stack)
 
         NSLayoutConstraint.activate([
             stack.topAnchor.constraint(equalTo: topAnchor),
-            stack.bottomAnchor.constraint(equalTo: bottomAnchor),
-            stack.leadingAnchor.constraint(equalTo: leadingAnchor),
-            stack.trailingAnchor.constraint(equalTo: trailingAnchor),
+            stack.bottomAnchor.constraint(equalTo: bottomAnchor).withFallbackPriority(),
+            stack.leadingAnchor.constraint(equalTo: safeAreaLayoutGuide.leadingAnchor, constant: 16),
+            stack.trailingAnchor.constraint(equalTo: safeAreaLayoutGuide.trailingAnchor, constant: -16),
             icon.heightAnchor.constraint(equalToConstant: 16),
             retryButton.heightAnchor.constraint(greaterThanOrEqualToConstant: 44),
             closeButton.heightAnchor.constraint(greaterThanOrEqualToConstant: 44),
@@ -2616,7 +2620,7 @@ final class ReaderPlayerBarView: UIView {
 
         NSLayoutConstraint.activate([
             stack.topAnchor.constraint(equalTo: topAnchor, constant: 6),
-            stack.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -2),
+            stack.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -2).withFallbackPriority(),
             stack.leadingAnchor.constraint(equalTo: safeAreaLayoutGuide.leadingAnchor, constant: 16),
             stack.trailingAnchor.constraint(equalTo: safeAreaLayoutGuide.trailingAnchor, constant: -16),
         ])
@@ -2737,7 +2741,7 @@ final class ReaderSelectedActionsRow: UIView {
 
         NSLayoutConstraint.activate([
             stack.topAnchor.constraint(equalTo: topAnchor),
-            stack.bottomAnchor.constraint(equalTo: bottomAnchor),
+            stack.bottomAnchor.constraint(equalTo: bottomAnchor).withFallbackPriority(),
             stack.leadingAnchor.constraint(equalTo: leadingAnchor),
             stack.trailingAnchor.constraint(equalTo: trailingAnchor),
             listenButton.heightAnchor.constraint(greaterThanOrEqualToConstant: 44),
@@ -2813,7 +2817,7 @@ final class ReaderPageIndicatorView: UIView {
 
         NSLayoutConstraint.activate([
             stack.topAnchor.constraint(equalTo: topAnchor),
-            stack.bottomAnchor.constraint(equalTo: bottomAnchor),
+            stack.bottomAnchor.constraint(equalTo: bottomAnchor).withFallbackPriority(),
             stack.leadingAnchor.constraint(equalTo: leadingAnchor),
             stack.trailingAnchor.constraint(equalTo: trailingAnchor),
             cueIcon.widthAnchor.constraint(equalToConstant: 18),

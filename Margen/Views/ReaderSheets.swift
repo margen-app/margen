@@ -728,7 +728,7 @@ final class BookAudioSheetViewController: UIViewController {
                 foreground: prominent ? palette.ink : palette.text
             )
             button.translatesAutoresizingMaskIntoConstraints = false
-            button.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
+            button.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).withFallbackPriority().isActive = true
         }
         styled(prepareButton, title: "Preparar audio del libro", prominent: true)
         styled(continueButton, title: "Continuar", prominent: true)

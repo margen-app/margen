@@ -865,8 +865,7 @@ final class HelpSectionView: UIView {
 }
 
 extension NSLayoutConstraint {
-    /// Keeps the 620 pt column responsive: frame width wins at 999, the cap
-    /// wins at required.
+    /// Lets a preferred size yield to required viewport limits or stack visibility.
     func withFallbackPriority() -> NSLayoutConstraint {
         priority = UILayoutPriority(999)
         return self
