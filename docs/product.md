@@ -79,6 +79,10 @@ room. The launch animation is a transition into **Inicio**.
 | Review marks | Revisit the paragraphs where you asked for help so you know where to focus a second reading. | Later |
 | **Repaso** | In the **Repaso** tab, pick a real document, choose a bounded section you already read, answer three multiple-choice questions, and open the exact source paragraph for anything you missed. Attempts are saved locally and readable offline. The app shuffles each question's options on the device before saving, so the correct answer does not always appear first; the shuffled order is what reopening and scoring read. The **Repaso** sheet opened from the reader uses the same citation route and Back returns to the same result. | First version |
 
+## Reading Companion
+
+The V6 first phase gives **Inicio**, **Biblioteca**, **Mi repaso**, and their native tabs a shared Reading Companion identity. Inicio leads from Margi to the actual reading position and retains the 13-week streak. Biblioteca distinguishes documents with local covers, PDF first-page previews, and format-specific jackets. Mi repaso separates the next opportunity from saved attempts. The first phase is ready for review when the team has inspected native screenshots of the candidate SHA. [V6 first-phase decision and verification](v6-companion-phase-1.md)
+
 ## Reader control and source fidelity
 
 The reader stays quiet: text reads like a book page, and the per-block
