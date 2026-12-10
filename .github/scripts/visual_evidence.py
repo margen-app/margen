@@ -30,6 +30,9 @@ V5 = {"MargenOffline-" + suffix for suffix in (
     "ayuda-editor-oscuro", "repaso-oscuro", "pdf-original-oscuro", "ocr-oscuro-fixture",
     "repaso-resultados-fixture", "repaso-resultados-oscuro-fixture",
 )}
+V5_1 = {"MargenOffline-" + suffix for suffix in (
+    "lector-acciones-fragmento", "ajustes-muestras-de-tema", "repaso-lectura-guardada-fixture",
+)}
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 
 
@@ -134,10 +137,10 @@ def expected_evidence(mode):
     if mode == "ocr":
         return {OCR}
     if mode == "visual":
-        return INTEGRATED | V5
+        return INTEGRATED | V5 | V5_1
     if mode == "inspect":
         return HANDOFF | INTEGRATED
-    return HANDOFF | INTEGRATED | V5
+    return HANDOFF | INTEGRATED | V5 | V5_1
 
 
 def main():
@@ -159,7 +162,7 @@ def main():
         attachments = work / "attachments"
         try:
             xcresult(args.xcresult, "export", "attachments", "--output-path", str(attachments))
-            accepted = expected | V5 if args.mode == "inspect" else expected
+            accepted = expected | V5 | V5_1 if args.mode == "inspect" else expected
             rejected = collect_attachments(attachments, args.output, accepted)
         except subprocess.CalledProcessError as error:
             extraction_error = error.stderr.strip() or f"xcresulttool exited {error.returncode}"

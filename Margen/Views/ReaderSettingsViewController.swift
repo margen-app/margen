@@ -6,6 +6,7 @@ final class ReaderSettingsViewController: UIViewController, UITableViewDataSourc
     var onChange: ((ReaderSettings) -> Void)?
 
     private var settings: ReaderSettings
+    private let defaults: UserDefaults
     private let table = UITableView(frame: .zero, style: .insetGrouped)
     private typealias Palette = MargenTheme.TabContent
     private typealias Interface = MargenTheme.Interface
@@ -14,8 +15,9 @@ final class ReaderSettingsViewController: UIViewController, UITableViewDataSourc
         case preview, text, layout, movement, guide, storage
     }
 
-    init(settings: ReaderSettings) {
+    init(settings: ReaderSettings, defaults: UserDefaults = .standard) {
         self.settings = settings
+        self.defaults = defaults
         super.init(nibName: nil, bundle: nil)
         title = "Temas y ajustes"
     }
@@ -132,7 +134,7 @@ final class ReaderSettingsViewController: UIViewController, UITableViewDataSourc
     }
 
     private func apply() {
-        settings.save()
+        settings.save(defaults: defaults)
         onChange?(settings)
         table.reloadData()
     }

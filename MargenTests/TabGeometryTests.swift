@@ -250,6 +250,65 @@ final class TabGeometryTests: XCTestCase {
         }
     }
 
+    func testDiscreteReaderSettingsUpdateTheLiveSampleAndSelectedControl() throws {
+        let suite = "MargenSettingsLayout-\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer {
+            defaults.removePersistentDomain(forName: suite)
+            _ = ReaderSettings.load()
+        }
+        let settings = ReaderSettingsViewController(settings: ReaderSettings(), defaults: defaults)
+        settings.traitOverrides.preferredContentSizeCategory = .accessibilityExtraExtraExtraLarge
+        try withWindow(root: UINavigationController(rootViewController: settings), width: 320) { window in
+            let table = try XCTUnwrap(view("reader.settings", in: settings.view) as? UITableView)
+            let themeRow = IndexPath(row: 0, section: 2)
+            table.scrollToRow(at: themeRow, at: .top, animated: false)
+            window.layoutIfNeeded()
+            let sepia = try XCTUnwrap(view("reader.settings.theme.3", in: table) as? UIButton)
+            XCTAssertGreaterThanOrEqual(sepia.bounds.height, 44)
+            XCTAssertLessThanOrEqual(sepia.bounds.width, table.bounds.width)
+            sepia.sendActions(for: .primaryActionTriggered)
+            XCTAssertEqual(ReaderSettings.load(defaults: defaults).theme, .sepia)
+            table.scrollToRow(at: themeRow, at: .top, animated: false)
+            window.layoutIfNeeded()
+            let selection = try view("reader.settings.theme.3", in: table)
+            XCTAssertTrue(selection.accessibilityTraits.contains(.selected))
+            table.scrollToRow(at: IndexPath(row: 0, section: 0), at: .top, animated: false)
+            window.layoutIfNeeded()
+            let preview = try view("reader.settings.preview", in: table)
+            XCTAssertEqual(preview.superview?.backgroundColor, ReaderSettings.load(defaults: defaults).backgroundOverride)
+        }
+    }
+
+    func testEditorialTextContrastInBothAppearances() {
+        typealias Palette = MargenTheme.TabContent
+        typealias Interface = MargenTheme.Interface
+        let pairs: [(UIColor, UIColor)] = [
+            (Palette.secondaryText, Palette.canvas), (Palette.secondaryText, Palette.surface),
+            (Palette.secondaryText, Palette.raisedSurface), (Palette.secondaryText, Interface.selection),
+            (Palette.ink, Palette.peach), (Palette.ink, Palette.lavender), (Palette.ink, Palette.rose),
+            (Palette.ink, Palette.orange), (Interface.playerSecondary, Interface.player),
+            (Interface.destructiveText, Interface.warning), (Interface.destructiveText, Palette.raisedSurface),
+        ]
+        for style in [UIUserInterfaceStyle.light, .dark] {
+            let traits = UITraitCollection(userInterfaceStyle: style)
+            for (foreground, background) in pairs {
+                let first = luminance(foreground.resolvedColor(with: traits))
+                let second = luminance(background.resolvedColor(with: traits))
+                XCTAssertGreaterThanOrEqual((max(first, second) + 0.05) / (min(first, second) + 0.05), 4.5)
+            }
+        }
+    }
+
+    private func luminance(_ color: UIColor) -> CGFloat {
+        var red: CGFloat = 0, green: CGFloat = 0, blue: CGFloat = 0, alpha: CGFloat = 0
+        XCTAssertTrue(color.getRed(&red, green: &green, blue: &blue, alpha: &alpha))
+        func linear(_ value: CGFloat) -> CGFloat {
+            value <= 0.04045 ? value / 12.92 : pow((value + 0.055) / 1.055, 2.4)
+        }
+        return 0.2126 * linear(red) + 0.7152 * linear(green) + 0.0722 * linear(blue)
+    }
+
     func testCaptureVisualHandoff() async throws {
         for hasDocuments in [false, true] {
             let container = try await store(populated: hasDocuments, compactTitles: true)
@@ -516,22 +575,59 @@ final class IntegratedOfflineCaptureTests: XCTestCase {
 
     func testCaptureReaderModes() async {
         await runGroup("reader-modes") {
-            try await self.withLibrary([.epub]) { context, _, books, _ in
+            try await self.withLibrary([.epub]) { context, defaults, books, _ in
                 let book = try XCTUnwrap(books[.epub])
                 let excerpt = try self.readingExcerpt(from: book, in: context)
+                let home = makeHome(context, streak: ReadingStreak(defaults: defaults), storyboard: true)
+                let library = makeLibrary(context, storyboard: true)
+                let repaso = RepasoHomeViewController(context: context, onOpenLibrary: {}, onOpenRepaso: { _ in },
+                                                      onOpenReader: { _, _ in })
+                let tabs = makeTabs(home: home, library: library, repaso: repaso)
+                tabs.selectedIndex = AppTab.biblioteca.index
                 try await self.withReaderState(in: context) {
-                    let reader = ReaderViewController(documentID: book.id, initialParagraphID: excerpt.id, client: self.client)
-                    try await withCaptureWindow(root: UINavigationController(rootViewController: reader)) { window in
-                        try await self.capture("MargenOffline-lector-scroll", window: window)
+                    try await withCaptureWindow(root: tabs) { window in
+                        let navigation = try XCTUnwrap(tabs.selectedViewController as? UINavigationController)
+                        let reader = ReaderViewController(documentID: book.id, initialParagraphID: excerpt.id, client: self.client)
+                        navigation.setNavigationBarHidden(false, animated: false)
+                        navigation.pushViewController(reader, animated: false)
+                        let verifyNavigation = {
+                            guard navigation.visibleViewController === reader,
+                                  navigation.navigationBar.backItem === library.navigationItem,
+                                  !navigation.isNavigationBarHidden,
+                                  let label = findSubview(in: navigation.navigationBar, matching: {
+                                      ($0 as? UILabel)?.text == book.title && !$0.isHidden
+                                  }), label.bounds.width > 36, label.window === window else {
+                                throw CaptureError.notReady("Reader shows the real title and native Back")
+                            }
+                        }
+                        try await self.capture("MargenOffline-lector-scroll", window: window, validate: verifyNavigation)
+                        let table = try XCTUnwrap(findSubview(in: reader.view) { $0 is UITableView } as? UITableView)
+                        let cell = try XCTUnwrap(table.visibleCells.compactMap { $0 as? ReaderBlockCell }
+                            .first { $0.content.kind == .body && $0.content.onSelect != nil })
+                        cell.content.onSelect?()
+                        try await self.capture("MargenOffline-lector-acciones-fragmento", window: window) {
+                            try verifyNavigation()
+                            let actions = try XCTUnwrap(findSubview(in: reader.view) { $0 is ReaderSelectedActionsRow })
+                            XCTAssertFalse(actions.isHidden)
+                            for label in ["Escuchar este fragmento", "Entender este fragmento"] {
+                                let button = try XCTUnwrap(findSubview(in: actions) { $0.accessibilityLabel == label })
+                                XCTAssertGreaterThanOrEqual(button.bounds.height, 44)
+                                XCTAssertTrue(button.window === window)
+                            }
+                        }
+
                         let modeButton = try XCTUnwrap(reader.navigationItem.rightBarButtonItems?.first)
                         XCTAssertEqual(modeButton.accessibilityLabel, "Cambiar a lectura paginada")
                         let target = try XCTUnwrap(modeButton.target)
                         _ = target.perform(try XCTUnwrap(modeButton.action), with: nil)
                         XCTAssertEqual(reader.navigationItem.rightBarButtonItems?.first?.accessibilityLabel,
                                        "Cambiar a lectura con scroll")
-                        try await self.capture("MargenOffline-lector-paginas", window: window)
+                        try await self.capture("MargenOffline-lector-paginas", window: window, validate: verifyNavigation)
                         window.overrideUserInterfaceStyle = .dark
-                        try await self.capture("MargenOffline-lector-paginas-oscuro", window: window)
+                        try await self.capture("MargenOffline-lector-paginas-oscuro", window: window, validate: verifyNavigation)
+                        XCTAssertTrue(navigation.popViewController(animated: false) === reader)
+                        XCTAssertTrue(navigation.visibleViewController === library)
+                        XCTAssertEqual(tabs.selectedIndex, AppTab.biblioteca.index)
                     }
                 }
             }
@@ -563,8 +659,11 @@ final class IntegratedOfflineCaptureTests: XCTestCase {
                 ))
                 try await self.withReaderState(in: context) {
                     let reader = ReaderViewController(documentID: book.id, initialParagraphID: excerpt.id, client: self.client)
-                    try await self.capture("MargenOffline-resaltado-en-lector-fixture",
-                                           root: UINavigationController(rootViewController: reader))
+                    let navigation = UINavigationController(rootViewController: makeLibrary(context, storyboard: true))
+                    try await withCaptureWindow(root: navigation) { window in
+                        navigation.pushViewController(reader, animated: false)
+                        try await self.capture("MargenOffline-resaltado-en-lector-fixture", window: window)
+                    }
                 }
 
                 let contents = ReaderContentsViewController(
@@ -598,6 +697,12 @@ final class IntegratedOfflineCaptureTests: XCTestCase {
                 let table = try XCTUnwrap(settings.view.subviews.compactMap { $0 as? UITableView }.first)
                 XCTAssertTrue(table.window === window)
                 table.scrollToRow(at: IndexPath(row: 0, section: 2), at: .top, animated: false)
+                try await self.capture("MargenOffline-ajustes-muestras-de-tema", window: window) {
+                    for index in ReaderSettings.Theme.allCases.indices {
+                        _ = try view("reader.settings.theme.\(index)", in: table)
+                    }
+                }
+                table.scrollToRow(at: IndexPath(row: 0, section: 3), at: .top, animated: false)
                 try await self.capture("MargenOffline-temas-y-movimiento", window: window)
                 window.overrideUserInterfaceStyle = .dark
                 try await self.capture("MargenOffline-ajustes-oscuro", window: window)
@@ -635,6 +740,18 @@ final class IntegratedOfflineCaptureTests: XCTestCase {
                     let target = editor.convert(editor.bounds, to: scroll).insetBy(dx: 0, dy: -32)
                     scroll.scrollRectToVisible(target, animated: false)
                     try await self.capture("MargenOffline-ayuda-editor-oscuro", window: window)
+                    let textEditor = try XCTUnwrap(editor as? UITextView)
+                    XCTAssertTrue(textEditor.becomeFirstResponder())
+                    defer { textEditor.resignFirstResponder() }
+                    try await waitForCapture("Explanation editor focus") { textEditor.isFirstResponder }
+                    let consent = try view("paragraphHelp.consent", in: help.view)
+                    scroll.scrollRectToVisible(consent.convert(consent.bounds, to: scroll).insetBy(dx: 0, dy: -12), animated: false)
+                    window.layoutIfNeeded()
+                    XCTAssertLessThanOrEqual(scroll.convert(scroll.bounds, to: help.view).maxY,
+                                             help.view.keyboardLayoutGuide.layoutFrame.minY + 1)
+                    XCTAssertTrue(scroll.bounds.intersects(consent.convert(consent.bounds, to: scroll)))
+                    textEditor.resignFirstResponder()
+
                     help.traitOverrides.preferredContentSizeCategory = .accessibilityExtraExtraExtraLarge
                     window.layoutIfNeeded()
                     try self.assertHelpEditorFits(help)
@@ -666,6 +783,8 @@ final class IntegratedOfflineCaptureTests: XCTestCase {
 
                 let book = try XCTUnwrap(books[.epub])
                 let session = try self.savedRepasoFixture(book: book, context: context)
+                try book.savePosition(session.lastParagraphID)
+                try await self.capture("MargenOffline-repaso-lectura-guardada-fixture", root: tabs)
                 let results = RepasoViewController(
                     context: context, documentID: book.id, client: self.client,
                     currentParagraphID: session.lastParagraphID, initialSessionID: session.id,
