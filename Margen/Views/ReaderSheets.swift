@@ -617,38 +617,46 @@ final class BookAudioSheetViewController: UIViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
         navigationItem.largeTitleDisplayMode = .never
-        view.backgroundColor = .systemBackground
+        let palette = MargenTheme.TabContent.self
+        view.backgroundColor = palette.canvas
+        MargenTheme.Interface.styleNavigation(navigationItem)
         navigationItem.rightBarButtonItem = UIBarButtonItem(title: "Cerrar", primaryAction: UIAction { [weak self] _ in
             self?.dismiss(animated: true)
         })
 
-        titleLabel.font = MargenTheme.sans(.headline)
+        titleLabel.font = palette.font(.title2, weight: .bold)
+        titleLabel.textColor = .white
         titleLabel.numberOfLines = 0
         titleLabel.adjustsFontForContentSizeCategory = true
 
-        statusLabel.font = MargenTheme.sans(.subheadline)
-        statusLabel.textColor = .secondaryLabel
+        statusLabel.font = palette.font(.subheadline)
+        statusLabel.textColor = MargenTheme.Interface.playerSecondary
         statusLabel.numberOfLines = 0
         statusLabel.adjustsFontForContentSizeCategory = true
 
-        disclosureLabel.font = MargenTheme.sans(.footnote)
-        disclosureLabel.textColor = .secondaryLabel
+        disclosureLabel.font = palette.font(.footnote)
+        disclosureLabel.textColor = palette.text
         disclosureLabel.numberOfLines = 0
         disclosureLabel.adjustsFontForContentSizeCategory = true
 
-        progressLabel.font = MargenTheme.sans(.footnote)
-        progressLabel.textColor = .secondaryLabel
+        progressLabel.font = palette.font(.footnote)
+        progressLabel.textColor = MargenTheme.Interface.playerSecondary
+        progressView.progressTintColor = palette.orange
+        progressView.trackTintColor = MargenTheme.Interface.playerSecondary.withAlphaComponent(0.25)
+        spinner.color = palette.orange
         progressLabel.numberOfLines = 0
         progressLabel.adjustsFontForContentSizeCategory = true
 
-        errorLabel.font = MargenTheme.sans(.footnote)
+        errorLabel.font = palette.font(.footnote)
         errorLabel.textColor = .systemRed
         errorLabel.numberOfLines = 0
         errorLabel.adjustsFontForContentSizeCategory = true
 
         func styled(_ button: UIButton, title: String, prominent: Bool = false) {
-            button.configuration = prominent ? .borderedProminent() : .bordered()
-            button.configuration?.title = title
+            button.configuration = MargenTheme.Interface.action(
+                title, fill: prominent ? palette.orange : palette.raisedSurface,
+                foreground: prominent ? palette.ink : palette.text
+            )
             button.translatesAutoresizingMaskIntoConstraints = false
             button.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
         }
@@ -659,20 +667,47 @@ final class BookAudioSheetViewController: UIViewController {
         styled(deleteButton, title: "Eliminar audio preparado")
         deleteButton.configuration?.baseForegroundColor = .systemRed
 
+        let audioIcon = UIImageView(image: UIImage(
+            systemName: "waveform", withConfiguration: UIImage.SymbolConfiguration(pointSize: 19, weight: .semibold)
+        ))
+        audioIcon.tintColor = palette.orange
+        audioIcon.contentMode = .center
+        audioIcon.accessibilityElementsHidden = true
+        audioIcon.setContentHuggingPriority(.required, for: .horizontal)
+        let heading = UIStackView(arrangedSubviews: [audioIcon, titleLabel])
+        heading.alignment = .center
+        heading.spacing = 10
+        let summary = UIStackView(arrangedSubviews: [heading, statusLabel, progressView, progressLabel, spinner])
+        summary.axis = .vertical
+        summary.spacing = 10
+        summary.isLayoutMarginsRelativeArrangement = true
+        summary.directionalLayoutMargins = NSDirectionalEdgeInsets(top: 18, leading: 18, bottom: 18, trailing: 18)
+        MargenTheme.Interface.card(summary, fill: MargenTheme.Interface.player, radius: palette.tileRadius)
+
+        let scroll = UIScrollView()
+        scroll.alwaysBounceVertical = true
+        scroll.translatesAutoresizingMaskIntoConstraints = false
         let stack = UIStackView(arrangedSubviews: [
-            titleLabel, statusLabel, disclosureLabel, progressView, progressLabel,
-            spinner, errorLabel, prepareButton, continueButton, pauseButton, retryButton, deleteButton,
+            summary, disclosureLabel, errorLabel, prepareButton, continueButton, pauseButton, retryButton, deleteButton,
         ])
         stack.axis = .vertical
-        stack.alignment = .fill
         stack.spacing = MargenTheme.Spacing.m
         stack.translatesAutoresizingMaskIntoConstraints = false
-        view.addSubview(stack)
+        view.addSubview(scroll)
+        scroll.addSubview(stack)
+        let preferredWidth = stack.widthAnchor.constraint(equalTo: scroll.frameLayoutGuide.widthAnchor, constant: -40)
+        preferredWidth.priority = UILayoutPriority(999)
         NSLayoutConstraint.activate([
-            stack.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: MargenTheme.Spacing.xl),
-            stack.leadingAnchor.constraint(equalTo: view.layoutMarginsGuide.leadingAnchor),
-            stack.trailingAnchor.constraint(equalTo: view.layoutMarginsGuide.trailingAnchor),
-            stack.bottomAnchor.constraint(lessThanOrEqualTo: view.safeAreaLayoutGuide.bottomAnchor),
+            scroll.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
+            scroll.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor),
+            scroll.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor),
+            scroll.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+            scroll.contentLayoutGuide.widthAnchor.constraint(equalTo: scroll.frameLayoutGuide.widthAnchor),
+            stack.topAnchor.constraint(equalTo: scroll.contentLayoutGuide.topAnchor, constant: 16),
+            stack.centerXAnchor.constraint(equalTo: scroll.frameLayoutGuide.centerXAnchor),
+            stack.bottomAnchor.constraint(equalTo: scroll.contentLayoutGuide.bottomAnchor, constant: -24),
+            stack.widthAnchor.constraint(lessThanOrEqualToConstant: 600),
+            preferredWidth,
         ])
 
         preparation.$progress
