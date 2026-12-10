@@ -2,7 +2,7 @@
 
 ## Base e integración
 
-La rama `feat/sebastian-margen-v5-2` parte de `b725694a1f2ac1787945ed29375d29234894f26d`. V5.1 compiló en el build 49.2 y aprobó 166 XCTest, 49 pruebas backend y 44 capturas. El registro identifica Xcode 16.4 (16F6). [Ejecución 49.2](https://github.com/margen-app/margen/actions/runs/48602636029/attempts/2)
+La rama `feat/sebastian-margen-v5-2` parte de `b725694a1f2ac1787945ed29375d29234894f26d`. V5.1 compiló en el build 49.2 y aprobó 166 XCTest, 49 pruebas backend y 44 capturas. El registro identifica Xcode 16.4 (16F6), iPhone 16 Pro con iOS 18.5 y simulador ARM64. [Ejecución 49.2](https://github.com/margen-app/margen/actions/runs/48602636029/attempts/2)
 
 La integración local `ad9ce79` incorpora `origin/main` en `788c06a45a682d3dedce6049d200dafea944658b`, verificado nuevamente con el remoto. Incluye el cierre del PR de Supabase, el encabezado de autenticación corregido, la configuración pública del proyecto, las migraciones automáticas del servidor, la moderación de cuentas y la resolución de dependencias Swift. El conflicto estuvo en `backend/test/postgres.integration.test.mjs`. La resolución conservó las expectativas estrictas de V5.1 sobre revocaciones concurrentes, además de las nuevas pruebas de moderación. Las 71 pruebas de backend pasaron con PostgreSQL 17.12 efímero en loopback.
 
