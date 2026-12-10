@@ -268,7 +268,7 @@ final class LibraryViewController: UIViewController {
         return types
     }
 
-    @IBAction private func chooseFile() {
+    @IBAction func chooseFile() {
         guard !importer.hasActiveJob, presentedViewController == nil else { return }
         importer.beginManualPresentation()
         let picker = UIDocumentPickerViewController(forOpeningContentTypes: allowedTypes, asCopy: true)

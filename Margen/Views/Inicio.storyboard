@@ -71,7 +71,7 @@
                                                         <rect key="frame" x="0" y="0" width="172.5" height="218" />
                                                         <state key="normal" title="Importar texto" />
                                                         <connections>
-                                                            <action selector="openLibrary" destination="mgn-HM-002" eventType="touchUpInside" id="mgn-HM-051" />
+                                                            <action selector="importFile" destination="mgn-HM-002" eventType="touchUpInside" id="mgn-HM-051" />
                                                         </connections>
                                                     </button>
                                                     <stackView translatesAutoresizingMaskIntoConstraints="NO" axis="vertical" spacing="8" userLabel="Biblioteca y Repaso" id="mgn-HM-052">

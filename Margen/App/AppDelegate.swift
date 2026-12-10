@@ -237,7 +237,13 @@ final class RootContainerViewController: UIViewController {
                 onOpenLibrary: { [weak self] in self?.selectTab(.biblioteca) },
                 onOpenReader: { [weak self] id in self?.openReader(id, on: .inicio) },
                 onOpenRepaso: { [weak self] in self?.selectTab(.repaso) },
-                onOpenAccount: { [weak self] in self?.presentAccount() }
+                onOpenAccount: { [weak self] in self?.presentAccount() },
+                onImport: { [weak self] in
+                    guard let self else { return }
+                    self.selectTab(.biblioteca)
+                    let navigation = self.tabController?.selectedViewController as? UINavigationController
+                    (navigation?.topViewController as? LibraryViewController)?.chooseFile()
+                }
             )
         }
         let libraryController = UIStoryboard(name: "Biblioteca", bundle: nil).instantiateViewController(

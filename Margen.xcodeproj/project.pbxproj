@@ -6,6 +6,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		F630C9A21E7B459A993B9011 /* CompanionDocumentArtworkView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F630C9A21E7B459A993B9012 /* CompanionDocumentArtworkView.swift */; };
 		BCF682863C6BA8158BFC9E7D /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7AAD07AA6C08EF76837DA343 /* AppDelegate.swift */; };
 		9C589ECB18B78DBB90C33CC8 /* DocumentImporter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 45D082A4DA9A86A61FA99F43 /* DocumentImporter.swift */; };
 		EC607F3DA6304381BD7CE5CB /* Persistence.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3CE81DDE6C4EE85067D84879 /* Persistence.swift */; };
@@ -89,6 +90,7 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
+		F630C9A21E7B459A993B9012 /* CompanionDocumentArtworkView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CompanionDocumentArtworkView.swift; sourceTree = "<group>"; };
 		7AAD07AA6C08EF76837DA343 /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
 		45D082A4DA9A86A61FA99F43 /* DocumentImporter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DocumentImporter.swift; sourceTree = "<group>"; };
 		3CE81DDE6C4EE85067D84879 /* Persistence.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Persistence.swift; sourceTree = "<group>"; };
@@ -275,6 +277,7 @@
 				7E7308876D8F0E67BD5D394D /* ParagraphHelpViewController.swift */,
 				42F460B4E7AC8B45D7E40099 /* ReaderViewController.swift */,
 				D0FF368521D7407CAAA21511 /* HomeViewController.swift */,
+				F630C9A21E7B459A993B9012 /* CompanionDocumentArtworkView.swift */,
 				0189424A5A60FED329FA86B2 /* Biblioteca.storyboard */,
 				0189424A5A60FED329FA86B1 /* Inicio.storyboard */,
 				0189424A5A60FED329FA86B3 /* ReadingArtwork.xcassets */,
@@ -439,6 +442,7 @@
 				A523B996ADC241CEAC6B34F9 /* StableIdentifier.swift in Sources */,
 				4F1A2B3C4D5E6F7A8B9C0D01 /* DefaultLibrary.swift in Sources */,
 				2C72B2B885D44B668845DDC0 /* HomeViewController.swift in Sources */,
+				F630C9A21E7B459A993B9011 /* CompanionDocumentArtworkView.swift in Sources */,
 				B8C4951CA00D44A5A4E1289D /* LaunchView.swift in Sources */,
 				8A52BF86633241AB99F8D7CF /* PDFSupportControllers.swift in Sources */,
 				11BCBA0950A94D89ADAFED57 /* ReaderViewModel.swift in Sources */,

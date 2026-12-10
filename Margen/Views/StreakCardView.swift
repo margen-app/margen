@@ -5,11 +5,12 @@ import UIKit
 /// leyendo?" at a glance and rewards coming back day after day.
 final class StreakCardView: UIView {
     private typealias Theme = MargenTheme.TabContent
+    private typealias Style = MargenTheme.Companion
     private let flameView: UIImageView = {
         let image = UIImage(systemName: "flame.fill", withConfiguration: UIImage.SymbolConfiguration(pointSize: 19, weight: .medium))
         let view = UIImageView(image: image)
-        view.tintColor = Theme.ink
-        view.backgroundColor = Theme.peach
+        view.tintColor = Style.ink
+        view.backgroundColor = Style.marker
         view.contentMode = .center
         view.layer.cornerRadius = 17
         view.layer.cornerCurve = .continuous
@@ -21,14 +22,14 @@ final class StreakCardView: UIView {
         let label = UILabel()
         label.text = "Racha de lectura"
         Theme.style(label, as: .caption1, weight: .semibold)
-        label.textColor = Theme.secondaryText
+        label.textColor = Style.muted
         return label
     }()
 
     private let titleLabel: UILabel = {
         let label = UILabel()
         label.font = Theme.font(.title3, weight: .bold, pointSize: 22)
-        label.textColor = Theme.text
+        label.textColor = Style.text
         label.adjustsFontForContentSizeCategory = true
         label.numberOfLines = 0
         return label
@@ -37,7 +38,7 @@ final class StreakCardView: UIView {
     private let detailLabel: UILabel = {
         let label = UILabel()
         label.font = Theme.font(.footnote)
-        label.textColor = Theme.secondaryText
+        label.textColor = Style.muted
         label.adjustsFontForContentSizeCategory = true
         label.numberOfLines = 0
         return label
@@ -46,7 +47,7 @@ final class StreakCardView: UIView {
     private let todayBadge: UILabel = {
         let label = UILabel()
         label.font = Theme.font(.caption1, weight: .semibold)
-        label.textColor = Theme.accentText
+        label.textColor = Style.olive
         label.adjustsFontForContentSizeCategory = true
         label.numberOfLines = 0
         return label
@@ -68,13 +69,14 @@ final class StreakCardView: UIView {
         let label = UILabel()
         label.text = "Últimas 13 semanas"
         label.font = Theme.font(.caption1)
-        label.textColor = Theme.secondaryText
+        label.textColor = Style.muted
         label.adjustsFontForContentSizeCategory = true
         label.numberOfLines = 0
         return label
     }()
 
     private let streak: ReadingStreak
+    private var displayedStreak: Int?
 
     init(streak: ReadingStreak) {
         self.streak = streak
@@ -103,8 +105,8 @@ final class StreakCardView: UIView {
         content.translatesAutoresizingMaskIntoConstraints = false
         addSubview(content)
 
-        backgroundColor = Theme.surface
-        layer.cornerRadius = Theme.radius
+        backgroundColor = Style.journal
+        layer.cornerRadius = 14
         layer.cornerCurve = .continuous
 
         NSLayoutConstraint.activate([
@@ -128,10 +130,19 @@ final class StreakCardView: UIView {
     func update() {
         let snapshot = streak.snapshot
 
-        titleLabel.text = {
+        let title: String = {
             if snapshot.currentStreak == 0 { return "Empieza hoy" }
             return snapshot.currentStreak == 1 ? "1 día seguido" : "\(snapshot.currentStreak) días seguidos"
         }()
+        if let displayedStreak, displayedStreak != snapshot.currentStreak,
+           window != nil, !UIAccessibility.isReduceMotionEnabled {
+            UIView.transition(with: titleLabel, duration: 0.16, options: .transitionCrossDissolve) {
+                self.titleLabel.text = title
+            }
+        } else {
+            titleLabel.text = title
+        }
+        displayedStreak = snapshot.currentStreak
 
         if snapshot.activeDays == 0 {
             detailLabel.text = "Abre la app cada día para sumar"
@@ -150,7 +161,7 @@ final class StreakCardView: UIView {
         heatmapStack.arrangedSubviews.forEach { $0.removeFromSuperview() }
         let days = streak.heatmap(weeks: 13)
         var dayCursor = 0
-        let todayColor = Theme.accentText
+        let todayColor = Style.olive
         while dayCursor < days.count {
             let column = UIStackView()
             column.axis = .vertical
@@ -159,8 +170,8 @@ final class StreakCardView: UIView {
                 let cell = UIView()
                 cell.translatesAutoresizingMaskIntoConstraints = false
                 cell.backgroundColor = day.isActive
-                    ? (day.isToday ? todayColor : Theme.orange)
-                    : Theme.inactiveHeatmapCell
+                    ? (day.isToday ? todayColor : Style.marker)
+                    : Style.inactiveDay
                 cell.layer.cornerRadius = day.isToday ? 4 : 2
                 cell.layer.cornerCurve = .continuous
                 column.addArrangedSubview(cell)
