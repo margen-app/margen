@@ -58,6 +58,10 @@ final class ReaderViewController: UIViewController {
     private let analytics: AnalyticsService?
 
     private let model = ReaderViewModel()
+    private let toolbarTitle = UILabel()
+    private let toolbarSection = UILabel()
+    private var previousBarTint: UIColor?
+    private var hasReaderBarTint = false
     private let speech = ParagraphSpeech()
     private let annotationsStore = AnnotationsStore()
     private let lineGuide = LineGuideController()
@@ -156,6 +160,7 @@ final class ReaderViewController: UIViewController {
         navigationItem.backButtonDisplayMode = .minimal
         navigationItem.largeTitleDisplayMode = .never
         buildLayout()
+        buildToolbarTitle()
         installSelectionBar()
         installLineGuide()
         bindModel()
@@ -166,12 +171,28 @@ final class ReaderViewController: UIViewController {
         guard let context = AppServices.context else { return }
         model.start(context: context, documentID: documentID, initialParagraphID: initialParagraphID)
         annotationsStore.start(context: context, documentID: documentID)
-        navigationItem.title = model.document?.title
+        renderToolbarTitle()
         applyReaderSettings(animated: false)
-        renderToolbar()
         renderContent(animated: false)
         renderFooter()
         bottomBar.configure(state: bottomBarState())
+    }
+
+    override func viewWillAppear(_ animated: Bool) {
+        super.viewWillAppear(animated)
+        if let bar = navigationController?.navigationBar, !hasReaderBarTint {
+            previousBarTint = bar.tintColor
+            hasReaderBarTint = true
+            bar.tintColor = readerChromeColor(.label)
+        }
+    }
+
+    override func viewWillDisappear(_ animated: Bool) {
+        super.viewWillDisappear(animated)
+        if hasReaderBarTint {
+            navigationController?.navigationBar.tintColor = previousBarTint
+            hasReaderBarTint = false
+        }
     }
 
     override func viewDidAppear(_ animated: Bool) {
@@ -195,8 +216,14 @@ final class ReaderViewController: UIViewController {
             pager.backgroundColor = nil
         }
         MargenTheme.Interface.styleNavigation(
-            navigationItem, background: readerSettings.backgroundOverride ?? .systemBackground
+            navigationItem, background: readerSettings.backgroundOverride ?? readerChromeColor(.systemBackground),
+            foreground: readerChromeColor(.label)
         )
+        if hasReaderBarTint {
+            navigationController?.navigationBar.tintColor = readerChromeColor(.label)
+        }
+        renderToolbar()
+        renderToolbarTitle()
         pager.turnStyle = readerSettings.effectivePageTurn
         lineGuide.setEnabled(readerSettings.lineGuideEnabled)
         lastPageSignature = nil
@@ -238,6 +265,7 @@ final class ReaderViewController: UIViewController {
         super.traitCollectionDidChange(previousTraitCollection)
         if previousTraitCollection?.preferredContentSizeCategory
             != traitCollection.preferredContentSizeCategory {
+            renderToolbarTitle()
             // Font metrics changed: both the scroll rows and the page
             // estimates need a fresh pass.
             lastPageSignature = nil
@@ -550,9 +578,9 @@ final class ReaderViewController: UIViewController {
     private func modelDidChange() {
         if navigationItem.title != model.document?.title
             || lastToolbarSectionCount != model.sections.count {
-            navigationItem.title = model.document?.title
             renderToolbar()
         }
+        renderToolbarTitle()
         renderContent(animated: true)
         renderFooter()
         bottomBar.configure(state: bottomBarState())
@@ -774,6 +802,40 @@ final class ReaderViewController: UIViewController {
 
     // MARK: - Toolbar
 
+    private func readerChromeColor(_ color: UIColor) -> UIColor {
+        guard readerSettings.interfaceStyle != .unspecified else { return color }
+        return color.resolvedColor(with: UITraitCollection(userInterfaceStyle: readerSettings.interfaceStyle))
+    }
+
+    private func buildToolbarTitle() {
+        MargenTheme.TabContent.style(toolbarTitle, as: .subheadline, weight: .bold)
+        MargenTheme.TabContent.style(toolbarSection, as: .caption2, weight: .medium)
+        for label in [toolbarTitle, toolbarSection] {
+            label.numberOfLines = 1
+            label.lineBreakMode = .byTruncatingTail
+            label.textAlignment = .center
+            label.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        }
+        let title = UIStackView(arrangedSubviews: [toolbarTitle, toolbarSection])
+        title.axis = .vertical
+        title.spacing = 1
+        title.isAccessibilityElement = true
+        title.accessibilityTraits = .header
+        navigationItem.titleView = title
+    }
+
+    private func renderToolbarTitle() {
+        let document = model.document?.title
+        let section = model.sectionContextLabel
+        navigationItem.title = document
+        toolbarTitle.text = document
+        toolbarTitle.textColor = readerChromeColor(.label)
+        toolbarSection.text = section
+        toolbarSection.textColor = readerChromeColor(.secondaryLabel)
+        toolbarSection.isHidden = section == nil || traitCollection.preferredContentSizeCategory.isAccessibilityCategory
+        navigationItem.titleView?.accessibilityLabel = [document, section].compactMap { $0 }.joined(separator: ". ")
+    }
+
     private func renderToolbar() {
         lastToolbarSectionCount = model.sections.count
         var items: [UIBarButtonItem] = []
@@ -876,7 +938,7 @@ final class ReaderViewController: UIViewController {
         items.append(moreItem)
 
         for item in items {
-            item.tintColor = MargenTheme.TabContent.text
+            item.tintColor = readerChromeColor(.label)
         }
         navigationItem.rightBarButtonItems = items
     }

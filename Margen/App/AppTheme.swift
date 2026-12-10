@@ -246,27 +246,32 @@ extension MargenTheme {
             return configuration
         }
 
-        static func navigationAppearance(background: UIColor = Palette.canvas) -> UINavigationBarAppearance {
+        static func navigationAppearance(
+            background: UIColor = Palette.canvas, foreground: UIColor = Palette.text
+        ) -> UINavigationBarAppearance {
             let appearance = UINavigationBarAppearance()
             appearance.configureWithOpaqueBackground()
             appearance.backgroundColor = background
             appearance.shadowColor = .clear
             appearance.titleTextAttributes = [
                 .font: Palette.font(.subheadline, weight: .bold),
-                .foregroundColor: Palette.text,
+                .foregroundColor: foreground,
             ]
             let button = UIBarButtonItemAppearance(style: .plain)
             button.normal.titleTextAttributes = [
                 .font: Palette.font(.subheadline, weight: .semibold),
-                .foregroundColor: Palette.text,
+                .foregroundColor: foreground,
             ]
             appearance.buttonAppearance = button
             appearance.doneButtonAppearance = button
+            appearance.backButtonAppearance = button
             return appearance
         }
 
-        static func styleNavigation(_ item: UINavigationItem, background: UIColor = Palette.canvas) {
-            let appearance = navigationAppearance(background: background)
+        static func styleNavigation(
+            _ item: UINavigationItem, background: UIColor = Palette.canvas, foreground: UIColor = Palette.text
+        ) {
+            let appearance = navigationAppearance(background: background, foreground: foreground)
             item.standardAppearance = appearance
             item.scrollEdgeAppearance = appearance
             item.compactAppearance = appearance
