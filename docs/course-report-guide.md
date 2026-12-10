@@ -350,13 +350,16 @@ PDF, antes de entregarlo.
 ## Evidencias y verificación
 
 Guarda cada evidencia con fecha, commit, dispositivo o simulador y versión de
-Xcode. Una captura sin commit es difícil de defender en la revisión.
+Xcode. Una captura sin commit es difícil de defender en la revisión. Los
+resultados de abajo son registros anteriores incluidos como punto de partida;
+no prueban que el checkout actual haya pasado esas comprobaciones. Repítelas
+para la entrega y anota el commit y el entorno.
 
-| Evidencia | Cómo obtenerla | Resultado en esta revisión | Dónde usarla |
+| Evidencia | Cómo obtenerla | Resultado registrado anteriormente | Dónde usarla |
 | --- | --- | --- | --- |
-| Pruebas del backend | `node --test backend/test/*.test.mjs` | 17 de 17 aprobadas el 6 de diciembre de 2026 | Implementación y pruebas |
-| Pruebas de iOS | `xcodebuild test` según [Desarrollo](development.md#automated-checks) | 57 de 57 aprobadas en iPhone 17 Pro simulado | Pruebas y anexos |
-| Compilación | Build del esquema **Margen** en un simulador iPhone | Compilación y arranque verificados | Implementación |
+| Pruebas del backend | `node --test backend/test/*.test.mjs` | 17 de 17 aprobadas el 6 de diciembre de 2026; vuelve a ejecutar sobre el commit de entrega | Implementación y pruebas |
+| Pruebas de iOS | `xcodebuild test` según [Desarrollo](development.md#automated-checks) | 57 de 57 registradas en iPhone 17 Pro simulado; el commit no está anotado aquí | Pruebas y anexos |
+| Compilación | Build del esquema **Margen** en un simulador iPhone | Compilación y arranque registrados; commit y entorno no anotados aquí | Implementación |
 | Importación y reapertura | Importar los tres formatos y reabrir | Pendiente de verificación | Demo y Core Data |
 | Audio nativo y en la nube | Reproducir un bloque en cada modo | Pendiente de verificación | Herramientas nativas |
 | Ayuda con consentimiento | **Pista**, **Claro**, **Explícalo tú** | Pendiente de verificación | REST y privacidad |

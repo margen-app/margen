@@ -6,8 +6,10 @@ or later simulator. The REST server uses Node.js 22 or later and only its
 built-in HTTP and fetch APIs.
 
 > **Interface:** the interface technology is programmatic UIKit, built and
-> constrained in Swift code. The integrated app builds and passes XCTest on an
-> iPhone simulator. Run the smoke checks below before a device demo. [Programmatic UIKit interface](uikit-migration.md)
+> constrained in Swift code. The UIKit page records the simulator build and test
+> result from its integration baseline; run the checks below for evidence about
+> the checkout you intend to ship. Device smoke checks remain separate.
+> [Programmatic UIKit interface](uikit-migration.md)
 >
 > For the system view, read [Architecture and data flow](architecture.md).
 
@@ -222,8 +224,8 @@ its own regressions: the event insert and the provider usage attribution are
 decided inside the store write, so a revocation committed before them writes no
 event and leaves the usage unassociated, while a committed write stays. A
 scripted pool checks that the PostgreSQL adapter locks the consent row and
-writes in one transaction. Four PostgreSQL integration tests check the migration,
-unique keys, cascade behavior, the concurrent grant/revoke race, the
+writes in one transaction. Four PostgreSQL integration test cases check the
+migration, unique keys, cascade behavior, the concurrent grant/revoke race, the
 event/revocation and usage/revocation interleaving, and the moderation saga:
 tombstone survival, cascades, anonymous spend retention, and a purge waiting on
 an in-flight account lock. They run only when

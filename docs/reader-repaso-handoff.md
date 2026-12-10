@@ -1,5 +1,11 @@
 # Relevo para corregir el lector y Repaso
 
+> **Nota histórica:** este relevo conserva el estado y las tareas de una sesión
+> anterior. Su rama, commits, fallos observados, asignaciones y comandos de
+> publicación no describen necesariamente el checkout actual. Antes de actuar,
+> comprueba `git status`, la rama y el código; sigue primero las instrucciones
+> actuales de [`AGENTS.md`](../AGENTS.md).
+
 Trabaja desde `origin/fix/reader-repaso-wip` en el repositorio
 `margen-app/margen`. La migración a UIKit programático está en `main` desde
 `2a4dc3e`. Mantén el trabajo de esta sesión en la rama de seguimiento.
