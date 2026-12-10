@@ -289,6 +289,20 @@ final class TabGeometryTests: XCTestCase {
         }
     }
 
+    func testMarginsUseReadableFullWidthControlsAt320Points() throws {
+        let settings = ReaderSettingsViewController(settings: ReaderSettings())
+        try withWindow(root: UINavigationController(rootViewController: settings), width: 320) { window in
+            let table = try XCTUnwrap(view("reader.settings", in: settings.view) as? UITableView)
+            table.scrollToRow(at: IndexPath(row: 1, section: 1), at: .top, animated: false)
+            window.layoutIfNeeded()
+            let normal = try XCTUnwrap(view("reader.settings.margins.1", in: table) as? UIButton)
+            XCTAssertEqual(normal.configuration?.title, "Normales")
+            XCTAssertGreaterThan(normal.bounds.width, 190)
+            XCTAssertGreaterThanOrEqual(normal.bounds.height, 44)
+            XCTAssertTrue(normal.accessibilityTraits.contains(.selected))
+        }
+    }
+
     func testEditorialTextContrastInBothAppearances() {
         typealias Palette = MargenTheme.TabContent
         typealias Interface = MargenTheme.Interface

@@ -398,10 +398,11 @@ final class MargenTabBarController: UITabBarController, UITabBarControllerDelega
     private var reservedOverlap: CGFloat = 0
 
     // Used by the geometry tests and by the system reduce-transparency change.
-    func updateCapsuleMaterial(reduceTransparency: Bool = UIAccessibility.isReduceTransparencyEnabled) {
-        capsule.effect = reduceTransparency ? nil : UIBlurEffect(style: .systemChromeMaterial)
+    func updateCapsuleMaterial(reduceTransparency: Bool? = nil) {
+        let opaque = reduceTransparency ?? UIAccessibility.isReduceTransparencyEnabled
+        capsule.effect = opaque ? nil : UIBlurEffect(style: .systemChromeMaterial)
         let dark = traitCollection.userInterfaceStyle == .dark
-        capsule.contentView.backgroundColor = Theme.tabCapsule.withAlphaComponent(reduceTransparency ? 1 : (dark ? 0.83 : 0.80))
+        capsule.contentView.backgroundColor = Theme.tabCapsule.withAlphaComponent(opaque ? 1 : (dark ? 0.83 : 0.80))
         capsule.layer.borderColor = Theme.tabEdge.resolvedColor(with: traitCollection).cgColor
     }
 

@@ -1381,7 +1381,7 @@ final class ReaderViewController: UIViewController {
         })
         alert.addAction(UIAlertAction(title: "Cancelar", style: .cancel))
         if let popover = alert.popoverPresentationController {
-            let source = bottomBar.isHidden ? view! : bottomBar
+            let source: UIView = bottomBar.isHidden ? view : bottomBar
             popover.sourceView = source
             popover.sourceRect = source.bounds
         }
