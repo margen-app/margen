@@ -75,7 +75,7 @@ final class ScannedPagesViewController: UIViewController {
         workingProgress.progressTintColor = MargenTheme.TabContent.accentText
         MargenTheme.TabContent.style(workingLabel, as: .subheadline, weight: .semibold)
         MargenTheme.TabContent.style(failedLabel, as: .subheadline)
-        failedLabel.textColor = .systemRed
+        failedLabel.textColor = MargenTheme.Interface.destructiveText
 
         scrollView.alwaysBounceVertical = true
         scrollView.translatesAutoresizingMaskIntoConstraints = false
@@ -147,7 +147,7 @@ final class ScannedPagesViewController: UIViewController {
     private func readyContent() -> UIView {
         let stack = UIStackView()
         stack.axis = .vertical
-        stack.alignment = .leading
+        stack.alignment = .fill
         stack.spacing = 14
 
         let illustration = UIImageView(image: UIImage(named: "ImportPapers"))
@@ -157,22 +157,30 @@ final class ScannedPagesViewController: UIViewController {
         illustration.widthAnchor.constraint(equalToConstant: 116).isActive = true
 
         let heading = headline("Reconocimiento en el dispositivo", symbol: "text.viewfinder", horizontalPadding: 24)
-        let hero = UIStackView(arrangedSubviews: [illustration, heading])
+        let list = pages.map { String($0 + 1) }.joined(separator: ", ")
+        let pending = UILabel()
+        MargenTheme.TabContent.style(pending, as: .footnote, weight: .semibold)
+        pending.textAlignment = .center
+        pending.textColor = MargenTheme.TabContent.secondaryText
+        pending.text = pages.count == 1 ? "Página pendiente: \(list)" : "Páginas pendientes: \(list)"
+        let hero = UIStackView(arrangedSubviews: [illustration, heading, pending])
         hero.axis = .vertical
         hero.alignment = .center
         hero.spacing = 10
         hero.isLayoutMarginsRelativeArrangement = true
         hero.directionalLayoutMargins = NSDirectionalEdgeInsets(top: 14, leading: 12, bottom: 16, trailing: 12)
         MargenTheme.Interface.card(hero, fill: MargenTheme.Interface.selection)
-        phaseWidthConstraints.append(hero.widthAnchor.constraint(equalTo: contentStack.widthAnchor))
+        phaseWidthConstraints.append(pending.widthAnchor.constraint(lessThanOrEqualTo: contentStack.widthAnchor, constant: -24))
         stack.addArrangedSubview(hero)
 
-        let list = pages.map { String($0 + 1) }.joined(separator: ", ")
         stack.addArrangedSubview(noteLabel(
-            "Se procesarán \(pages.count) página(s): \(list). El OCR usa Vision sin conexión y no envía imágenes a un servidor. Puedes cancelar o detenerte después de este grupo."
+            "El iPhone reconoce el texto sin conexión. Las imágenes se quedan en el dispositivo."
         ))
-        stack.addArrangedSubview(prominentButton("Reconocer texto") { [weak self] in self?.recognize() })
-        stack.addArrangedSubview(noteLabel("El texto reconocido puede tener errores. Revísalo antes de guardarlo.", style: .caption1))
+        let recognize = prominentButton("Reconocer texto") { [weak self] in self?.recognize() }
+        recognize.configuration?.image = UIImage(systemName: "text.viewfinder")
+        recognize.heightAnchor.constraint(greaterThanOrEqualToConstant: 50).isActive = true
+        stack.addArrangedSubview(recognize)
+        stack.addArrangedSubview(warning("El reconocimiento puede contener errores. Revisa el resultado antes de guardar."))
         return stack
     }
 
@@ -186,7 +194,8 @@ final class ScannedPagesViewController: UIViewController {
             total > 0 ? Float(done) / Float(max(total, 1)) : 0,
             animated: true
         )
-        workingLabel.text = "Página \(min(done + 1, total)) de \(total)…"
+        workingLabel.text = total == 1 ? "Reconociendo la página…"
+            : "Página \(min(done + 1, total)) de \(total)…"
         phaseWidthConstraints.append(workingProgress.widthAnchor.constraint(equalTo: contentStack.widthAnchor))
         stack.addArrangedSubview(workingProgress)
         stack.addArrangedSubview(workingLabel)
@@ -229,9 +238,11 @@ final class ScannedPagesViewController: UIViewController {
         let silentPages = pages.filter { (results[$0] ?? []).isEmpty }
         if !silentPages.isEmpty {
             let list = silentPages.map { String($0 + 1) }.joined(separator: ", ")
-            stack.addArrangedSubview(noteLabel("Páginas sin texto reconocido: \(list)"))
+            stack.addArrangedSubview(noteLabel(silentPages.count == 1
+                ? "Página sin texto reconocido: \(list)" : "Páginas sin texto reconocido: \(list)"))
         }
 
+        stack.addArrangedSubview(warning("Revisa el texto antes de añadirlo al documento."))
         let actions = UIStackView()
         actions.axis = .vertical
         actions.spacing = MargenTheme.Spacing.l
@@ -253,7 +264,7 @@ final class ScannedPagesViewController: UIViewController {
         stack.spacing = 12
 
         failedLabel.text = message
-        let row = UIStackView(arrangedSubviews: [icon("exclamationmark.circle", 14, .systemRed), failedLabel])
+        let row = UIStackView(arrangedSubviews: [icon("exclamationmark.circle", 14, MargenTheme.Interface.destructiveText), failedLabel])
         row.axis = .horizontal
         row.alignment = .top
         row.spacing = 6
@@ -337,6 +348,23 @@ final class ScannedPagesViewController: UIViewController {
 
     // MARK: - Builders
 
+    private func warning(_ message: String) -> UIView {
+        let label = UILabel()
+        MargenTheme.TabContent.style(label, as: .footnote)
+        label.text = message
+        label.textColor = MargenTheme.TabContent.text
+        let row = UIStackView(arrangedSubviews: [
+            icon("exclamationmark.triangle", 14, MargenTheme.TabContent.accentText), label,
+        ])
+        row.alignment = .top
+        row.spacing = 8
+        row.isLayoutMarginsRelativeArrangement = true
+        row.directionalLayoutMargins = NSDirectionalEdgeInsets(top: 11, leading: 12, bottom: 11, trailing: 12)
+        MargenTheme.Interface.card(row, fill: MargenTheme.Interface.warning, radius: 14)
+        phaseWidthConstraints.append(row.widthAnchor.constraint(equalTo: contentStack.widthAnchor))
+        return row
+    }
+
     private func headline(_ text: String, symbol: String, horizontalPadding: CGFloat = 0) -> UIView {
         let label = UILabel()
         label.text = text
@@ -357,7 +385,7 @@ final class ScannedPagesViewController: UIViewController {
         let label = UILabel()
         label.text = text
         label.font = MargenTheme.TabContent.font(style)
-        label.textColor = .secondaryLabel
+        label.textColor = MargenTheme.TabContent.secondaryText
         label.numberOfLines = 0
         label.adjustsFontForContentSizeCategory = true
         // The outer stack aligns to the leading edge, so a long note needs an
@@ -411,7 +439,7 @@ final class ScannedPagesViewController: UIViewController {
         let button = UIButton(type: .system)
         button.configuration = MargenTheme.Interface.action(
             title, fill: MargenTheme.TabContent.raisedSurface,
-            foreground: destructive ? .systemRed : MargenTheme.TabContent.text
+            foreground: destructive ? MargenTheme.Interface.destructiveText : MargenTheme.TabContent.text
         )
         phaseWidthConstraints.append(button.widthAnchor.constraint(lessThanOrEqualTo: contentStack.widthAnchor))
         button.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
