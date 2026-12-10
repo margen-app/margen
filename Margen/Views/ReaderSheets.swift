@@ -389,6 +389,7 @@ final class BookSearchViewController: UIViewController, UISearchBarDelegate, UIT
     struct SearchResult: Identifiable {
         let id = UUID()
         let paragraphID: UUID
+        let sectionIndex: Int64
         let sectionTitle: String
         let snippet: String
         let matchRange: NSRange
@@ -470,6 +471,12 @@ final class BookSearchViewController: UIViewController, UISearchBarDelegate, UIT
         search(for: searchBar.text ?? "")
     }
 
+    func searchBar(_ searchBar: UISearchBar, textDidChange searchText: String) {
+        if searchText.isEmpty {
+            search(for: "")
+        }
+    }
+
     /// Searches the stored paragraphs of this document only, so results can
     /// never leave the source book.
     func search(for query: String) {
@@ -501,6 +508,7 @@ final class BookSearchViewController: UIViewController, UISearchBarDelegate, UIT
             let snippet = Self.snippet(text: text, range: found)
             return SearchResult(
                 paragraphID: paragraph.id,
+                sectionIndex: paragraph.sectionIndex,
                 sectionTitle: title,
                 snippet: snippet.text,
                 matchRange: found,
@@ -536,7 +544,7 @@ final class BookSearchViewController: UIViewController, UISearchBarDelegate, UIT
             ?? UITableViewCell(style: .subtitle, reuseIdentifier: "SearchCell")
         let result = results[indexPath.row]
         var configuration = UIListContentConfiguration.subtitleCell()
-        configuration.text = result.sectionTitle
+        let showSection = indexPath.row == 0 || results[indexPath.row - 1].sectionIndex != result.sectionIndex
         let snippet = NSMutableAttributedString(string: result.snippet, attributes: [
             .font: MargenTheme.TabContent.font(.subheadline),
             .foregroundColor: MargenTheme.TabContent.text,
@@ -547,7 +555,13 @@ final class BookSearchViewController: UIViewController, UISearchBarDelegate, UIT
                 .backgroundColor: MargenTheme.Interface.selection,
             ], range: result.snippetMatch)
         }
-        configuration.secondaryAttributedText = snippet
+        if showSection {
+            configuration.text = result.sectionTitle
+            configuration.secondaryAttributedText = snippet
+        } else {
+            configuration.attributedText = snippet
+        }
+        cell.accessibilityLabel = result.sectionTitle + ". " + result.snippet
         configuration.textProperties.numberOfLines = 0
         configuration.secondaryTextProperties.numberOfLines = 0
         configuration.textToSecondaryTextVerticalPadding = 5
