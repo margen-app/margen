@@ -36,9 +36,15 @@ built-in HTTP and fetch APIs.
 When `MARGEN_API_TOKEN` is set, every `/v1` route requires
 `Authorization: Bearer <token>` (or an `X-Margen-Token` header). `/health`
 stays public. The iOS target reads the token from the `MARGEN_API_TOKEN` build
-setting, which the app sends as a Bearer header. Leave the variable unset for
-local builds; set the same value in Railway for the deployed server. Rotate it
-by changing both places together:
+setting, which the app sends as a Bearer header. Leave the backend variable
+unset only for an unprotected local test on a trusted network: the server
+listens on all interfaces (`0.0.0.0`), not only loopback. To test protected
+local routes, configure the same value in the backend environment and iOS build
+setting. Set it in Railway for a protected deployment and rotate both sides
+together. A value embedded in an app build can be extracted; this shared token
+is an access gate, not a provider secret or user identity, and it does not
+protect externally reachable paid routes by itself. Add server-side
+authentication and usage controls before exposing paid routes publicly:
 
 ```sh
 curl -s -X POST "$MARGEN_API_BASE_URL/v1/pista" \
@@ -114,15 +120,17 @@ whitelist, retention, and the full env table.
 On a physical iPhone, select your signing team in **Signing & Capabilities**.
 If needed, give the target a unique bundle identifier. For REST on an iPhone,
 point the `MARGEN_API_BASE_URL` build setting at a reachable HTTPS instance of
-the backend. The starter server listens on loopback for local development. An
-externally reachable server needs access and usage controls before the team
-exposes paid provider routes.
+the backend. The starter server binds to all interfaces (`0.0.0.0`); use it only
+on a trusted network. An externally reachable server needs server-side access
+and usage controls before the team exposes paid provider routes.
 
-For a physical iPhone demo, the Release build and the device Debug build point
-`MARGEN_API_BASE_URL` at the Railway instance
+The versioned iPhone build settings currently point at the Railway instance
 (`https://margen-production-6f5805be.up.railway.app`). The app sends the shared
-`MARGEN_API_TOKEN` as a Bearer header, so only the shipped build can call the
-paid routes. Check the connection first with
+`MARGEN_API_TOKEN` as a Bearer header, but the token is embedded in the app and
+can be extracted and reused. It does not limit access to the shipped build or
+protect paid routes by itself. Do not expose those routes publicly until
+server-side authentication and usage controls are in place. Check the connection
+first with
 `curl https://margen-production-6f5805be.up.railway.app/health`, then test
 **Claro** and **Escuchar con Deepgram** in Margen.
 
@@ -142,7 +150,7 @@ The table maps the files that hold each responsibility.
 | [Theme](../Margen/App/AppTheme.swift) | Single owner of the shared warm accent, the reading-paper color, and the spacing scale. |
 | [Views](../Margen/Views) | **Inicio**, **Biblioteca** (with a confirm-then-commit deletion), the **Repaso** tab root, reader, paragraph help, imported-page OCR, and a single-page PDF preview. |
 | [Reader view model](../Margen/Views/ReaderViewModel.swift) | Bounded paragraph windows, saved position, section jumps, display-block segmentation, and import refresh. |
-| [Persistence](../Margen/Data/Persistence.swift) | Core Data model v2, explicit migration from the reproduced v1 schema, document/paragraph identity, and saved reviews. |
+| [Persistence](../Margen/Data/Persistence.swift) | Current Core Data model v3; explicit detection and migration flow with inferred mappings from reproduced v1 and v2 schemas; document/paragraph identity, annotations, reviews, and prepared-audio state. |
 | [Document importer](../Margen/Data/DocumentImporter.swift) | TXT decoding, PDF page text extraction, paragraph splitting, and legacy import helper. |
 | [Import engine](../Margen/Data/ImportEngine.swift) | Progressive TXT/PDF/EPUB import, per-batch saves, cursor/resume, and cancellation. |
 | [EPUB extraction](../Margen/Data/EPUBExtraction.swift) | Readium opening and one-reading-order-resource-at-a-time text extraction. |
@@ -150,6 +158,7 @@ The table maps the files that hold each responsibility.
 | [Review models](../Margen/Data/ReviewModels.swift) | Review/answer payloads, question and citation validation, saved-review validation, and number audit. |
 | [Reader API](../Margen/Services/ReaderAPI.swift) | App-side REST client with request limits, consent-bound payloads, and response validation. |
 | [Speech](../Margen/Services/ParagraphSpeech.swift) | Deepgram MP3 chunks, pause/resume/speed/cancel, and native speech with word highlighting inside the selected display block. |
+| [Whole-book audio](../Margen/Services/BookAudioPreparation.swift) | Separate per-document opt-in, bounded cancellable Deepgram queue, persisted chunk state, resume, retry, and local cleanup. |
 | [Auth](../Margen/Services/SupabaseAuth.swift) | Supabase email/password client, Keychain-backed session, refresh, and the optional account entry point for provider attribution. |
 | [Analytics](../Margen/Services/Analytics.swift) | Consent per account, durable outbox, interval events, and opt-in upload to the Node backend. |
 | [Account screen](../Margen/Views/AccountViewController.swift) | Sign-in, sign-up, optional username, statistics consent, and sign-out. |
@@ -171,11 +180,15 @@ The server exposes:
 | `POST /v1/analytics/events` | `{"events":[{"id":"...","type":"app_active","occurredAt":"...","schemaVersion":1,"fields":{}}]}` | `{"accepted":n,"inserted":n}` |
 | `GET /v1/account/session` | — | account and consent state |
 
-Each AI request carries only the reader-selected reading block, explanation, or
-already-read section. The reader consents at the action. The app treats the
-imported text as data and never sends a whole document. Long paragraphs are
-split only for display; the original paragraph, saved position, and citations
-keep their identity.
+Paragraph-help requests carry only the reader-selected block and, for
+**Explícalo tú**, the explanation the reader submits. **Repaso** sends only the
+bounded, already-read section after separate consent. Paragraph speech sends a
+selected block after its confirmation. Whole-book audio is a different,
+off-by-default action: after its separate disclosure and opt-in, the app sends
+the document text to Deepgram in bounded chunks, one request at a time. The
+source file itself is not uploaded as one file. Long paragraphs are split only
+for display in the reader; the original paragraph, saved position, and
+citations keep their identity.
 
 The statistics consent row is account-wide. The app reads it with
 `GET /v1/account/session` before any batch, only writes it for an explicit change
