@@ -443,8 +443,9 @@ Ubuntu and the simulator build with XCTest on a macOS runner, then uploads the
 
 The Node suite uses deterministic provider mocks. It covers the REST contract,
 validation and limits, citations, consent, token verification, the event
-allowlist, deduplication, and the provider adapters. Two PostgreSQL integration
-tests run only when `MARGEN_TEST_DATABASE_URL` points at a disposable database.
+allowlist, deduplication, and the provider adapters. Four PostgreSQL integration
+test cases run only when `MARGEN_TEST_DATABASE_URL` points at a disposable
+database.
 
 The XCTest suite covers TXT, PDF, and EPUB import; stable IDs; progressive
 resume; migration from the reproduced v1 store; reader windowing and saved
@@ -462,12 +463,16 @@ for that check.
 
 ## Where the project stands
 
-The current baseline implements the first version: three bottom tabs
-(**Inicio**, **Biblioteca**, **Repaso**), a reader with bounded display blocks
-and scroll or paged modes, a compact paragraph help sheet, playback controls,
-bookmarks, highlights and notes, reminders, a reading streak, and saved
-**Repaso** attempts. The app builds and launches on the iPhone simulator, and CI
-runs the XCTest suite on macOS.
+The repository contains an implementation of the first-version flow: three
+bottom tabs (**Inicio**, **Biblioteca**, **Repaso**), a reader with bounded
+display blocks and scroll or paged modes, a compact paragraph help sheet,
+playback controls, bookmarks, highlights and notes, reminders, a reading
+streak, and saved **Repaso** attempts. The CI workflow is configured to build
+the iOS app and run XCTest on macOS. This page does not claim that the current
+checkout has passed those checks; see
+[Development setup](docs/development.md#automated-checks) for the commands and
+[UIKit verification notes](docs/uikit-migration.md#current-status) for the
+recorded simulator result and remaining device checks.
 
 **Working now**
 
@@ -482,7 +487,8 @@ runs the XCTest suite on macOS.
 - [x] Reading streak and optional local reminder
 - [x] Bounded, on-device Vision OCR for already imported PDF pages
 - [x] Optional accounts, per-account consent, and a durable analytics outbox
-- [x] Backend moderation: ban, unban, and delete an account for the team's dashboard
+- [x] Backend moderation: ban, unban, and delete an account for the team's
+      dashboard
 
 **Not in this build**
 
@@ -499,8 +505,9 @@ runs the XCTest suite on macOS.
 
 - Physical-device checks for notification delivery, Deepgram audio output, and
   VoiceOver behavior are still pending. XCTest covers the simulator.
-- Provider cost, quota, retention, and regional availability are not recorded in
-  the repository. Confirm them with the provider terms before a demo or a report.
+- Provider cost, quota, retention, and regional availability are not recorded
+  in the repository. Confirm them with the provider terms before a demo or a
+  report.
 - The first usability test — can a reader import, ask for help, and return to the
   original without assistance — is still a plan, not a result.
 - Margen is proposed for Cibertec's *Desarrollo de Aplicaciones Móviles II*
@@ -520,9 +527,10 @@ runs the XCTest suite on macOS.
 | [Research and rationale](docs/research.md) | The idea's history, references, and hypotheses still to test. |
 | [Programmatic UIKit interface](docs/uikit-migration.md) | Why the interface is built in Swift, and the migration record. |
 | [Accounts and statistics](docs/accounts-and-analytics-plan.md) | The optional extension: consent, event whitelist, retention, env table. |
+| [Account bans and deletion](docs/account-ban-and-deletion-plan.md) | Implemented backend moderation routes and dashboard contract; no dashboard UI. |
 | [Sunday milestone](docs/sunday-milestone.md) | The earlier 50% delivery and team assignments. |
 | [Cibertec report guide](docs/course-report-guide.md) | Proposed objectives, SEPTE analysis, and evidence pointers. |
-| [Agent guidance](AGENTS.md) | Repository rules for implementing features and updating decisions. |
+| [Agent guidance](AGENTS.md) | Startup reading order, product/privacy constraints, and repository workflow. |
 
 ---
 
