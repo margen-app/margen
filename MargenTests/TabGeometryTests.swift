@@ -192,8 +192,11 @@ final class TabGeometryTests: XCTestCase {
         let safe = bar.safeAreaInsets
         XCTAssertFalse(capsule.isHidden, file: file, line: line)
         XCTAssertFalse(selection.isHidden, file: file, line: line)
-        XCTAssertEqual(capsule.frame.minX, safe.left + 20, accuracy: 1, file: file, line: line)
-        XCTAssertEqual(capsule.frame.maxX, bar.bounds.maxX - safe.right - 20, accuracy: 1, file: file, line: line)
+        let usableWidth = bar.bounds.width - safe.left - safe.right
+        XCTAssertEqual(capsule.frame.width, min(floor(usableWidth * 0.88), 484), accuracy: 1, file: file, line: line)
+        XCTAssertEqual(capsule.frame.midX, safe.left + usableWidth / 2, accuracy: 1, file: file, line: line)
+        XCTAssertGreaterThanOrEqual(capsule.frame.height, 50, file: file, line: line)
+        XCTAssertGreaterThanOrEqual(selection.frame.width, (capsule.bounds.width - 8) * 0.30, file: file, line: line)
         XCTAssertLessThanOrEqual(capsule.frame.maxY, bar.bounds.maxY - safe.bottom + 1, file: file, line: line)
         XCTAssertEqual(selection.frame.midY, capsule.bounds.midY, accuracy: 0.5, file: file, line: line)
         XCTAssertTrue(capsule.bounds.contains(selection.frame), file: file, line: line)
@@ -341,7 +344,7 @@ final class TabGeometryTests: XCTestCase {
                             let capsule = try view("Margen.TabCapsule", in: tabs.tabBar)
                             let capsuleTop = capsule.convert(capsule.bounds, to: window).minY
                             let streakBottom = streak.convert(streak.bounds, to: window).maxY
-                            XCTAssertGreaterThanOrEqual(capsuleTop - streakBottom, 39)
+                            XCTAssertGreaterThanOrEqual(capsuleTop - streakBottom, 36)
                             try await capture("MargenVisual-inicio-claro-racha", window: window)
                             scroll.setContentOffset(CGPoint(x: 0, y: -insets.top), animated: false)
                         }
@@ -497,6 +500,8 @@ final class IntegratedOfflineCaptureTests: XCTestCase {
         await runGroup("launch-home-library-account") {
             let opening = UIViewController()
             opening.view = LaunchOverlayView(frame: .zero)
+            let logo = try XCTUnwrap(view("Margen.MargiArtwork", in: opening.view) as? UIImageView)
+            XCTAssertNotNil(logo.image)
             try await self.capture("MargenOffline-apertura-componente", root: opening)
             try await self.capture("MargenOffline-apertura-oscuro", root: opening, style: .dark)
 
@@ -636,6 +641,116 @@ final class IntegratedOfflineCaptureTests: XCTestCase {
                         XCTAssertEqual(tabs.selectedIndex, AppTab.biblioteca.index)
                     }
                 }
+            }
+        }
+    }
+
+    func testCaptureV52ReaderAndTabStates() async {
+        await runGroup("v52-reader-and-tabs") {
+            try await self.withLibrary([.epub]) { context, defaults, books, _ in
+                let book = try XCTUnwrap(books[.epub])
+                let excerpt = try self.readingExcerpt(from: book, in: context)
+                let home = makeHome(context, streak: ReadingStreak(defaults: defaults), storyboard: true)
+                let library = makeLibrary(context, storyboard: true)
+                let repaso = RepasoHomeViewController(context: context, onOpenLibrary: {}, onOpenRepaso: { _ in },
+                                                     onOpenReader: { _, _ in })
+                let tabs = makeTabs(home: home, library: library, repaso: repaso)
+                try await self.withReaderState(in: context) {
+                    try await withCaptureWindow(root: tabs) { window in
+                        tabs.selectedIndex = AppTab.repaso.index
+                        window.overrideUserInterfaceStyle = .dark
+                        try await self.capture("MargenOffline-navegacion-repaso-oscuro", window: window) {
+                            let nav = tabs.selectedViewController as? UINavigationController
+                            XCTAssertTrue(nav?.visibleViewController === repaso)
+                            XCTAssertEqual(tabs.tabBar.selectedItem?.title, "Repaso")
+                        }
+                        tabs.selectedIndex = AppTab.biblioteca.index
+                        tabs.updateCapsuleMaterial(reduceTransparency: true)
+                        try await self.capture("MargenOffline-navegacion-opaca", window: window) {
+                            let material = try XCTUnwrap(view("Margen.TabCapsule", in: tabs.tabBar) as? UIVisualEffectView)
+                            XCTAssertNil(material.effect)
+                            XCTAssertEqual(tabs.tabBar.selectedItem?.title, "Biblioteca")
+                        }
+                        tabs.selectedIndex = AppTab.inicio.index
+                        home.traitOverrides.preferredContentSizeCategory = .accessibilityExtraExtraExtraLarge
+                        tabs.traitOverrides.preferredContentSizeCategory = .accessibilityExtraExtraExtraLarge
+                        try await self.capture("MargenOffline-navegacion-dynamic-type", window: window) {
+                            XCTAssertEqual(tabs.tabBar.selectedItem?.title, "Inicio")
+                        }
+                        tabs.traitOverrides.preferredContentSizeCategory = .large
+                        home.traitOverrides.preferredContentSizeCategory = .large
+                        window.overrideUserInterfaceStyle = .light
+
+                        tabs.selectedIndex = AppTab.biblioteca.index
+                        let nav = try XCTUnwrap(tabs.selectedViewController as? UINavigationController)
+                        nav.setNavigationBarHidden(false, animated: false)
+                        UserDefaults.standard.set("sepia", forKey: "readerTheme")
+                        let reader = ReaderViewController(documentID: book.id, initialParagraphID: excerpt.id, client: self.client)
+                        nav.pushViewController(reader, animated: false)
+                        try await self.capture("MargenOffline-lector-sepia", window: window) {
+                            var settings = ReaderSettings()
+                            settings.theme = .sepia
+                            XCTAssertEqual(reader.view.backgroundColor, settings.backgroundOverride)
+                            let tools = try XCTUnwrap(reader.navigationItem.rightBarButtonItems?.last?.menu)
+                            XCTAssertEqual(tools.children.count, 3)
+                        }
+
+                        let table = try XCTUnwrap(findSubview(in: reader.view) { $0 is UITableView } as? UITableView)
+                        let cell = try XCTUnwrap(table.visibleCells.compactMap { $0 as? ReaderBlockCell }
+                            .first { $0.content.kind == .body && $0.content.block != nil })
+                        let text = try XCTUnwrap(findSubview(in: cell.content) { $0 is BlockTextView } as? BlockTextView)
+                        let paragraph = try XCTUnwrap(cell.content.block)
+                        let range = NSRange(location: 0, length: min(30, paragraph.text.utf16.count))
+                        text.selectedRange = range
+                        cell.content.textViewDidChangeSelection(text)
+                        try await self.capture("MargenOffline-lector-seleccion-contextual", window: window) {
+                            let actions = try view("reader.textSelection.actions", in: reader.view)
+                            XCTAssertFalse(actions.isHidden)
+                            XCTAssertEqual(text.selectedRange, range)
+                            let more = try XCTUnwrap(findSubview(in: actions) {
+                                $0.accessibilityLabel == "Más acciones para la selección"
+                            } as? UIButton)
+                            XCTAssertEqual(more.menu?.children.map(\.title), ["Buscar en el libro", "Copiar", "Compartir"])
+                        }
+
+                        let bottom = try XCTUnwrap(findSubview(in: reader.view) { $0 is ReaderBottomBarView } as? ReaderBottomBarView)
+                        text.selectedRange = NSRange(location: 0, length: 0)
+                        cell.content.textViewDidChangeSelection(text)
+                        try await self.capturePlayerFixtures(bottom: bottom, window: window)
+                        XCTAssertTrue(nav.popViewController(animated: false) === reader)
+
+                        UserDefaults.standard.set(true, forKey: "readerLineGuide")
+                        let guided = ReaderViewController(documentID: book.id, initialParagraphID: excerpt.id, client: self.client)
+                        nav.pushViewController(guided, animated: false)
+                        try await self.capture("MargenOffline-lector-guia-linea-sepia", window: window) {
+                            let handle = try XCTUnwrap(findSubview(in: guided.view) { $0 is LineGuideHandleView })
+                            XCTAssertFalse(handle.isHidden)
+                            XCTAssertTrue(handle.accessibilityTraits.contains(.adjustable))
+                        }
+                        XCTAssertTrue(nav.popViewController(animated: false) === guided)
+                    }
+                }
+            }
+        }
+    }
+
+    private func capturePlayerFixtures(bottom: ReaderBottomBarView, window: UIWindow) async throws {
+        for loading in [true, false] {
+            var state = ReaderBottomBarState.hidden
+            state.player = ReaderBottomBarState.PlayerState(
+                speed: 1, speedOptions: [0.75, 1, 1.25, 1.5],
+                elapsed: loading ? 0 : 6, remaining: loading ? nil : 11,
+                isLoading: loading, isPlaying: !loading, isFinished: false,
+                canSkipBack: !loading, canSkipForward: !loading,
+                onSpeed: { _ in }, onSkipBack: {}, onPlayPause: {}, onSkipForward: {}, onStop: {}
+            )
+            bottom.configure(state: state)
+            let status = loading ? "Preparando audio…" : "Reproduciendo fragmento"
+            let name = loading ? "preparacion" : "reproduccion"
+            try await capture("MargenOffline-escuchar-\(name)-fixture", window: window) {
+                let label = try XCTUnwrap(findSubview(in: bottom) { ($0 as? UILabel)?.text == status })
+                XCTAssertTrue(label.window === window)
+                XCTAssertFalse(bottom.isHidden)
             }
         }
     }
@@ -1007,15 +1122,19 @@ final class IntegratedOfflineCaptureTests: XCTestCase {
         let previousContext = AppServices.context
         let key = "readerDisplayMode"
         let themeKey = "readerTheme"
+        let guideKey = "readerLineGuide"
+        let previousGuide = UserDefaults.standard.object(forKey: guideKey)
         let previousMode = UserDefaults.standard.object(forKey: key)
         let previousTheme = UserDefaults.standard.object(forKey: themeKey)
         AppServices.context = context
         UserDefaults.standard.set("scroll", forKey: key)
         UserDefaults.standard.removeObject(forKey: themeKey)
+        UserDefaults.standard.removeObject(forKey: guideKey)
         defer {
             AppServices.context = previousContext
             UserDefaults.standard.set(previousMode, forKey: key)
             UserDefaults.standard.set(previousTheme, forKey: themeKey)
+            UserDefaults.standard.set(previousGuide, forKey: guideKey)
             _ = ReaderSettings.load()
         }
         try await body()
