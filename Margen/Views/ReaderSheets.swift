@@ -835,11 +835,17 @@ final class BookAudioSheetViewController: UIViewController {
             // relaunch restored a pending manifest.
             let continueOffered = BookAudioPreparation.offersContinue(counts)
             continueButton.isHidden = !continueOffered
-            statusLabel.text = counts.isRunning
-                ? "Preparando el audio. Puedes seguir leyendo mientras termina."
-                : continueOffered
-                    ? "Preparación pausada. Puedes continuar cuando quieras."
-                    : "No hay fragmentos pendientes."
+            statusLabel.text = if counts.isRunning {
+                "Preparando el audio. Puedes seguir leyendo mientras termina."
+            } else if continueOffered {
+                "Preparación pausada. Puedes continuar cuando quieras."
+            } else if counts.total > 0 && counts.ready == counts.total {
+                "Audio del libro preparado y guardado en este iPhone."
+            } else if counts.failed > 0 {
+                "Algunos fragmentos quedaron sin audio. Puedes reintentarlos."
+            } else {
+                "No hay fragmentos pendientes."
+            }
             pauseButton.isHidden = !counts.isRunning
             retryButton.isHidden = counts.failed == 0 || counts.isRunning
             deleteButton.isHidden = false
