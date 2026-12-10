@@ -1,10 +1,11 @@
 import UIKit
 
 /// The native launch screen remains static. This view owns the app's branded
-/// loading state while the store opens and can host Villa's artwork later.
+/// loading state while the store opens. An injected artwork view can host
+/// Villa's animation when it becomes available.
 final class LaunchOverlayView: UIView {
     private static func makeArtwork() -> UIView {
-        let artwork = UIImageView(image: UIImage(named: "MargiOfficial"))
+        let artwork = UIImageView(image: UIImage(named: "MargiPresentation") ?? UIImage(named: "MargiOfficial"))
         artwork.contentMode = .scaleAspectFit
         artwork.accessibilityIdentifier = "Margen.MargiArtwork"
         artwork.layer.cornerCurve = .continuous

@@ -202,6 +202,25 @@ final class TabGeometryTests: XCTestCase {
         return button
     }
 
+    func testLaunchUsesTransparentMargiAndKeepsTheOfficialSource() throws {
+        XCTAssertNotNil(UIImage(named: "MargiOfficial"))
+        let opening = LaunchOverlayView(frame: CGRect(x: 0, y: 0, width: 393, height: 852))
+        let artwork = try XCTUnwrap(view("Margen.MargiArtwork", in: opening) as? UIImageView)
+        let image = try XCTUnwrap(artwork.image?.cgImage)
+        let pixel = try XCTUnwrap(CGContext(data: nil, width: 1, height: 1, bitsPerComponent: 8,
+                                            bytesPerRow: 4, space: CGColorSpaceCreateDeviceRGB(),
+                                            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        let point = CGRect(x: 0, y: 0, width: 1, height: 1)
+        let corner = try XCTUnwrap(image.cropping(to: point))
+        pixel.draw(corner, in: point)
+        let rgba = try XCTUnwrap(pixel.data?.assumingMemoryBound(to: UInt8.self))
+        XCTAssertEqual(rgba[3], 0)
+        let centerPoint = CGRect(x: CGFloat(image.width / 2), y: CGFloat(image.height / 2), width: 1, height: 1)
+        let center = try XCTUnwrap(image.cropping(to: centerPoint))
+        pixel.draw(center, in: point)
+        XCTAssertEqual(rgba[3], 255)
+    }
+
     func testBundledTypographyLoadsAllFourFaces() {
         for (weight, face) in [
             (UIFont.Weight.regular, "Regular"), (.medium, "Medium"), (.semibold, "SemiBold"), (.bold, "Bold"),
