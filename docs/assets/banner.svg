@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 320" width="1200" height="320" role="img" aria-label="Margen — an iPhone reader for difficult texts">
+  <rect width="1200" height="320" fill="#FAF6EF"/>
+  <rect x="0" y="0" width="1200" height="8" fill="#9E4A2A"/>
+
+  <!-- Margin rule: the line a reader would write beside. -->
+  <line x1="96" y1="88" x2="96" y2="248" stroke="#9E4A2A" stroke-width="3"/>
+
+  <text x="128" y="152" font-family="Georgia, 'Times New Roman', serif" font-size="92" letter-spacing="-2" fill="#241E18">Margen</text>
+  <text x="132" y="198" font-family="Helvetica, Arial, sans-serif" font-size="19" letter-spacing="3.5" fill="#6B5B4D">AN IPHONE READER FOR DIFFICULT TEXTS</text>
+  <text x="132" y="240" font-family="Georgia, 'Times New Roman', serif" font-style="italic" font-size="23" fill="#9E4A2A">Read the hard part. Keep your place.</text>
+
+  <!-- A quiet paragraph mark in the outer margin. -->
+  <rect x="1024" y="118" width="80" height="80" fill="none" stroke="#DCCBB7" stroke-width="2"/>
+  <text x="1053" y="174" font-family="Georgia, 'Times New Roman', serif" font-size="38" fill="#C9B5A0">¶</text>
+
+  <line x1="96" y1="272" x2="1104" y2="272" stroke="#E4D6C4" stroke-width="1"/>
+</svg>
