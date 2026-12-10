@@ -47,9 +47,9 @@ final class ParagraphHelpViewController: UIViewController {
     private let hintActionButton = UIButton(type: .system)
     private let claroActionButton = UIButton(type: .system)
     private let explainActionButton = UIButton(type: .system)
-    private let hintSection = HelpSectionView(title: "Pista")
-    private let claroSection = HelpSectionView(title: "Claro")
-    private let explainSection = HelpSectionView(title: "Explícalo tú")
+    private let hintSection = HelpSectionView(title: "Idea para releer")
+    private let claroSection = HelpSectionView(title: "Compara las versiones")
+    private let explainSection = HelpSectionView(title: "Tu explicación")
     private let editorContainer = UIView()
     private let explanationEditor = UITextView()
     private let explanationPlaceholder = UILabel()
@@ -57,7 +57,6 @@ final class ParagraphHelpViewController: UIViewController {
     private let consentLabel = UILabel()
     private let submitButton = UIButton(type: .system)
     private let tooLongLabel = UILabel()
-    private let feedbackStack = UIStackView()
     private let claroPicker = UISegmentedControl(items: ["Original", "Claro"])
 
     private var lastViewportHeight: CGFloat = 0
@@ -103,9 +102,8 @@ final class ParagraphHelpViewController: UIViewController {
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
         let available = quickActions.bounds.width
-        let required = max(hintActionButton.intrinsicContentSize.width, claroActionButton.intrinsicContentSize.width)
         let stackActions = traitCollection.preferredContentSizeCategory.isAccessibilityCategory
-            || (available > 0 && available < 2 * required + quickActions.spacing)
+            || (available > 0 && available < 320)
         let axis: NSLayoutConstraint.Axis = stackActions ? .vertical : .horizontal
         if quickActions.axis != axis {
             quickActions.axis = axis
@@ -114,8 +112,10 @@ final class ParagraphHelpViewController: UIViewController {
 
         let height = scrollView.bounds.height
         if height < lastViewportHeight, explanationEditor.isFirstResponder {
-            let frame = explanationEditor.convert(explanationEditor.bounds, to: scrollView)
-            scrollView.scrollRectToVisible(frame.insetBy(dx: 0, dy: -8), animated: false)
+            let caret = explanationEditor.selectedTextRange.map { explanationEditor.caretRect(for: $0.end) }
+                ?? CGRect(x: 0, y: 0, width: 1, height: 44)
+            let frame = explanationEditor.convert(caret, to: scrollView)
+            scrollView.scrollRectToVisible(frame.insetBy(dx: 0, dy: -18), animated: false)
         }
         lastViewportHeight = height
     }
@@ -132,7 +132,7 @@ final class ParagraphHelpViewController: UIViewController {
 
         contentStack.axis = .vertical
         contentStack.alignment = .fill
-        contentStack.spacing = MargenTheme.Spacing.l
+        contentStack.spacing = 14
         contentStack.translatesAutoresizingMaskIntoConstraints = false
         scrollView.addSubview(contentStack)
 
@@ -194,7 +194,9 @@ final class ParagraphHelpViewController: UIViewController {
         fragmentTextLabel.textContainer.lineBreakMode = .byTruncatingTail
 
         toggleFragmentButton.setTitle("Ver el fragmento completo", for: .normal)
-        toggleFragmentButton.titleLabel?.font = MargenTheme.TabContent.font(.footnote)
+        toggleFragmentButton.titleLabel?.font = MargenTheme.TabContent.font(.footnote, weight: .semibold)
+        toggleFragmentButton.titleLabel?.adjustsFontForContentSizeCategory = true
+        toggleFragmentButton.titleLabel?.numberOfLines = 0
         toggleFragmentButton.setTitleColor(MargenTheme.TabContent.accentText, for: .normal)
         toggleFragmentButton.contentHorizontalAlignment = .left
         toggleFragmentButton.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
@@ -215,15 +217,26 @@ final class ParagraphHelpViewController: UIViewController {
 
     private func buildActionRow() {
         let palette = MargenTheme.TabContent.self
-        hintActionButton.configuration = MargenTheme.Interface.action(
-            "Pista", symbol: "lightbulb", fill: palette.peach, foreground: palette.ink
-        )
-        claroActionButton.configuration = MargenTheme.Interface.action(
-            "Claro", symbol: "text.append", fill: palette.lavender, foreground: palette.ink
-        )
-        explainActionButton.configuration = MargenTheme.Interface.action(
-            "Explícalo tú", symbol: "square.and.pencil", fill: palette.rose, foreground: palette.ink
-        )
+        func tool(_ title: String, _ detail: String, symbol: String, fill: UIColor) -> UIButton.Configuration {
+            var configuration = MargenTheme.Interface.action(title, symbol: symbol, fill: fill, foreground: palette.ink)
+            configuration.subtitle = detail
+            configuration.subtitleLineBreakMode = .byWordWrapping
+            configuration.subtitleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { attributes in
+                var attributes = attributes
+                attributes.font = palette.font(.footnote)
+                attributes.foregroundColor = palette.ink
+                return attributes
+            }
+            configuration.cornerStyle = .fixed
+            configuration.background.cornerRadius = 17
+            configuration.imagePadding = 8
+            configuration.titlePadding = 4
+            configuration.contentInsets = NSDirectionalEdgeInsets(top: 12, leading: 12, bottom: 12, trailing: 12)
+            return configuration
+        }
+        hintActionButton.configuration = tool("Pista", "Una idea para seguir leyendo", symbol: "lightbulb", fill: palette.peach)
+        claroActionButton.configuration = tool("Claro", "El fragmento en palabras más sencillas", symbol: "text.alignleft", fill: palette.lavender)
+        explainActionButton.configuration = tool("Explícalo tú", "Escribe con tus palabras y recibe comentarios", symbol: "square.and.pencil", fill: palette.rose)
         quickActions.distribution = .fillEqually
         quickActions.spacing = 8
         quickActions.addArrangedSubview(hintActionButton)
@@ -236,12 +249,8 @@ final class ParagraphHelpViewController: UIViewController {
         claroActionButton.addAction(UIAction { [weak self] _ in self?.requestWithConsent(.claro) }, for: .primaryActionTriggered)
         explainActionButton.addAction(UIAction { [weak self] _ in
             guard let self else { return }
-            self.sheetPresentationController?.animateChanges {
-                self.sheetPresentationController?.selectedDetentIdentifier = .large
-            }
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [weak self] in
-                self?.scrollToSection(self?.explainSection)
-            }
+            self.expandForEditor()
+            self.scrollToSection(self.explainSection)
         }, for: .primaryActionTriggered)
 
         let actions = UIStackView(arrangedSubviews: [quickActions, explainActionButton])
@@ -252,7 +261,6 @@ final class ParagraphHelpViewController: UIViewController {
 
     private func buildHintSection() {
         contentStack.addArrangedSubview(hintSection)
-        contentStack.addArrangedSubview(divider())
         renderHintContent()
     }
 
@@ -266,13 +274,13 @@ final class ParagraphHelpViewController: UIViewController {
             self.renderClaroContent()
         }, for: .valueChanged)
         contentStack.addArrangedSubview(claroSection)
-        contentStack.addArrangedSubview(divider())
         renderClaroContent()
     }
 
     private func buildExplainSection() {
         buildExplanationEditor()
         consentToggle.onTintColor = MargenTheme.TabContent.accentText
+        consentToggle.accessibilityIdentifier = "paragraphHelp.consent"
         consentToggle.accessibilityLabel = "Acepto enviar este fragmento y mi explicación a un servicio externo de IA."
         consentToggle.addTarget(self, action: #selector(consentChanged), for: .valueChanged)
         submitButton.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
@@ -308,8 +316,6 @@ final class ParagraphHelpViewController: UIViewController {
         if let hint {
             rows.append(generatedLabel("Pista generada por IA"))
             rows.append(selectableBody(hint))
-        } else if loadingMode != .hint {
-            rows.append(noteLabel("Recibe una pista breve sobre qué idea o relación buscar en este fragmento."))
         }
         if loadingMode == .hint {
             rows.append(loadingRow("Preparando una pista…"))
@@ -318,6 +324,7 @@ final class ParagraphHelpViewController: UIViewController {
             rows.append(errorRow { [weak self] in self?.requestWithConsent(.hint) })
         }
         hintSection.replaceContent(rows)
+        hintSection.isHidden = rows.isEmpty
     }
 
     private func renderClaroContent() {
@@ -337,9 +344,6 @@ final class ParagraphHelpViewController: UIViewController {
                 }
                 rows.append(noteLabel("La versión Claro puede cambiar matices. Compara con el original cuando quieras.", style: .caption1))
             }
-        } else if loadingMode != .claro {
-            claroPicker.isHidden = true
-            rows.append(noteLabel("Una versión más sencilla del fragmento, con el original siempre disponible."))
         }
         if loadingMode == .claro {
             rows.append(loadingRow("Preparando Claro…"))
@@ -348,6 +352,7 @@ final class ParagraphHelpViewController: UIViewController {
             rows.append(errorRow { [weak self] in self?.requestWithConsent(.claro) })
         }
         claroSection.replaceContent(rows)
+        claroSection.isHidden = rows.isEmpty
     }
 
     private func buildExplanationEditor() {
@@ -366,7 +371,7 @@ final class ParagraphHelpViewController: UIViewController {
 
         explanationPlaceholder.text = "Tu explicación…"
         explanationPlaceholder.font = MargenTheme.TabContent.font(.body)
-        explanationPlaceholder.textColor = .secondaryLabel
+        explanationPlaceholder.textColor = MargenTheme.TabContent.secondaryText
         explanationPlaceholder.isAccessibilityElement = false
         explanationPlaceholder.adjustsFontForContentSizeCategory = true
         explanationPlaceholder.translatesAutoresizingMaskIntoConstraints = false
@@ -388,7 +393,7 @@ final class ParagraphHelpViewController: UIViewController {
     private func renderExplainContent() {
         var rows: [UIView] = []
         rows.append(noteLabel(
-            "Escribe con tus palabras lo que entendiste. La IA comparará tu explicación con el fragmento y citará el original. No hay calificación.",
+            "La IA compara tu explicación con el original y cita el fragmento. No hay calificación.",
             style: .footnote
         ))
 
@@ -398,6 +403,7 @@ final class ParagraphHelpViewController: UIViewController {
         consentLabel.text = "Acepto enviar este fragmento y mi explicación a un servicio externo de IA."
         consentLabel.font = MargenTheme.TabContent.font(.footnote)
         consentLabel.numberOfLines = 0
+        consentLabel.textColor = MargenTheme.TabContent.text
         consentLabel.adjustsFontForContentSizeCategory = true
 
         consentLabel.isAccessibilityElement = false
@@ -420,7 +426,7 @@ final class ParagraphHelpViewController: UIViewController {
             if explanation.count > ReaderAPI.maxExplanationCharacters {
                 tooLongLabel.text = "La explicación es demasiado larga."
                 tooLongLabel.font = MargenTheme.TabContent.font(.footnote)
-                tooLongLabel.textColor = .systemRed
+                tooLongLabel.textColor = MargenTheme.Interface.destructiveText
                 tooLongLabel.numberOfLines = 0
                 tooLongLabel.adjustsFontForContentSizeCategory = true
                 rows.append(tooLongLabel)
@@ -514,6 +520,11 @@ final class ParagraphHelpViewController: UIViewController {
         alert.addAction(UIAlertAction(title: "Cancelar", style: .cancel) { [weak self] _ in
             self?.pendingConsent = nil
         })
+        if let popover = alert.popoverPresentationController {
+            let source: UIButton = mode == .hint ? hintActionButton : claroActionButton
+            popover.sourceView = source
+            popover.sourceRect = source.bounds
+        }
         present(alert, animated: true)
     }
 
@@ -522,13 +533,8 @@ final class ParagraphHelpViewController: UIViewController {
         errorMessage = nil
         errorMode = nil
         loadingMode = mode
-        renderSectionContent()
         activeRequest = Task { [weak self] in
             guard let self else { return }
-            defer {
-                self.activeRequest = nil
-                self.loadingMode = nil
-            }
             do {
                 switch mode {
                 case .claro:
@@ -548,34 +554,40 @@ final class ParagraphHelpViewController: UIViewController {
                     try Task.checkCancellation()
                     self.feedback = result
                 }
-                await MainActor.run { self.renderSectionContent() }
             } catch {
                 guard !Task.isCancelled else { return }
                 self.errorMessage = error.localizedDescription
                 self.errorMode = mode
-                await MainActor.run { self.renderSectionContent() }
             }
+            guard !Task.isCancelled else { return }
+            self.activeRequest = nil
+            self.loadingMode = nil
+            self.renderSectionContent()
+        }
+        renderSectionContent()
+        if mode == .hint { scrollToSection(hintSection) }
+        if mode == .claro { scrollToSection(claroSection) }
+    }
+
+    private func expandForEditor() {
+        guard let sheet = navigationController?.sheetPresentationController ?? sheetPresentationController else { return }
+        if UIAccessibility.isReduceMotionEnabled {
+            sheet.selectedDetentIdentifier = .large
+        } else {
+            sheet.animateChanges { sheet.selectedDetentIdentifier = .large }
         }
     }
 
     private func scrollToSection(_ section: UIView?) {
         guard let section else { return }
-        let frame = section.convert(section.bounds, to: scrollView)
+        view.layoutIfNeeded()
+        let frame = section.convert(CGRect(x: 0, y: 0, width: section.bounds.width, height: 64), to: scrollView)
         scrollView.scrollRectToVisible(
-            frame.insetBy(dx: 0, dy: -MargenTheme.Spacing.l),
-            animated: true
+            frame.insetBy(dx: 0, dy: -12), animated: !UIAccessibility.isReduceMotionEnabled
         )
     }
 
     // MARK: - Small builders
-
-    private func divider() -> UIView {
-        let view = UIView()
-        view.backgroundColor = .separator
-        view.translatesAutoresizingMaskIntoConstraints = false
-        view.heightAnchor.constraint(equalToConstant: 0.5).isActive = true
-        return view
-    }
 
     private func icon(_ symbol: String, _ size: CGFloat, _ color: UIColor) -> UIImageView {
         let view = UIImageView(image: UIImage(
@@ -605,7 +617,7 @@ final class ParagraphHelpViewController: UIViewController {
         let label = UILabel()
         label.text = text
         label.font = MargenTheme.TabContent.font(style)
-        label.textColor = .secondaryLabel
+        label.textColor = MargenTheme.TabContent.secondaryText
         label.numberOfLines = 0
         label.adjustsFontForContentSizeCategory = true
         return label
@@ -645,7 +657,7 @@ final class ParagraphHelpViewController: UIViewController {
         let label = UILabel()
         label.text = text
         label.font = MargenTheme.TabContent.font(.caption1, weight: .semibold)
-        label.textColor = .secondaryLabel
+        label.textColor = MargenTheme.TabContent.secondaryText
         label.numberOfLines = 0
         label.adjustsFontForContentSizeCategory = true
         let container = UIView()
@@ -729,7 +741,7 @@ final class ParagraphHelpViewController: UIViewController {
         let label = UILabel()
         label.text = text
         label.font = MargenTheme.TabContent.font(.footnote)
-        label.textColor = .secondaryLabel
+        label.textColor = MargenTheme.TabContent.secondaryText
         label.numberOfLines = 0
         label.adjustsFontForContentSizeCategory = true
         let spinner = UIActivityIndicatorView(style: .medium)
@@ -758,7 +770,7 @@ final class ParagraphHelpViewController: UIViewController {
         let label = UILabel()
         label.text = errorMessage ?? "No se pudo completar la solicitud."
         label.font = MargenTheme.TabContent.font(.footnote)
-        label.textColor = .systemRed
+        label.textColor = MargenTheme.Interface.destructiveText
         label.numberOfLines = 0
         label.adjustsFontForContentSizeCategory = true
         let iconView = icon("exclamationmark.circle", 12, .systemRed)
@@ -800,10 +812,7 @@ final class ParagraphHelpViewController: UIViewController {
 
 extension ParagraphHelpViewController: UITextViewDelegate {
     func textViewDidBeginEditing(_ textView: UITextView) {
-        // Writing needs the expanded sheet, not a compact half sheet.
-        sheetPresentationController?.animateChanges {
-            sheetPresentationController?.selectedDetentIdentifier = .large
-        }
+        expandForEditor()
     }
 
     func textViewDidChange(_ textView: UITextView) {
@@ -836,6 +845,9 @@ final class HelpSectionView: UIView {
         contentStack.translatesAutoresizingMaskIntoConstraints = false
 
         let stack = UIStackView(arrangedSubviews: [headline, contentStack])
+        stack.isLayoutMarginsRelativeArrangement = true
+        stack.directionalLayoutMargins = NSDirectionalEdgeInsets(top: 12, leading: 10, bottom: 12, trailing: 10)
+        MargenTheme.Interface.card(stack)
         stack.axis = .vertical
         stack.alignment = .fill
         stack.spacing = 10
@@ -844,7 +856,7 @@ final class HelpSectionView: UIView {
 
         NSLayoutConstraint.activate([
             stack.topAnchor.constraint(equalTo: topAnchor),
-            stack.bottomAnchor.constraint(equalTo: bottomAnchor),
+            stack.bottomAnchor.constraint(equalTo: bottomAnchor).withFallbackPriority(),
             stack.leadingAnchor.constraint(equalTo: leadingAnchor),
             stack.trailingAnchor.constraint(equalTo: trailingAnchor),
         ])
