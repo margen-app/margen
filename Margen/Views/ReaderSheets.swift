@@ -164,8 +164,8 @@ final class ReaderContentsViewController: UIViewController, UITableViewDataSourc
 
     private let bookmarkRows: [BookmarkRow]
     private let annotationRows: [AnnotationRow]
-    private let segmentControl = UISegmentedControl(items: Segment.allCases.map(\.title))
-    private let accessibleSegments = UIStackView()
+    private var segment = Segment.index
+    private let selector = UIStackView()
     private let table = UITableView(frame: .zero, style: .plain)
 
     init(
@@ -191,41 +191,22 @@ final class ReaderContentsViewController: UIViewController, UITableViewDataSourc
         view.backgroundColor = MargenTheme.TabContent.canvas
         MargenTheme.Interface.styleNavigation(navigationItem)
 
-        let palette = MargenTheme.TabContent.self
-        segmentControl.backgroundColor = palette.raisedSurface
-        segmentControl.selectedSegmentTintColor = palette.lavender
-        segmentControl.setTitleTextAttributes([
-            .font: palette.font(.footnote, weight: .semibold),
-            .foregroundColor: palette.text,
-        ], for: .normal)
-        segmentControl.setTitleTextAttributes([
-            .font: palette.font(.footnote, weight: .bold),
-            .foregroundColor: palette.ink,
-        ], for: .selected)
-        segmentControl.selectedSegmentIndex = Segment.index.rawValue
-        segmentControl.accessibilityIdentifier = "reader.contents.segments"
-        segmentControl.addAction(UIAction { [weak self] _ in self?.reload() }, for: .valueChanged)
-        let compactHeight = segmentControl.heightAnchor.constraint(greaterThanOrEqualToConstant: 44)
-        compactHeight.priority = UILayoutPriority(999)
-        compactHeight.isActive = true
-        accessibleSegments.axis = .vertical
-        accessibleSegments.spacing = 4
+        selector.spacing = 4
+        selector.translatesAutoresizingMaskIntoConstraints = false
+        selector.accessibilityIdentifier = "reader.contents.segments"
+        selector.isLayoutMarginsRelativeArrangement = true
+        selector.directionalLayoutMargins = NSDirectionalEdgeInsets(top: 4, leading: 4, bottom: 4, trailing: 4)
+        MargenTheme.Interface.card(selector, fill: MargenTheme.TabContent.raisedSurface, radius: 23)
         for destination in Segment.allCases {
             let button = UIButton(type: .system)
             button.accessibilityIdentifier = "reader.contents.segment.\(destination.rawValue)"
-            let height = button.heightAnchor.constraint(greaterThanOrEqualToConstant: 44)
-            height.priority = UILayoutPriority(999)
-            height.isActive = true
+            button.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
             button.addAction(UIAction { [weak self] _ in
-                guard let self else { return }
-                self.segmentControl.selectedSegmentIndex = destination.rawValue
-                self.reload()
+                self?.segment = destination
+                self?.reload()
             }, for: .primaryActionTriggered)
-            accessibleSegments.addArrangedSubview(button)
+            selector.addArrangedSubview(button)
         }
-        let selector = UIStackView(arrangedSubviews: [segmentControl, accessibleSegments])
-        selector.axis = .vertical
-        selector.translatesAutoresizingMaskIntoConstraints = false
         renderSelector()
 
         table.backgroundColor = .clear
@@ -251,23 +232,27 @@ final class ReaderContentsViewController: UIViewController, UITableViewDataSourc
         ])
     }
 
-    private var segment: Segment {
-        Segment(rawValue: max(0, segmentControl.selectedSegmentIndex)) ?? .index
-    }
-
     private func renderSelector() {
-        let expanded = traitCollection.preferredContentSizeCategory.isAccessibilityCategory
-        segmentControl.isHidden = expanded
-        accessibleSegments.isHidden = !expanded
-        guard expanded else { return }
-        for (option, view) in zip(Segment.allCases, accessibleSegments.arrangedSubviews) {
+        let palette = MargenTheme.TabContent.self
+        let stacked = traitCollection.preferredContentSizeCategory.isAccessibilityCategory
+        selector.axis = stacked ? .vertical : .horizontal
+        selector.distribution = stacked ? .fill : .fillEqually
+        for (option, view) in zip(Segment.allCases, selector.arrangedSubviews) {
             guard let button = view as? UIButton else { continue }
             let selected = option == segment
-            button.configuration = MargenTheme.Interface.action(
-                option.title, symbol: selected ? "checkmark" : nil,
-                fill: selected ? MargenTheme.Interface.selection : MargenTheme.TabContent.surface,
-                foreground: MargenTheme.TabContent.text
+            var configuration = MargenTheme.Interface.action(
+                option.title,
+                fill: selected ? palette.lavender : palette.raisedSurface,
+                foreground: selected ? palette.ink : palette.text
             )
+            configuration.contentInsets = NSDirectionalEdgeInsets(top: 8, leading: 4, bottom: 8, trailing: 4)
+            configuration.titleAlignment = .center
+            configuration.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { attributes in
+                var attributes = attributes
+                attributes.font = palette.font(.footnote, weight: selected ? .bold : .semibold)
+                return attributes
+            }
+            button.configuration = configuration
             button.accessibilityTraits = selected ? [.button, .selected] : .button
         }
     }
@@ -305,7 +290,8 @@ final class ReaderContentsViewController: UIViewController, UITableViewDataSourc
         configuration.secondaryTextProperties.numberOfLines = 0
         configuration.textProperties.font = MargenTheme.TabContent.font(.body)
         configuration.secondaryTextProperties.font = MargenTheme.TabContent.font(.footnote)
-        configuration.secondaryTextProperties.color = .secondaryLabel
+        configuration.secondaryTextProperties.color = MargenTheme.TabContent.secondaryText
+        configuration.textToSecondaryTextVerticalPadding = 5
 
         let isCurrent = segment == .index && sections[indexPath.row].index == currentIndex
         configuration.imageProperties.tintColor = MargenTheme.TabContent.accentText
@@ -319,12 +305,16 @@ final class ReaderContentsViewController: UIViewController, UITableViewDataSourc
         case .bookmarks:
             let row = bookmarkRows[indexPath.row]
             configuration.text = row.title
+            configuration.textProperties.font = MargenTheme.TabContent.font(.body, weight: .semibold)
             configuration.secondaryText = row.detail
+            configuration.secondaryTextProperties.font = MargenTheme.serif(.footnote)
             configuration.image = UIImage(systemName: "bookmark.fill")
         case .annotations:
             let row = annotationRows[indexPath.row]
             configuration.text = row.title
+            configuration.textProperties.font = MargenTheme.TabContent.font(.body, weight: .semibold)
             configuration.secondaryText = row.detail
+            configuration.secondaryTextProperties.font = MargenTheme.serif(.footnote)
             configuration.image = UIImage(systemName: row.annotation.noteText != nil ? "note.text" : "highlighter")
         }
         cell.contentConfiguration = configuration

@@ -580,10 +580,9 @@ final class IntegratedOfflineCaptureTests: XCTestCase {
                     window.overrideUserInterfaceStyle = .dark
                     try await self.capture("MargenOffline-indice-oscuro", window: window)
                     window.overrideUserInterfaceStyle = .light
-                    let segments = try XCTUnwrap(view("reader.contents.segments", in: contents.view) as? UISegmentedControl)
                     for (index, name) in [(1, "marcadores"), (2, "resaltados-y-notas")] {
-                        segments.selectedSegmentIndex = index
-                        segments.sendActions(for: .valueChanged)
+                        let button = try XCTUnwrap(view("reader.contents.segment.\(index)", in: contents.view) as? UIButton)
+                        button.sendActions(for: .primaryActionTriggered)
                         try await self.capture("MargenOffline-\(name)-fixture", window: window)
                     }
                 }
