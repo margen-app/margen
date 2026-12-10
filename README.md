@@ -482,6 +482,7 @@ runs the XCTest suite on macOS.
 - [x] Reading streak and optional local reminder
 - [x] Bounded, on-device Vision OCR for already imported PDF pages
 - [x] Optional accounts, per-account consent, and a durable analytics outbox
+- [x] Backend moderation: ban, unban, and delete an account for the team's dashboard
 
 **Not in this build**
 
@@ -489,7 +490,9 @@ runs the XCTest suite on macOS.
 - [ ] Cloud document sync or whole-document upload
 - [ ] Background audio
 - [ ] A PDF editor
-- [ ] A web dashboard, account administration, bans, or account deletion
+- [ ] A web dashboard or account administration screen. The endpoints the
+      dashboard calls live in the backend; see
+      [account bans and deletion](docs/account-ban-and-deletion-plan.md)
 - [ ] A finalized repository license
 
 **Known gaps**
