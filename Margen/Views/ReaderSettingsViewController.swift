@@ -231,9 +231,9 @@ final class ReaderSettingsViewController: UIViewController, UITableViewDataSourc
                     config.subtitleLineBreakMode = .byWordWrapping
                 }
                 let button = UIButton(configuration: config, primaryAction: UIAction { [weak self] _ in
-                    guard let self, settings[keyPath: field] != value else { return }
-                    settings[keyPath: field] = value
-                    apply()
+                    guard let self, self.settings[keyPath: field] != value else { return }
+                    self.settings[keyPath: field] = value
+                    self.apply()
                 })
                 button.accessibilityLabel = title
                 button.accessibilityIdentifier = "reader.settings.\(id).\(start + offset)"
@@ -246,7 +246,9 @@ final class ReaderSettingsViewController: UIViewController, UITableViewDataSourc
             row.spacing = 6
             return row
         }
-        return cell([label(title)] + rows)
+        var content: [UIView] = [label(title)]
+        content.append(contentsOf: rows)
+        return cell(content)
     }
 
     private func label(_ text: String, secondary: Bool = false) -> UILabel {

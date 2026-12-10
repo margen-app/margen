@@ -202,8 +202,12 @@ final class TabGeometryTests: XCTestCase {
     func testScannedPagesReadyScreenLoadsAndFits() throws {
         let source = FileManager.default.temporaryDirectory.appendingPathComponent("scanned-pages-layout.pdf")
         let context = NSManagedObjectContext(concurrencyType: .mainQueueConcurrencyType)
-        for (width, style) in [(CGFloat(320), UIUserInterfaceStyle.light), (393, .dark)] {
-            let controller = ScannedPagesViewController(documentID: UUID(), pdfURL: source, pages: [0], context: context)
+        let cases: [(CGFloat, UIUserInterfaceStyle, [Int], String)] = [
+            (320, .light, [0], "Página pendiente: 1"),
+            (393, .dark, [0, 2], "Páginas pendientes: 1, 3"),
+        ]
+        for (width, style, pages, pending) in cases {
+            let controller = ScannedPagesViewController(documentID: UUID(), pdfURL: source, pages: pages, context: context)
             controller.overrideUserInterfaceStyle = style
             controller.loadViewIfNeeded()
 
@@ -215,6 +219,8 @@ final class TabGeometryTests: XCTestCase {
                 let recognize = try XCTUnwrap(findSubview(in: content, matching: {
                     ($0 as? UIButton)?.configuration?.title == "Reconocer texto"
                 }) as? UIButton)
+                let pendingLabel = try XCTUnwrap(findSubview(in: content) { ($0 as? UILabel)?.text == pending })
+                XCTAssertTrue(pendingLabel.window === window)
                 XCTAssertTrue(heading.window === window)
                 XCTAssertTrue(recognize.window === window)
                 XCTAssertTrue(recognize.isEnabled)

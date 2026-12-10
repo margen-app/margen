@@ -250,7 +250,7 @@ final class AccountViewController: UIViewController {
         let signOut = UIButton(type: .system)
         signOut.configuration = MargenTheme.Interface.action(
             "Cerrar sesión", symbol: "rectangle.portrait.and.arrow.right",
-            fill: palette.raisedSurface, foreground: .systemRed
+            fill: palette.raisedSurface, foreground: MargenTheme.Interface.destructiveText
         )
         signOut.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
         signOut.addAction(UIAction { [weak self] _ in
@@ -369,7 +369,7 @@ final class AccountViewController: UIViewController {
         let label = UILabel()
         label.text = text
         label.font = palette.font(.footnote)
-        label.textColor = .secondaryLabel
+        label.textColor = palette.secondaryText
         label.numberOfLines = 0
         label.adjustsFontForContentSizeCategory = true
         return label
@@ -379,7 +379,7 @@ final class AccountViewController: UIViewController {
         let label = UILabel()
         label.text = text
         label.font = palette.font(.footnote, weight: .semibold)
-        label.textColor = isError ? .systemRed : palette.text
+        label.textColor = isError ? MargenTheme.Interface.destructiveText : palette.text
         label.numberOfLines = 0
         label.adjustsFontForContentSizeCategory = true
         return label
