@@ -1,10 +1,21 @@
 # Relevo para corregir el lector y Repaso
 
-Trabaja desde `origin/fix/reader-repaso-wip` en el repositorio
-`margen-app/margen`. La migración a UIKit programático está en `main` desde
-`2a4dc3e`. Mantén el trabajo de esta sesión en la rama de seguimiento.
-Lee `AGENTS.md`, el [contexto del producto](product.md) y el
-[plan de la primera versión](first-version.md) antes de asignar los bloques.
+> **Nota histórica:** este relevo conserva el estado y las tareas de una sesión
+> anterior. Su rama, commits, fallos observados, asignaciones y comandos de
+> publicación no describen necesariamente el checkout actual. Antes de actuar,
+> comprueba `git status`, la rama y el código; sigue primero las instrucciones
+> actuales de [`AGENTS.md`](../AGENTS.md).
+
+> **Archived handoff:** the remaining branch names, commit references, worker
+> assignments, and shell commands record a past session. Do not execute them as
+> current workflow instructions. Use the repository's current branch, request,
+> and authorized tooling instead.
+
+La sesión anterior estaba basada en `origin/fix/reader-repaso-wip` del
+repositorio `margen-app/margen`; esas referencias solo identifican su contexto
+histórico. Para trabajo nuevo, lee `AGENTS.md`, el [contexto del producto](product.md)
+y el [plan de la primera versión](first-version.md), y sigue las instrucciones
+actuales antes de elegir una rama o asignar trabajo.
 
 ## Estado al recibir el trabajo
 
@@ -25,7 +36,7 @@ y márgenes laterales extraños. El formato exacto del libro no se confirmó.
   creó desde `2a4dc3e` y abrió en el simulador. Sus 57 pruebas de iOS no
   cubrieron el recorrido donde se reportó el fallo.
 
-## Organización de los workers
+## Organización de los workers en la sesión archivada
 
 El orquestador principal es Codex 6.2 Sol. Usa la skill **T3 Manager Worker**
 de la máquina de destino. Consulta `orchestrator_capabilities` allí y lanza
@@ -67,7 +78,7 @@ voz nativa deben seguir disponibles con el backend apagado. Para cualquier
 petición de ayuda, audio en la nube o Repaso, conserva el consentimiento y
 los límites de contenido definidos en `AGENTS.md`.
 
-## Verificación desde Linux
+## Verificación registrada para la sesión archivada
 
 Linux puede ejecutar las pruebas deterministas del backend y revisar el código.
 El build de iOS y XCTest requieren Xcode en macOS. El workflow

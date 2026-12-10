@@ -52,8 +52,8 @@ de vuelta al párrafo exacto.
 | Formatos de entrada | TXT, EPUB reflowable sin DRM y PDF digital |
 | Funciones principales | Lectura, audio, ayuda por fragmento, **Repaso**, recordatorio y racha |
 | Plataforma | iOS 17 o posterior; Xcode 16 o posterior |
-| Estado de la interfaz | UIKit programático en Swift; compilación, arranque y 57 pruebas verificadas en simulador |
-| Commit de referencia | `757fb11931fd72b63ac1312c9cea821696f979e5` |
+| Estado de la interfaz | UIKit programático en Swift; el repositorio incluye pruebas automatizadas. La compilación y el resultado del checkout de entrega deben verificarse y registrarse por separado. |
+| Commit de referencia | Registra aquí el SHA que realmente se verificó; el resultado histórico de UIKit corresponde a `757fb11931fd72b63ac1312c9cea821696f979e5`. |
 | Integrantes | `[VERIFICAR: nombres y códigos]` |
 | Docente | `[VERIFICAR]` |
 | Periodo | `[VERIFICAR]` |
@@ -157,7 +157,7 @@ disponible.
 | Capa | Implementación | Para qué sirve en el informe |
 | --- | --- | --- |
 | Interfaz | UIKit programático: vistas creadas y restringidas en código Swift | Requisito del curso y decisión de diseño |
-| Persistencia | Core Data con `ReadingDocument`, `ReadingParagraph` y `ReviewSession` | Requisito de persistencia local |
+| Persistencia | Core Data v3 con `ReadingDocument`, `ReadingParagraph`, `ReviewSession`, `ReaderBookmark`, `ReaderAnnotation` y `PreparedAudioChunk` | Requisito de persistencia local |
 | Importación | PDFKit para PDF, Readium para EPUB, decodificación propia para TXT | Herramientas nativas y formatos |
 | Audio | `AVSpeechSynthesizer` sin conexión y Deepgram Aura por REST | Herramienta nativa y disponibilidad offline |
 | Recordatorios | `UserNotifications` | Herramienta nativa |
@@ -167,20 +167,26 @@ disponible.
 
 ### Persistencia con Core Data
 
-El modelo guarda documentos, párrafos y repasos. Los identificadores de párrafo
-son estables entre reaperturas y reanudaciones. La versión 2 del modelo agrega
-`ReviewSession` y migra explícitamente desde la versión 1, con respaldo y
-recuperación si la migración se interrumpe. El texto original nunca se sobrescribe
-con contenido generado.
+El modelo actual v3 tiene seis entidades: `ReadingDocument`,
+`ReadingParagraph`, `ReviewSession`, `ReaderBookmark`, `ReaderAnnotation` y
+`PreparedAudioChunk`. Migra las tiendas v1 y v2 de forma aditiva, con respaldo y
+recuperación si la migración se interrumpe. Los identificadores de párrafo son
+estables entre reaperturas y reanudaciones. El texto original nunca se
+sobrescribe con contenido generado.
 
-Para el informe, incluye un diagrama de las tres entidades y su relación, y una
-captura de la app reabriendo un documento en la posición guardada. La explicación
-completa está en [Arquitectura y flujo de datos](architecture.md#core-data-model).
+Para el informe, incluye un diagrama de las seis entidades y sus relaciones, y
+una captura de la app reabriendo un documento en la posición guardada. La
+explicación completa está en
+[Arquitectura y flujo de datos](architecture.md#core-data-model).
 
 ### Contrato REST
 
-El backend expone cinco rutas de producto y una de salud. Todas las rutas de
-producto reciben solo el fragmento o la sección que el lector consintió enviar.
+El backend expone cinco rutas de producto y una de salud. **Pista**, **Claro**,
+**Explícalo tú** y **Repaso** reciben solo el texto seleccionado para cada
+acción después de su consentimiento. El audio de un párrafo envía ese bloque
+tras su confirmación. La preparación opcional de audio para todo el libro usa
+esa misma ruta de voz para enviar fragmentos acotados del documento después de
+una divulgación y aceptación separadas.
 
 | Ruta | Función | Entrada principal |
 | --- | --- | --- |
@@ -205,8 +211,8 @@ la rúbrica esté cumplida: eso lo confirma el instructor.
 
 | Requisito | Cómo se atiende | Evidencia en el repositorio | Estado |
 | --- | --- | --- | --- |
-| Consumo de REST | Backend propio con cinco rutas de producto y cliente en la app | [`ReaderAPI.swift`](../Margen/Services/ReaderAPI.swift), [`app.mjs`](../backend/app.mjs), [`server.test.mjs`](../backend/test/server.test.mjs) | Código presente; 17 pruebas Node y 57 pruebas de iOS aprobadas |
-| Core Data | Tres entidades, migración v1 a v2, posición y repasos guardados | [`Persistence.swift`](../Margen/Data/Persistence.swift), [`ImportAndMigrationTests.swift`](../MargenTests/ImportAndMigrationTests.swift) | Pruebas de Core Data aprobadas en simulador |
+| Consumo de REST | Backend propio con cinco rutas de producto y cliente en la app | [`ReaderAPI.swift`](../Margen/Services/ReaderAPI.swift), [`app.mjs`](../backend/app.mjs), [`server.test.mjs`](../backend/test/server.test.mjs) | Código y pruebas presentes; ejecuta y registra resultados para el commit de entrega |
+| Core Data | Seis entidades; migración v1/v2 a v3; posición, repasos, marcadores, anotaciones y audio preparado | [`Persistence.swift`](../Margen/Data/Persistence.swift), [`ImportAndMigrationTests.swift`](../MargenTests/ImportAndMigrationTests.swift), [modelo Core Data](architecture.md#core-data-model) | Código y pruebas presentes; ejecuta XCTest y registra el resultado del commit de entrega |
 | Tres herramientas nativas | PDFKit, AVFoundation y `UserNotifications`; además Vision y Readium | [`DocumentImporter.swift`](../Margen/Data/DocumentImporter.swift), [`ParagraphSpeech.swift`](../Margen/Services/ParagraphSpeech.swift), [`ReadingReminder.swift`](../Margen/Services/ReadingReminder.swift) | Código presente; verificación en simulador o dispositivo pendiente |
 | Beneficiarios directos e indirectos | Sección de beneficiarios de esta guía | [Problema y beneficiarios](#problema-y-beneficiarios) | Propuesta; completar con entrevistas o datos reales |
 | Al menos dos objetivos SMART | Dos objetivos propuestos con criterios medibles | [Objetivos propuestos](#objetivos-propuestos) | Propuesta; confirmar fechas y resultados |
@@ -266,11 +272,14 @@ aparecer en el informe.
 
 ### Político y legal (opcional)
 
-El texto importado es dato del usuario. La app pide consentimiento por acción y
-no envía el documento completo. El backend mantiene las claves, pero el
-proveedor externo recibe el fragmento y puede tener sus propias políticas de
-retención. El informe debe distinguir consentimiento de cumplimiento legal y no
-afirmar que la app cumple una norma sin revisión.
+El texto importado es dato del usuario. La app pide consentimiento por acción.
+**Pista**, **Claro**, **Explícalo tú**, el audio de un párrafo y **Repaso** envían
+solo la entrada seleccionada para esa acción. La preparación opcional de audio
+para todo el libro es distinta: después de su propia divulgación y aceptación,
+envía el texto del documento a Deepgram en fragmentos acotados. El backend
+mantiene las claves de proveedor; cada proveedor externo puede tener sus propias
+políticas de retención. El informe debe distinguir consentimiento de
+cumplimiento legal y no afirmar que la app cumple una norma sin revisión.
 
 También hay que citar la licencia del proyecto y respetar los derechos de los
 textos usados en la demo. `[VERIFICAR: licencia, términos de los proveedores,
@@ -278,11 +287,11 @@ política de datos del curso]`
 
 ### Ecológico (opcional)
 
-El procesamiento local evita enviar el documento completo, pero la voz en la nube
-y la IA consumen red y cómputo remoto. No hay mediciones en el repositorio. Si se
-incluye esta variable, preséntala como análisis cualitativo y no inventes huellas
-de carbono. `[VERIFICAR: consumo o política del proveedor, si el equipo decide
-incluirlo]`
+La lectura se procesa localmente, mientras que la IA, la voz en la nube y la
+preparación opcional de audio para todo el libro consumen red y cómputo remoto.
+No hay mediciones en el repositorio. Si se incluye esta variable, preséntala
+como análisis cualitativo y no inventes huellas de carbono. `[VERIFICAR:
+consumo o política del proveedor, si el equipo decide incluirlo]`
 
 ## Estructura propuesta del informe
 
@@ -350,13 +359,16 @@ PDF, antes de entregarlo.
 ## Evidencias y verificación
 
 Guarda cada evidencia con fecha, commit, dispositivo o simulador y versión de
-Xcode. Una captura sin commit es difícil de defender en la revisión.
+Xcode. Una captura sin commit es difícil de defender en la revisión. Los
+resultados de abajo son registros anteriores incluidos como punto de partida;
+no prueban que el checkout actual haya pasado esas comprobaciones. Repítelas
+para la entrega y anota el commit y el entorno.
 
-| Evidencia | Cómo obtenerla | Resultado en esta revisión | Dónde usarla |
+| Evidencia | Cómo obtenerla | Resultado registrado anteriormente | Dónde usarla |
 | --- | --- | --- | --- |
-| Pruebas del backend | `node --test backend/test/*.test.mjs` | 17 de 17 aprobadas el 6 de diciembre de 2026 | Implementación y pruebas |
-| Pruebas de iOS | `xcodebuild test` según [Desarrollo](development.md#automated-checks) | 57 de 57 aprobadas en iPhone 17 Pro simulado | Pruebas y anexos |
-| Compilación | Build del esquema **Margen** en un simulador iPhone | Compilación y arranque verificados | Implementación |
+| Pruebas del backend | `node --test backend/test/*.test.mjs` | Reejecuta en el commit de entrega; no se verificó durante esta revisión documental | Implementación y pruebas |
+| Pruebas de iOS | `xcodebuild test` según [Desarrollo](development.md#automated-checks) | El registro histórico de 57 pruebas corresponde al commit de UIKit indicado arriba; no es resultado del checkout actual | Pruebas y anexos |
+| Compilación | Build del esquema **Margen** en un simulador iPhone | Reejecuta y registra commit, Xcode y simulador; esta revisión no compiló la app | Implementación |
 | Importación y reapertura | Importar los tres formatos y reabrir | Pendiente de verificación | Demo y Core Data |
 | Audio nativo y en la nube | Reproducir un bloque en cada modo | Pendiente de verificación | Herramientas nativas |
 | Ayuda con consentimiento | **Pista**, **Claro**, **Explícalo tú** | Pendiente de verificación | REST y privacidad |

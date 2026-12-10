@@ -252,6 +252,8 @@ de Railway.
 | `analytics_events` | Evento permitido, hora del cliente y de recepción, `fields` JSON validado; único por cuenta e ID de cliente. |
 | `provider_usage` | Un intento por fila, cuenta opcional, acción, proveedor, modelo, resultado, latencia y tokens informados. |
 | `margen_schema_migrations` | Versiones aplicadas. |
+| `margen_account_tombstones` | Marca de borrado que evita recrear una cuenta con un token todavía válido. |
+| `margen_admin_actions` | Registro de acciones del backend de moderación; la interfaz del panel no está en este repositorio. |
 
 Índices: `(user_id, occurred_at)`, `(event_type, occurred_at)`,
 `(user_id, event_type, occurred_at)`, `(user_id, created_at)` y
@@ -269,36 +271,21 @@ banear; el botón del panel llama a las rutas `/v1/admin/*` descritas en
 
 ## Verificación
 
-- `node --test backend/test/*.test.mjs` cubre la firma y expiración de tokens,
-  consentimiento, conciliación entre dispositivos, lista blanca, deduplicación,
-  límites y consumo informado. Los casos existentes de IA y voz siguen pasando.
-  Son 71 pruebas: 67 pasan y las cuatro de integración con PostgreSQL real se
-  omiten sin `MARGEN_TEST_DATABASE_URL`. Las regresiones nuevas comprueban que un
-  alta atrasada no revive una baja, que una baja se acepta con una observación
-  atrasada, que el lote se rechaza tras adoptar la baja y que la señal
-  `denied` del cliente anula la atribución sin poder activarla. Las regresiones
-  de la carrera comprueban que el consentimiento se decide y escribe en una sola
-  llamada al almacén, que una baja que se confirma mientras un alta atrasada
-  está en vuelo gana, que repetir la baja avanza la versión del servidor, que un
-  alta inicial sin fila se acepta y que un reintento idempotente conserva la
-  versión observada. Las regresiones de la puerta de escritura comprueban que el
-  lote de eventos y la atribución del consumo se deciden dentro de la escritura:
-  una baja confirmada antes deja el lote sin eventos, una baja confirmada antes
-  del consumo deja el intento con `user_id` nulo, el adaptador PostgreSQL toma el
-  bloqueo `for share` y escribe en una sola transacción, y una baja posterior a
-  una escritura confirmada no la reescribe.
-- La migración y las consultas del adaptador se comprobaron contra PostgreSQL
-  real en memoria (PGlite), incluidas las restricciones, el `ON CONFLICT` por
-  cuenta, la comparación atómica del consentimiento con su token de marca de
-  tiempo, la puerta de escritura de eventos y de atribución, y el borrado en
-  cascada. También hay dos pruebas de integración opcionales en
-  `backend/test/postgres.integration.test.mjs`: se ejecutan con
-  `MARGEN_TEST_DATABASE_URL` apuntando a una base desechable. La segunda mantiene
-  el bloqueo de la fila de consentimiento desde otra conexión y comprueba que la
-  inserción de eventos y la atribución esperan, que un lote esperado no se
-  escribe tras una baja, y que una baja espera a una inserción ya en vuelo.
-  PGlite no reproduce esperas entre conexiones, así que esa serialización solo la
-  ejerce la prueba real; es una comprobación de SQL, no un despliegue.
+Los archivos de prueba del backend cubren la firma y expiración de tokens, el
+consentimiento, la conciliación entre dispositivos, la lista de eventos
+permitidos, la deduplicación, los límites de solicitudes, el consumo de
+proveedores, la moderación y las solicitudes a los proveedores. Esta es una
+descripción de cobertura, no un resultado de ejecución para el checkout actual.
+Ejecuta `node --test backend/test/*.test.mjs` y registra el commit y la salida
+antes de afirmar que pasó.
+
+La suite opcional de `backend/test/postgres.integration.test.mjs` contiene
+cuatro casos de integración y solo se ejecuta cuando
+`MARGEN_TEST_DATABASE_URL` apunta a una base desechable. Los casos cubren las
+restricciones del esquema y la deduplicación, la serialización de consentimiento
+y escrituras, la moderación y las marcas de borrado, y las escrituras tardías
+contra una cuenta borrada. La existencia de estas pruebas no demuestra que se hayan
+ejecutado contra un servidor PostgreSQL o la base desplegada en Railway.
 - La compilación y XCTest de iOS requieren macOS y Xcode; ejecutar la sección de
   [verificación de la interfaz](uikit-migration.md#verification-plan) en un Mac o
   en la CI. En Linux no se puede afirmar que el target compile. Las regresiones
