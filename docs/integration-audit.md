@@ -126,3 +126,20 @@ unzip -tq artifacts/Margen-Appetize/Margen-Appetize.zip
 ```
 
 En Appetize, usa **Upload** y selecciona el ZIP interior `Margen-Appetize.zip`. El ZIP contiene `Margen.app` y se puede subir directamente. Para verificar el flujo completo, abre la app recién instalada y espera la importación de los tres libros antes de revisar cada pantalla. Conserva `BUILD-INFO.json` junto con tus capturas. [Formato iOS de Appetize](https://docs.appetize.io/platform/app-management/uploading-apps/ios)
+
+## Validación de Margen V5
+
+La rama `feat/sebastian-margen-v5` parte de `10cd00c73c3bd9266f711056bdaf02384bd478a3`. En ese commit, Margen CI #41, intento 2, confirmó la apertura de OCR en macOS con dos pruebas aprobadas y un PNG. La galería V5 vuelve a comprobar la apertura. El reconocimiento y guardado del texto quedan por validar desde la aplicación.
+
+| Modo | Alcance esperado en V5 |
+| --- | --- |
+| `ocr` | Dos pruebas y un PNG del estado previo al reconocimiento. |
+| `visual` | Nueve grupos de capturas integradas y 32 PNG, incluidas 13 evidencias nuevas en oscuro. |
+| `full` | Suite completa, 41 PNG y `Margen-Appetize` para simulador ARM64. |
+| `inspect` | Extrae las capturas disponibles de una ejecución histórica. Las capturas oscuras de V5 se exportan cuando están presentes. |
+
+La imagen de Biblioteca exige que Cuenta esté desmontada y que los títulos de los tres documentos estén visibles en la pestaña activa. La del PDF original comprueba encuadre, centro y proporción. Las evidencias de notas, resultados de Repaso y OCR usan los fixtures identificados en sus nombres. El artefacto offline conserva los servicios externos desactivados.
+
+La apertura usa la marca provisional compartida con Inicio. El logotipo y el personaje definitivos quedan pendientes de la entrega de Villavicencio.
+
+Una vez autorizado el push, desde el repositorio ejecuta `git push --no-follow-tags --set-upstream origin feat/sebastian-margen-v5`. Usa esa rama en **Actions → Margen CI → Run workflow**. Ejecuta `visual` y luego `full` sobre el mismo SHA. El comando equivalente es `gh workflow run ios.yml --repo margen-app/margen --ref feat/sebastian-margen-v5 -f mode=visual`. Para el empaquetado cambia el modo a `full`. Antes de comparar capturas, comprueba el SHA en `BUILD-INFO.json` y el alcance en `MANIFEST.json`.

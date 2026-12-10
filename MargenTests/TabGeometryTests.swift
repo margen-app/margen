@@ -201,8 +201,9 @@ final class TabGeometryTests: XCTestCase {
     func testScannedPagesReadyScreenLoadsAndFits() throws {
         let source = FileManager.default.temporaryDirectory.appendingPathComponent("scanned-pages-layout.pdf")
         let context = NSManagedObjectContext(concurrencyType: .mainQueueConcurrencyType)
-        for width in [CGFloat(320), 393] {
+        for (width, style) in [(CGFloat(320), UIUserInterfaceStyle.light), (393, .dark)] {
             let controller = ScannedPagesViewController(documentID: UUID(), pdfURL: source, pages: [0], context: context)
+            controller.overrideUserInterfaceStyle = style
             controller.loadViewIfNeeded()
 
             try withWindow(root: UINavigationController(rootViewController: controller), width: width) { window in
@@ -221,6 +222,30 @@ final class TabGeometryTests: XCTestCase {
                 XCTAssertGreaterThan(frame.width, 0)
                 XCTAssertTrue(content.bounds.contains(frame))
             }
+        }
+    }
+
+    func testContentsFitsLongTitlesAndAccessibleDestinations() throws {
+        let title = String(repeating: "Una sección con un título real largo. ", count: 6)
+        let controller = ReaderContentsViewController(
+            sections: [DocumentSection(index: 0, title: title)], currentIndex: 0,
+            bookmarks: [], annotations: []
+        )
+        controller.traitOverrides.preferredContentSizeCategory = .accessibilityExtraExtraExtraLarge
+        try withWindow(root: UINavigationController(rootViewController: controller), width: 320) { window in
+            let table = try XCTUnwrap(controller.view.subviews.compactMap { $0 as? UITableView }.first)
+            let row = try XCTUnwrap(table.cellForRow(at: IndexPath(row: 0, section: 0)))
+            let content = try XCTUnwrap(row.contentConfiguration as? UIListContentConfiguration)
+            XCTAssertEqual(content.text, title)
+            XCTAssertEqual(content.textProperties.numberOfLines, 0)
+            XCTAssertTrue(row.accessibilityTraits.contains(.selected))
+            XCTAssertLessThanOrEqual(row.bounds.width, table.bounds.width + 1)
+            let bookmarks = try XCTUnwrap(view("reader.contents.segment.1", in: controller.view) as? UIButton)
+            XCTAssertGreaterThanOrEqual(bookmarks.bounds.height, 44)
+            bookmarks.sendActions(for: .primaryActionTriggered)
+            window.layoutIfNeeded()
+            XCTAssertTrue(bookmarks.accessibilityTraits.contains(.selected))
+            XCTAssertEqual(table.numberOfRows(inSection: 0), 0)
         }
     }
 
@@ -358,7 +383,7 @@ private func makeTabs(
     tabs.viewControllers = [home, library, thirdTab].enumerated().map { index, root in
         let navigation = UINavigationController(rootViewController: root)
         let tab = AppTab.allCases[index]
-        navigation.setNavigationBarHidden(tab != .repaso || repaso == nil, animated: false)
+        navigation.setNavigationBarHidden(true, animated: false)
         navigation.tabBarItem = tab.makeTabBarItem()
         return navigation
     }
@@ -407,13 +432,15 @@ final class IntegratedOfflineCaptureTests: XCTestCase {
             let opening = UIViewController()
             opening.view = LaunchOverlayView(frame: .zero)
             try await self.capture("MargenOffline-apertura-componente", root: opening)
+            try await self.capture("MargenOffline-apertura-oscuro", root: opening, style: .dark)
 
-            try await self.withLibrary([.txt, .pdf, .epub]) { context, defaults, _, scratch in
+            try await self.withLibrary([.txt, .pdf, .epub]) { context, defaults, books, scratch in
                 var requestedAccount = false
                 let home = makeHome(context, streak: ReadingStreak(defaults: defaults), storyboard: true) {
                     requestedAccount = true
                 }
-                let tabs = makeTabs(home: home, library: makeLibrary(context, storyboard: true))
+                let library = makeLibrary(context, storyboard: true)
+                let tabs = makeTabs(home: home, library: library)
 
                 try await withCaptureWindow(root: tabs) { window in
                     try await self.capture("MargenOffline-inicio-biblioteca-predeterminada", window: window)
@@ -440,17 +467,47 @@ final class IntegratedOfflineCaptureTests: XCTestCase {
                             account.viewIfLoaded?.window === window && !account.isBeingPresented
                         }
                         try await self.capture("MargenOffline-cuenta-sin-configurar", window: window)
+                        window.overrideUserInterfaceStyle = .dark
+                        try await self.capture("MargenOffline-cuenta-oscuro", window: window)
+                        window.overrideUserInterfaceStyle = .light
                     } catch {
                         captureError = error
                     }
-                    tabs.dismiss(animated: false)
+                    if account.presentingViewController != nil {
+                        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+                            account.dismiss(animated: false) { continuation.resume() }
+                        }
+                    }
                     try await waitForCapture("Account dismissal") {
                         tabs.presentedViewController == nil && account.viewIfLoaded?.window == nil
                     }
                     if let captureError { throw captureError }
 
                     tabs.selectedIndex = AppTab.biblioteca.index
-                    try await self.capture("MargenOffline-biblioteca-epub-pdf-txt", window: window)
+                    try await waitForCapture("Biblioteca selected and mounted") {
+                        let stack = tabs.selectedViewController as? UINavigationController
+                        return stack?.visibleViewController === library && library.viewIfLoaded?.window === window
+                    }
+                    let table = try XCTUnwrap(view("Biblioteca.Lista", in: library.view) as? UITableView)
+                    let verifyLibrary = {
+                        let stack = tabs.selectedViewController as? UINavigationController
+                        guard tabs.presentedViewController == nil, stack?.presentedViewController == nil,
+                              stack?.visibleViewController === library, table.window === window,
+                              table.numberOfRows(inSection: 0) == books.count,
+                              !table.visibleCells.isEmpty else {
+                            throw CaptureError.notReady("Biblioteca with all bundled document rows")
+                        }
+                        let visibleTitles = Set(table.visibleCells.flatMap { cell in
+                            books.values.compactMap { book in
+                                findSubview(in: cell) { ($0 as? UILabel)?.text == book.title } != nil
+                                    ? book.title : nil
+                            }
+                        })
+                        guard visibleTitles == Set(books.values.map(\.title)) else {
+                            throw CaptureError.notReady("Bundled EPUB, PDF and TXT visible in Biblioteca")
+                        }
+                    }
+                    try await self.capture("MargenOffline-biblioteca-epub-pdf-txt", window: window, validate: verifyLibrary)
                 }
             }
         }
@@ -472,6 +529,8 @@ final class IntegratedOfflineCaptureTests: XCTestCase {
                         XCTAssertEqual(reader.navigationItem.rightBarButtonItems?.first?.accessibilityLabel,
                                        "Cambiar a lectura con scroll")
                         try await self.capture("MargenOffline-lector-paginas", window: window)
+                        window.overrideUserInterfaceStyle = .dark
+                        try await self.capture("MargenOffline-lector-paginas-oscuro", window: window)
                     }
                 }
             }
@@ -517,7 +576,10 @@ final class IntegratedOfflineCaptureTests: XCTestCase {
                 )
                 try await withCaptureWindow(root: UINavigationController(rootViewController: contents)) { window in
                     try await self.capture("MargenOffline-indice", window: window)
-                    let segments = try XCTUnwrap(contents.view.subviews.compactMap { $0 as? UISegmentedControl }.first)
+                    window.overrideUserInterfaceStyle = .dark
+                    try await self.capture("MargenOffline-indice-oscuro", window: window)
+                    window.overrideUserInterfaceStyle = .light
+                    let segments = try XCTUnwrap(view("reader.contents.segments", in: contents.view) as? UISegmentedControl)
                     for (index, name) in [(1, "marcadores"), (2, "resaltados-y-notas")] {
                         segments.selectedSegmentIndex = index
                         segments.sendActions(for: .valueChanged)
@@ -535,14 +597,18 @@ final class IntegratedOfflineCaptureTests: XCTestCase {
                 try await self.capture("MargenOffline-personalizacion", window: window)
                 let table = try XCTUnwrap(settings.view.subviews.compactMap { $0 as? UITableView }.first)
                 XCTAssertTrue(table.window === window)
-                table.scrollToRow(at: IndexPath(row: 0, section: 1), at: .top, animated: false)
+                table.scrollToRow(at: IndexPath(row: 0, section: 2), at: .top, animated: false)
                 try await self.capture("MargenOffline-temas-y-movimiento", window: window)
+                window.overrideUserInterfaceStyle = .dark
+                try await self.capture("MargenOffline-ajustes-oscuro", window: window)
             }
 
             try await self.withLibrary([.epub]) { context, _, books, _ in
                 let book = try XCTUnwrap(books[.epub])
                 let search = BookSearchViewController(documentID: book.id, context: context, initialQuery: "Quijote")
-                try await self.capture("MargenOffline-busqueda", root: UINavigationController(rootViewController: search))
+                let navigation = UINavigationController(rootViewController: search)
+                try await self.capture("MargenOffline-busqueda", root: navigation)
+                try await self.capture("MargenOffline-busqueda-oscuro", root: navigation, style: .dark)
             }
         }
     }
@@ -553,27 +619,108 @@ final class IntegratedOfflineCaptureTests: XCTestCase {
                 let book = try XCTUnwrap(books[.epub])
                 let audio = BookAudioSheetViewController(documentID: book.id, context: context,
                                                          client: self.client, preparation: BookAudioPreparation())
-                try await self.capture("MargenOffline-audio-sin-descarga",
-                                       root: UINavigationController(rootViewController: audio))
+                let audioNavigation = UINavigationController(rootViewController: audio)
+                try await self.capture("MargenOffline-audio-sin-descarga", root: audioNavigation)
+                try await self.capture("MargenOffline-audio-oscuro", root: audioNavigation, style: .dark)
                 let excerpt = try self.readingExcerpt(from: book, in: context)
                 let help = ParagraphHelpViewController(paragraph: excerpt.text, client: self.client)
-                try await self.capture("MargenOffline-ayuda-fragmento-sin-enviar",
-                                       root: UINavigationController(rootViewController: help))
+                try await withCaptureWindow(root: UINavigationController(rootViewController: help)) { window in
+                    try await self.capture("MargenOffline-ayuda-fragmento-sin-enviar", window: window) {
+                        try self.assertHelpEditorFits(help)
+                    }
+                    window.overrideUserInterfaceStyle = .dark
+                    try await self.capture("MargenOffline-ayuda-fragmento-oscuro", window: window)
+                    let editor = try view("paragraphHelp.explanation", in: help.view)
+                    let scroll = try XCTUnwrap(help.view.subviews.compactMap { $0 as? UIScrollView }.first)
+                    let target = editor.convert(editor.bounds, to: scroll).insetBy(dx: 0, dy: -32)
+                    scroll.scrollRectToVisible(target, animated: false)
+                    try await self.capture("MargenOffline-ayuda-editor-oscuro", window: window)
+                    help.traitOverrides.preferredContentSizeCategory = .accessibilityExtraExtraExtraLarge
+                    window.layoutIfNeeded()
+                    try self.assertHelpEditorFits(help)
+                }
             }
         }
     }
 
+    private func assertHelpEditorFits(_ help: ParagraphHelpViewController) throws {
+        let editor = try XCTUnwrap(view("paragraphHelp.explanation", in: help.view) as? UITextView)
+        let scroll = try XCTUnwrap(help.view.subviews.compactMap { $0 as? UIScrollView }.first)
+        let frame = editor.convert(editor.bounds, to: scroll)
+        XCTAssertEqual(scroll.contentSize.width, scroll.bounds.width, accuracy: 1)
+        XCTAssertGreaterThanOrEqual(frame.width, min(620, scroll.bounds.width - 56))
+        XCTAssertGreaterThanOrEqual(frame.height, 120)
+        XCTAssertFalse(editor.hasAmbiguousLayout)
+    }
+
     func testCaptureRepaso() async {
         await runGroup("repaso") {
-            try await self.withLibrary([.epub]) { context, defaults, _, _ in
+            try await self.withLibrary([.epub]) { context, defaults, books, _ in
                 let repaso = RepasoHomeViewController(context: context, onOpenLibrary: {}, onOpenRepaso: { _ in },
                                                       onOpenReader: { _, _ in })
                 let tabs = makeTabs(home: makeHome(context, streak: ReadingStreak(defaults: defaults), storyboard: true),
                                     library: makeLibrary(context, storyboard: true), repaso: repaso)
                 tabs.selectedIndex = AppTab.repaso.index
                 try await self.capture("MargenOffline-repaso-sin-sesion", root: tabs)
+                try await self.capture("MargenOffline-repaso-oscuro", root: tabs, style: .dark)
+
+                let book = try XCTUnwrap(books[.epub])
+                let session = try self.savedRepasoFixture(book: book, context: context)
+                let results = RepasoViewController(
+                    context: context, documentID: book.id, client: self.client,
+                    currentParagraphID: session.lastParagraphID, initialSessionID: session.id,
+                    onOpenCitation: { _ in }
+                )
+                try await withCaptureWindow(root: UINavigationController(rootViewController: results)) { window in
+                    try await waitForCapture("Saved Repaso score and citation") {
+                        findSubview(in: results.view) { ($0 as? UILabel)?.text == "2 de 3" } != nil
+                            && findSubview(in: results.view) {
+                                guard let title = ($0 as? UIButton)?.configuration?.attributedTitle else { return false }
+                                return String(title.characters) == "Ver párrafo"
+                            } != nil
+                    }
+                    try await self.capture("MargenOffline-repaso-resultados-fixture", window: window)
+                    window.overrideUserInterfaceStyle = .dark
+                    try await self.capture("MargenOffline-repaso-resultados-oscuro-fixture", window: window)
+                }
             }
         }
+    }
+
+    private func savedRepasoFixture(book: ReadingDocument, context: NSManagedObjectContext) throws -> ReviewSession {
+        let request = NSFetchRequest<ReadingParagraph>(entityName: "ReadingParagraph")
+        request.predicate = NSPredicate(
+            format: "document == %@ AND text CONTAINS[c] %@", book, "This eBook is for the use of anyone"
+        )
+        request.fetchLimit = 1
+        let source = try XCTUnwrap(context.fetch(request).first)
+        let citation = String(source.text.prefix(160))
+        let prompts: [(String, [String])] = [
+            ("¿De qué trata el fragmento?", ["Del uso del libro digital", "Del argumento", "Del índice", "Del autor"]),
+            ("¿En qué formato está la obra?", ["Libro digital", "Grabación", "Carta manuscrita", "Mapa"]),
+            ("¿A quién se dirige el aviso?", ["A quien use el libro", "A la editorial", "A Cervantes", "A un personaje"]),
+        ]
+        let questions = prompts.map { prompt, options in
+            ReviewQuestion(
+                id: UUID(), prompt: prompt, options: options, correctIndex: 0,
+                sourceParagraphID: source.id, sourceQuote: citation, explanation: nil
+            )
+        }
+        let session = try XCTUnwrap(NSEntityDescription.insertNewObject(
+            forEntityName: "ReviewSession", into: context
+        ) as? ReviewSession)
+        session.id = UUID()
+        session.createdAt = Date()
+        session.completedAt = session.createdAt
+        session.document = book
+        session.sectionIndex = source.sectionIndex
+        session.sectionTitle = source.sectionTitle ?? book.title
+        session.firstParagraphID = source.id
+        session.lastParagraphID = source.id
+        session.questionsData = try ReviewPayloadCodec.encodeQuestions(questions)
+        session.answersData = try ReviewPayloadCodec.encodeAnswers([0, 1, 0])
+        try context.save()
+        return session
     }
 
     func testCaptureOriginalPDF() async {
@@ -583,12 +730,27 @@ final class IntegratedOfflineCaptureTests: XCTestCase {
                 let source = try XCTUnwrap(book.storedSourceURL)
                 let pdf = PDFPageImageViewController(url: source, pageIndex: 0)
                 try await withCaptureWindow(root: UINavigationController(rootViewController: pdf)) { window in
-                    try await waitForCapture("PDF thumbnail") {
-                        findSubview(in: pdf.view) {
-                            ($0 as? UIImageView)?.image != nil && $0.accessibilityLabel == "Página 1 del PDF"
-                        } != nil
+                    try await waitForCapture("PDF thumbnail fitted in its viewport") {
+                        (findSubview(in: pdf.view) { $0.accessibilityIdentifier == "pdf.preview.page" } as? UIImageView)
+                            .map { $0.image != nil && $0.bounds.width > 0 && $0.bounds.height > 0 } ?? false
                     }
-                    try await self.capture("MargenOffline-pdf-original", window: window)
+                    let viewport = try XCTUnwrap(view("pdf.preview.viewport", in: pdf.view) as? UIScrollView)
+                    let page = try XCTUnwrap(view("pdf.preview.page", in: viewport) as? UIImageView)
+                    let image = try XCTUnwrap(page.image)
+                    let assertFit = {
+                        let frame = page.convert(page.bounds, to: viewport)
+                        XCTAssertTrue(viewport.bounds.insetBy(dx: -1, dy: -1).contains(frame))
+                        XCTAssertEqual(frame.width / frame.height, image.size.width / image.size.height, accuracy: 0.01)
+                        XCTAssertEqual(frame.midX, viewport.bounds.midX, accuracy: 1)
+                        XCTAssertEqual(frame.midY, viewport.bounds.midY, accuracy: 1)
+                    }
+                    try await self.capture("MargenOffline-pdf-original", window: window, validate: assertFit)
+                    window.overrideUserInterfaceStyle = .dark
+                    try await self.capture("MargenOffline-pdf-original-oscuro", window: window, validate: assertFit)
+                    viewport.setZoomScale(2, animated: false)
+                    XCTAssertEqual(viewport.zoomScale, 2, accuracy: 0.01)
+                    viewport.setZoomScale(1, animated: false)
+                    assertFit()
                 }
             }
         }
@@ -602,7 +764,15 @@ final class IntegratedOfflineCaptureTests: XCTestCase {
         captureLog("group ocr: complete")
     }
 
-    private func captureOCR(named name: String) async throws -> Data {
+    func testCaptureOCRDark() async throws {
+        let name = "MargenOffline-ocr-oscuro-fixture"
+        captureLog("group ocr-dark: begin")
+        let png = try await captureOCR(named: name, style: .dark)
+        attachCapture(png, named: name)
+        captureLog("group ocr-dark: complete")
+    }
+
+    private func captureOCR(named name: String, style: UIUserInterfaceStyle = .light) async throws -> Data {
         try await withLibrary([]) { context, _, _, scratch in
             let url = scratch.appendingPathComponent("Pagina escaneada.pdf")
             let id = UUID()
@@ -633,7 +803,9 @@ final class IntegratedOfflineCaptureTests: XCTestCase {
             ocr.loadViewIfNeeded()
             captureLog("ocr controller: loadViewIfNeeded complete")
 
-            return try await withCaptureWindow(root: UINavigationController(rootViewController: ocr), name: name) { window in
+            return try await withCaptureWindow(
+                root: UINavigationController(rootViewController: ocr), name: name, style: style
+            ) { window in
                 try await capturePNG(named: name, in: window)
             }
         }
@@ -705,12 +877,17 @@ final class IntegratedOfflineCaptureTests: XCTestCase {
     private func withReaderState(in context: NSManagedObjectContext, _ body: () async throws -> Void) async throws {
         let previousContext = AppServices.context
         let key = "readerDisplayMode"
+        let themeKey = "readerTheme"
         let previousMode = UserDefaults.standard.object(forKey: key)
+        let previousTheme = UserDefaults.standard.object(forKey: themeKey)
         AppServices.context = context
         UserDefaults.standard.set("scroll", forKey: key)
+        UserDefaults.standard.removeObject(forKey: themeKey)
         defer {
             AppServices.context = previousContext
             UserDefaults.standard.set(previousMode, forKey: key)
+            UserDefaults.standard.set(previousTheme, forKey: themeKey)
+            _ = ReaderSettings.load()
         }
         try await body()
     }
@@ -734,8 +911,8 @@ final class IntegratedOfflineCaptureTests: XCTestCase {
         try data.write(to: url, options: .atomic)
     }
 
-    private func capture(_ name: String, root: UIViewController) async throws {
-        try await withCaptureWindow(root: root, name: name) { window in
+    private func capture(_ name: String, root: UIViewController, style: UIUserInterfaceStyle = .light) async throws {
+        try await withCaptureWindow(root: root, name: name, style: style) { window in
             try await self.capture(name, window: window)
         }
     }
@@ -755,7 +932,8 @@ private enum CaptureError: LocalizedError {
 
 @MainActor
 private func withCaptureWindow<Result>(
-    root: UIViewController, name: String? = nil, _ body: (UIWindow) async throws -> Result
+    root: UIViewController, name: String? = nil, style: UIUserInterfaceStyle = .light,
+    _ body: (UIWindow) async throws -> Result
 ) async throws -> Result {
     let label = name ?? String(describing: type(of: root))
     let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
@@ -763,7 +941,7 @@ private func withCaptureWindow<Result>(
                              "Simulator has no connected scene for captures")
     let previous = scene.windows.first(where: \.isKeyWindow)
     let window = UIWindow(windowScene: scene)
-    window.overrideUserInterfaceStyle = .light
+    window.overrideUserInterfaceStyle = style
     defer {
         captureLog("\(label): unmount window begin")
         window.isHidden = true
@@ -804,7 +982,9 @@ private func captureLog(_ message: String) {
 }
 
 @MainActor
-private func capturePNG(named name: String, in window: UIWindow) async throws -> Data {
+private func capturePNG(
+    named name: String, in window: UIWindow, validate: (() throws -> Void)? = nil
+) async throws -> Data {
     captureLog("\(name): verify window begin")
     var visibleController = window.rootViewController
     while let presented = visibleController?.presentedViewController {
@@ -824,6 +1004,10 @@ private func capturePNG(named name: String, in window: UIWindow) async throws ->
     try await Task.sleep(for: .milliseconds(250))
     captureLog("\(name): Task.sleep complete")
 
+    if let validate {
+        captureLog("\(name): validating the visible state")
+        try validate()
+    }
     let png: Data? = autoreleasepool {
         captureLog("\(name): UIGraphicsImageRenderer init begin")
         let renderer = UIGraphicsImageRenderer(size: window.bounds.size)
@@ -848,8 +1032,8 @@ private func capturePNG(named name: String, in window: UIWindow) async throws ->
 
 private extension XCTestCase {
     @MainActor
-    func capture(_ name: String, window: UIWindow) async throws {
-        let png = try await capturePNG(named: name, in: window)
+    func capture(_ name: String, window: UIWindow, validate: (() throws -> Void)? = nil) async throws {
+        let png = try await capturePNG(named: name, in: window, validate: validate)
         attachCapture(png, named: name)
     }
 

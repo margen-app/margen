@@ -24,6 +24,12 @@ INTEGRATED = {"MargenOffline-" + suffix for suffix in (
     "personalizacion", "temas-y-movimiento", "busqueda", "audio-sin-descarga",
     "ayuda-fragmento-sin-enviar", "repaso-sin-sesion", "pdf-original",
 )} | {OCR}
+V5 = {"MargenOffline-" + suffix for suffix in (
+    "apertura-oscuro", "cuenta-oscuro", "lector-paginas-oscuro", "indice-oscuro",
+    "ajustes-oscuro", "busqueda-oscuro", "audio-oscuro", "ayuda-fragmento-oscuro",
+    "ayuda-editor-oscuro", "repaso-oscuro", "pdf-original-oscuro", "ocr-oscuro-fixture",
+    "repaso-resultados-fixture", "repaso-resultados-oscuro-fixture",
+)}
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 
 
@@ -128,8 +134,10 @@ def expected_evidence(mode):
     if mode == "ocr":
         return {OCR}
     if mode == "visual":
-        return INTEGRATED
-    return HANDOFF | INTEGRATED
+        return INTEGRATED | V5
+    if mode == "inspect":
+        return HANDOFF | INTEGRATED
+    return HANDOFF | INTEGRATED | V5
 
 
 def main():
@@ -151,7 +159,8 @@ def main():
         attachments = work / "attachments"
         try:
             xcresult(args.xcresult, "export", "attachments", "--output-path", str(attachments))
-            rejected = collect_attachments(attachments, args.output, expected)
+            accepted = expected | V5 if args.mode == "inspect" else expected
+            rejected = collect_attachments(attachments, args.output, accepted)
         except subprocess.CalledProcessError as error:
             extraction_error = error.stderr.strip() or f"xcresulttool exited {error.returncode}"
         except (OSError, ValueError, TypeError, KeyError) as error:
@@ -173,7 +182,7 @@ def main():
         if args.xctest_outcome != "success" or args.mode in {"visual", "ocr"}:
             collect_diagnostics(args.xcresult, work, args.output / "diagnostics", args.mode)
 
-    print(f"Margen-Visual: {status} ({len(available)}/{len(expected)} PNGs)")
+    print(f"Margen-Visual: {status} ({len(available)}/{len(expected | available)} PNGs)")
     if extraction_error:
         parser.exit(1, f"Could not extract XCTest attachments: {extraction_error}\n")
     if missing and args.xctest_outcome == "success":
