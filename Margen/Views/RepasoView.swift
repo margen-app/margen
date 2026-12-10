@@ -13,6 +13,8 @@ final class RepasoViewController: UIViewController {
     private let currentParagraphID: UUID?
     private let initialSessionID: UUID?
     private let showsCloseButton: Bool
+    private let usesCompanionResults: Bool
+    private var justCompletedReview = false
     private let onOpenCitation: (UUID) -> Void
     private let analytics: AnalyticsService?
 
@@ -34,6 +36,7 @@ final class RepasoViewController: UIViewController {
         currentParagraphID: UUID?,
         initialSessionID: UUID? = nil,
         showsCloseButton: Bool = true,
+        usesCompanionResults: Bool = false,
         analytics: AnalyticsService? = nil,
         onOpenCitation: @escaping (UUID) -> Void
     ) {
@@ -43,6 +46,7 @@ final class RepasoViewController: UIViewController {
         self.currentParagraphID = currentParagraphID
         self.initialSessionID = initialSessionID
         self.showsCloseButton = showsCloseButton
+        self.usesCompanionResults = usesCompanionResults
         self.analytics = analytics
         self.onOpenCitation = onOpenCitation
         super.init(nibName: nil, bundle: nil)
@@ -155,7 +159,9 @@ final class RepasoViewController: UIViewController {
                     self?.model.answers[questionIndex] = optionIndex
                 }
                 screen.onSubmit = { [weak self] in
-                    self?.model.submit()
+                    guard let self else { return }
+                    self.model.submit()
+                    self.justCompletedReview = self.model.phase == .results
                 }
                 screen.update(model)
                 install(screen)
@@ -171,6 +177,10 @@ final class RepasoViewController: UIViewController {
                     }
                 )
                 screen.update(model)
+                if usesCompanionResults {
+                    screen.showCompanion(animated: justCompletedReview)
+                }
+                justCompletedReview = false
                 install(screen)
             }
         }
@@ -773,6 +783,33 @@ private final class ResultsScreen: RepasoScrollScreen {
         contentStack.addArrangedSubview(borderedButton(title: "Repetir este repaso") { [weak self] in
             self?.onRetry()
         })
+    }
+
+    func showCompanion(animated: Bool) {
+        let style = MargenTheme.Companion.self
+        let artwork = style.margi()
+        artwork.heightAnchor.constraint(equalToConstant: 64).isActive = true
+        artwork.widthAnchor.constraint(equalToConstant: 64).isActive = true
+
+        let label = makeHeader("Repaso completado")
+        style.Typography.style(label, as: .subheadline, weight: .bold)
+        label.textColor = style.text
+        let acknowledgement = UIStackView(arrangedSubviews: [artwork, label])
+        acknowledgement.alignment = .center
+        acknowledgement.spacing = 10
+        acknowledgement.isLayoutMarginsRelativeArrangement = true
+        acknowledgement.directionalLayoutMargins = .init(top: 2, leading: 8, bottom: 2, trailing: 12)
+        acknowledgement.backgroundColor = style.lilac
+        acknowledgement.layer.cornerRadius = 12
+        acknowledgement.accessibilityIdentifier = "Repaso.Completado"
+        contentStack.insertArrangedSubview(acknowledgement, at: 1)
+
+        if animated && !UIAccessibility.isReduceMotionEnabled {
+            artwork.alpha = 0.45
+            UIView.animate(withDuration: 0.2, delay: 0, options: [.curveEaseOut, .allowUserInteraction]) {
+                artwork.alpha = 1
+            }
+        }
     }
 
     private func makeQuoteCard(_ quote: String) -> UIView {

@@ -341,6 +341,7 @@ final class RootContainerViewController: UIViewController {
                 currentParagraphID: currentParagraphID,
                 initialSessionID: initialSessionID,
                 showsCloseButton: false,
+                usesCompanionResults: true,
                 analytics: analytics,
                 onOpenCitation: { [weak self] paragraphID in
                     self?.pushRepasoRoute(RepasoRouting.citationRoute(
