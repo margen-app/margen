@@ -124,8 +124,9 @@ private actor CompanionArtworkLoader {
     private static func render(_ source: CompanionArtworkSource) async -> Data? {
         let size = CGSize(width: 216, height: 288)
         if !source.isEPUB {
-            return PDFDocument(url: source.url)?.page(at: 0)?
-                .thumbnail(of: size, for: .cropBox).jpegData(compressionQuality: 0.85)
+            guard let document = PDFDocument(url: source.url),
+                  let page = document.page(at: 0) else { return nil }
+            return page.thumbnail(of: size, for: .cropBox).jpegData(compressionQuality: 0.85)
         }
 
         guard let fileURL = FileURL(url: source.url) else { return nil }

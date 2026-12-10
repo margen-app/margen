@@ -39,6 +39,8 @@ final class LibraryViewController: UIViewController {
     @IBOutlet private var emptyDetail: UILabel! = UILabel()
     @IBOutlet private var emptyImportButton: UIButton! = UIButton(type: .system)
 
+    private var featuredDocumentID: UUID?
+    private var opensPickerOnAppearance = false
     private var documentPendingDeletion: ReadingDocument?
     private var cancellables: Set<AnyCancellable> = []
 
@@ -90,9 +92,17 @@ final class LibraryViewController: UIViewController {
 
         renderToolbar()
         renderEmptyState()
-        registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (self: LibraryViewController, _) in
-            self.renderToolbar()
-            self.tableView.reloadData()
+        registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (controller: LibraryViewController, _) in
+            controller.renderToolbar()
+            controller.tableView.reloadData()
+        }
+    }
+
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        if opensPickerOnAppearance {
+            opensPickerOnAppearance = false
+            chooseFile()
         }
     }
 
@@ -233,7 +243,12 @@ final class LibraryViewController: UIViewController {
     }
 
     private func renderEmptyState() {
-        let count = documents().count
+        let library = documents()
+        let recent = library
+            .filter { $0.importState == .ready && $0.lastOpenedAt != nil }
+            .max { ($0.lastOpenedAt ?? .distantPast) < ($1.lastOpenedAt ?? .distantPast) }
+        featuredDocumentID = (recent ?? library.first(where: { $0.importState == .ready }))?.id
+        let count = library.count
         emptyStateView.isHidden = count != 0
         summaryLabel.text = switch count {
         case 0: "Guarda textos para leer sin conexión."
@@ -268,6 +283,10 @@ final class LibraryViewController: UIViewController {
 
     @IBAction func chooseFile() {
         guard !importer.hasActiveJob, presentedViewController == nil else { return }
+        guard viewIfLoaded?.window != nil else {
+            opensPickerOnAppearance = true
+            return
+        }
         importer.beginManualPresentation()
         let picker = UIDocumentPickerViewController(forOpeningContentTypes: allowedTypes, asCopy: true)
         picker.delegate = self
@@ -418,16 +437,11 @@ extension LibraryViewController: UITableViewDataSource {
             withIdentifier: LibraryDocumentCell.reuseIdentifier,
             for: indexPath
         ) as! LibraryDocumentCell
-        let library = documents()
-        let document = library[indexPath.row]
-        let recent = library
-            .filter { $0.importState == .ready && $0.lastOpenedAt != nil }
-            .max { ($0.lastOpenedAt ?? .distantPast) < ($1.lastOpenedAt ?? .distantPast) }
-        let featured = recent ?? library.first(where: { $0.importState == .ready })
+        let document = documents()[indexPath.row]
         cell.configure(
             document: document,
             subtitle: subtitle(for: document),
-            featured: document.id == featured?.id,
+            featured: document.id == featuredDocumentID,
             canResume: canResume(document),
             resumeEnabled: !importer.hasActiveJob,
             onResume: { [weak self] in self?.resume(document) }
@@ -582,6 +596,8 @@ final class LibraryDocumentCell: UITableViewCell {
         backgroundColor = .clear
         contentView.backgroundColor = .clear
         selectionStyle = .none
+        isAccessibilityElement = true
+        accessibilityTraits.insert(.button)
         contentView.preservesSuperviewLayoutMargins = false
         contentView.insetsLayoutMarginsFromSafeArea = false
         contentView.directionalLayoutMargins = .init(
@@ -666,6 +682,7 @@ final class LibraryDocumentCell: UITableViewCell {
         super.prepareForReuse()
         artwork.resetPreview()
         onResume = nil
+        accessibilityCustomActions = nil
         resumeContainer.isHidden = true
     }
 
@@ -690,6 +707,14 @@ final class LibraryDocumentCell: UITableViewCell {
         resumeContainer.isHidden = !canResume
         resumeButton.isEnabled = resumeEnabled
         resumeButton.accessibilityLabel = "Continuar importación de \(document.title)"
+        accessibilityLabel = [document.title, subtitle].joined(separator: ". ")
+        accessibilityCustomActions = canResume && resumeEnabled ? [
+            UIAccessibilityCustomAction(name: "Continuar importación") { [weak self] _ in
+                guard let action = self?.onResume else { return false }
+                action()
+                return true
+            },
+        ] : nil
     }
 }
 

@@ -177,11 +177,11 @@ final class RepasoViewController: UIViewController {
                     }
                 )
                 screen.update(model)
+                install(screen)
                 if usesCompanionResults {
                     screen.showCompanion(animated: justCompletedReview)
                 }
                 justCompletedReview = false
-                install(screen)
             }
         }
     }

@@ -64,40 +64,35 @@
                                                     <action selector="openLibrary" destination="mgn-HM-002" eventType="touchUpInside" id="mgn-HM-019" />
                                                 </connections>
                                             </button>
-                                            <stackView translatesAutoresizingMaskIntoConstraints="NO" opaque="NO" contentMode="scaleToFill" axis="horizontal" spacing="8" userLabel="Accesos asimétricos" distribution="fillEqually" id="mgn-HM-020">
+                                            <stackView translatesAutoresizingMaskIntoConstraints="NO" opaque="NO" contentMode="scaleToFill" axis="vertical" spacing="12" userLabel="Tarjeta de racha" id="mgn-HM-025">
+                                                <rect key="frame" x="0" y="487" width="353" height="112" />
+                                                <subviews />
+                                            </stackView>
+                                            <stackView translatesAutoresizingMaskIntoConstraints="NO" opaque="NO" contentMode="scaleToFill" axis="horizontal" spacing="8" userLabel="Accesos de lectura" distribution="fillEqually" id="mgn-HM-020">
                                                 <rect key="frame" x="0" y="293" width="353" height="218" />
                                                 <subviews>
                                                     <button translatesAutoresizingMaskIntoConstraints="NO" opaque="NO" customClass="HomeShortcutCard" customModule="Margen" customModuleProvider="target" id="mgn-HM-050">
                                                         <rect key="frame" x="0" y="0" width="172.5" height="218" />
-                                                        <state key="normal" title="Importar texto" />
+                                                        <state key="normal" title="Importar" />
                                                         <connections>
                                                             <action selector="importFile" destination="mgn-HM-002" eventType="touchUpInside" id="mgn-HM-051" />
                                                         </connections>
                                                     </button>
-                                                    <stackView translatesAutoresizingMaskIntoConstraints="NO" axis="vertical" spacing="8" userLabel="Biblioteca y Repaso" id="mgn-HM-052">
-                                                        <rect key="frame" x="180.5" y="0" width="172.5" height="218" />
-                                                        <subviews>
-                                                            <button translatesAutoresizingMaskIntoConstraints="NO" opaque="NO" customClass="HomeShortcutCard" customModule="Margen" customModuleProvider="target" id="mgn-HM-021">
-                                                                <rect key="frame" x="0" y="0" width="172.5" height="166" />
-                                                                <state key="normal" title="Mi biblioteca" />
-                                                                <connections>
-                                                                    <action selector="openLibrary" destination="mgn-HM-002" eventType="touchUpInside" id="mgn-HM-022" />
-                                                                </connections>
-                                                            </button>
-                                                            <button translatesAutoresizingMaskIntoConstraints="NO" opaque="NO" buttonType="system" id="mgn-HM-023">
-                                                                <rect key="frame" x="0" y="174" width="172.5" height="44" />
-                                                                <state key="normal" title="Repasar" />
-                                                                <connections>
-                                                                    <action selector="openRepaso" destination="mgn-HM-002" eventType="touchUpInside" id="mgn-HM-024" />
-                                                                </connections>
-                                                            </button>
-                                                        </subviews>
-                                                    </stackView>
+                                                    <button translatesAutoresizingMaskIntoConstraints="NO" opaque="NO" customClass="HomeShortcutCard" customModule="Margen" customModuleProvider="target" id="mgn-HM-021">
+                                                        <rect key="frame" x="0" y="0" width="172.5" height="166" />
+                                                        <state key="normal" title="Biblioteca" />
+                                                        <connections>
+                                                            <action selector="openLibrary" destination="mgn-HM-002" eventType="touchUpInside" id="mgn-HM-022" />
+                                                        </connections>
+                                                    </button>
+                                                    <button translatesAutoresizingMaskIntoConstraints="NO" opaque="NO" buttonType="system" id="mgn-HM-023">
+                                                        <rect key="frame" x="0" y="174" width="172.5" height="44" />
+                                                        <state key="normal" title="Repasar" />
+                                                        <connections>
+                                                            <action selector="openRepaso" destination="mgn-HM-002" eventType="touchUpInside" id="mgn-HM-024" />
+                                                        </connections>
+                                                    </button>
                                                 </subviews>
-                                            </stackView>
-                                            <stackView translatesAutoresizingMaskIntoConstraints="NO" opaque="NO" contentMode="scaleToFill" axis="vertical" spacing="12" userLabel="Tarjeta de racha" id="mgn-HM-025">
-                                                <rect key="frame" x="0" y="487" width="353" height="112" />
-                                                <subviews />
                                             </stackView>
                                         </subviews>
                                     </stackView>
@@ -124,7 +119,6 @@
                         <outlet property="emptyLibraryCard" destination="mgn-HM-018" id="mgn-HM-045" />
                         <outlet property="shortcuts" destination="mgn-HM-020" id="mgn-HM-046" />
                         <outlet property="importShortcut" destination="mgn-HM-050" id="mgn-HM-053" />
-                        <outlet property="secondaryShortcuts" destination="mgn-HM-052" id="mgn-HM-054" />
                         <outlet property="goToLibraryButton" destination="mgn-HM-021" id="mgn-HM-047" />
                         <outlet property="reviewButton" destination="mgn-HM-023" id="mgn-HM-048" />
                         <outlet property="streakContainer" destination="mgn-HM-025" id="mgn-HM-049" />

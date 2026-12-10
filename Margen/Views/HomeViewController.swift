@@ -41,7 +41,6 @@ final class HomeViewController: UIViewController {
     @IBOutlet private var emptyLibraryCard: HomeReadingCard! = HomeReadingCard(frame: .zero)
     @IBOutlet private var shortcuts: UIStackView! = UIStackView()
     @IBOutlet private var importShortcut: HomeShortcutCard! = HomeShortcutCard(frame: .zero)
-    @IBOutlet private var secondaryShortcuts: UIStackView! = UIStackView()
     @IBOutlet private var goToLibraryButton: HomeShortcutCard! = HomeShortcutCard(frame: .zero)
     @IBOutlet private var reviewButton: UIButton! = UIButton(type: .system)
     @IBOutlet private var streakContainer: UIStackView! = UIStackView()
@@ -228,17 +227,8 @@ final class HomeViewController: UIViewController {
             action: "Ir a Biblioteca"
         )
 
-        // A quiet index after the reading and ritual surfaces.
-        goToLibraryButton.removeFromSuperview()
-        reviewButton.removeFromSuperview()
-        secondaryShortcuts.removeFromSuperview()
-        shortcuts.addArrangedSubview(goToLibraryButton)
-        shortcuts.addArrangedSubview(reviewButton)
-        shortcuts.spacing = 7
-        streakContainer.removeFromSuperview()
         if let index = contentStack.arrangedSubviews.firstIndex(of: shortcuts) {
-            contentStack.insertArrangedSubview(streakContainer, at: index)
-            contentStack.insertArrangedSubview(Companion.divider(), at: index + 1)
+            contentStack.insertArrangedSubview(Companion.divider(), at: index)
         }
 
         contentStack.accessibilityIdentifier = "Inicio.Contenido"
@@ -248,7 +238,8 @@ final class HomeViewController: UIViewController {
         importShortcut.accessibilityIdentifier = "Inicio.Importar"
         goToLibraryButton.accessibilityIdentifier = "Inicio.Biblioteca"
         reviewButton.accessibilityIdentifier = "Inicio.Repaso"
-        for button in [importShortcut, goToLibraryButton, reviewButton].compactMap({ $0 }) {
+        let shortcutButtons: [UIButton] = [importShortcut, goToLibraryButton, reviewButton]
+        for button in shortcutButtons {
             let height = button.heightAnchor.constraint(greaterThanOrEqualToConstant: 44)
             height.priority = UILayoutPriority(999)
             height.isActive = true
@@ -257,8 +248,8 @@ final class HomeViewController: UIViewController {
         streakContainer.addArrangedSubview(streakCard)
         buildImportBanner()
         updateShortcuts()
-        registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (self: HomeViewController, _) in
-            self.updateShortcuts()
+        registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (controller: HomeViewController, _) in
+            controller.updateShortcuts()
         }
     }
 
@@ -313,16 +304,12 @@ final class HomeViewController: UIViewController {
         let header = UIStackView(arrangedSubviews: [brand, headingLabel, introLabel])
         header.axis = .vertical
         header.spacing = 12
-        secondaryShortcuts.axis = .vertical
-        secondaryShortcuts.spacing = MargenTheme.Spacing.s
-        secondaryShortcuts.addArrangedSubview(goToLibraryButton)
-        secondaryShortcuts.addArrangedSubview(reviewButton)
-        shortcuts.addArrangedSubview(importShortcut)
-        shortcuts.addArrangedSubview(secondaryShortcuts)
-        shortcuts.spacing = MargenTheme.Spacing.s
+        let shortcutButtons: [UIButton] = [importShortcut, goToLibraryButton, reviewButton]
+        shortcutButtons.forEach(shortcuts.addArrangedSubview)
+        shortcuts.spacing = 7
         streakContainer.axis = .vertical
 
-        let sections: [UIView] = [header, continueCard, emptyLibraryCard, shortcuts, streakContainer]
+        let sections: [UIView] = [header, continueCard, emptyLibraryCard, streakContainer, shortcuts]
         sections.forEach(contentStack.addArrangedSubview)
         contentStack.axis = .vertical
         contentStack.spacing = MargenTheme.Spacing.l
@@ -350,8 +337,8 @@ final class HomeViewController: UIViewController {
         Theme.style(bannerTitleLabel, as: .subheadline, weight: .semibold)
         Theme.style(bannerDetailLabel, as: .footnote)
         bannerDetailLabel.textColor = .secondaryLabel
-        bannerProgress.progressTintColor = Theme.accentText
-        bannerSpinner.color = Theme.accentText
+        bannerProgress.progressTintColor = Companion.olive
+        bannerSpinner.color = Companion.olive
 
         let stack = UIStackView(arrangedSubviews: [
             bannerTitleLabel,
@@ -370,7 +357,7 @@ final class HomeViewController: UIViewController {
         )
 
         importBanner.addSubview(stack)
-        importBanner.backgroundColor = Theme.surface
+        importBanner.backgroundColor = Companion.journal
         importBanner.layer.cornerRadius = Theme.radius
         importBanner.layer.cornerCurve = .continuous
         importBanner.translatesAutoresizingMaskIntoConstraints = false
@@ -422,7 +409,7 @@ final class HomeViewController: UIViewController {
         bannerTitleLabel.text = job.title
         if job.total > 0 {
             bannerProgress.isHidden = false
-            bannerProgress.setProgress(Float(job.fraction), animated: true)
+            bannerProgress.setProgress(Float(job.fraction), animated: !UIAccessibility.isReduceMotionEnabled)
             bannerSpinner.isHidden = true
             bannerSpinner.stopAnimating()
             bannerDetailLabel.text = "Importando \(job.completed) de \(job.total)…"
