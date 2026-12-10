@@ -222,6 +222,7 @@ extension MargenTheme {
         typealias Palette = TabContent
 
         static let selection = Palette.adaptive(light: 0xF1DDF4, dark: 0x47344F)
+        static let destructiveText = Palette.adaptive(light: 0xA12729, dark: 0xFFA5A2)
         static let warning = Palette.adaptive(light: 0xFAE4D1, dark: 0x472D23)
         static let player = Palette.color(0x1C1A20)
         static let playerSecondary = Palette.color(0xD1CAD5)

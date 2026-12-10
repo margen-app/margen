@@ -265,7 +265,7 @@ final class ReaderViewController: UIViewController {
         super.traitCollectionDidChange(previousTraitCollection)
         if previousTraitCollection?.preferredContentSizeCategory
             != traitCollection.preferredContentSizeCategory {
-                // Font metrics changed: both the scroll rows and the page
+            // Font metrics changed: both the scroll rows and the page
             // estimates need a fresh pass.
             lastPageSignature = nil
             lastScrollSignature = nil
