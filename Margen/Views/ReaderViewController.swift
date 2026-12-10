@@ -247,6 +247,7 @@ final class ReaderViewController: UIViewController {
         }
         renderToolbar()
         pager.turnStyle = readerSettings.effectivePageTurn
+        lineGuide.paperColor = readerSettings.backgroundOverride ?? .systemBackground
         lineGuide.setEnabled(readerSettings.lineGuideEnabled)
         lastPageSignature = nil
         lastScrollSignature = nil

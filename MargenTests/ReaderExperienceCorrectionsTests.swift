@@ -549,4 +549,88 @@ final class ReaderExperienceCorrectionsTests: XCTestCase {
         scrollSurface.isHidden = false
         XCTAssertTrue(LineGuideController.textView(under: point, in: container) === scrollText)
     }
+
+    func testLineGuideSnapsToRenderedRowsAcrossGapsScrollAndResize() throws {
+        let root = UIViewController()
+        let container = root.view!
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 393, height: 600))
+        window.rootViewController = root
+        window.makeKeyAndVisible()
+        defer {
+            window.isHidden = true
+            window.rootViewController = nil
+        }
+        let scroll = UIScrollView()
+        scroll.contentInsetAdjustmentBehavior = .never
+        container.addSubview(scroll)
+        let first = BlockTextView()
+        let second = BlockTextView()
+        let string = "Primera línea\nSegunda línea\nTercera línea"
+        scroll.addSubview(first)
+        scroll.addSubview(second)
+        let guide = LineGuideController()
+        guide.install(in: container)
+        guide.setEnabled(true)
+        let handle = try XCTUnwrap(container.subviews.compactMap { $0 as? LineGuideHandleView }.first)
+
+        for (size, pointSize, spacing) in [
+            (CGSize(width: 393, height: 600), CGFloat(18), CGFloat(6)),
+            (CGSize(width: 700, height: 400), CGFloat(31), CGFloat(12)),
+            (CGSize(width: 320, height: 580), CGFloat(31), CGFloat(12)),
+        ] {
+            window.frame.size = size
+            window.layoutIfNeeded()
+            scroll.frame = container.bounds
+            scroll.contentSize = CGSize(width: size.width, height: size.height * 2)
+            scroll.setContentOffset(.zero, animated: false)
+            let paragraph = NSMutableParagraphStyle()
+            paragraph.lineSpacing = spacing
+            let text = NSAttributedString(string: string, attributes: [
+                .font: UIFont.systemFont(ofSize: pointSize), .paragraphStyle: paragraph,
+            ])
+            for (block, origin) in [(first, CGFloat(16)), (second, size.height / 2 + 44)] {
+                block.attributedText = text
+                let width = size.width - 48
+                let height = block.sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude)).height
+                block.frame = CGRect(x: 24, y: origin, width: width, height: ceil(height))
+                block.layoutIfNeeded()
+            }
+            guide.refresh()
+            container.layoutIfNeeded()
+            let initialBand = try XCTUnwrap(guide.highlightedLine)
+            let initialRows = try lineCarets(in: second, relativeTo: container)
+            XCTAssertGreaterThan(first.bounds.height, pointSize)
+            XCTAssertLessThan(first.frame.maxY, container.bounds.midY, "The preferred point must land in the gap.")
+            XCTAssertEqual(initialBand.midY, initialRows[0].midY, accuracy: 1)
+            XCTAssertEqual(initialBand.height, initialRows[0].height + 4, accuracy: 1)
+            XCTAssertTrue(handle.accessibilityTraits.contains(.adjustable))
+            XCTAssertGreaterThanOrEqual(handle.bounds.width, 44)
+            XCTAssertGreaterThanOrEqual(handle.bounds.height, 44)
+            let pointInText = handle.convert(CGPoint(x: second.frame.maxX - 1, y: initialBand.midY), from: container)
+            XCTAssertFalse(handle.point(inside: pointInText, with: nil))
+
+            let offset = initialRows[1].midY - container.bounds.midY
+            scroll.setContentOffset(CGPoint(x: 0, y: offset), animated: false)
+            guide.refresh()
+            let scrolledBand = try XCTUnwrap(guide.highlightedLine)
+            let scrolledRows = try lineCarets(in: second, relativeTo: container)
+            XCTAssertEqual(scrolledBand.midY, scrolledRows[1].midY, accuracy: 1)
+            XCTAssertLessThan(scrolledBand.maxY, scrolledRows[2].midY)
+            XCTAssertGreaterThan(scrolledBand.minY, scrolledRows[0].midY)
+        }
+
+        scroll.setContentOffset(CGPoint(x: 0, y: scroll.contentSize.height - scroll.bounds.height), animated: false)
+        guide.refresh()
+        XCTAssertNil(guide.highlightedLine, "Offscreen text must not veil an empty viewport.")
+        XCTAssertTrue(handle.isHidden)
+    }
+
+    private func lineCarets(in text: BlockTextView, relativeTo container: UIView) throws -> [CGRect] {
+        try ["Primera", "Segunda", "Tercera"].map { word in
+            let offset = (text.text as NSString).range(of: word).location + 2
+            let position = try XCTUnwrap(text.position(from: text.beginningOfDocument, offset: offset))
+            return text.convert(text.caretRect(for: position), to: container)
+        }
+    }
+
 }

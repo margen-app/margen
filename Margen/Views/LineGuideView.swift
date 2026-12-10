@@ -1,10 +1,8 @@
 import UIKit
 
 /// Apple Books-style Line Guide for the reading surface: one emphasized
-/// reading line stays bright while the rest of the page dims. The guide moves
-/// by touch (drag the strip, tap its upper or lower half) and by VoiceOver
-/// (adjustable element), and it never blocks text selection because only the
-/// thin guide strip captures touches.
+/// reading line stays at full contrast while the paper gently veils the
+/// surrounding text. Drag or tap the margin handle, or adjust it in VoiceOver.
 ///
 /// The guide works on the reflowable block text the reader renders (TXT,
 /// EPUB, and the extracted text of digital PDFs). It lives above the reading
@@ -15,7 +13,6 @@ final class LineGuideController: NSObject {
     private let handle = LineGuideHandleView()
     private let outlineLayer = CAShapeLayer()
     private var lastMaskBounds = CGRect.null
-    private var lastHole = CGRect.null
     private var lastOutline = CGRect.null
     private weak var container: UIView?
 
@@ -24,7 +21,10 @@ final class LineGuideController: NSObject {
     private var bandFraction: CGFloat = 0.5
     private(set) var isEnabled = false
 
-    static let dimAlpha: CGFloat = 0.45
+    private(set) var highlightedLine: CGRect?
+    var paperColor = UIColor.systemBackground
+
+    private static let veilOpacity: CGFloat = 0.28
     private static let fractionBounds = CGFloat(0.08)...CGFloat(0.92)
 
     var onMove: (() -> Void)?
@@ -34,7 +34,6 @@ final class LineGuideController: NSObject {
         handle.controller = self
 
         dimLayer.fillRule = .evenOdd
-        dimLayer.fillColor = UIColor.black.withAlphaComponent(Self.dimAlpha).cgColor
         dimView.layer.addSublayer(dimLayer)
         outlineLayer.fillColor = UIColor.clear.cgColor
         outlineLayer.lineWidth = 1
@@ -50,6 +49,7 @@ final class LineGuideController: NSObject {
         handle.isAccessibilityElement = true
         handle.accessibilityLabel = "Guía de línea"
         handle.accessibilityTraits = .adjustable
+        handle.accessibilityHint = "Desliza hacia arriba o abajo para mover la guía"
         handle.accessibilityValue = "Centro de la página"
         container.addSubview(handle)
 
@@ -60,8 +60,8 @@ final class LineGuideController: NSObject {
             dimView.leadingAnchor.constraint(equalTo: container.leadingAnchor),
             dimView.trailingAnchor.constraint(equalTo: container.trailingAnchor),
             dimView.bottomAnchor.constraint(equalTo: container.bottomAnchor),
-            handle.leadingAnchor.constraint(equalTo: container.leadingAnchor),
-            handle.trailingAnchor.constraint(equalTo: container.trailingAnchor),
+            handle.trailingAnchor.constraint(equalTo: container.safeAreaLayoutGuide.trailingAnchor),
+            handle.widthAnchor.constraint(equalToConstant: 44),
             handle.heightAnchor.constraint(equalToConstant: 44),
             center,
         ])
@@ -76,75 +76,73 @@ final class LineGuideController: NSObject {
 
     func setEnabled(_ enabled: Bool) {
         isEnabled = enabled
-        dimView.isHidden = !enabled
-        handle.isHidden = !enabled
-        if enabled { refresh() }
-    }
-
-    /// Recomputes the emphasized line from the text under the current band
-    /// position. Cheap enough to call on every layout or scroll change.
-    func refresh() {
-        guard isEnabled, let container, container.bounds.height > 120 else { return }
-        let point = CGPoint(
-            x: container.bounds.midX,
-            y: container.bounds.height * bandFraction
-        )
-        if let (lineRect, _) = lineRect(at: point, in: container) {
-            // The hole covers the emphasized line plus a little breathing
-            // room; the guide hairlines frame it across the page.
-            let pad = max(2, lineRect.height * 0.35)
-            let hole = CGRect(
-                x: 0,
-                y: lineRect.midY - lineRect.height / 2 - pad,
-                width: container.bounds.width,
-                height: lineRect.height + 2 * pad
-            )
-            updateMask(bounds: container.bounds, hole: hole, outline: hole, traits: container.traitCollection)
-            positionHandle(at: hole.midY)
-            handle.accessibilityValue = accessibilityPosition(in: container)
+        if enabled {
+            refresh()
         } else {
-            let strip = CGRect(x: 0, y: point.y - 22, width: container.bounds.width, height: 44)
-            updateMask(bounds: container.bounds, hole: .zero, outline: strip, traits: container.traitCollection)
-            positionHandle(at: point.y)
+            hideGuide()
         }
     }
 
-    private func updateMask(bounds: CGRect, hole: CGRect, outline: CGRect, traits: UITraitCollection) {
-        let color = MargenTheme.TabContent.accentText.resolvedColor(with: traits).withAlphaComponent(0.72).cgColor
+    /// Uses rendered text geometry in either display mode. Only visible
+    /// text participates when the band falls in a gap between blocks.
+    func refresh() {
+        guard isEnabled, let container, container.bounds.height >= 44,
+              let line = nearestLine(to: container.bounds.height * bandFraction, in: container)
+        else {
+            hideGuide()
+            return
+        }
+        let bounds = container.bounds
+        let band = CGRect(x: bounds.minX, y: line.rect.minY - 2, width: bounds.width, height: line.rect.height + 4)
+            .intersection(bounds)
+        let column = line.column.insetBy(dx: -5, dy: 0).intersection(bounds.insetBy(dx: 5, dy: 0))
+        let outline = CGRect(x: column.minX, y: band.minY, width: column.width, height: band.height)
+        let safe = container.safeAreaLayoutGuide.layoutFrame
+        handle.touchWidth = container.effectiveUserInterfaceLayoutDirection == .rightToLeft
+            ? line.column.minX - safe.minX : safe.maxX - line.column.maxX
+        handle.isHidden = false
+        dimView.isHidden = false
+        updateMask(bounds: bounds, band: band, outline: outline, traits: container.traitCollection)
+        highlightedLine = band
+        positionHandle(at: min(bounds.maxY - 22, max(bounds.minY + 22, band.midY)))
+        let percent = Int((band.midY / bounds.height * 100).rounded())
+        handle.accessibilityValue = "A \(percent) por ciento de la página"
+    }
+
+    private func hideGuide() {
+        highlightedLine = nil
+        dimView.isHidden = true
+        handle.isHidden = true
+    }
+
+    private func updateMask(bounds: CGRect, band: CGRect, outline: CGRect, traits: UITraitCollection) {
+        let ink = UIColor.label.resolvedColor(with: traits)
+        let fill = paperColor.resolvedColor(with: traits).withAlphaComponent(Self.veilOpacity).cgColor
+        let stroke = ink.withAlphaComponent(0.36).cgColor
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        if outlineLayer.strokeColor != color { outlineLayer.strokeColor = color }
-        if lastMaskBounds != bounds || lastHole != hole {
+        if dimLayer.fillColor != fill { dimLayer.fillColor = fill }
+        if outlineLayer.strokeColor != stroke { outlineLayer.strokeColor = stroke }
+        if lastMaskBounds != bounds || highlightedLine != band {
             lastMaskBounds = bounds
-            lastHole = hole
             dimLayer.frame = bounds
             outlineLayer.frame = bounds
-            dimLayer.path = holePath(over: bounds, hole: hole)
+            let path = CGMutablePath()
+            path.addRect(bounds)
+            path.addRect(band)
+            dimLayer.path = path
         }
         if lastOutline != outline {
             lastOutline = outline
             outlineLayer.path = UIBezierPath(
-                roundedRect: outline.insetBy(dx: 7, dy: 0), cornerRadius: min(12, outline.height / 2)
+                roundedRect: outline, cornerRadius: min(10, outline.height / 2)
             ).cgPath
         }
         CATransaction.commit()
+        handle.markerColor = ink.withAlphaComponent(0.6)
     }
 
     private var handleCenterConstraint: NSLayoutConstraint?
-
-    private func accessibilityPosition(in container: UIView) -> String {
-        let percent = Int((bandFraction * 100).rounded())
-        return "A \(percent) por ciento de la página"
-    }
-
-    private func holePath(over bounds: CGRect, hole: CGRect) -> CGPath {
-        let path = CGMutablePath()
-        path.addRect(bounds)
-        if !hole.isEmpty {
-            path.addRect(hole)
-        }
-        return path
-    }
 
     private func positionHandle(at y: CGFloat) {
         if handleCenterConstraint?.constant != y { handleCenterConstraint?.constant = y }
@@ -152,44 +150,71 @@ final class LineGuideController: NSObject {
 
     // MARK: - Text geometry
 
-    private func lineRect(at point: CGPoint, in container: UIView) -> (rect: CGRect, view: BlockTextView)? {
-        guard let textView = Self.textView(under: point, in: container) else { return nil }
-        let local = textView.convert(point, from: container)
-        guard let position = textView.closestPosition(to: local) else { return nil }
-        let caret = textView.caretRect(for: position)
-        let rect = textView.convert(caret, to: container)
-        guard rect.height > 1 else { return nil }
-        return (rect, textView)
-    }
-
-    /// The topmost readable text view whose frame contains the point,
-    /// searched in view order so the active surface wins. A candidate whose
-    /// view or any ancestor between it and the container is hidden or
-    /// transparent is rejected: the inactive reader mode stays in the
-    /// hierarchy (the paged surface while scrolling and vice versa), and its
-    /// offscreen rows must never win the hit test.
-    static func textView(under point: CGPoint, in container: UIView) -> BlockTextView? {
-        func nearest(in view: UIView) -> BlockTextView? {
-            guard !view.isHidden, view.alpha > 0.01 else { return nil }
-            for subview in view.subviews.reversed() {
-                if let match = nearest(in: subview) { return match }
+    private func nearestLine(to y: CGFloat, in container: UIView) -> (rect: CGRect, column: CGRect)? {
+        var result: (rect: CGRect, column: CGRect)?
+        var distance = CGFloat.greatestFiniteMagnitude
+        Self.visitVisibleText(in: container) { text, visible in
+            guard !text.text.isEmpty else { return false }
+            let distanceToBlock = max(0, visible.minY - y, y - visible.maxY)
+            guard distanceToBlock <= distance else { return false }
+            let x = visible.minX + min(12, visible.width / 2)
+            func caret(at sampleY: CGFloat) -> CGRect? {
+                let point = text.convert(CGPoint(x: x, y: sampleY), from: container)
+                guard let position = text.closestPosition(to: point) else { return nil }
+                let rect = text.convert(text.caretRect(for: position), to: container)
+                return rect.height > 1 ? rect : nil
             }
-            guard let textView = view as? BlockTextView,
-                  textView.convert(textView.bounds, to: container).contains(point) else { return nil }
-            return textView
+
+            let sampleY = min(visible.maxY - 0.5, max(visible.minY + 0.5, y))
+            guard var line = caret(at: sampleY) else { return false }
+            if line.midY < visible.minY || line.midY > visible.maxY {
+                // A clipped first or last row may still be the closest
+                // insertion point. Sample inward to reach the next row.
+                let offset = line.midY < visible.minY ? line.height : -line.height
+                guard let next = caret(at: sampleY + offset) else { return false }
+                line = next
+            }
+            guard visible.minY <= line.midY, line.midY <= visible.maxY else { return false }
+            let distanceToLine = abs(line.midY - y)
+            guard distanceToLine < distance else { return false }
+            result = (line, visible)
+            distance = distanceToLine
+            return distanceToLine < 0.5
         }
-        return nearest(in: container)
+        return result
     }
 
-    /// True when the view and every ancestor between it and `container`
-    /// (exclusive) is visible: not hidden and not transparent.
-    static func isVisible(_ view: UIView, upTo container: UIView) -> Bool {
-        var current: UIView? = view
-        while let node = current, node !== container {
-            guard !node.isHidden, node.alpha > 0.01 else { return false }
-            current = node.superview
+    /// Traverse visible surfaces in front-to-back order, intersecting the
+    /// viewport with each clipping ancestor (including scroll containers).
+    private static func visitVisibleText(
+        in container: UIView, visit: (BlockTextView, CGRect) -> Bool
+    ) {
+        func search(_ view: UIView, clip: CGRect) -> Bool {
+            guard !view.isHidden, view.alpha > 0.01 else { return false }
+            if let text = view as? BlockTextView {
+                let visible = clip.intersection(text.convert(text.bounds, to: container))
+                return visible.height >= 1 && visible.width >= 1 && visit(text, visible)
+            }
+            let visible = view.clipsToBounds ? clip.intersection(view.convert(view.bounds, to: container)) : clip
+            guard !visible.isEmpty else { return false }
+            for subview in view.subviews.reversed() {
+                if search(subview, clip: visible) { return true }
+            }
+            return false
         }
-        return true
+        _ = search(container, clip: container.bounds)
+    }
+
+    /// The topmost readable text view at a point, excluding hidden surfaces
+    /// and the offscreen sections of scroll views.
+    static func textView(under point: CGPoint, in container: UIView) -> BlockTextView? {
+        var result: BlockTextView?
+        visitVisibleText(in: container) { text, visible in
+            guard visible.contains(point) else { return false }
+            result = text
+            return true
+        }
+        return result
     }
 
     // MARK: - Gestures
@@ -207,7 +232,7 @@ final class LineGuideController: NSObject {
     @objc private func handleTapped(_ gesture: UITapGestureRecognizer) {
         guard let container else { return }
         let location = gesture.location(in: handle)
-        let lineHeight = currentLineHeight(in: container)
+        let lineHeight = currentLineHeight
         let fractionStep = lineHeight / max(1, container.bounds.height)
         if location.y < handle.bounds.midY {
             bandFraction = max(Self.fractionBounds.lowerBound, bandFraction - fractionStep)
@@ -217,18 +242,51 @@ final class LineGuideController: NSObject {
         refresh()
     }
 
-    private func currentLineHeight(in container: UIView) -> CGFloat {
-        let point = CGPoint(x: container.bounds.midX, y: container.bounds.height * bandFraction)
-        return lineRect(at: point, in: container)?.rect.height ?? 24
-    }
+    private var currentLineHeight: CGFloat { highlightedLine.map { max(2, $0.height - 4) } ?? 24 }
 }
 
 // MARK: - Accessibility
 
-/// The guide strip exposes itself to VoiceOver as an adjustable element, so
-/// the emphasized reading line can be moved without sight.
+/// Keeps the VoiceOver target at 44 pt. Direct touches are restricted to
+/// the margin so scrolling and selection still work across the text column.
 final class LineGuideHandleView: UIView {
     weak var controller: LineGuideController?
+    var touchWidth: CGFloat = 0 {
+        didSet {
+            if oldValue != touchWidth { setNeedsLayout() }
+        }
+    }
+    var markerColor: UIColor? {
+        get { marker.backgroundColor }
+        set { marker.backgroundColor = newValue }
+    }
+    private let marker = UIView()
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        marker.layer.cornerRadius = 1.5
+        marker.isUserInteractionEnabled = false
+        addSubview(marker)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("Programmatic UI only") }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        let room = min(touchWidth, bounds.width)
+        marker.isHidden = room < 7
+        let centerX = effectiveUserInterfaceLayoutDirection == .rightToLeft
+            ? bounds.minX + room / 2 : bounds.maxX - room / 2
+        marker.frame = CGRect(x: centerX - 1.5, y: bounds.midY - 7, width: 3, height: 14)
+    }
+
+    override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
+        guard super.point(inside: point, with: event) else { return false }
+        let distanceFromEdge = effectiveUserInterfaceLayoutDirection == .rightToLeft
+            ? point.x - bounds.minX : bounds.maxX - point.x
+        return distanceFromEdge < touchWidth
+    }
 
     override func accessibilityIncrement() {
         controller?.moveByLines(-1)
@@ -244,7 +302,7 @@ extension LineGuideController {
     /// adjustable traits from VoiceOver.
     func moveByLines(_ count: Int) {
         guard let container else { return }
-        let lineHeight = currentLineHeight(in: container)
+        let lineHeight = currentLineHeight
         let step = lineHeight / max(1, container.bounds.height) * CGFloat(count)
         bandFraction = min(Self.fractionBounds.upperBound, max(Self.fractionBounds.lowerBound, bandFraction + step))
         refresh()
