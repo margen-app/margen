@@ -3,8 +3,10 @@
 Margen mantiene la lectura local como camino principal y añade, de forma
 opcional, **Supabase Auth** para las cuentas y un envío de estadísticas
 estructuradas a **PostgreSQL en Railway** a través del backend Node.js existente.
-No hay panel web, administración de cuentas, baneos ni borrado desde la app en
-esta entrega: el equipo es dueño de su panel y este repositorio no lo implementa.
+No hay panel web ni administración de cuentas en esta entrega, y la app no
+ofrece banear ni borrar. El backend sí implementa esas dos acciones para que el
+panel del equipo las invoque; el contrato está en
+[baneo y borrado de cuentas](account-ban-and-deletion-plan.md).
 Esta página sustituye la propuesta anterior centrada en un panel administrativo.
 [Plan de la primera versión](first-version.md)
 
@@ -232,6 +234,8 @@ Variables del backend:
 | `DATABASE_URL` | Cadena interna de Railway PostgreSQL. |
 | `DATABASE_SSL` | `require`, `disable` u omitido (privado de Railway sin TLS, público con TLS). |
 | `DATABASE_POOL_SIZE` | Opcional, por defecto 5. |
+| `MARGEN_ADMIN_TOKEN` | Secreto del panel para `/v1/admin/*`. Se comprueba antes de `MARGEN_API_TOKEN`, que nunca abre estas rutas. Sin él responden 503. |
+| `SUPABASE_SERVICE_ROLE_KEY` | Clave de servicio (`service_role` o `sb_secret_…` dedicada) para la API admin de Supabase. Solo servidor; el panel no la recibe. Sin ella el baneo funciona igual y el borrado falla cerrado. |
 
 ## Base de datos
 
@@ -255,20 +259,22 @@ de Railway.
 
 Retención propuesta, pendiente de que el equipo la confirme antes del piloto:
 conservar eventos y consumo crudos 13 meses y luego borrarlos o agregarlos por
-día. El panel del equipo ejecuta esa tarea. Para el borrado de una cuenta, el
-backend o una tarea administrativa del equipo debe eliminar la fila de
-`margen_accounts`: las cascadas borran consentimiento y eventos, y
-`provider_usage.user_id` queda en `NULL` para conservar solo totales anónimos.
-La app no ofrece borrar cuenta ni banear; esas acciones pertenecen al panel.
+día. El panel del equipo ejecuta esa tarea. El borrado de una cuenta lo hace el
+backend en una saga: primero la lápida que revoca el acceso, después la
+identidad en Supabase Auth y por último la fila de `margen_accounts`. Las
+cascadas borran consentimiento y eventos, y `provider_usage.user_id` queda en
+`NULL` para conservar solo totales anónimos. La app no ofrece borrar cuenta ni
+banear; el botón del panel llama a las rutas `/v1/admin/*` descritas en
+[baneo y borrado de cuentas](account-ban-and-deletion-plan.md).
 
 ## Verificación
 
 - `node --test backend/test/*.test.mjs` cubre la firma y expiración de tokens,
   consentimiento, conciliación entre dispositivos, lista blanca, deduplicación,
   límites y consumo informado. Los casos existentes de IA y voz siguen pasando.
-  Son 49 pruebas: 47 pasan y las dos de integración con PostgreSQL real se omiten
-  sin `MARGEN_TEST_DATABASE_URL`. Las regresiones nuevas comprueban que un alta
-  atrasada no revive una baja, que una baja se acepta con una observación
+  Son 71 pruebas: 67 pasan y las cuatro de integración con PostgreSQL real se
+  omiten sin `MARGEN_TEST_DATABASE_URL`. Las regresiones nuevas comprueban que un
+  alta atrasada no revive una baja, que una baja se acepta con una observación
   atrasada, que el lote se rechaza tras adoptar la baja y que la señal
   `denied` del cliente anula la atribución sin poder activarla. Las regresiones
   de la carrera comprueban que el consentimiento se decide y escribe en una sola
