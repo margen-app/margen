@@ -13,8 +13,9 @@ final class LineGuideController: NSObject {
     private let dimView = UIView()
     private let dimLayer = CAShapeLayer()
     private let handle = LineGuideHandleView()
-    private let topLine = UIView()
-    private let bottomLine = UIView()
+    private let outlineLayer = CAShapeLayer()
+    private var lastMaskBounds = CGRect.null
+    private var lastHole = CGRect.null
     private weak var container: UIView?
 
     /// Vertical center of the emphasized line, as a fraction of the reading
@@ -34,6 +35,9 @@ final class LineGuideController: NSObject {
         dimLayer.fillRule = .evenOdd
         dimLayer.fillColor = UIColor.black.withAlphaComponent(Self.dimAlpha).cgColor
         dimView.layer.addSublayer(dimLayer)
+        outlineLayer.fillColor = UIColor.clear.cgColor
+        outlineLayer.lineWidth = 1
+        dimView.layer.addSublayer(outlineLayer)
         dimView.isUserInteractionEnabled = false
         dimView.translatesAutoresizingMaskIntoConstraints = false
         dimView.isHidden = true
@@ -48,34 +52,17 @@ final class LineGuideController: NSObject {
         handle.accessibilityValue = "Centro de la página"
         container.addSubview(handle)
 
-        topLine.backgroundColor = MargenTheme.accent.withAlphaComponent(0.55)
-        bottomLine.backgroundColor = MargenTheme.accent.withAlphaComponent(0.55)
-        topLine.translatesAutoresizingMaskIntoConstraints = false
-        bottomLine.translatesAutoresizingMaskIntoConstraints = false
-        topLine.isUserInteractionEnabled = false
-        bottomLine.isUserInteractionEnabled = false
-        handle.addSubview(topLine)
-        handle.addSubview(bottomLine)
-
+        let center = handle.centerYAnchor.constraint(equalTo: container.topAnchor)
+        handleCenterConstraint = center
         NSLayoutConstraint.activate([
             dimView.topAnchor.constraint(equalTo: container.topAnchor),
             dimView.leadingAnchor.constraint(equalTo: container.leadingAnchor),
             dimView.trailingAnchor.constraint(equalTo: container.trailingAnchor),
             dimView.bottomAnchor.constraint(equalTo: container.bottomAnchor),
-
             handle.leadingAnchor.constraint(equalTo: container.leadingAnchor),
             handle.trailingAnchor.constraint(equalTo: container.trailingAnchor),
             handle.heightAnchor.constraint(equalToConstant: 44),
-
-            topLine.topAnchor.constraint(equalTo: handle.topAnchor),
-            topLine.leadingAnchor.constraint(equalTo: handle.leadingAnchor),
-            topLine.trailingAnchor.constraint(equalTo: handle.trailingAnchor),
-            topLine.heightAnchor.constraint(equalToConstant: 1),
-
-            bottomLine.bottomAnchor.constraint(equalTo: handle.bottomAnchor),
-            bottomLine.leadingAnchor.constraint(equalTo: handle.leadingAnchor),
-            bottomLine.trailingAnchor.constraint(equalTo: handle.trailingAnchor),
-            bottomLine.heightAnchor.constraint(equalToConstant: 1),
+            center,
         ])
         dimView.layer.zPosition = 500
         handle.layer.zPosition = 501
@@ -101,7 +88,6 @@ final class LineGuideController: NSObject {
             x: container.bounds.midX,
             y: container.bounds.height * bandFraction
         )
-        dimLayer.frame = CGRect(origin: .zero, size: container.bounds.size)
         if let (lineRect, _) = lineRect(at: point, in: container) {
             // The hole covers the emphasized line plus a little breathing
             // room; the guide hairlines frame it across the page.
@@ -112,21 +98,30 @@ final class LineGuideController: NSObject {
                 width: container.bounds.width,
                 height: lineRect.height + 2 * pad
             )
-            dimLayer.path = holePath(over: CGRect(origin: .zero, size: container.bounds.size), hole: hole)
-            handleCenterConstraint?.isActive = false
-            let constraint = handle.centerYAnchor.constraint(
-                equalTo: container.topAnchor,
-                constant: hole.midY
-            )
-            constraint.isActive = true
-            handleCenterConstraint = constraint
+            updateMask(bounds: container.bounds, hole: hole, traits: container.traitCollection)
+            positionHandle(at: hole.midY)
             handle.accessibilityValue = accessibilityPosition(in: container)
         } else {
-            // No text under the band: dim everything so the reader sees the
-            // guide needs to move, and keep the strip draggable.
-            dimLayer.path = holePath(over: CGRect(origin: .zero, size: container.bounds.size), hole: .zero)
-            positionHandle(at: point.y, in: container)
+            updateMask(bounds: container.bounds, hole: .zero, traits: container.traitCollection)
+            positionHandle(at: point.y)
         }
+    }
+
+    private func updateMask(bounds: CGRect, hole: CGRect, traits: UITraitCollection) {
+        let color = MargenTheme.TabContent.accentText.resolvedColor(with: traits).withAlphaComponent(0.72).cgColor
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        if outlineLayer.strokeColor != color { outlineLayer.strokeColor = color }
+        if lastMaskBounds != bounds || lastHole != hole {
+            lastMaskBounds = bounds
+            lastHole = hole
+            dimLayer.frame = bounds
+            outlineLayer.frame = bounds
+            dimLayer.path = holePath(over: bounds, hole: hole)
+            outlineLayer.path = hole.isEmpty ? nil
+                : UIBezierPath(roundedRect: hole.insetBy(dx: 7, dy: 0), cornerRadius: min(12, hole.height / 2)).cgPath
+        }
+        CATransaction.commit()
     }
 
     private var handleCenterConstraint: NSLayoutConstraint?
@@ -145,11 +140,8 @@ final class LineGuideController: NSObject {
         return path
     }
 
-    private func positionHandle(at y: CGFloat, in container: UIView) {
-        handleCenterConstraint?.isActive = false
-        let constraint = handle.centerYAnchor.constraint(equalTo: container.topAnchor, constant: y)
-        constraint.isActive = true
-        handleCenterConstraint = constraint
+    private func positionHandle(at y: CGFloat) {
+        if handleCenterConstraint?.constant != y { handleCenterConstraint?.constant = y }
     }
 
     // MARK: - Text geometry
@@ -171,16 +163,16 @@ final class LineGuideController: NSObject {
     /// hierarchy (the paged surface while scrolling and vice versa), and its
     /// offscreen rows must never win the hit test.
     static func textView(under point: CGPoint, in container: UIView) -> BlockTextView? {
-        var match: BlockTextView?
-        forEachView(in: container) { view in
-            guard match == nil,
-                  let textView = view as? BlockTextView,
-                  isVisible(textView, upTo: container),
-                  textView.convert(textView.bounds, to: container).contains(point)
-            else { return }
-            match = textView
+        func nearest(in view: UIView) -> BlockTextView? {
+            guard !view.isHidden, view.alpha > 0.01 else { return nil }
+            for subview in view.subviews.reversed() {
+                if let match = nearest(in: subview) { return match }
+            }
+            guard let textView = view as? BlockTextView,
+                  textView.convert(textView.bounds, to: container).contains(point) else { return nil }
+            return textView
         }
-        return match
+        return nearest(in: container)
     }
 
     /// True when the view and every ancestor between it and `container`
@@ -192,15 +184,6 @@ final class LineGuideController: NSObject {
             current = node.superview
         }
         return true
-    }
-
-    /// Depth-first traversal, first (lower) views first, so the last match is
-    /// the topmost one.
-    private static func forEachView(in view: UIView, _ visit: (UIView) -> Void) {
-        for subview in view.subviews.reversed() {
-            forEachView(in: subview, visit)
-        }
-        visit(view)
     }
 
     // MARK: - Gestures
