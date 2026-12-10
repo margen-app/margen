@@ -1,8 +1,8 @@
-# Plan: lógica de baneo y borrado de cuentas
+# Baneo y borrado de cuentas
 
-Propuesta de implementación **solo del backend**. El botón, el formulario y la
-tabla del panel los construye el equipo del sitio web: este plan define el
-contrato que ese panel consume y las garantías que el backend debe cumplir.
+Esta página documenta la implementación de moderación **solo del backend** y el
+contrato que consume el panel del equipo. El botón, el formulario y la tabla del
+panel viven fuera de este repositorio.
 
 > **Estado: implementado.** Migración
 > [`002_account_status.sql`](../backend/migrations/002_account_status.sql),
@@ -11,7 +11,7 @@ contrato que ese panel consume y las garantías que el backend debe cumplir.
 > [`app.mjs`](../backend/app.mjs) y pruebas en
 > [`admin.test.mjs`](../backend/test/admin.test.mjs). Falta solo el panel.
 
-Contexto: [plan de cuentas y estadísticas](accounts-and-analytics-plan.md),
+Contexto: [cuentas y estadísticas](accounts-and-analytics-plan.md),
 [arquitectura](architecture.md).
 
 ## 1. Alcance
@@ -497,7 +497,10 @@ curl -s -X POST "$API/v1/admin/accounts/$ID/ban" \
 # y con el token del usuario: GET /v1/account/session -> 403 account_banned
 ```
 
-## 10. Orden de trabajo
+## 10. Orden de implementación registrado
+
+Las fases de la tabla conservan el orden y las estimaciones originales. El
+recuadro de estado al inicio de esta página identifica qué quedó implementado.
 
 | Fase | Contenido | Estimación |
 | --- | --- | --- |

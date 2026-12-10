@@ -1,5 +1,12 @@
 # First-version plan
 
+This page records the product and course plan, not a release guarantee. The
+repository now contains much of the described iOS flow, including the reader,
+paragraph help, speech, and **Repaso**; check the code and
+[development checks](development.md#automated-checks) for the current
+implementation and verification evidence. Items in **Open decisions** remain
+unresolved until the team records a decision.
+
 The first version demonstrates a complete reading session with the reader's own
 text. The design includes three bottom tabs—**Inicio**, **Biblioteca**, and
 **Repaso**—plus **Lector** and the **Ayuda del fragmento** sheet with
@@ -15,9 +22,11 @@ state reference. The Xcode baseline implements the same flow: launch, **Inicio**
 **Biblioteca**, **Lector**, paragraph help, and **Repaso**. The prototype
 remains a design artifact, not the product.
 
-The course requires UIKit, and the team builds this presentation with
-programmatic UIKit. Views are created and constrained in Swift code. The
-integrated app builds, launches in the simulator, and passes XCTest. [Programmatic UIKit interface](uikit-migration.md)
+The course requires UIKit, and the app uses programmatic UIKit: views are
+created and constrained in Swift code. The UIKit page records the integration
+baseline's simulator build and XCTest result; use the current
+[development checks](development.md#automated-checks) to verify another
+checkout. [Programmatic UIKit interface](uikit-migration.md)
 
 - Prototype two paths with the same sample document. For a new reader, open
   **Inicio**, go to **Biblioteca**, import a document, and read it. For a

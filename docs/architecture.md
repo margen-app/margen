@@ -6,12 +6,14 @@ leaves the device, and which limits the code enforces. It complements the
 [product context](product.md), which describes behavior rather than
 implementation.
 
-> **Baseline:** commit `757fb11` (December 2026) records the data layer, import
-> pipeline, and REST contract described here. The interface technology is
-> programmatic UIKit: views are created and constrained in Swift code, and UIKit
-> also provides dynamic colors, page layout, PDF rendering, and Vision OCR. The
-> integrated UIKit app builds and launches in the simulator. See
-> [programmatic UIKit interface](uikit-migration.md).
+> **Implementation status:** the repository contains the data layer, import
+> pipeline, REST contract, and programmatic UIKit interface described here.
+> Views are created and constrained in Swift code; UIKit also provides dynamic
+> colors, page layout, PDF rendering, and Vision OCR. Historical build and test
+> results are recorded in the
+> [UIKit status](uikit-migration.md#current-status); consult
+> [development checks](development.md#automated-checks) before treating them as
+> evidence for a newer checkout.
 
 ## System overview
 
@@ -321,13 +323,15 @@ day away. Milestones are 3, 7, 14, 30, 50, 100, and 365 days. **Inicio** shows
 the current streak and a 13-week calendar of active days. Day tokens use the
 local calendar and contain no account or device identifier.
 
-## Validation status
+## Recorded validation
 
-The integrated app passes 57 XCTest cases on an iPhone 17 Pro simulator with
-iOS 26.3. The 31 backend tests pass against deterministic provider mocks, and an
-optional PostgreSQL integration check runs when `MARGEN_TEST_DATABASE_URL` is
-set. The
-[development setup](development.md) lists the commands and smoke checks.
+The UIKit integration notes record a simulator run of 57 XCTest cases and 31
+backend tests against deterministic provider mocks. Those are historical
+results tied to the integration work, not a fresh run of every test currently
+in the repository. The optional PostgreSQL integration suite runs when
+`MARGEN_TEST_DATABASE_URL` is set. See
+[development setup](development.md#automated-checks) for reproducible commands
+and current check requirements.
 
 ## Known gaps
 
