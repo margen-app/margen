@@ -90,8 +90,7 @@ enum MargenTheme {
     }
 }
 
-// Presentation for the redesigned tab roots. Reader and Repaso keep their
-// existing accent, paper and typography.
+// Presentation tokens shared by the UIKit interface.
 extension MargenTheme {
     enum TabContent {
         static let canvas = adaptive(light: 0xF5F5F3, dark: 0x121212)
@@ -133,7 +132,6 @@ extension MargenTheme {
         }
 
         // Tokotype's Plus Jakarta Sans 2.7.1, bundled with its SIL OFL.
-        // The reader and Repaso continue to use their existing type styles.
         static func unscaledFont(_ size: CGFloat, weight: UIFont.Weight) -> UIFont {
             let face: String
             switch weight {
@@ -200,19 +198,111 @@ extension MargenTheme {
             return configuration
         }
 
-        private static func adaptive(light: UInt32, dark: UInt32) -> UIColor {
+        fileprivate static func adaptive(light: UInt32, dark: UInt32) -> UIColor {
             UIColor { traits in
                 color(traits.userInterfaceStyle == .dark ? dark : light)
             }
         }
 
-        private static func color(_ hex: UInt32) -> UIColor {
+        fileprivate static func color(_ hex: UInt32) -> UIColor {
             UIColor(
                 red: CGFloat((hex >> 16) & 255) / 255,
                 green: CGFloat((hex >> 8) & 255) / 255,
                 blue: CGFloat(hex & 255) / 255,
                 alpha: 1
             )
+        }
+    }
+}
+
+extension MargenTheme {
+    /// Chrome and contextual surfaces. Document rendering owns its own palette and fonts.
+    @MainActor
+    enum Interface {
+        typealias Palette = TabContent
+
+        static let selection = Palette.adaptive(light: 0xF1DDF4, dark: 0x47344F)
+        static let warning = Palette.adaptive(light: 0xFAE4D1, dark: 0x472D23)
+        static let player = Palette.color(0x1C1A20)
+        static let playerSecondary = Palette.color(0xD1CAD5)
+
+        static func card(_ view: UIView, fill: UIColor = Palette.surface, radius: CGFloat = Palette.rowRadius) {
+            view.backgroundColor = fill
+            view.layer.cornerRadius = radius
+            view.layer.cornerCurve = .continuous
+        }
+
+        static func action(
+            _ title: String,
+            symbol: String? = nil,
+            fill: UIColor = Palette.contrastAction,
+            foreground: UIColor = Palette.onContrastAction
+        ) -> UIButton.Configuration {
+            var configuration = Palette.button(
+                title, symbol: symbol ?? "", fill: fill, foreground: foreground, compact: true
+            )
+            configuration.image = symbol.flatMap { UIImage(systemName: $0) }
+            configuration.imagePlacement = .leading
+            return configuration
+        }
+
+        static func navigationAppearance(background: UIColor = Palette.canvas) -> UINavigationBarAppearance {
+            let appearance = UINavigationBarAppearance()
+            appearance.configureWithOpaqueBackground()
+            appearance.backgroundColor = background
+            appearance.shadowColor = .clear
+            appearance.titleTextAttributes = [
+                .font: Palette.font(.subheadline, weight: .bold),
+                .foregroundColor: Palette.text,
+            ]
+            let button = UIBarButtonItemAppearance(style: .plain)
+            button.normal.titleTextAttributes = [
+                .font: Palette.font(.subheadline, weight: .semibold),
+                .foregroundColor: Palette.text,
+            ]
+            appearance.buttonAppearance = button
+            appearance.doneButtonAppearance = button
+            return appearance
+        }
+
+        static func styleNavigation(_ item: UINavigationItem, background: UIColor = Palette.canvas) {
+            let appearance = navigationAppearance(background: background)
+            item.standardAppearance = appearance
+            item.scrollEdgeAppearance = appearance
+            item.compactAppearance = appearance
+        }
+
+        static func emptyState(title: String, detail: String, symbol: String) -> UIView {
+            let icon = UIImageView(image: UIImage(
+                systemName: symbol, withConfiguration: UIImage.SymbolConfiguration(textStyle: .title2)
+            ))
+            icon.tintColor = Palette.accentText
+            icon.accessibilityElementsHidden = true
+            let heading = UILabel()
+            Palette.style(heading, as: .headline, weight: .bold)
+            heading.textAlignment = .center
+            heading.text = title
+            heading.textColor = Palette.text
+            let message = UILabel()
+            Palette.style(message, as: .subheadline)
+            message.textAlignment = .center
+            message.text = detail
+            message.textColor = Palette.secondaryText
+            let content = UIStackView(arrangedSubviews: [icon, heading, message])
+            content.axis = .vertical
+            content.alignment = .center
+            content.spacing = 10
+            content.translatesAutoresizingMaskIntoConstraints = false
+            let container = UIView()
+            container.addSubview(content)
+            NSLayoutConstraint.activate([
+                content.centerXAnchor.constraint(equalTo: container.centerXAnchor),
+                content.centerYAnchor.constraint(equalTo: container.centerYAnchor),
+                content.leadingAnchor.constraint(greaterThanOrEqualTo: container.leadingAnchor, constant: 28),
+                content.trailingAnchor.constraint(lessThanOrEqualTo: container.trailingAnchor, constant: -28),
+                content.widthAnchor.constraint(lessThanOrEqualToConstant: 360),
+            ])
+            return container
         }
     }
 }

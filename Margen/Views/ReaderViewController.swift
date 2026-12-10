@@ -153,6 +153,8 @@ final class ReaderViewController: UIViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = .systemBackground
+        navigationItem.backButtonDisplayMode = .minimal
+        navigationItem.largeTitleDisplayMode = .never
         buildLayout()
         installSelectionBar()
         installLineGuide()
@@ -192,6 +194,9 @@ final class ReaderViewController: UIViewController {
             tableView.backgroundColor = .clear
             pager.backgroundColor = nil
         }
+        MargenTheme.Interface.styleNavigation(
+            navigationItem, background: readerSettings.backgroundOverride ?? .systemBackground
+        )
         pager.turnStyle = readerSettings.effectivePageTurn
         lineGuide.setEnabled(readerSettings.lineGuideEnabled)
         lastPageSignature = nil
@@ -870,6 +875,9 @@ final class ReaderViewController: UIViewController {
         moreItem.accessibilityLabel = "Más opciones"
         items.append(moreItem)
 
+        for item in items {
+            item.tintColor = MargenTheme.TabContent.text
+        }
         navigationItem.rightBarButtonItems = items
     }
 
@@ -2024,7 +2032,7 @@ final class ReaderFooterView: UIView {
     override init(frame: CGRect) {
         super.init(frame: frame)
 
-        emptyLabel.font = MargenTheme.sans(.subheadline)
+        emptyLabel.font = MargenTheme.TabContent.font(.subheadline)
         emptyLabel.textColor = .secondaryLabel
         emptyLabel.numberOfLines = 0
         emptyLabel.adjustsFontForContentSizeCategory = true
@@ -2032,7 +2040,7 @@ final class ReaderFooterView: UIView {
 
         scannedNoticeIcon.contentMode = .center
         scannedNoticeIcon.tintColor = .secondaryLabel
-        scannedNoticeLabel.font = MargenTheme.sans(.subheadline)
+        scannedNoticeLabel.font = MargenTheme.TabContent.font(.subheadline)
         scannedNoticeLabel.textColor = .secondaryLabel
         scannedNoticeLabel.numberOfLines = 0
         scannedNoticeLabel.adjustsFontForContentSizeCategory = true
@@ -2042,48 +2050,52 @@ final class ReaderFooterView: UIView {
         scannedHeader.addArrangedSubview(scannedNoticeIcon)
         scannedHeader.addArrangedSubview(scannedNoticeLabel)
 
-        importErrorLabel.font = MargenTheme.sans(.footnote)
+        importErrorLabel.font = MargenTheme.TabContent.font(.footnote)
         importErrorLabel.textColor = .secondaryLabel
         importErrorLabel.numberOfLines = 0
         importErrorLabel.adjustsFontForContentSizeCategory = true
 
-        importProgressLabel.font = MargenTheme.sans(.footnote)
+        importProgressLabel.font = MargenTheme.TabContent.font(.footnote)
         importProgressLabel.textColor = .secondaryLabel
         importProgressLabel.numberOfLines = 0
         importProgressLabel.adjustsFontForContentSizeCategory = true
 
         cancelImportButton.setTitle("Cancelar importación", for: .normal)
         cancelImportButton.setTitleColor(.systemRed, for: .normal)
-        cancelImportButton.titleLabel?.font = MargenTheme.sans(.footnote)
+        cancelImportButton.titleLabel?.font = MargenTheme.TabContent.font(.footnote)
         cancelImportButton.contentHorizontalAlignment = .left
 
         continueImportButton.setTitle("Continuar importación", for: .normal)
-        continueImportButton.setTitleColor(MargenTheme.accent, for: .normal)
-        continueImportButton.titleLabel?.font = MargenTheme.sans(.footnote, weight: .semibold)
+        continueImportButton.setTitleColor(MargenTheme.TabContent.accentText, for: .normal)
+        continueImportButton.titleLabel?.font = MargenTheme.TabContent.font(.footnote, weight: .semibold)
         continueImportButton.contentHorizontalAlignment = .left
 
-        ocrBox.backgroundColor = .tertiarySystemFill
-        ocrBox.layer.cornerRadius = MargenTheme.cardRadius
-        ocrBox.layer.cornerCurve = .continuous
+        MargenTheme.Interface.card(ocrBox, fill: MargenTheme.Interface.warning)
 
         ocrTitleRow.axis = .horizontal
         ocrTitleRow.spacing = 8
         ocrTitleRow.alignment = .center
         let ocrTitle = UILabel()
         ocrTitle.text = "Páginas sin texto reconocido"
-        ocrTitle.font = MargenTheme.sans(.subheadline, weight: .semibold)
+        ocrTitle.font = MargenTheme.TabContent.font(.subheadline, weight: .semibold)
         ocrTitle.adjustsFontForContentSizeCategory = true
-        ocrTitleRow.addArrangedSubview(UIImageView(image: UIImage(systemName: "text.viewfinder")))
+        ocrTitle.numberOfLines = 0
+        let ocrIcon = UIImageView(image: UIImage(systemName: "text.viewfinder"))
+        ocrIcon.tintColor = MargenTheme.TabContent.accentText
+        ocrIcon.setContentCompressionResistancePriority(.required, for: .horizontal)
+        ocrTitleRow.addArrangedSubview(ocrIcon)
         ocrTitleRow.addArrangedSubview(ocrTitle)
 
-        ocrDetailLabel.font = MargenTheme.sans(.footnote)
+        ocrDetailLabel.font = MargenTheme.TabContent.font(.footnote)
         ocrDetailLabel.textColor = .secondaryLabel
         ocrDetailLabel.numberOfLines = 0
         ocrDetailLabel.adjustsFontForContentSizeCategory = true
 
         ocrButton.setTitle("Reconocer hasta \(ScannedPageOCR.maxPagesPerBatch) páginas", for: .normal)
-        ocrButton.setTitleColor(MargenTheme.accent, for: .normal)
-        ocrButton.titleLabel?.font = MargenTheme.sans(.footnote)
+        ocrButton.setTitleColor(MargenTheme.TabContent.accentText, for: .normal)
+        ocrButton.titleLabel?.font = MargenTheme.TabContent.font(.footnote, weight: .semibold)
+        ocrButton.titleLabel?.numberOfLines = 0
+        ocrButton.titleLabel?.adjustsFontForContentSizeCategory = true
         ocrButton.contentHorizontalAlignment = .left
 
         statusStack.axis = .vertical
@@ -2122,7 +2134,8 @@ final class ReaderFooterView: UIView {
             ocrContent.topAnchor.constraint(equalTo: ocrBox.topAnchor),
             ocrContent.bottomAnchor.constraint(equalTo: ocrBox.bottomAnchor),
             ocrContent.leadingAnchor.constraint(equalTo: ocrBox.leadingAnchor),
-            ocrContent.trailingAnchor.constraint(lessThanOrEqualTo: ocrBox.trailingAnchor),
+            ocrContent.trailingAnchor.constraint(equalTo: ocrBox.trailingAnchor),
+            ocrBox.trailingAnchor.constraint(equalTo: statusStack.layoutMarginsGuide.trailingAnchor),
 
             ocrButton.heightAnchor.constraint(greaterThanOrEqualToConstant: 44),
             cancelImportButton.heightAnchor.constraint(greaterThanOrEqualToConstant: 44),
@@ -2283,8 +2296,6 @@ final class ReaderBottomBarView: UIView {
     private let playerRow = ReaderPlayerBarView()
     private let selectedActionsRow = ReaderSelectedActionsRow()
     private let indicatorRow = ReaderPageIndicatorView()
-    private let divider = UIView()
-
     override init(frame: CGRect) {
         blurView = UIVisualEffectView(effect: UIBlurEffect(style: .systemChromeMaterial))
         super.init(frame: frame)
@@ -2294,17 +2305,13 @@ final class ReaderBottomBarView: UIView {
         addSubview(blurView)
 
         contentStack.axis = .vertical
-        contentStack.spacing = 0
+        contentStack.spacing = 4
         contentStack.translatesAutoresizingMaskIntoConstraints = false
         addSubview(contentStack)
         contentStack.addArrangedSubview(errorRow)
         contentStack.addArrangedSubview(playerRow)
         contentStack.addArrangedSubview(selectedActionsRow)
         contentStack.addArrangedSubview(indicatorRow)
-
-        divider.backgroundColor = .separator
-        divider.translatesAutoresizingMaskIntoConstraints = false
-        addSubview(divider)
 
         NSLayoutConstraint.activate([
             blurView.topAnchor.constraint(equalTo: topAnchor),
@@ -2317,10 +2324,6 @@ final class ReaderBottomBarView: UIView {
             contentStack.trailingAnchor.constraint(equalTo: trailingAnchor),
             contentStack.bottomAnchor.constraint(equalTo: bottomAnchor),
 
-            divider.topAnchor.constraint(equalTo: topAnchor),
-            divider.leadingAnchor.constraint(equalTo: leadingAnchor),
-            divider.trailingAnchor.constraint(equalTo: trailingAnchor),
-            divider.heightAnchor.constraint(equalToConstant: 0.5),
         ])
     }
 
@@ -2611,7 +2614,7 @@ final class ReaderPlayerBarView: UIView {
 final class ReaderSelectedActionsRow: UIView {
     private let snippetLabel: UILabel = {
         let label = UILabel()
-        label.font = MargenTheme.sans(.caption1)
+        label.font = MargenTheme.TabContent.font(.caption1)
         label.textColor = .secondaryLabel
         label.numberOfLines = 1
         label.adjustsFontForContentSizeCategory = true
@@ -2624,29 +2627,22 @@ final class ReaderSelectedActionsRow: UIView {
     override init(frame: CGRect) {
         super.init(frame: frame)
 
-        listenButton.setTitle("Escuchar", for: .normal)
-        listenButton.setImage(UIImage(systemName: "speaker.wave.2"), for: .normal)
-        listenButton.tintColor = MargenTheme.accent
-        listenButton.titleLabel?.font = MargenTheme.sans(.callout)
-        listenButton.translatesAutoresizingMaskIntoConstraints = false
-        listenButton.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
+        let palette = MargenTheme.TabContent.self
+        listenButton.configuration = MargenTheme.Interface.action(
+            "Escuchar", symbol: "speaker.wave.2", fill: palette.peach, foreground: palette.ink
+        )
         listenButton.accessibilityLabel = "Escuchar este fragmento"
         listenButton.accessibilityHint = "Elige la voz del iPhone o Deepgram"
-        listenButton.setContentCompressionResistancePriority(.required, for: .horizontal)
-
-        understandButton.setTitle("Entender", for: .normal)
-        understandButton.setImage(UIImage(systemName: "text.bubble"), for: .normal)
-        understandButton.tintColor = MargenTheme.accent
-        understandButton.titleLabel?.font = MargenTheme.sans(.callout)
-        understandButton.translatesAutoresizingMaskIntoConstraints = false
-        understandButton.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
+        understandButton.configuration = MargenTheme.Interface.action(
+            "Entender", symbol: "text.bubble", fill: palette.lavender, foreground: palette.ink
+        )
         understandButton.accessibilityLabel = "Entender este fragmento"
-        understandButton.setContentCompressionResistancePriority(.required, for: .horizontal)
-
-        let stack = UIStackView(arrangedSubviews: [snippetLabel, listenButton, understandButton])
-        stack.axis = .horizontal
-        stack.alignment = .center
-        stack.spacing = 10
+        let buttons = UIStackView(arrangedSubviews: [listenButton, understandButton])
+        buttons.distribution = .fillEqually
+        buttons.spacing = 8
+        let stack = UIStackView(arrangedSubviews: [snippetLabel, buttons])
+        stack.axis = .vertical
+        stack.spacing = 6
         stack.translatesAutoresizingMaskIntoConstraints = false
         stack.isLayoutMarginsRelativeArrangement = true
         stack.layoutMargins = UIEdgeInsets(top: 6, left: 16, bottom: 6, right: 16)
@@ -2668,7 +2664,7 @@ final class ReaderSelectedActionsRow: UIView {
             stack.bottomAnchor.constraint(equalTo: bottomAnchor),
             stack.leadingAnchor.constraint(equalTo: leadingAnchor),
             stack.trailingAnchor.constraint(equalTo: trailingAnchor),
-            snippetLabel.widthAnchor.constraint(lessThanOrEqualToConstant: 160),
+            listenButton.heightAnchor.constraint(greaterThanOrEqualToConstant: 44),
         ])
         snippetLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         snippetLabel.setContentHuggingPriority(.defaultLow, for: .horizontal)
@@ -2707,7 +2703,7 @@ final class ReaderPageIndicatorView: UIView {
     private let cueLabel: UILabel = {
         let label = UILabel()
         label.numberOfLines = 1
-        label.font = MargenTheme.sans(.caption1)
+        label.font = MargenTheme.TabContent.font(.caption1)
         label.textColor = .secondaryLabel
         label.adjustsFontForContentSizeCategory = true
         return label
@@ -2715,7 +2711,7 @@ final class ReaderPageIndicatorView: UIView {
     private let pageLabel: UILabel = {
         let label = UILabel()
         label.numberOfLines = 1
-        label.font = MargenTheme.sans(.caption1)
+        label.font = MargenTheme.TabContent.font(.caption1)
         label.textColor = .secondaryLabel
         label.adjustsFontForContentSizeCategory = true
         return label
@@ -2725,6 +2721,7 @@ final class ReaderPageIndicatorView: UIView {
         super.init(frame: frame)
 
         cueIcon.contentMode = .center
+        cueIcon.tintColor = MargenTheme.TabContent.accentText
         cueIcon.accessibilityElementsHidden = true
 
         let stack = UIStackView(arrangedSubviews: [cueIcon, cueLabel, pageLabel])
