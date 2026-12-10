@@ -6,30 +6,26 @@ import UIKit
 /// launch.
 final class LaunchOverlayView: UIView {
     private let markView: UIImageView = {
-        let configuration = UIImage.SymbolConfiguration(paletteColors: [.label])
-        let view = UIImageView(image: UIImage(systemName: "book.closed", withConfiguration: configuration))
-        view.tintColor = MargenTheme.accent
-        view.contentMode = .scaleAspectFit
-        view.preferredSymbolConfiguration = UIImage.SymbolConfiguration(
-            pointSize: UIFontMetrics(forTextStyle: .largeTitle).scaledValue(for: 40),
-            weight: .light
-        )
-        view.accessibilityElementsHidden = true
+        let view = UIImageView()
+        MargenTheme.TabContent.styleMark(view)
+        view.preferredSymbolConfiguration = UIImage.SymbolConfiguration(pointSize: 28, weight: .semibold)
+        view.layer.cornerRadius = 22
         return view
     }()
 
     private let wordmarkLabel: UILabel = {
         let label = UILabel()
         label.text = "Margen"
-        label.font = MargenTheme.serif(.largeTitle, weight: .semibold)
-        label.textColor = .label
+        MargenTheme.TabContent.style(label, as: .largeTitle, weight: .bold)
+        label.textColor = MargenTheme.TabContent.text
+        label.textAlignment = .center
         label.adjustsFontForContentSizeCategory = true
         return label
     }()
 
     override init(frame: CGRect) {
         super.init(frame: frame)
-        backgroundColor = .systemBackground
+        backgroundColor = MargenTheme.TabContent.canvas
 
         let stack = UIStackView(arrangedSubviews: [markView, wordmarkLabel])
         stack.axis = .vertical
@@ -41,11 +37,15 @@ final class LaunchOverlayView: UIView {
         let combined = UIAccessibilityElement(accessibilityContainer: self)
         combined.accessibilityLabel = "Margen. Abriendo Inicio."
         combined.accessibilityFrameInContainerSpace = bounds
+        accessibilityElements = [combined]
 
         NSLayoutConstraint.activate([
-            stack.centerXAnchor.constraint(equalTo: centerXAnchor),
-            stack.centerYAnchor.constraint(equalTo: centerYAnchor),
-            markView.heightAnchor.constraint(equalToConstant: 48),
+            stack.centerXAnchor.constraint(equalTo: safeAreaLayoutGuide.centerXAnchor),
+            stack.centerYAnchor.constraint(equalTo: safeAreaLayoutGuide.centerYAnchor),
+            stack.leadingAnchor.constraint(greaterThanOrEqualTo: safeAreaLayoutGuide.leadingAnchor, constant: 20),
+            stack.trailingAnchor.constraint(lessThanOrEqualTo: safeAreaLayoutGuide.trailingAnchor, constant: -20),
+            markView.widthAnchor.constraint(equalToConstant: 62),
+            markView.heightAnchor.constraint(equalTo: markView.widthAnchor),
         ])
     }
 

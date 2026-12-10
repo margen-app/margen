@@ -30,6 +30,7 @@ final class AccountViewController: UIViewController {
         case signUp
     }
 
+    private let palette = MargenTheme.TabContent.self
     private let auth: SupabaseAuthController
     private let analytics: AnalyticsService
 
@@ -43,6 +44,7 @@ final class AccountViewController: UIViewController {
     private var cancellables: Set<AnyCancellable> = []
     private var isBusy = false
     private var statusMessage: String?
+    private var showsErrorStatus = false
 
     init(auth: SupabaseAuthController, analytics: AnalyticsService) {
         self.auth = auth
@@ -56,7 +58,8 @@ final class AccountViewController: UIViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = .systemBackground
+        view.backgroundColor = palette.canvas
+        MargenTheme.Interface.styleNavigation(navigationItem)
         navigationItem.largeTitleDisplayMode = .never
         navigationItem.rightBarButtonItem = UIBarButtonItem(
             systemItem: .close,
@@ -103,15 +106,28 @@ final class AccountViewController: UIViewController {
         usernameField.textContentType = .nickname
         usernameField.autocapitalizationType = .words
 
+        emailField.accessibilityLabel = "Correo electrónico"
+        passwordField.accessibilityLabel = "Contraseña, mínimo 6 caracteres"
+        usernameField.accessibilityLabel = "Nombre visible, opcional"
         for field in [emailField, passwordField, usernameField] {
-            field.borderStyle = .roundedRect
-            field.font = MargenTheme.sans(.body)
+            field.borderStyle = .none
+            field.font = palette.font(.body)
             field.adjustsFontForContentSizeCategory = true
+            field.tintColor = palette.accentText
+            let padding = UIView(frame: CGRect(x: 0, y: 0, width: 12, height: 1))
+            field.leftView = padding
+            field.leftViewMode = .always
+            let trailing = UIView(frame: CGRect(x: 0, y: 0, width: 12, height: 1))
+            field.rightView = trailing
+            field.rightViewMode = .always
+            MargenTheme.Interface.card(field, fill: palette.raisedSurface, radius: 12)
+            field.heightAnchor.constraint(greaterThanOrEqualToConstant: 48).isActive = true
         }
     }
 
     private func buildLayout() {
         scrollView.alwaysBounceVertical = true
+        scrollView.keyboardDismissMode = .interactive
         scrollView.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(scrollView)
 
@@ -121,17 +137,22 @@ final class AccountViewController: UIViewController {
         contentStack.translatesAutoresizingMaskIntoConstraints = false
         scrollView.addSubview(contentStack)
 
+        let preferredWidth = contentStack.widthAnchor.constraint(
+            equalTo: scrollView.frameLayoutGuide.widthAnchor, constant: -40
+        )
+        preferredWidth.priority = UILayoutPriority(999)
         NSLayoutConstraint.activate([
             scrollView.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
             scrollView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             scrollView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-            scrollView.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+            scrollView.bottomAnchor.constraint(equalTo: view.keyboardLayoutGuide.topAnchor),
+            scrollView.contentLayoutGuide.widthAnchor.constraint(equalTo: scrollView.frameLayoutGuide.widthAnchor),
 
             contentStack.topAnchor.constraint(equalTo: scrollView.contentLayoutGuide.topAnchor, constant: MargenTheme.Spacing.xl),
             contentStack.bottomAnchor.constraint(equalTo: scrollView.contentLayoutGuide.bottomAnchor, constant: -MargenTheme.Spacing.xl),
-            contentStack.leadingAnchor.constraint(equalTo: scrollView.contentLayoutGuide.leadingAnchor, constant: MargenTheme.contentMargin),
-            contentStack.trailingAnchor.constraint(equalTo: scrollView.contentLayoutGuide.trailingAnchor, constant: -MargenTheme.contentMargin),
-            contentStack.widthAnchor.constraint(equalTo: scrollView.frameLayoutGuide.widthAnchor, constant: -MargenTheme.contentMargin * 2),
+            contentStack.centerXAnchor.constraint(equalTo: scrollView.frameLayoutGuide.centerXAnchor),
+            contentStack.widthAnchor.constraint(lessThanOrEqualToConstant: 600),
+            preferredWidth,
         ])
     }
 
@@ -141,15 +162,27 @@ final class AccountViewController: UIViewController {
             $0.removeFromSuperview()
         }
 
-        contentStack.addArrangedSubview(makeNote(
-            "La cuenta es opcional. Puedes seguir leyendo como invitado: la biblioteca, el avance y Repaso se guardan en este iPhone."
+        let icon = UIImageView(image: UIImage(
+            systemName: "person.crop.circle", withConfiguration: UIImage.SymbolConfiguration(textStyle: .title2)
         ))
+        icon.tintColor = palette.accentText
+        icon.accessibilityElementsHidden = true
+        icon.setContentHuggingPriority(.required, for: .horizontal)
+        let identity = UIStackView(arrangedSubviews: [
+            icon, makeHeader(auth.session == nil ? "Lees como invitado" : "Tu cuenta")
+        ])
+        identity.alignment = .center
+        identity.spacing = 10
+        let introduction = makeNote(
+            "La cuenta es opcional. Puedes seguir leyendo como invitado: la biblioteca, el avance y Repaso se guardan en este iPhone."
+        )
+        contentStack.addArrangedSubview(makeCard([identity, introduction], fill: MargenTheme.Interface.selection))
 
         guard auth.isConfigured else {
-            contentStack.addArrangedSubview(makeHeader("Cuentas no configuradas"))
-            contentStack.addArrangedSubview(makeNote(
-                "Esta compilación no tiene un proyecto de Supabase. Todo el contenido local sigue disponible."
-            ))
+            contentStack.addArrangedSubview(makeCard([
+                makeHeader("Cuentas no configuradas"),
+                makeNote("Esta compilación no tiene un proyecto de Supabase. Todo el contenido local sigue disponible."),
+            ]))
             return
         }
 
@@ -161,23 +194,25 @@ final class AccountViewController: UIViewController {
     }
 
     private func renderSignedIn(_ session: SupabaseAuthSession) {
-        contentStack.addArrangedSubview(makeHeader(session.user.email ?? "Sesión iniciada"))
+        var accountDetails: [UIView] = [makeHeader(session.user.email ?? "Sesión iniciada")]
         if let username = session.user.username {
-            contentStack.addArrangedSubview(makeNote("Nombre visible: \(username)"))
+            accountDetails.append(makeNote("Nombre visible: \(username)"))
         }
-        contentStack.addArrangedSubview(makeNote(
+        accountDetails.append(makeNote(
             "Tu sesión se guarda en el llavero de este iPhone. Si vence y no hay conexión, puedes seguir leyendo."
         ))
+        contentStack.addArrangedSubview(makeCard(accountDetails))
 
-        contentStack.addArrangedSubview(makeHeader("Estadísticas de uso"))
-        contentStack.addArrangedSubview(makeNote(
+        var statistics: [UIView] = [makeHeader("Estadísticas de uso")]
+        statistics.append(makeNote(
             "Si lo activas, Margen envía a su servidor solo actividad estructurada: días que abres la app, importaciones terminadas o fallidas por formato, segundos de lectura y de escucha, intentos de Repaso sin respuestas ni nota, y metadatos de las solicitudes de IA con el consumo real que informa el proveedor."
         ))
-        contentStack.addArrangedSubview(makeNote(
+        statistics.append(makeNote(
             "Nunca envía títulos, nombres de archivo, rutas, párrafos, texto reconocido, explicaciones, preguntas, respuestas, citas ni tu puntuación. Este permiso es independiente de la ayuda del fragmento, el audio en la nube y Repaso."
         ))
 
         let consentSwitch = UISwitch()
+        consentSwitch.onTintColor = palette.accentText
         consentSwitch.isOn = session.userID.map { analytics.isGranted(for: $0) } ?? false
         consentSwitch.accessibilityLabel = "Enviar estadísticas de uso"
         consentSwitch.addAction(UIAction { [weak self] action in
@@ -198,28 +233,31 @@ final class AccountViewController: UIViewController {
         consentRow.axis = .horizontal
         consentRow.alignment = .center
         consentRow.spacing = MargenTheme.Spacing.m
-        contentStack.addArrangedSubview(consentRow)
+        statistics.append(consentRow)
 
-        contentStack.addArrangedSubview(makeStatus(AnalyticsConsentStatusCopy.text(
+        statistics.append(makeStatus(AnalyticsConsentStatusCopy.text(
             pending: analytics.pendingConsent,
             isEnabled: analytics.isEnabled
         )))
 
         if analytics.pendingCount > 0 {
-            contentStack.addArrangedSubview(makeNote(
+            statistics.append(makeNote(
                 "\(analytics.pendingCount) eventos esperando conexión. Se envían solo con esta cuenta y con el permiso activo."
             ))
         }
 
+        contentStack.addArrangedSubview(makeCard(statistics))
         let signOut = UIButton(type: .system)
-        signOut.configuration = .bordered()
-        signOut.configuration?.title = "Cerrar sesión"
-        signOut.configuration?.baseForegroundColor = .systemRed
+        signOut.configuration = MargenTheme.Interface.action(
+            "Cerrar sesión", symbol: "rectangle.portrait.and.arrow.right",
+            fill: palette.raisedSurface, foreground: .systemRed
+        )
         signOut.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
         signOut.addAction(UIAction { [weak self] _ in
             guard let self else { return }
             Task { @MainActor in
                 await self.auth.signOut()
+                self.showsErrorStatus = false
                 self.statusMessage = "Sesión cerrada. Sigues como invitado."
                 self.render()
             }
@@ -227,22 +265,28 @@ final class AccountViewController: UIViewController {
         contentStack.addArrangedSubview(signOut)
 
         if let statusMessage {
-            contentStack.addArrangedSubview(makeStatus(statusMessage))
+            contentStack.addArrangedSubview(makeCard(
+                [makeStatus(statusMessage, isError: showsErrorStatus)],
+                fill: showsErrorStatus ? MargenTheme.Interface.warning : MargenTheme.Interface.selection
+            ))
         }
     }
 
     private func renderSignedOut() {
-        contentStack.addArrangedSubview(makeHeader("Iniciar sesión o crear una cuenta"))
-        contentStack.addArrangedSubview(emailField)
-        contentStack.addArrangedSubview(passwordField)
-        contentStack.addArrangedSubview(usernameField)
+        let fields: [UIView] = [
+            makeHeader("Iniciar sesión o crear una cuenta"),
+            emailField, passwordField, usernameField,
+        ]
+        contentStack.addArrangedSubview(makeCard(fields))
 
         let signIn = makePrimaryButton("Iniciar sesión") { [weak self] in
             self?.submit(.signIn)
         }
         let signUp = UIButton(type: .system)
-        signUp.configuration = .bordered()
-        signUp.configuration?.title = "Crear cuenta"
+        signUp.configuration = MargenTheme.Interface.action(
+            "Crear cuenta", fill: MargenTheme.Interface.selection, foreground: palette.text
+        )
+        signUp.isEnabled = !isBusy
         signUp.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
         signUp.addAction(UIAction { [weak self] _ in self?.submit(.signUp) }, for: .primaryActionTriggered)
 
@@ -262,7 +306,10 @@ final class AccountViewController: UIViewController {
         ))
 
         if let statusMessage {
-            contentStack.addArrangedSubview(makeStatus(statusMessage))
+            contentStack.addArrangedSubview(makeCard(
+                [makeStatus(statusMessage, isError: showsErrorStatus)],
+                fill: showsErrorStatus ? MargenTheme.Interface.warning : MargenTheme.Interface.selection
+            ))
         }
     }
 
@@ -272,6 +319,7 @@ final class AccountViewController: UIViewController {
         guard !isBusy else { return }
         view.endEditing(true)
         statusMessage = nil
+        showsErrorStatus = false
         isBusy = true
         render()
 
@@ -297,6 +345,7 @@ final class AccountViewController: UIViewController {
                     }
                 }
             } catch {
+                self.showsErrorStatus = true
                 self.statusMessage = error.localizedDescription
             }
             self.isBusy = false
@@ -309,7 +358,7 @@ final class AccountViewController: UIViewController {
     private func makeHeader(_ text: String) -> UILabel {
         let label = UILabel()
         label.text = text
-        label.font = MargenTheme.sans(.title3, weight: .semibold)
+        label.font = palette.font(.title3, weight: .semibold)
         label.textColor = .label
         label.numberOfLines = 0
         label.adjustsFontForContentSizeCategory = true
@@ -319,18 +368,18 @@ final class AccountViewController: UIViewController {
     private func makeNote(_ text: String) -> UILabel {
         let label = UILabel()
         label.text = text
-        label.font = MargenTheme.sans(.footnote)
+        label.font = palette.font(.footnote)
         label.textColor = .secondaryLabel
         label.numberOfLines = 0
         label.adjustsFontForContentSizeCategory = true
         return label
     }
 
-    private func makeStatus(_ text: String) -> UILabel {
+    private func makeStatus(_ text: String, isError: Bool = false) -> UILabel {
         let label = UILabel()
         label.text = text
-        label.font = MargenTheme.sans(.footnote, weight: .semibold)
-        label.textColor = .label
+        label.font = palette.font(.footnote, weight: .semibold)
+        label.textColor = isError ? .systemRed : palette.text
         label.numberOfLines = 0
         label.adjustsFontForContentSizeCategory = true
         return label
@@ -344,16 +393,26 @@ final class AccountViewController: UIViewController {
     ) -> UILabel {
         let label = UILabel()
         label.text = text
-        label.font = MargenTheme.sans(style, weight: weight)
+        label.font = palette.font(style, weight: weight)
         label.textColor = color
+        label.numberOfLines = 0
         label.adjustsFontForContentSizeCategory = true
         return label
     }
 
+    private func makeCard(_ rows: [UIView], fill: UIColor = MargenTheme.TabContent.surface) -> UIView {
+        let stack = UIStackView(arrangedSubviews: rows)
+        stack.axis = .vertical
+        stack.spacing = 10
+        stack.isLayoutMarginsRelativeArrangement = true
+        stack.directionalLayoutMargins = NSDirectionalEdgeInsets(top: 16, leading: 16, bottom: 16, trailing: 16)
+        MargenTheme.Interface.card(stack, fill: fill, radius: palette.tileRadius)
+        return stack
+    }
+
     private func makePrimaryButton(_ title: String, action: @escaping () -> Void) -> UIButton {
         let button = UIButton(type: .system)
-        button.configuration = .borderedProminent()
-        button.configuration?.title = title
+        button.configuration = MargenTheme.Interface.action(title, fill: palette.orange, foreground: palette.ink)
         button.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
         button.addAction(UIAction { _ in action() }, for: .primaryActionTriggered)
         return button

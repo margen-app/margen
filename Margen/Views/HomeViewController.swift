@@ -372,7 +372,7 @@ final class HomeViewController: UIViewController {
             continueCard.apply(
                 title: latest.title,
                 detail: details,
-                action: "Continuar leyendo"
+                action: latest.resumableParagraphID == nil ? "Comenzar a leer" : "Continuar leyendo"
             )
         }
     }
