@@ -1,3 +1,4 @@
+import Combine
 import XCTest
 @testable import Margen
 
@@ -87,6 +88,43 @@ final class SpeechAudioCacheTests: XCTestCase {
         XCTAssertNil(SpeechAudioCache.audio(forDigest: second))
     }
 
+    @MainActor
+    func testCachedPlaybackRejectsAMissAfterPreflightWithoutRequestingSynthesis() async throws {
+        let text = "Un fragmento con audio preparado."
+        let digest = SpeechAudioCache.digest(of: text, language: SpeechLanguage.code(for: text))
+        // The bytes only stand in for an existing entry during the metadata probe.
+        // They are removed before the audio player can load them.
+        try SpeechAudioCache.store(Data([1]), digest: digest)
+        let speech = ParagraphSpeech()
+        defer { speech.stop() }
+        let cached = await speech.hasCachedDeepgramAudio(for: text)
+        XCTAssertTrue(cached)
+        SpeechAudioCache.remove(digests: [digest])
+
+        let rejection = expectation(description: "Cached-only playback reports the missing file")
+        let observer = speech.$errorMessage.compactMap { $0 }.prefix(1).sink { _ in rejection.fulfill() }
+        defer { observer.cancel() }
+        // An unconfigured client guarantees this test cannot use an external
+        // service. Its configuration error would reveal a request attempt.
+        speech.playDeepgram(
+            id: ReadingBlockID(paragraphID: UUID(), index: 0), text: text,
+            client: ReaderAPI(configuredURL: nil, token: nil), permitNetwork: false
+        )
+        await fulfillment(of: [rejection], timeout: 5)
+
+        XCTAssertEqual(speech.errorMessage, "El audio guardado ya no está disponible. Vuelve a elegir cómo escuchar.")
+        XCTAssertFalse(speech.isPlaying)
+        XCTAssertFalse(speech.isLoading)
+        XCTAssertNil(speech.activeBlockID)
+        XCTAssertNil(speech.passageRange)
+        XCTAssertNil(speech.wordRange)
+
+        speech.stop()
+        XCTAssertNil(speech.errorMessage)
+        XCTAssertFalse(speech.canSkipBack)
+        XCTAssertFalse(speech.canSkipForward)
+    }
+
     func testSentenceAwareChunkingKeepsSentencesWholeAndWithinTheLimit() {
         let sentence = "Esta oración es suficientemente larga para el ensayo."
         let text = Array(repeating: sentence, count: 80).joined(separator: " ")
@@ -112,5 +150,40 @@ final class SpeechAudioCacheTests: XCTestCase {
             giantChunks.flatMap { $0.split(whereSeparator: { $0.isWhitespace }) },
             giant.split(whereSeparator: { $0.isWhitespace })
         )
+    }
+}
+
+final class NativeSpeechRangeTests: XCTestCase {
+    func testSelectionRangeSurvivesRestartInsideComposedText() throws {
+        let selection = "👩🏽‍🚀 café e\u{301}cole"
+        let source = selection as NSString
+        let accentedWord = source.range(of: "e\u{301}cole")
+        let highlightOffset = 23
+        let slice = try XCTUnwrap(NativeSpeechSlice(
+            text: selection, startOffset: accentedWord.location + 1, highlightOffset: highlightOffset
+        ))
+
+        XCTAssertEqual(slice.startOffset, accentedWord.location)
+        XCTAssertEqual(slice.text, "e\u{301}cole")
+        XCTAssertEqual(
+            slice.blockRange(for: NSRange(location: 0, length: 1)),
+            NSRange(location: accentedWord.location + highlightOffset, length: 2)
+        )
+        XCTAssertEqual(
+            slice.blockRange(for: NSRange(location: 0, length: accentedWord.length)),
+            NSRange(location: accentedWord.location + highlightOffset, length: accentedWord.length)
+        )
+    }
+
+    func testSpeechRangesRejectMissingAndOutOfBoundsOffsets() throws {
+        let text = "📖 Uno"
+        let length = text.utf16.count
+        let slice = try XCTUnwrap(NativeSpeechSlice(text: text, startOffset: 1, highlightOffset: 0))
+        XCTAssertEqual(slice.startOffset, 0)
+        XCTAssertEqual(slice.blockRange(for: NSRange(location: 1, length: 1)), NSRange(location: 0, length: 2))
+        XCTAssertNil(NativeSpeechSlice(text: text, startOffset: length, highlightOffset: 0))
+        XCTAssertNil(NativeSpeechSlice(text: text, startOffset: 0, highlightOffset: Int.max))
+        XCTAssertNil(slice.blockRange(for: NSRange(location: NSNotFound, length: 1)))
+        XCTAssertNil(slice.blockRange(for: NSRange(location: length - 1, length: 2)))
     }
 }
