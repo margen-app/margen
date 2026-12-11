@@ -3,8 +3,7 @@ import UIKit
 
 /// Native UIKit root of the **Repaso** tab. It picks a real document and saved
 /// attempts; generation, consent, and scoring stay in `RepasoViewController`.
-/// The next step sits in one prominent card above the quieter chooser and
-/// history.
+/// The next step sits above a chooser and a journal of saved attempts.
 final class RepasoHomeViewController: UIViewController {
     private typealias Style = MargenTheme.Companion
     private let context: NSManagedObjectContext
@@ -57,6 +56,8 @@ final class RepasoHomeViewController: UIViewController {
         }
 
         scrollView.alwaysBounceVertical = true
+        scrollView.contentInsetAdjustmentBehavior = .never
+        scrollView.accessibilityIdentifier = "Repaso.Desplazamiento"
         scrollView.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(scrollView)
 
@@ -66,17 +67,17 @@ final class RepasoHomeViewController: UIViewController {
         contentStack.translatesAutoresizingMaskIntoConstraints = false
         scrollView.addSubview(contentStack)
 
-        // The former layout centered a 620 pt column with a 16 pt margin.
+        let safe = view.safeAreaLayoutGuide
         let fillWidth = contentStack.widthAnchor.constraint(
             equalTo: scrollView.frameLayoutGuide.widthAnchor,
             constant: -2 * MargenTheme.contentMargin
         )
         fillWidth.priority = .defaultHigh
         NSLayoutConstraint.activate([
-            scrollView.topAnchor.constraint(equalTo: view.topAnchor),
-            scrollView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
-            scrollView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-            scrollView.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+            scrollView.topAnchor.constraint(equalTo: safe.topAnchor),
+            scrollView.leadingAnchor.constraint(equalTo: safe.leadingAnchor),
+            scrollView.trailingAnchor.constraint(equalTo: safe.trailingAnchor),
+            scrollView.bottomAnchor.constraint(equalTo: safe.bottomAnchor),
             scrollView.contentLayoutGuide.widthAnchor.constraint(equalTo: scrollView.frameLayoutGuide.widthAnchor),
             contentStack.topAnchor.constraint(
                 equalTo: scrollView.contentLayoutGuide.topAnchor,
@@ -173,9 +174,11 @@ final class RepasoHomeViewController: UIViewController {
         let heading = makeHeader("Mi repaso")
         Style.Typography.style(heading, as: .largeTitle, weight: .bold, pointSize: 42)
         heading.accessibilityIdentifier = "Repaso.Título"
-        let header = UIStackView(arrangedSubviews: [identity, heading])
+        let subtitle = note("Vuelve a tus lecturas y revisa lo que recuerdas.")
+        let header = UIStackView(arrangedSubviews: [identity, heading, subtitle])
         header.axis = .vertical
         header.spacing = 10
+        header.setCustomSpacing(3, after: heading)
         contentStack.addArrangedSubview(header)
 
         if documents.isEmpty {
@@ -254,23 +257,25 @@ final class RepasoHomeViewController: UIViewController {
     }
 
     private func makeNextStepCard(_ document: ReadingDocument) -> UIView {
-        let (card, stack) = makeCard(fill: Style.lilac)
+        let (card, stack) = makeCard(fill: Style.journal)
         card.accessibilityIdentifier = "Repaso.Avance"
-        let heading = makeHeader(document.title)
+        let prompt = note("Desde tu lectura")
+        Style.Typography.style(prompt, as: .caption1, weight: .bold)
+        prompt.textColor = Style.olive
+        let section = savedSectionTitle(for: document)
+        let heading = makeHeader(section ?? document.title)
         Style.Typography.style(heading, as: .title2, weight: .bold)
-        let copy = UIStackView(arrangedSubviews: [
-            note("A partir de tu avance"), heading, note(subtitle(document)),
-        ])
-        copy.axis = .vertical
-        copy.spacing = 5
-        let cover = CompanionDocumentArtworkView()
-        cover.configure(document)
-        let feature = UIStackView(arrangedSubviews: [cover, copy])
-        feature.spacing = 13
-        feature.alignment = .center
-        cover.widthAnchor.constraint(equalToConstant: 48).isActive = true
-        cover.heightAnchor.constraint(equalToConstant: 64).isActive = true
-        stack.addArrangedSubview(feature)
+        let detail = note(section == nil ? subtitle(document) : "\(document.title) · \(document.format.displayName)")
+        let ruledCopy = UIStackView(arrangedSubviews: [prompt, heading, detail])
+        ruledCopy.axis = .vertical
+        ruledCopy.spacing = 5
+        let accent = UIView()
+        accent.backgroundColor = Style.olive
+        accent.layer.cornerRadius = 2
+        accent.widthAnchor.constraint(equalToConstant: 3).isActive = true
+        let entry = UIStackView(arrangedSubviews: [accent, ruledCopy])
+        entry.spacing = 10
+        stack.addArrangedSubview(entry)
         stack.addArrangedSubview(prominentButton(title: "Elegir sección para repasar") { [weak self] in
             self?.openRepaso(document, session: nil)
         })
@@ -294,6 +299,17 @@ final class RepasoHomeViewController: UIViewController {
             self?.onOpenLibrary()
         })
         return card
+    }
+
+    private func savedSectionTitle(for document: ReadingDocument) -> String? {
+        guard let id = document.resumableParagraphID else { return nil }
+        let request = NSFetchRequest<ReadingParagraph>(entityName: "ReadingParagraph")
+        request.predicate = NSPredicate(format: "document == %@ AND id == %@", document, id as CVarArg)
+        request.fetchLimit = 1
+        guard let paragraph = try? context.fetch(request).first else { return nil }
+        let title = document.sections.first { $0.index == Int(paragraph.sectionIndex) }?.title ?? paragraph.sectionTitle
+        guard let title, !title.isEmpty, title != document.title else { return nil }
+        return title == title.uppercased() && title != title.lowercased() ? title.capitalized : title
     }
 
     private func note(_ text: String) -> UILabel {
@@ -353,13 +369,12 @@ final class RepasoHomeViewController: UIViewController {
     }
 
     private func makeSavedAttempts() -> UIView {
-        let container = UIStackView()
-        container.axis = .vertical
+        let (journal, container) = makeCard(fill: Style.lilac)
         container.spacing = MargenTheme.Spacing.s
 
         let heading = makeHeader("Repasos guardados")
         MargenTheme.TabContent.style(heading, as: .title3, weight: .bold)
-        container.accessibilityIdentifier = "Repaso.Guardados"
+        journal.accessibilityIdentifier = "Repaso.Guardados"
         container.addArrangedSubview(heading)
 
         let savedSessions = sessions.filter { $0.document != nil }
@@ -380,12 +395,13 @@ final class RepasoHomeViewController: UIViewController {
                         self?.openRepaso(document, session: session)
                     }
                 )
+                row.accessibilityIdentifier = "Repaso.IntentoGuardado"
                 list.addArrangedSubview(Style.divider())
                 list.addArrangedSubview(row)
             }
             container.addArrangedSubview(list)
         }
-        return container
+        return journal
     }
 }
 

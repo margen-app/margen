@@ -624,6 +624,42 @@ final class TabGeometryTests: XCTestCase {
         }
     }
 
+    func testReviewHistoryClearsTheFloatingCapsuleAtTheEndOfTheScroll() async throws {
+        let container = try await store(populated: true, compactTitles: true)
+        let context = container.viewContext
+        let documents = try context.fetch(NSFetchRequest<ReadingDocument>(entityName: "ReadingDocument"))
+        let book = try XCTUnwrap(documents.first { $0.resumableParagraphID != nil })
+        let position = try XCTUnwrap(book.resumableParagraphID)
+        for index in 0..<4 {
+            let entity = try XCTUnwrap(NSEntityDescription.entity(forEntityName: "ReviewSession", in: context))
+            let attempt = ReviewSession(entity: entity, insertInto: context)
+            attempt.id = UUID()
+            attempt.document = book
+            attempt.sectionIndex = 0
+            attempt.sectionTitle = "Sección \(index + 1)"
+            attempt.createdAt = Date(timeIntervalSince1970: Double(index))
+            attempt.firstParagraphID = position
+            attempt.lastParagraphID = position
+            attempt.questionsData = try ReviewPayloadCodec.encodeQuestions([])
+        }
+        try context.save()
+        for category in categories {
+            let repaso = RepasoHomeViewController(
+                context: context, onOpenLibrary: {}, onOpenRepaso: { _ in }, onOpenReader: { _, _ in }
+            )
+            repaso.traitOverrides.preferredContentSizeCategory = category
+            let tabs = makeTabs(home: UIViewController(), library: UIViewController(), repaso: repaso)
+            tabs.selectedIndex = AppTab.repaso.index
+            try withWindow(root: tabs, width: 320) { window in
+                let scroll = try XCTUnwrap(view("Repaso.Desplazamiento", in: repaso.view) as? UIScrollView)
+                let entries = descendants(of: scroll).filter { $0.accessibilityIdentifier == "Repaso.IntentoGuardado" }
+                XCTAssertEqual(entries.count, 4)
+                let last = try XCTUnwrap(entries.last)
+                try assertReviewFooterVisible(last, in: scroll, tabs: tabs, window: window)
+            }
+        }
+    }
+
     func testCaptureVisualHandoff() async throws {
         for hasDocuments in [false, true] {
             let container = try await store(populated: hasDocuments, compactTitles: true)
@@ -907,7 +943,7 @@ final class IntegratedOfflineCaptureTests: XCTestCase {
                     }
                 }
                 streak.dismissCelebration()
-                let home = makeHome(context, streak: streak, storyboard: true)
+                let home = makeHome(context, streak: streak, storyboard: true, onOpenAccount: {})
                 let library = makeLibrary(context, storyboard: true)
                 let repaso = RepasoHomeViewController(
                     context: context, onOpenLibrary: {}, onOpenRepaso: { _ in }, onOpenReader: { _, _ in }
@@ -925,7 +961,12 @@ final class IntegratedOfflineCaptureTests: XCTestCase {
                                 as? CompanionDocumentArtworkView else { return false }
                             return cover.hasPreview
                         }
-                        try await self.capture("MargenOffline-v6-inicio-\(appearance)", window: window)
+                        try await self.capture("MargenOffline-v6-inicio-\(appearance)", window: window) {
+                            let account = try view("Inicio.Cuenta", in: home.view)
+                            guard !account.isHidden, account.window === window else {
+                                throw CaptureError.notReady("Cuenta in the phase-one Inicio fixture")
+                            }
+                        }
 
                         tabs.selectedIndex = AppTab.biblioteca.index
                         let table = try XCTUnwrap(view("Biblioteca.Lista", in: library.view) as? UITableView)
@@ -943,6 +984,11 @@ final class IntegratedOfflineCaptureTests: XCTestCase {
                                 && findSubview(in: repaso.view) { $0.accessibilityIdentifier == "Repaso.Guardados" } != nil
                         }
                         try await self.capture("MargenOffline-v6-repaso-\(appearance)", window: window)
+                        let scroll = try XCTUnwrap(view("Repaso.Desplazamiento", in: repaso.view) as? UIScrollView)
+                        let last = try view("Repaso.IntentoGuardado", in: scroll)
+                        try assertReviewFooterVisible(last, in: scroll, tabs: tabs, window: window)
+                        try await self.capture("MargenOffline-v61-repaso-final-\(appearance)", window: window)
+                        scroll.setContentOffset(.zero, animated: false)
                     }
                     window.overrideUserInterfaceStyle = .light
                     tabs.selectedIndex = AppTab.inicio.index
@@ -1627,6 +1673,22 @@ private func findSubview(in root: UIView, matching predicate: (UIView) -> Bool) 
 @MainActor
 private func descendants(of view: UIView) -> [UIView] {
     view.subviews.flatMap { [$0] + descendants(of: $0) }
+}
+
+@MainActor
+private func assertReviewFooterVisible(
+    _ last: UIView, in scroll: UIScrollView, tabs: MargenTabBarController, window: UIWindow,
+    file: StaticString = #filePath, line: UInt = #line
+) throws {
+    window.layoutIfNeeded()
+    let insets = scroll.adjustedContentInset
+    let bottom = max(-insets.top, scroll.contentSize.height - scroll.bounds.height + insets.bottom)
+    scroll.setContentOffset(CGPoint(x: 0, y: bottom), animated: false)
+    window.layoutIfNeeded()
+    let capsule = try XCTUnwrap(findSubview(in: tabs.tabBar) { $0.accessibilityIdentifier == "Margen.TabCapsule" })
+    let gap = capsule.convert(capsule.bounds, to: window).minY - last.convert(last.bounds, to: window).maxY
+    XCTAssertTrue(scroll.bounds.insetBy(dx: -1, dy: -1).contains(last.convert(last.bounds, to: scroll)), file: file, line: line)
+    XCTAssertGreaterThanOrEqual(gap, 12, "The final saved attempt must clear the native capsule", file: file, line: line)
 }
 
 private func captureLog(_ message: String) {

@@ -301,7 +301,7 @@ final class RootContainerViewController: UIViewController {
         guard let navigation = tabController?.viewControllers?[tab.index] as? UINavigationController else { return }
         let reader = ReaderViewController(documentID: documentID, client: client, analytics: analytics)
         reader.hidesBottomBarWhenPushed = true
-        navigation.pushViewController(reader, animated: true)
+        navigation.pushViewController(reader, animated: !UIAccessibility.isReduceMotionEnabled)
     }
 
     private func openReaderFromRepaso(documentID: UUID, paragraphID: UUID?) {
@@ -315,7 +315,7 @@ final class RootContainerViewController: UIViewController {
             analytics: analytics
         )
         reader.hidesBottomBarWhenPushed = true
-        navigation.pushViewController(reader, animated: true)
+        navigation.pushViewController(reader, animated: !UIAccessibility.isReduceMotionEnabled)
     }
 
     private func presentAccount() {
