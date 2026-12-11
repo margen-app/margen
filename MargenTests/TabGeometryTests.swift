@@ -1491,8 +1491,8 @@ final class IntegratedOfflineCaptureTests: XCTestCase {
                     picker.sendActions(for: .valueChanged)
                     XCTAssertEqual(picker.accessibilityValue, "Claro")
                 }
-                try scrollHelp(help, to: heading)
-                try await capture("MargenOffline-v7-ayuda-\(name)-fixture", window: window)
+                try await captureHelpState("MargenOffline-v7-ayuda-\(name)-fixture", in: help,
+                                           window: window, showing: heading)
             }
         }
     }
@@ -1515,26 +1515,39 @@ final class IntegratedOfflineCaptureTests: XCTestCase {
             consent.sendActions(for: .valueChanged)
             XCTAssertTrue(submit.isEnabled)
             submit.sendActions(for: .primaryActionTriggered)
-            try scrollHelp(help, to: "Comparando tu explicación…")
-            try await capture("MargenOffline-v7-ayuda-carga-fixture", window: window)
+            try await captureHelpState("MargenOffline-v7-ayuda-carga-fixture", in: help,
+                                       window: window, showing: "Comparando tu explicación…")
             let message = "No se pudo completar la solicitud. Inténtalo de nuevo."
             try await waitForCapture("Offline fixture error") {
                 findSubview(in: help.view) { ($0 as? UILabel)?.text == message } != nil
             }
-            try scrollHelp(help, to: message)
-            try await capture("MargenOffline-v7-ayuda-error-fixture", window: window) {
+            try await captureHelpState("MargenOffline-v7-ayuda-error-fixture", in: help,
+                                       window: window, showing: message) {
                 XCTAssertEqual(submit.configuration?.title, "Reintentar explicación")
             }
         }
     }
 
-    private func scrollHelp(_ help: ParagraphHelpViewController, to text: String) throws {
-        help.view.layoutIfNeeded()
+    private func captureHelpState(
+        _ name: String, in help: ParagraphHelpViewController, window: UIWindow, showing text: String,
+        validate: (() throws -> Void)? = nil
+    ) async throws {
+        window.layoutIfNeeded()
         let scroll = try XCTUnwrap(help.view.subviews.compactMap { $0 as? UIScrollView }.first)
         let target = try XCTUnwrap(findSubview(in: scroll) { ($0 as? UILabel)?.text == text })
         let frame = target.convert(target.bounds, to: scroll)
         scroll.scrollRectToVisible(frame.insetBy(dx: 0, dy: -90), animated: false)
-        XCTAssertTrue(scroll.bounds.intersects(frame), text)
+        try await capture(name, window: window) {
+            window.layoutIfNeeded()
+            let labelFrame = target.convert(target.bounds, to: window)
+            let viewport = scroll.convert(scroll.bounds, to: window).intersection(window.bounds)
+            XCTAssertTrue(target.window === window && target.isDescendant(of: scroll), text)
+            XCTAssertFalse(target.isHidden, text)
+            XCTAssertFalse(labelFrame.isEmpty, text)
+            XCTAssertTrue(viewport.insetBy(dx: -1, dy: -1).contains(labelFrame),
+                          "\(text): \(labelFrame) outside \(viewport); scroll offset \(scroll.contentOffset)")
+            try validate?()
+        }
     }
 
     private func assertHelpEditorFits(_ help: ParagraphHelpViewController) throws {
