@@ -300,7 +300,8 @@ final class HomeViewController: UIViewController {
     }
 
     private func installReadingActions() {
-        for button in [importShortcut, goToLibraryButton, reviewButton] as [UIButton] {
+        let actions: [UIButton] = [importShortcut, goToLibraryButton, reviewButton]
+        for button in actions {
             button.removeFromSuperview()
             button.contentHorizontalAlignment = .leading
         }
@@ -594,8 +595,11 @@ final class HomeReadingCard: UIButton {
         accessibilityTraits = .button
         let typography = Style.Typography.self
         typography.style(headingLabel, as: .title2, weight: .bold, pointSize: 23)
+        headingLabel.lineBreakMode = .byWordWrapping
         typography.style(detailLabel, as: .footnote, weight: .medium)
+        detailLabel.accessibilityIdentifier = "Inicio.PosiciónGuardada"
         typography.style(actionLabel, as: .subheadline, weight: .bold)
+        actionLabel.accessibilityIdentifier = "Inicio.AcciónLectura"
         headingLabel.textColor = Style.text
         detailLabel.textColor = Style.muted
         actionLabel.textColor = Style.ink

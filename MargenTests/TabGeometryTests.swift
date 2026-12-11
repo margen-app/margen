@@ -10,8 +10,15 @@ final class TabGeometryTests: XCTestCase {
     private let categories: [UIContentSizeCategory] = [.large, .accessibilityExtraExtraExtraLarge]
 
     func testInicioColumnAndShortcutsFitBothConstructionPaths() async throws {
+        let savedPlace = "THE FULL PROJECT GUTENBERG LICENSE"
         for hasDocuments in [false, true] {
             let container = try await store(populated: hasDocuments)
+            if hasDocuments {
+                let request = NSFetchRequest<ReadingParagraph>(entityName: "ReadingParagraph")
+                let paragraph = try XCTUnwrap(container.viewContext.fetch(request).first)
+                paragraph.sectionTitle = savedPlace
+                try container.viewContext.save()
+            }
             let streak = try makeStreak()
             for storyboard in [true, false] {
                 for width in widths {
@@ -46,6 +53,9 @@ final class TabGeometryTests: XCTestCase {
                             XCTAssertFalse(margi.hasAmbiguousLayout)
                             if hasDocuments {
                                 let cover = try view("Inicio.Portada", in: card)
+                                let position = try XCTUnwrap(view("Inicio.PosiciónGuardada", in: card) as? UILabel)
+                                XCTAssertTrue(position.text?.contains(savedPlace.capitalized) == true)
+                                XCTAssertTrue(card.accessibilityLabel?.contains(savedPlace) == true)
                                 XCTAssertGreaterThanOrEqual(cover.bounds.height, 116)
                                 XCTAssertGreaterThanOrEqual(libraryFrame.minY + 1, card.frame.maxY)
                                 XCTAssertGreaterThanOrEqual(reviewFrame.minY + 1, libraryFrame.maxY)
@@ -57,8 +67,10 @@ final class TabGeometryTests: XCTestCase {
                             XCTAssertEqual(heatmap.arrangedSubviews.count, 13)
                             XCTAssertLessThan(week.convert(week.bounds, to: column).maxY, heatmap.convert(heatmap.bounds, to: column).minY)
                             XCTAssertLessThanOrEqual(heatmap.convert(heatmap.bounds, to: column).maxX, column.bounds.maxX + 1)
-                            scroll.scrollRectToVisible(card.convert(card.bounds, to: scroll), animated: false)
-                            XCTAssertTrue(scroll.bounds.intersects(card.convert(card.bounds, to: scroll)))
+                            let action = try view("Inicio.AcciónLectura", in: card)
+                            let actionFrame = action.convert(action.bounds, to: scroll)
+                            scroll.scrollRectToVisible(actionFrame, animated: false)
+                            XCTAssertTrue(scroll.bounds.insetBy(dx: -1, dy: -1).contains(actionFrame))
                         }
                     }
                 }
@@ -212,12 +224,15 @@ final class TabGeometryTests: XCTestCase {
                         XCTAssertEqual(remaining.isHidden, loading)
                         if !loading {
                             XCTAssertEqual(try assertReadableAudioLabel("reader.audio.remaining", in: bar).text, "-63:00")
+                            XCTAssertFalse(elapsed.convert(elapsed.bounds, to: bar)
+                                .intersects(remaining.convert(remaining.bounds, to: bar)))
                         }
                         let speed = try assertAudioControl("Velocidad de reproducción", in: bar)
                         XCTAssertEqual(speed.currentTitle, "1,25×")
                         XCTAssertGreaterThan(speed.convert(speed.bounds, to: bar).midX, bar.bounds.midX)
                         XCTAssertLessThan(speed.bounds.width, max(44, ceil(speed.intrinsicContentSize.width)) + 1)
                         let play = try assertAudioControl(playing ? "Pausar" : "Reanudar", in: bar)
+                        XCTAssertFalse(speed.convert(speed.bounds, to: bar).intersects(play.convert(play.bounds, to: bar)))
                         XCTAssertEqual(play.isEnabled, !loading)
                         XCTAssertEqual(try assertAudioControl("Retroceder 15 segundos", in: bar).isEnabled, !loading)
                         XCTAssertEqual(try assertAudioControl("Avanzar 15 segundos", in: bar).isEnabled, !loading)
@@ -1303,11 +1318,18 @@ final class IntegratedOfflineCaptureTests: XCTestCase {
                     let scroll = try XCTUnwrap(help.view.subviews.compactMap { $0 as? UIScrollView }.first)
                     let target = editor.convert(editor.bounds, to: scroll).insetBy(dx: 0, dy: -32)
                     scroll.scrollRectToVisible(target, animated: false)
-                    try await self.capture("MargenOffline-ayuda-editor-oscuro", window: window)
                     let textEditor = try XCTUnwrap(editor as? UITextView)
                     XCTAssertTrue(textEditor.becomeFirstResponder())
                     defer { textEditor.resignFirstResponder() }
                     try await waitForCapture("Explanation editor focus") { textEditor.isFirstResponder }
+                    let draft = "El fragmento explica las condiciones de uso del libro digital."
+                    textEditor.insertText(draft)
+                    scroll.scrollRectToVisible(target, animated: false)
+                    try await self.capture("MargenOffline-ayuda-editor-oscuro", window: window) {
+                        XCTAssertTrue(textEditor.isFirstResponder)
+                        XCTAssertEqual(textEditor.text, draft)
+                        XCTAssertTrue(scroll.bounds.intersects(editor.convert(editor.bounds, to: scroll)))
+                    }
                     let consent = try view("paragraphHelp.consent", in: help.view)
                     scroll.scrollRectToVisible(consent.convert(consent.bounds, to: scroll).insetBy(dx: 0, dy: -12), animated: false)
                     window.layoutIfNeeded()
