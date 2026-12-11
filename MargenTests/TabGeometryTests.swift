@@ -93,7 +93,7 @@ final class TabGeometryTests: XCTestCase {
                             XCTAssertGreaterThanOrEqual(try view("Biblioteca.Importar", in: table).bounds.height, 44)
                             let empty = try view("Biblioteca.Vacía", in: table)
                             XCTAssertEqual(empty.isHidden, hasDocuments)
-                            let usesSpread = width >= 568 && !category.isAccessibilityCategory
+                            let usesSpread = width >= 390 && !category.isAccessibilityCategory
                             XCTAssertEqual(table.numberOfRows(inSection: 0), hasDocuments ? (usesSpread ? 3 : 5) : 0)
                             XCTAssertLessThanOrEqual(table.contentSize.width, width + 1)
                             if hasDocuments {
@@ -339,15 +339,19 @@ final class TabGeometryTests: XCTestCase {
             document.importTotal = 0
             try container.viewContext.save()
 
-            let library = makeLibrary(container.viewContext, storyboard: true)
-            try withWindow(root: library, width: 393) { window in
-                let table = try XCTUnwrap(view("Biblioteca.Lista", in: library.view) as? UITableView)
-                let indexPath = IndexPath(row: 3, section: 0)
-                table.scrollToRow(at: indexPath, at: .middle, animated: false)
-                window.layoutIfNeeded()
-                let cell = try XCTUnwrap(table.cellForRow(at: indexPath))
-                let metadata = try XCTUnwrap(view("Biblioteca.Metadatos", in: cell) as? UILabel)
-                XCTAssertEqual(metadata.text, expected)
+            for width in [CGFloat(320), 393] {
+                let library = makeLibrary(container.viewContext, storyboard: true)
+                try withWindow(root: library, width: width) { window in
+                    let table = try XCTUnwrap(view("Biblioteca.Lista", in: library.view) as? UITableView)
+                    let indexPath = IndexPath(row: width == 320 ? 3 : 2, section: 0)
+                    table.scrollToRow(at: indexPath, at: .middle, animated: false)
+                    window.layoutIfNeeded()
+                    let cell = try XCTUnwrap(table.cellForRow(at: indexPath))
+                    let labels = descendants(of: cell).compactMap { $0 as? UILabel }
+                    let metadata = labels.filter { $0.accessibilityIdentifier == "Biblioteca.Metadatos" }
+                    XCTAssertEqual(metadata.filter { $0.text == expected }.count, 1)
+                    XCTAssertFalse(metadata.contains { $0.text?.contains("0 de 0") == true })
+                }
             }
         }
     }
@@ -921,9 +925,8 @@ final class IntegratedOfflineCaptureTests: XCTestCase {
                         let stack = tabs.selectedViewController as? UINavigationController
                         guard tabs.presentedViewController == nil, stack?.presentedViewController == nil,
                               stack?.visibleViewController === library, table.window === window,
-                              table.numberOfRows(inSection: 0) == books.count,
                               !table.visibleCells.isEmpty else {
-                            throw CaptureError.notReady("Biblioteca with all bundled document rows")
+                            throw CaptureError.notReady("Biblioteca mounted with the bundled documents")
                         }
                         let visibleTitles = Set(table.visibleCells.flatMap { cell in
                             books.values.compactMap { book in
@@ -986,8 +989,8 @@ final class IntegratedOfflineCaptureTests: XCTestCase {
                         tabs.selectedIndex = AppTab.biblioteca.index
                         let table = try XCTUnwrap(view("Biblioteca.Lista", in: library.view) as? UITableView)
                         try await waitForCapture("Real EPUB and PDF previews plus the TXT jacket") {
-                            let artwork = table.visibleCells.compactMap { cell in
-                                findSubview(in: cell) { $0 is CompanionDocumentArtworkView } as? CompanionDocumentArtworkView
+                            let artwork = table.visibleCells.flatMap { cell in
+                                descendants(of: cell).compactMap { $0 as? CompanionDocumentArtworkView }
                             }
                             return artwork.count == books.count && artwork.filter { $0.hasPreview }.count == 2
                         }

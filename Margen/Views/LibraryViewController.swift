@@ -277,7 +277,7 @@ final class LibraryViewController: UIViewController {
     }
 
     private var wantsEditorialSpread: Bool {
-        tableView.bounds.width >= 568 && !traitCollection.preferredContentSizeCategory.isAccessibilityCategory
+        tableView.bounds.width >= 390 && !traitCollection.preferredContentSizeCategory.isAccessibilityCategory
     }
 
     private func documentAtRow(_ indexPath: IndexPath) -> ReadingDocument? {
@@ -379,7 +379,7 @@ final class LibraryViewController: UIViewController {
             self?.documentPendingDeletion = nil
         })
         if let popover = alert.popoverPresentationController {
-            let source = sourceView ?? view
+            let source: UIView = sourceView.flatMap { $0.window == nil ? nil : $0 } ?? view
             popover.sourceView = source
             popover.sourceRect = source.bounds
         }
@@ -868,8 +868,10 @@ private final class LibraryShelfTile: UIView {
         Style.Typography.style(title, as: .headline, weight: .semibold)
         title.lineBreakMode = .byWordWrapping
         Style.Typography.style(metadata, as: .footnote)
+        metadata.lineBreakMode = .byWordWrapping
         title.textColor = Style.text
         metadata.textColor = Style.muted
+        metadata.accessibilityIdentifier = "Biblioteca.Metadatos"
 
         let matte = UIView()
         matte.backgroundColor = Style.lilac
