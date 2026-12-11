@@ -561,13 +561,34 @@ final class ReaderExperienceCorrectionsTests: XCTestCase {
             window.rootViewController = nil
         }
         let scroll = UIScrollView()
+        scroll.translatesAutoresizingMaskIntoConstraints = false
         scroll.contentInsetAdjustmentBehavior = .never
+        scroll.clipsToBounds = true
         container.addSubview(scroll)
         let first = BlockTextView()
         let second = BlockTextView()
         let string = "Primera línea\nSegunda línea\nTercera línea"
         scroll.addSubview(first)
         scroll.addSubview(second)
+        let content = scroll.contentLayoutGuide
+        let contentHeight = content.heightAnchor.constraint(equalTo: scroll.frameLayoutGuide.heightAnchor, multiplier: 2)
+        let secondTop = second.topAnchor.constraint(equalTo: content.topAnchor)
+        let firstHeight = first.heightAnchor.constraint(equalToConstant: 1)
+        let secondHeight = second.heightAnchor.constraint(equalToConstant: 1)
+        NSLayoutConstraint.activate([
+            scroll.topAnchor.constraint(equalTo: container.topAnchor),
+            scroll.bottomAnchor.constraint(equalTo: container.bottomAnchor),
+            scroll.leadingAnchor.constraint(equalTo: container.leadingAnchor),
+            scroll.trailingAnchor.constraint(equalTo: container.trailingAnchor),
+            content.widthAnchor.constraint(equalTo: scroll.frameLayoutGuide.widthAnchor),
+            contentHeight,
+            first.topAnchor.constraint(equalTo: content.topAnchor, constant: 8),
+            secondTop, firstHeight, secondHeight,
+            first.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 24),
+            first.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -24),
+            second.leadingAnchor.constraint(equalTo: first.leadingAnchor),
+            second.trailingAnchor.constraint(equalTo: first.trailingAnchor),
+        ])
         let guide = LineGuideController()
         guide.install(in: container)
         guide.setEnabled(true)
@@ -580,28 +601,30 @@ final class ReaderExperienceCorrectionsTests: XCTestCase {
         ] {
             window.frame.size = size
             window.layoutIfNeeded()
-            scroll.frame = container.bounds
-            scroll.contentSize = CGSize(width: size.width, height: size.height * 2)
+            secondTop.constant = scroll.bounds.height / 2 + 35
             scroll.setContentOffset(.zero, animated: false)
             let paragraph = NSMutableParagraphStyle()
             paragraph.lineSpacing = spacing
             let text = NSAttributedString(string: string, attributes: [
                 .font: UIFont.systemFont(ofSize: pointSize), .paragraphStyle: paragraph,
             ])
-            for (block, origin) in [(first, CGFloat(8)), (second, size.height / 2 + 35)] {
-                let width = size.width - 48
-                block.frame = CGRect(x: 24, y: origin, width: width, height: 1)
+            for (block, heightConstraint) in [(first, firstHeight), (second, secondHeight)] {
                 block.attributedText = text
-                let height = block.sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude)).height
-                block.frame.size.height = ceil(height)
-                block.layoutIfNeeded()
+                let target = CGSize(width: scroll.bounds.width - 48, height: CGFloat.greatestFiniteMagnitude)
+                heightConstraint.constant = ceil(block.sizeThatFits(target).height)
             }
+            window.layoutIfNeeded()
+            let initialFrame = second.convert(second.bounds, to: container)
+            XCTAssertEqual(initialFrame.minY, secondTop.constant, accuracy: 1)
+            XCTAssertEqual(initialFrame.width, size.width - 48, accuracy: 1)
             let initialRows = try renderedRows(in: second, relativeTo: container)
             guard initialRows.count == 3 else {
                 return XCTFail("Expected three independently measured TextKit rows, got \(initialRows)")
             }
             guide.refresh()
-            container.layoutIfNeeded()
+            window.layoutIfNeeded()
+            XCTAssertEqual(second.convert(second.bounds, to: container), initialFrame,
+                           "Sampling and installing the guide must leave the text frame in the same coordinate space.")
             let initialBand = try XCTUnwrap(guide.highlightedLine)
             XCTAssertGreaterThan(first.bounds.height, pointSize)
             XCTAssertLessThan(first.frame.maxY, container.bounds.midY, "The preferred point must land in the gap.")
@@ -614,18 +637,25 @@ final class ReaderExperienceCorrectionsTests: XCTestCase {
 
             let offset = initialRows[1].midY - container.bounds.midY
             scroll.setContentOffset(CGPoint(x: 0, y: offset), animated: false)
-            guide.refresh()
-            let scrolledBand = try XCTUnwrap(guide.highlightedLine)
+            window.layoutIfNeeded()
             let scrolledRows = try renderedRows(in: second, relativeTo: container)
             guard scrolledRows.count == 3 else {
                 return XCTFail("Expected three rows after scrolling, got \(scrolledRows)")
             }
+            let scrolledFrame = second.convert(second.bounds, to: container)
+            let geometry = "offset \(scroll.contentOffset), viewport \(container.bounds), block \(scrolledFrame), rows \(scrolledRows)"
+            XCTAssertEqual(scrolledFrame.minY, initialFrame.minY - scroll.contentOffset.y, accuracy: 1, geometry)
+            XCTAssertEqual(scrolledRows[1].midY, container.bounds.midY, accuracy: 1, geometry)
+            guide.refresh()
+            let scrolledBand = try XCTUnwrap(guide.highlightedLine, geometry)
             try assertBand(scrolledBand, highlights: scrolledRows[1], in: second, relativeTo: container)
             XCTAssertLessThan(scrolledBand.maxY, scrolledRows[2].midY)
             XCTAssertGreaterThan(scrolledBand.minY, scrolledRows[0].midY)
         }
 
         scroll.setContentOffset(CGPoint(x: 0, y: scroll.contentSize.height - scroll.bounds.height), animated: false)
+        window.layoutIfNeeded()
+        XCTAssertFalse(second.convert(second.bounds, to: container).intersects(container.bounds))
         guide.refresh()
         XCTAssertNil(guide.highlightedLine, "Offscreen text must not veil an empty viewport.")
         XCTAssertTrue(handle.isHidden)
