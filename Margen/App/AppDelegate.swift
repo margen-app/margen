@@ -67,8 +67,7 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     }
 }
 
-/// Owns the tab root once the store is open, the launch transition, and the
-/// merge of background-context saves into the view context.
+/// Owns the tab root once the store is open and the launch transition.
 final class RootContainerViewController: UIViewController {
     private let persistence: Persistence
     private let importer: ImportCoordinator
@@ -141,19 +140,6 @@ final class RootContainerViewController: UIViewController {
             .sink { [weak self] error in
                 guard let self, let error else { return }
                 self.showUnavailable(message: error.localizedDescription)
-            }
-            .store(in: &cancellables)
-
-        NotificationCenter.default
-            .publisher(for: .NSManagedObjectContextDidSave)
-            .receive(on: DispatchQueue.main)
-            .sink { [weak self] notification in
-                guard let self,
-                      let saved = notification.object as? NSManagedObjectContext,
-                      let context = self.persistence.context,
-                      saved !== context
-                else { return }
-                context.mergeChanges(fromContextDidSave: notification)
             }
             .store(in: &cancellables)
 
