@@ -372,6 +372,7 @@ final class TabGeometryTests: XCTestCase {
         let library = makeLibrary(container.viewContext, storyboard: true)
         let tabs = makeTabs(home: home, library: library)
         tabs.traitOverrides.verticalSizeClass = .regular
+        tabs.traitOverrides.horizontalSizeClass = .compact
 
         try withWindow(root: tabs, width: 393) { window in
             let bar = tabs.tabBar
@@ -400,19 +401,19 @@ final class TabGeometryTests: XCTestCase {
             let tabPresentation = legacyPresentation.map { $0.capsule as UIView } ?? bar
             XCTAssertFalse(visibleFrame(of: tabPresentation, in: window).isEmpty)
 
-            let firstPosition = legacyPresentation?.selection.frame.midX
-            tabs.selectedIndex = AppTab.biblioteca.index
-            window.layoutIfNeeded()
-            XCTAssertEqual(bar.selectedItem?.title, AppTab.biblioteca.title)
-            if let selection = legacyPresentation?.selection, let firstPosition {
-                XCTAssertGreaterThan(selection.frame.midX, firstPosition)
-            }
-            let middlePosition = legacyPresentation?.selection.frame.midX
-            tabs.selectedIndex = AppTab.repaso.index
-            window.layoutIfNeeded()
-            XCTAssertEqual(bar.selectedItem?.title, AppTab.repaso.title)
-            if let selection = legacyPresentation?.selection, let middlePosition {
-                XCTAssertGreaterThan(selection.frame.midX, middlePosition)
+            var previousPosition: CGFloat?
+            for tab in AppTab.allCases {
+                tabs.selectedIndex = tab.index
+                window.layoutIfNeeded()
+                bar.layoutIfNeeded()
+                XCTAssertEqual(bar.selectedItem?.title, tab.title)
+                if let selection = legacyPresentation?.selection {
+                    if let previousPosition {
+                        XCTAssertGreaterThan(selection.frame.midX, previousPosition)
+                    }
+                    previousPosition = selection.frame.midX
+                    try assertNativeTabTitleIsCentered(on: selection, in: bar, window: window)
+                }
             }
 
             tabs.selectedIndex = AppTab.biblioteca.index
@@ -426,6 +427,7 @@ final class TabGeometryTests: XCTestCase {
             navigation.popViewController(animated: false)
             window.frame.size = CGSize(width: 852, height: 393)
             tabs.traitOverrides.verticalSizeClass = .compact
+            tabs.traitOverrides.horizontalSizeClass = .regular
             tabs.view.setNeedsLayout()
             window.layoutIfNeeded()
             tabs.view.layoutIfNeeded()
@@ -438,6 +440,19 @@ final class TabGeometryTests: XCTestCase {
             let tabTop = try tabContentBoundary(of: tabs, in: window)
             XCTAssertLessThanOrEqual(contentBottom, tabTop + 1)
         }
+    }
+
+    private func assertNativeTabTitleIsCentered(on selection: UIView, in bar: UITabBar, window: UIWindow) throws {
+        let title = try XCTUnwrap(bar.selectedItem?.title)
+        let label = try XCTUnwrap(
+            descendants(of: bar).compactMap { $0 as? UILabel }.first {
+                $0.text == title && !visibleFrame(of: $0, in: window).isEmpty
+            },
+            "The selected tab \(title) did not render its UIKit title."
+        )
+        let titleCenter = label.convert(label.bounds, to: bar).midX
+        let selectionCenter = selection.convert(selection.bounds, to: bar).midX
+        XCTAssertEqual(titleCenter, selectionCenter, accuracy: 3, "The capsule did not align with \(title).")
     }
 
     private func visibleFrame(of view: UIView, in window: UIWindow) -> CGRect {

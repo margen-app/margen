@@ -406,7 +406,7 @@ final class MargenTabBarController: UITabBarController, UITabBarControllerDelega
     private lazy var transparentSelectionIndicator = UIGraphicsImageRenderer(
         size: CGSize(width: 1, height: 1)
     ).image { _ in }.withRenderingMode(.alwaysOriginal)
-    private var nativeItemWidth: CGFloat = 0
+    private var itemCenterSpacing: CGFloat = 0
     private var reservedOverlap: CGFloat = 0
 
     private var usesCompatibilityCapsule: Bool {
@@ -485,10 +485,16 @@ final class MargenTabBarController: UITabBarController, UITabBarControllerDelega
         // An absent image lets UIKit provide its default selection background.
         appearance.selectionIndicatorImage = transparentSelectionIndicator
         appearance.selectionIndicatorTintColor = .clear
+        // UIKit treats zero as automatic spacing. Subtract one pixel from the
+        // slot width so the native items still share the capsule's exact pitch.
+        let itemSpacing = 1 / max(tabBar.traitCollection.displayScale, 1)
+        let itemWidth = max(0, itemCenterSpacing - itemSpacing)
         appearance.stackedItemPositioning = .centered
-        appearance.stackedItemWidth = nativeItemWidth
-        appearance.stackedItemSpacing = 0
+        appearance.stackedItemWidth = itemWidth
+        appearance.stackedItemSpacing = itemSpacing
         tabBar.itemPositioning = .centered
+        tabBar.itemWidth = itemWidth
+        tabBar.itemSpacing = itemSpacing
         let metrics = UIFontMetrics(forTextStyle: .caption2)
         for layout in [appearance.stackedLayoutAppearance, appearance.inlineLayoutAppearance, appearance.compactInlineLayoutAppearance] {
             layout.normal.iconColor = MargenTheme.Companion.muted
@@ -531,8 +537,8 @@ final class MargenTabBarController: UITabBarController, UITabBarControllerDelega
         let width = min(floor(usableWidth * 0.88), 484)
         let padding: CGFloat = 4
         let step = (width - 2 * padding) / CGFloat(items.count)
-        if abs(nativeItemWidth - step) > 0.5 {
-            nativeItemWidth = step
+        if abs(itemCenterSpacing - step) > 0.5 {
+            itemCenterSpacing = step
             configureAppearance()
         }
         capsule.isHidden = false
