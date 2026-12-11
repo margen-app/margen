@@ -2740,7 +2740,7 @@ final class ReaderPlayerBarView: UIView {
 
         let metadataWidth = speedStack === details ? available - details.spacing - speed : available
         let statusWidth = statusLabel.sizeThatFits(CGSize(
-            width: .greatestFiniteMagnitude, height: .greatestFiniteMagnitude
+            width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude
         )).width
         let statusStack = statusWidth > metadataWidth ? stack : metadata
         arrange(statusLabel, in: statusStack, at: 0)
