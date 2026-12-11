@@ -1470,9 +1470,16 @@ final class ReaderViewController: UIViewController {
                 self.openHelp(block: block, paragraphID: block.paragraphID, passage: selectedText)
             }
         )
+        let wasHidden = selectionBar.isHidden
         selectionActions = actions
         selectionBar.configure(actions)
         selectionBar.isHidden = false
+        if wasHidden, selectionBar.window != nil, !UIAccessibility.isReduceMotionEnabled {
+            selectionBar.alpha = 0.55
+            UIView.animate(withDuration: 0.14, delay: 0, options: [.allowUserInteraction, .beginFromCurrentState, .curveEaseOut]) {
+                self.selectionBar.alpha = 1
+            }
+        }
     }
 
     func hideSelectionBar() {
@@ -1529,6 +1536,7 @@ final class ReaderViewController: UIViewController {
                     note: note
                 )
                 self.notice = "Nota guardada. La encuentras en Contenidos."
+                UINotificationFeedbackGenerator().notificationOccurred(.success)
             } catch {
                 self.notice = "No se pudo guardar la nota. \(error.localizedDescription)"
             }
@@ -2804,12 +2812,20 @@ final class ReaderPlayerBarView: UIView {
         }
         speedButton.menu = UIMenu(children: children)
 
-        statusLabel.text = if state.isLoading {
+        let status = if state.isLoading {
             "Preparando audio…"
         } else if state.isFinished {
             "Fragmento terminado"
         } else {
             state.isPlaying ? "Reproduciendo fragmento" : "Fragmento en pausa"
+        }
+        let changed = statusLabel.text != nil && statusLabel.text != status
+        statusLabel.text = status
+        if changed, statusLabel.window != nil, !UIAccessibility.isReduceMotionEnabled {
+            statusLabel.alpha = 0.62
+            UIView.animate(withDuration: 0.14, delay: 0, options: [.allowUserInteraction, .beginFromCurrentState]) {
+                self.statusLabel.alpha = 1
+            }
         }
         skipBackButton.isEnabled = state.canSkipBack && !state.isFinished
         skipForwardButton.isEnabled = state.canSkipForward && !state.isFinished

@@ -19,7 +19,7 @@ final class LaunchOverlayView: UIView {
         let label = UILabel()
         label.text = "Margen"
         MargenTheme.TabContent.style(label, as: .largeTitle, weight: .bold)
-        label.textColor = MargenTheme.TabContent.text
+        label.textColor = MargenTheme.Companion.text
         label.textAlignment = .center
         label.adjustsFontForContentSizeCategory = true
         return label
@@ -31,7 +31,7 @@ final class LaunchOverlayView: UIView {
 
     init(frame: CGRect, artwork: UIView) {
         super.init(frame: frame)
-        backgroundColor = MargenTheme.TabContent.canvas
+        backgroundColor = MargenTheme.Companion.canvas
         isUserInteractionEnabled = false
 
         let stack = UIStackView(arrangedSubviews: [artwork, wordmarkLabel])

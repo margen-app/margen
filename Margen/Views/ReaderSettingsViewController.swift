@@ -134,10 +134,16 @@ final class ReaderSettingsViewController: UIViewController, UITableViewDataSourc
         }
     }
 
-    private func apply() {
+    private func apply(animatePreview: Bool = false) {
         settings.save(defaults: defaults)
         onChange?(settings)
-        table.reloadData()
+        if animatePreview, table.window != nil, !UIAccessibility.isReduceMotionEnabled {
+            UIView.transition(
+                with: table, duration: 0.15, options: [.transitionCrossDissolve, .allowUserInteraction]
+            ) { self.table.reloadData() }
+        } else {
+            table.reloadData()
+        }
     }
 
     private struct Sample {
@@ -238,7 +244,7 @@ final class ReaderSettingsViewController: UIViewController, UITableViewDataSourc
                 let button = UIButton(configuration: config, primaryAction: UIAction { [weak self] _ in
                     guard let self, self.settings[keyPath: field] != value else { return }
                     self.settings[keyPath: field] = value
-                    self.apply()
+                    self.apply(animatePreview: id == "theme")
                 })
                 button.accessibilityLabel = title
                 button.accessibilityIdentifier = "reader.settings.\(id).\(start + offset)"
