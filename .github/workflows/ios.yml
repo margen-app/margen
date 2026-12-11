@@ -6,9 +6,9 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: Full suite, integrated screenshots, OCR, reader regressions, or inspect an earlier XCTest artifact
+        description: Full suite, visual, OCR, reader geometry, V8 reading experience, or inspect an earlier result
         type: choice
-        options: [full, visual, ocr, inspect, reader-regressions]
+        options: [full, visual, ocr, inspect, reader-regressions, reader-experience]
         default: full
       source_run:
         description: Previous Margen CI run ID for inspect mode
@@ -135,6 +135,15 @@ jobs:
             reader-regressions) set -- -parallel-testing-enabled NO \
               -only-testing:MargenTests/TabGeometryTests/testSpeechPlayerKeepsStatusTimesAndControlsReadable \
               -only-testing:MargenTests/ReaderExperienceCorrectionsTests/testLineGuideSnapsToRenderedRowsAcrossGapsScrollAndResize ;;
+            reader-experience) set -- -parallel-testing-enabled NO \
+              -only-testing:MargenTests/ReaderInitialLayoutTests \
+              -only-testing:MargenTests/ReaderNavigationTests \
+              -only-testing:MargenTests/ReaderPageLayoutTests \
+              -only-testing:MargenTests/ReadingToolsTests \
+              -only-testing:MargenTests/SpeechAudioCacheTests \
+              -only-testing:MargenTests/LibraryDeletionTests \
+              -only-testing:MargenTests/TabGeometryTests \
+              -only-testing:MargenTests/RepasoViewTests ;;
             full) set -- ;;
           esac
           xcodebuild test "$@" \
@@ -200,7 +209,7 @@ jobs:
         if: ${{ !cancelled() && hashFiles('MargenVisual/MANIFEST.json') != '' }}
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ inputs.mode == 'reader-regressions' && 'Margen-Reader-Regressions' || 'Margen-Visual' }}
+          name: ${{ inputs.mode == 'reader-regressions' && 'Margen-Reader-Regressions' || inputs.mode == 'reader-experience' && 'Margen-Reader-Experience' || 'Margen-Visual' }}
           path: MargenVisual/
           if-no-files-found: error
           retention-days: 3

@@ -57,6 +57,8 @@ V7 = {"MargenOffline-v7-" + suffix for suffix in (
     "ayuda-carga-fixture", "ayuda-error-fixture", "repaso-cuestionario-fixture",
     "repaso-cuestionario-texto-grande-fixture",
 )}
+V8 = {"MargenOffline-v8-lector-parrafo-explicito-fixture", "MargenOffline-v8-nota-detalle-fixture"}
+DIAGNOSTIC_MODES = {"reader-regressions", "reader-experience"}
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 
 
@@ -162,15 +164,15 @@ def collect_diagnostics(result, work, target, mode):
 
 
 def expected_evidence(mode):
-    if mode == "reader-regressions":
+    if mode in DIAGNOSTIC_MODES:
         return set()
     if mode == "ocr":
         return {OCR}
     if mode == "visual":
-        return INTEGRATED | V5 | V5_1 | V5_2 | V5_3 | V6 | V6_1 | V6_2 | V7
+        return INTEGRATED | V5 | V5_1 | V5_2 | V5_3 | V6 | V6_1 | V6_2 | V7 | V8
     if mode == "inspect":
         return HANDOFF | INTEGRATED
-    return HANDOFF | INTEGRATED | V5 | V5_1 | V5_2 | V5_3 | V6 | V6_1 | V6_2 | V7
+    return HANDOFF | INTEGRATED | V5 | V5_1 | V5_2 | V5_3 | V6 | V6_1 | V6_2 | V7 | V8
 
 
 def main():
@@ -178,7 +180,7 @@ def main():
     parser.add_argument("xcresult", type=Path)
     parser.add_argument("output", type=Path)
     parser.add_argument("build_info", type=Path)
-    parser.add_argument("mode", choices=("full", "visual", "ocr", "inspect", "reader-regressions"))
+    parser.add_argument("mode", choices=("full", "visual", "ocr", "inspect", *sorted(DIAGNOSTIC_MODES)))
     parser.add_argument("xctest_outcome")
     args = parser.parse_args()
 
@@ -213,11 +215,11 @@ def main():
             "rejected": sorted(f"{name}.png" for name in rejected),
             "extraction_error": extraction_error,
         })
-        if args.xctest_outcome != "success" or args.mode in {"visual", "ocr", "reader-regressions"}:
+        if args.xctest_outcome != "success" or args.mode in {"visual", "ocr"} | DIAGNOSTIC_MODES:
             collect_diagnostics(args.xcresult, work, args.output / "diagnostics", args.mode)
 
-    if args.mode == "reader-regressions":
-        print(f"Margen-Reader-Regressions: XCTest {args.xctest_outcome}. No gallery requested.")
+    if args.mode in DIAGNOSTIC_MODES:
+        print(f"{args.mode}: XCTest {args.xctest_outcome}. No gallery requested.")
     else:
         print(f"Margen-Visual: {status} ({len(available)}/{len(expected | available)} PNGs)")
     if extraction_error:

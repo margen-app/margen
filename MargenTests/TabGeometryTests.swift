@@ -1151,6 +1151,19 @@ final class IntegratedOfflineCaptureTests: XCTestCase {
                             }
                         }
 
+                        let visibleBlock = try XCTUnwrap(table.visibleCells.compactMap { $0 as? ReaderBlockCell }
+                            .first { $0.content.kind == .body && $0.content.onSelectParagraph != nil })
+                        let anchorBeforeSelection = book.lastParagraphID
+                        let offsetBeforeSelection = table.contentOffset
+                        visibleBlock.content.onSelectParagraph?()
+                        try await self.capture("MargenOffline-v8-lector-parrafo-explicito-fixture", window: window) {
+                            let actions = try view("reader.textSelection.actions", in: reader.view)
+                            XCTAssertFalse(actions.isHidden)
+                            XCTAssertNotNil(findSubview(in: actions) { $0.accessibilityLabel == "Escuchar" })
+                            XCTAssertEqual(book.lastParagraphID, anchorBeforeSelection)
+                            XCTAssertEqual(table.contentOffset.y, offsetBeforeSelection.y, accuracy: 1)
+                        }
+
                         let modeButton = try XCTUnwrap(reader.navigationItem.rightBarButtonItems?.first)
                         XCTAssertEqual(modeButton.accessibilityLabel, "Cambiar a lectura paginada")
                         let target = try XCTUnwrap(modeButton.target)
@@ -1363,6 +1376,29 @@ final class IntegratedOfflineCaptureTests: XCTestCase {
                     try await withCaptureWindow(root: navigation) { window in
                         navigation.pushViewController(reader, animated: false)
                         try await self.capture("MargenOffline-resaltado-en-lector-fixture", window: window)
+                        let savedPosition = book.lastParagraphID
+                        let indexItem = try XCTUnwrap(reader.navigationItem.rightBarButtonItems?.first {
+                            $0.accessibilityLabel == "Índice"
+                        })
+                        let target = try XCTUnwrap(indexItem.target)
+                        _ = target.perform(try XCTUnwrap(indexItem.action), with: nil)
+                        let sheet = try XCTUnwrap(reader.presentedViewController as? UINavigationController)
+                        try await waitForCapture("Contents sheet presentation") {
+                            sheet.viewIfLoaded?.window === window && sheet.transitionCoordinator == nil
+                        }
+                        let contents = try XCTUnwrap(sheet.topViewController as? ReaderContentsViewController)
+                        contents.loadViewIfNeeded()
+                        let notes = try XCTUnwrap(view("reader.contents.segment.2", in: contents.view) as? UIButton)
+                        notes.sendActions(for: .primaryActionTriggered)
+                        let table = try XCTUnwrap(findSubview(in: contents.view) { $0 is UITableView } as? UITableView)
+                        table.delegate?.tableView?(table, didSelectRowAt: IndexPath(row: 1, section: 0))
+                        try await self.capture("MargenOffline-v8-nota-detalle-fixture", window: window) {
+                            let detail = try XCTUnwrap(sheet.topViewController as? ReaderNoteDetailViewController)
+                            let content = try XCTUnwrap(view("reader.note.detail", in: detail.view) as? UILabel)
+                            XCTAssertEqual(content.text, note.noteText)
+                            XCTAssertNotNil(findSubview(in: detail.view) { ($0 as? UILabel)?.text == note.quotedText })
+                            XCTAssertEqual(book.lastParagraphID, savedPosition)
+                        }
                     }
                 }
 

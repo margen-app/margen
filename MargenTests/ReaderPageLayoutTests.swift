@@ -62,7 +62,7 @@ final class ReaderPageLayoutTests: XCTestCase {
         }
     }
 
-    func testSingleItemTallerThanAPageContinuesWithoutOverflowOrLoss() {
+    func testSingleItemTallerThanAPageStillGetsItsOwnPage() {
         let giant = item(String(repeating: sentence(), count: 60))
         let small = item("Final breve.", paragraphID: giant.block.paragraphID, index: 1)
 
