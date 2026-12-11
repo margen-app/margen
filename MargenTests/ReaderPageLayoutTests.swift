@@ -32,8 +32,20 @@ final class ReaderPageLayoutTests: XCTestCase {
         let pages = ReaderPageLayout.pages(for: items, width: 340, height: 560)
 
         XCTAssertGreaterThan(pages.count, 1)
-        XCTAssertEqual(pages.flatMap(\.items).map(\.block), items.map(\.block))
-        XCTAssertEqual(pages.flatMap(\.items).map(\.id), items.map(\.id))
+        let rendered = pages.flatMap(\.items)
+        let sourceOrder = rendered.enumerated().compactMap { index, item in
+            index == 0 || rendered[index - 1].id != item.id ? item.block : nil
+        }
+        XCTAssertEqual(sourceOrder, items.map(\.block))
+        for item in items {
+            let slices = rendered.filter { $0.id == item.id }.map(\.renderedBlock)
+            XCTAssertEqual(slices.map(\.text).joined(), item.block.text)
+            XCTAssertEqual(slices.first?.startUTF16, item.block.startUTF16)
+            XCTAssertEqual(slices.last?.endUTF16, item.block.endUTF16)
+            for (previous, next) in zip(slices, slices.dropFirst()) {
+                XCTAssertEqual(previous.endUTF16, next.startUTF16)
+            }
+        }
     }
 
     func testPagesStayInsideTheHeightBudget() {
@@ -50,7 +62,7 @@ final class ReaderPageLayoutTests: XCTestCase {
         }
     }
 
-    func testSingleItemTallerThanAPageStillGetsItsOwnPage() {
+    func testSingleItemTallerThanAPageContinuesWithoutOverflowOrLoss() {
         let giant = item(String(repeating: sentence(), count: 60))
         let small = item("Final breve.", paragraphID: giant.block.paragraphID, index: 1)
 
@@ -58,7 +70,52 @@ final class ReaderPageLayoutTests: XCTestCase {
 
         XCTAssertGreaterThanOrEqual(pages.count, 2)
         XCTAssertEqual(pages[0].items.map(\.id), [giant.id])
-        XCTAssertEqual(pages.last?.items.map(\.id), [small.id])
+        let rendered = pages.flatMap(\.items)
+        XCTAssertEqual(rendered.last?.id, small.id)
+        let giantSlices = rendered.filter { $0.id == giant.id }.map(\.renderedBlock)
+        XCTAssertGreaterThan(giantSlices.count, 1)
+        XCTAssertEqual(giantSlices.map(\.text).joined(), giant.block.text)
+        XCTAssertEqual(Set(pages.map(\.id)).count, pages.count)
+        let usable = 200 - ReaderPageLayout.topInset - ReaderPageLayout.bottomInset
+        for page in pages {
+            XCTAssertLessThanOrEqual(page.estimatedHeight, usable)
+        }
+    }
+
+    func testPageUsesAvailableTextRowsBeforeContinuing() throws {
+        let first = item(String(repeating: sentence(), count: 2))
+        let second = item(String(repeating: sentence(), count: 9))
+
+        let pages = ReaderPageLayout.pages(for: [first, second], width: 340, height: 250)
+
+        let page = try XCTUnwrap(pages.first)
+        let start = try XCTUnwrap(page.items.last)
+        XCTAssertEqual(page.items.map(\.id), [first.id, second.id])
+        XCTAssertLessThan(start.renderedBlock.endUTF16, second.block.endUTF16)
+        XCTAssertGreaterThan(page.estimatedHeight, (250 - ReaderPageLayout.topInset - ReaderPageLayout.bottomInset) * 0.8)
+    }
+
+    func testContinuationProjectsRangesWithoutSplittingGraphemes() throws {
+        let unit = "Familia 👨‍👩‍👧‍👦 y cafe\u{301}. "
+        let longText = String(repeating: unit, count: 45)
+        let block = ReadingBlock(paragraphID: UUID(), index: 3, startUTF16: 97,
+                                 endUTF16: 97 + longText.utf16.count, text: longText)
+        let item = ReaderDisplayItem(block: block, kind: .quote)
+        let pages = ReaderPageLayout.pages(for: [item], width: 320, height: 200)
+
+        let slices = pages.flatMap(\.items)
+        let first = try XCTUnwrap(slices.first)
+        let second = try XCTUnwrap(slices.dropFirst().first)
+        let boundary = first.renderedBlock.endUTF16
+        let localBoundary = boundary - block.startUTF16
+        let crossingMark = NSRange(location: localBoundary - 1, length: 2)
+        XCTAssertEqual(first.renderedRange(forBlockRange: crossingMark), NSRange(location: localBoundary - 1, length: 1))
+        XCTAssertEqual(second.renderedRange(forBlockRange: crossingMark), NSRange(location: 0, length: 1))
+        XCTAssertNil(second.renderedRange(forBlockRange: NSRange(location: 0, length: 1)))
+        XCTAssertFalse(first.containsSourceOffset(boundary))
+        XCTAssertTrue(second.containsSourceOffset(boundary))
+        XCTAssertTrue(second.containsSourceOffset(boundary + 1))
+        XCTAssertEqual(slices.flatMap { Array($0.renderedBlock.text) }, Array(longText))
     }
 
     func testPageIDsAreUniqueAndStable() {
