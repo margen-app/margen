@@ -401,11 +401,20 @@ final class MargenTabBarController: UITabBarController, UITabBarControllerDelega
     private typealias Theme = MargenTheme.TabContent
     private let capsule = UIVisualEffectView(effect: nil)
     private let selection = UIView()
+    private lazy var transparentSelectionIndicator = UIGraphicsImageRenderer(
+        size: CGSize(width: 1, height: 1)
+    ).image { _ in }.withRenderingMode(.alwaysOriginal)
     private var nativeItemWidth: CGFloat = 0
     private var reservedOverlap: CGFloat = 0
 
+    private var usesCompatibilityCapsule: Bool {
+        if #available(iOS 26.0, *) { return false }
+        return true
+    }
+
     // Used by the geometry tests and by the system reduce-transparency change.
     func updateCapsuleMaterial(reduceTransparency: Bool? = nil) {
+        guard usesCompatibilityCapsule else { return }
         let opaque = reduceTransparency ?? UIAccessibility.isReduceTransparencyEnabled
         capsule.effect = opaque ? nil : UIBlurEffect(style: .systemChromeMaterial)
         capsule.contentView.backgroundColor = MargenTheme.Companion.tabMaterial.withAlphaComponent(opaque ? 1 : 0.88)
@@ -421,6 +430,12 @@ final class MargenTabBarController: UITabBarController, UITabBarControllerDelega
     override func viewDidLoad() {
         super.viewDidLoad()
         delegate = self
+        guard usesCompatibilityCapsule else {
+            // UIKit supplies the material, selection and safe area together on iOS 26.
+            tabBar.tintColor = MargenTheme.Companion.text
+            tabBar.unselectedItemTintColor = MargenTheme.Companion.muted
+            return
+        }
         tabBar.clipsToBounds = false
 
         capsule.accessibilityIdentifier = "Margen.TabCapsule"
@@ -451,7 +466,7 @@ final class MargenTabBarController: UITabBarController, UITabBarControllerDelega
 
     override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
         super.traitCollectionDidChange(previousTraitCollection)
-        guard isViewLoaded else { return }
+        guard isViewLoaded, usesCompatibilityCapsule else { return }
         if previousTraitCollection?.userInterfaceStyle != traitCollection.userInterfaceStyle
             || previousTraitCollection?.accessibilityContrast != traitCollection.accessibilityContrast {
             updateCapsuleMaterial()
@@ -465,6 +480,8 @@ final class MargenTabBarController: UITabBarController, UITabBarControllerDelega
         let appearance = UITabBarAppearance()
         appearance.configureWithTransparentBackground()
         appearance.shadowColor = .clear
+        // An absent image lets UIKit provide its default selection background.
+        appearance.selectionIndicatorImage = transparentSelectionIndicator
         appearance.selectionIndicatorTintColor = .clear
         appearance.stackedItemPositioning = .centered
         appearance.stackedItemWidth = nativeItemWidth
@@ -499,6 +516,7 @@ final class MargenTabBarController: UITabBarController, UITabBarControllerDelega
     }
 
     private func layoutCapsule(animateSelection: Bool = false) {
+        guard usesCompatibilityCapsule else { return }
         let safe = tabBar.safeAreaInsets
         let usableWidth = tabBar.bounds.width - safe.left - safe.right
         let itemHeight = tabBar.bounds.height - safe.bottom
@@ -568,7 +586,9 @@ extension AppTab {
         let configuration = UIImage.SymbolConfiguration(pointSize: 20, weight: .medium)
         let image = UIImage(systemName: systemImage, withConfiguration: configuration)
         let item = UITabBarItem(title: title, image: image, tag: index)
-        item.imageInsets = UIEdgeInsets(top: -2, left: 0, bottom: 2, right: 0)
+        if #unavailable(iOS 26.0) {
+            item.imageInsets = UIEdgeInsets(top: -2, left: 0, bottom: 2, right: 0)
+        }
         return item
     }
 }

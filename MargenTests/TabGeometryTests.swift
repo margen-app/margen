@@ -375,30 +375,45 @@ final class TabGeometryTests: XCTestCase {
 
         try withWindow(root: tabs, width: 393) { window in
             let bar = tabs.tabBar
-            let capsule = try XCTUnwrap(view("Margen.TabCapsule", in: bar) as? UIVisualEffectView)
-            tabs.updateCapsuleMaterial(reduceTransparency: false)
-            XCTAssertTrue(capsule.effect is UIBlurEffect)
-            tabs.updateCapsuleMaterial(reduceTransparency: true)
-            XCTAssertNil(capsule.effect)
-            tabs.updateCapsuleMaterial()
-            let selection = try view("Margen.TabSelection", in: capsule)
-            XCTAssertFalse(capsule.isUserInteractionEnabled)
-            XCTAssertTrue(capsule.accessibilityElementsHidden)
+            let legacyPresentation: (capsule: UIVisualEffectView, selection: UIView)?
+            if #available(iOS 26.0, *) {
+                XCTAssertNil(findSubview(in: bar) { $0.accessibilityIdentifier == "Margen.TabCapsule" })
+                XCTAssertNil(findSubview(in: bar) { $0.accessibilityIdentifier == "Margen.TabSelection" })
+                legacyPresentation = nil
+            } else {
+                let capsule = try XCTUnwrap(view("Margen.TabCapsule", in: bar) as? UIVisualEffectView)
+                tabs.updateCapsuleMaterial(reduceTransparency: false)
+                XCTAssertTrue(capsule.effect is UIBlurEffect)
+                tabs.updateCapsuleMaterial(reduceTransparency: true)
+                XCTAssertNil(capsule.effect)
+                tabs.updateCapsuleMaterial()
+                let selection = try view("Margen.TabSelection", in: capsule)
+                XCTAssertFalse(capsule.isUserInteractionEnabled)
+                XCTAssertTrue(capsule.accessibilityElementsHidden)
+                XCTAssertNotNil(bar.standardAppearance.selectionIndicatorImage)
+                assertCapsuleFits(capsule, selection: selection, in: bar)
+                legacyPresentation = (capsule, selection)
+            }
             XCTAssertEqual(bar.items?.compactMap(\.title), AppTab.allCases.map(\.title))
             XCTAssertGreaterThanOrEqual(bar.bounds.height - bar.safeAreaInsets.bottom, 44)
             XCTAssertGreaterThanOrEqual((bar.bounds.width - bar.safeAreaInsets.left - bar.safeAreaInsets.right) / 3, 44)
-            assertCapsuleFits(capsule, selection: selection, in: bar)
+            let tabPresentation = legacyPresentation.map { $0.capsule as UIView } ?? bar
+            XCTAssertFalse(visibleFrame(of: tabPresentation, in: window).isEmpty)
 
-            let firstPosition = selection.frame.midX
+            let firstPosition = legacyPresentation?.selection.frame.midX
             tabs.selectedIndex = AppTab.biblioteca.index
             window.layoutIfNeeded()
             XCTAssertEqual(bar.selectedItem?.title, AppTab.biblioteca.title)
-            XCTAssertGreaterThan(selection.frame.midX, firstPosition)
-            let middlePosition = selection.frame.midX
+            if let selection = legacyPresentation?.selection, let firstPosition {
+                XCTAssertGreaterThan(selection.frame.midX, firstPosition)
+            }
+            let middlePosition = legacyPresentation?.selection.frame.midX
             tabs.selectedIndex = AppTab.repaso.index
             window.layoutIfNeeded()
             XCTAssertEqual(bar.selectedItem?.title, AppTab.repaso.title)
-            XCTAssertGreaterThan(selection.frame.midX, middlePosition)
+            if let selection = legacyPresentation?.selection, let middlePosition {
+                XCTAssertGreaterThan(selection.frame.midX, middlePosition)
+            }
 
             tabs.selectedIndex = AppTab.biblioteca.index
             let navigation = try XCTUnwrap(tabs.selectedViewController as? UINavigationController)
@@ -406,7 +421,7 @@ final class TabGeometryTests: XCTestCase {
             readerPlaceholder.hidesBottomBarWhenPushed = true
             navigation.pushViewController(readerPlaceholder, animated: false)
             window.layoutIfNeeded()
-            XCTAssertTrue(visibleFrame(of: capsule, in: window).isEmpty)
+            XCTAssertTrue(visibleFrame(of: tabPresentation, in: window).isEmpty)
 
             navigation.popViewController(animated: false)
             window.frame.size = CGSize(width: 852, height: 393)
@@ -415,11 +430,13 @@ final class TabGeometryTests: XCTestCase {
             window.layoutIfNeeded()
             tabs.view.layoutIfNeeded()
             XCTAssertEqual(bar.selectedItem?.title, AppTab.biblioteca.title)
-            assertCapsuleFits(capsule, selection: selection, in: bar)
+            if let legacyPresentation {
+                assertCapsuleFits(legacyPresentation.capsule, selection: legacyPresentation.selection, in: bar)
+            }
             let table = try view("Biblioteca.Lista", in: library.view)
             let contentBottom = table.convert(table.bounds, to: window).maxY
-            let capsuleTop = capsule.convert(capsule.bounds, to: window).minY
-            XCTAssertLessThanOrEqual(contentBottom, capsuleTop + 1)
+            let tabTop = try tabContentBoundary(of: tabs, in: window)
+            XCTAssertLessThanOrEqual(contentBottom, tabTop + 1)
         }
     }
 
@@ -739,10 +756,9 @@ final class TabGeometryTests: XCTestCase {
                             let streak = try view("Inicio.Racha", in: home.view)
                             let cardFrame = streak.convert(streak.bounds, to: scroll)
                             XCTAssertTrue(scroll.bounds.insetBy(dx: -1, dy: -1).contains(cardFrame))
-                            let capsule = try view("Margen.TabCapsule", in: tabs.tabBar)
-                            let capsuleTop = capsule.convert(capsule.bounds, to: window).minY
+                            let tabTop = try tabContentBoundary(of: tabs, in: window)
                             let streakBottom = streak.convert(streak.bounds, to: window).maxY
-                            XCTAssertGreaterThanOrEqual(capsuleTop - streakBottom, 39)
+                            XCTAssertGreaterThanOrEqual(tabTop - streakBottom, 39)
                             try await capture("MargenVisual-inicio-claro-racha", window: window)
                             scroll.setContentOffset(CGPoint(x: 0, y: -insets.top), animated: false)
                         }
@@ -1063,14 +1079,13 @@ final class IntegratedOfflineCaptureTests: XCTestCase {
                     XCTAssertGreaterThan(end, -inset.top)
                     scroll.setContentOffset(CGPoint(x: 0, y: max(-inset.top, end)), animated: false)
                     try await self.capture("MargenOffline-v62-inicio-final-texto-grande", window: window) {
-                        let capsule = try view("Margen.TabCapsule", in: tabs.tabBar)
-                        let capsuleTop = capsule.convert(capsule.bounds, to: window).minY
+                        let tabTop = try tabContentBoundary(of: tabs, in: window)
                         for id in ["Inicio.Repaso", "Inicio.Importar"] {
                             let control = try view(id, in: scroll)
                             let frame = control.convert(control.bounds, to: scroll)
                             XCTAssertTrue(scroll.bounds.insetBy(dx: -1, dy: -1).contains(frame), id)
                             XCTAssertGreaterThanOrEqual(frame.height, 44, id)
-                            XCTAssertLessThanOrEqual(control.convert(control.bounds, to: window).maxY, capsuleTop, id)
+                            XCTAssertLessThanOrEqual(control.convert(control.bounds, to: window).maxY, tabTop, id)
                         }
                     }
                 }
@@ -1161,8 +1176,13 @@ final class IntegratedOfflineCaptureTests: XCTestCase {
                         tabs.selectedIndex = AppTab.biblioteca.index
                         tabs.updateCapsuleMaterial(reduceTransparency: true)
                         try await self.capture("MargenOffline-navegacion-opaca", window: window) {
-                            let material = try XCTUnwrap(view("Margen.TabCapsule", in: tabs.tabBar) as? UIVisualEffectView)
-                            XCTAssertNil(material.effect)
+                            if #available(iOS 26.0, *) {
+                                XCTAssertNil(findSubview(in: tabs.tabBar) { $0.accessibilityIdentifier == "Margen.TabCapsule" })
+                                captureLog("Native tab material follows system Reduce Transparency: \(UIAccessibility.isReduceTransparencyEnabled)")
+                            } else {
+                                let material = try XCTUnwrap(view("Margen.TabCapsule", in: tabs.tabBar) as? UIVisualEffectView)
+                                XCTAssertNil(material.effect)
+                            }
                             XCTAssertEqual(tabs.tabBar.selectedItem?.title, "Biblioteca")
                         }
                         tabs.selectedIndex = AppTab.inicio.index
@@ -1899,6 +1919,18 @@ private func descendants(of view: UIView) -> [UIView] {
 }
 
 @MainActor
+private func tabContentBoundary(of tabs: MargenTabBarController, in window: UIWindow) throws -> CGFloat {
+    let bar = tabs.tabBar
+    let surface: UIView
+    if #available(iOS 26.0, *) {
+        surface = bar
+    } else {
+        surface = try view("Margen.TabCapsule", in: bar)
+    }
+    return surface.convert(surface.bounds, to: window).minY
+}
+
+@MainActor
 private func assertReviewFooterVisible(
     _ last: UIView, in scroll: UIScrollView, tabs: MargenTabBarController, window: UIWindow,
     file: StaticString = #filePath, line: UInt = #line
@@ -1908,10 +1940,9 @@ private func assertReviewFooterVisible(
     let bottom = max(-insets.top, scroll.contentSize.height - scroll.bounds.height + insets.bottom)
     scroll.setContentOffset(CGPoint(x: 0, y: bottom), animated: false)
     window.layoutIfNeeded()
-    let capsule = try XCTUnwrap(findSubview(in: tabs.tabBar) { $0.accessibilityIdentifier == "Margen.TabCapsule" })
-    let gap = capsule.convert(capsule.bounds, to: window).minY - last.convert(last.bounds, to: window).maxY
+    let gap = try tabContentBoundary(of: tabs, in: window) - last.convert(last.bounds, to: window).maxY
     XCTAssertTrue(scroll.bounds.insetBy(dx: -1, dy: -1).contains(last.convert(last.bounds, to: scroll)), file: file, line: line)
-    XCTAssertGreaterThanOrEqual(gap, 12, "The final saved attempt must clear the native capsule", file: file, line: line)
+    XCTAssertGreaterThanOrEqual(gap, 12, "The final saved attempt must clear the tab bar", file: file, line: line)
 }
 
 private func captureLog(_ message: String) {
