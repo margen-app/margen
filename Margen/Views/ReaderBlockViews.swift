@@ -159,9 +159,12 @@ final class StoredImageView: UIView {
         switch display {
         case .vector:
             vectorLabel.text = "Figura vectorial del documento"
+            accessibilityLabel = vectorLabel.text
+            accessibilityHint = "Vista previa no disponible"
             layer.borderWidth = 0
         case .missing:
             vectorLabel.text = "No se pudo mostrar la imagen"
+            accessibilityLabel = vectorLabel.text
             layer.borderWidth = 0
         case .image:
             layer.borderWidth = 1

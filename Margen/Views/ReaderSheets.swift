@@ -37,7 +37,7 @@ final class SelectionActionsBar: UIView {
         func styled(_ button: UIButton, title: String, symbol: String, hint: String? = nil) {
             var configuration = MargenTheme.Interface.action(
                 title, symbol: symbol,
-                fill: MargenTheme.TabContent.raisedSurface, foreground: MargenTheme.TabContent.text
+                fill: title == "Entender" ? MargenTheme.Companion.selection : MargenTheme.Companion.inset, foreground: MargenTheme.Companion.text
             )
             configuration.imagePlacement = .leading
             configuration.imagePadding = 5
@@ -76,7 +76,7 @@ final class SelectionActionsBar: UIView {
 
         accessibilityIdentifier = "reader.textSelection.actions"
         addSubview(stack)
-        MargenTheme.Interface.card(self, radius: 20)
+        MargenTheme.Interface.card(self, fill: MargenTheme.Companion.surface, radius: 20)
 
         NSLayoutConstraint.activate([
             stack.topAnchor.constraint(equalTo: topAnchor),
@@ -168,15 +168,15 @@ final class ReaderContentsViewController: UIViewController, UITableViewDataSourc
     override func viewDidLoad() {
         super.viewDidLoad()
         navigationItem.largeTitleDisplayMode = .never
-        view.backgroundColor = MargenTheme.TabContent.canvas
-        MargenTheme.Interface.styleNavigation(navigationItem)
+        view.backgroundColor = MargenTheme.Companion.canvas
+        MargenTheme.Companion.styleNavigation(navigationItem)
 
         selector.spacing = 4
         selector.translatesAutoresizingMaskIntoConstraints = false
         selector.accessibilityIdentifier = "reader.contents.segments"
         selector.isLayoutMarginsRelativeArrangement = true
         selector.directionalLayoutMargins = NSDirectionalEdgeInsets(top: 4, leading: 4, bottom: 4, trailing: 4)
-        MargenTheme.Interface.card(selector, fill: MargenTheme.TabContent.raisedSurface, radius: 23)
+        MargenTheme.Interface.card(selector, fill: MargenTheme.Companion.inset, radius: 23)
         for destination in Segment.allCases {
             let button = UIButton(type: .system)
             button.accessibilityIdentifier = "reader.contents.segment.\(destination.rawValue)"
@@ -190,7 +190,10 @@ final class ReaderContentsViewController: UIViewController, UITableViewDataSourc
         renderSelector()
 
         table.backgroundColor = .clear
-        table.separatorStyle = .none
+        table.separatorStyle = .singleLine
+        table.separatorColor = MargenTheme.Companion.rule
+        table.separatorInset = UIEdgeInsets(top: 0, left: 14, bottom: 0, right: 14)
+        table.tableFooterView = UIView(frame: .zero)
         table.dataSource = self
         table.delegate = self
         table.rowHeight = UITableView.automaticDimension
@@ -222,8 +225,8 @@ final class ReaderContentsViewController: UIViewController, UITableViewDataSourc
             let selected = option == segment
             var configuration = MargenTheme.Interface.action(
                 option.title,
-                fill: selected ? palette.lavender : palette.raisedSurface,
-                foreground: selected ? palette.ink : palette.text
+                fill: selected ? MargenTheme.Companion.selection : .clear,
+                foreground: MargenTheme.Companion.text
             )
             configuration.contentInsets = NSDirectionalEdgeInsets(top: 8, leading: 4, bottom: 8, trailing: 4)
             configuration.titleAlignment = .center
@@ -269,12 +272,13 @@ final class ReaderContentsViewController: UIViewController, UITableViewDataSourc
         configuration.textProperties.numberOfLines = 0
         configuration.secondaryTextProperties.numberOfLines = 0
         configuration.textProperties.font = MargenTheme.TabContent.font(.body)
+        configuration.textProperties.color = MargenTheme.Companion.text
         configuration.secondaryTextProperties.font = MargenTheme.TabContent.font(.footnote)
-        configuration.secondaryTextProperties.color = MargenTheme.TabContent.secondaryText
+        configuration.secondaryTextProperties.color = MargenTheme.Companion.muted
         configuration.textToSecondaryTextVerticalPadding = 5
 
         let isCurrent = segment == .index && sections[indexPath.row].index == currentIndex
-        configuration.imageProperties.tintColor = MargenTheme.TabContent.accentText
+        configuration.imageProperties.tintColor = MargenTheme.Companion.marginal
         configuration.directionalLayoutMargins = NSDirectionalEdgeInsets(top: 12, leading: 14, bottom: 12, trailing: 14)
         switch segment {
         case .index:
@@ -300,7 +304,7 @@ final class ReaderContentsViewController: UIViewController, UITableViewDataSourc
         cell.contentConfiguration = configuration
         cell.accessoryType = isCurrent ? .none : .disclosureIndicator
         var background = UIBackgroundConfiguration.clear()
-        background.backgroundColor = isCurrent ? MargenTheme.Interface.selection : MargenTheme.TabContent.surface
+        background.backgroundColor = isCurrent ? MargenTheme.Companion.selection : .clear
         background.cornerRadius = 15
         background.backgroundInsets = NSDirectionalEdgeInsets(top: 2, leading: 0, bottom: 2, trailing: 0)
         cell.backgroundConfiguration = background
@@ -392,21 +396,24 @@ final class BookSearchViewController: UIViewController, UISearchBarDelegate, UIT
     override func viewDidLoad() {
         super.viewDidLoad()
         navigationItem.largeTitleDisplayMode = .never
-        view.backgroundColor = MargenTheme.TabContent.canvas
-        MargenTheme.Interface.styleNavigation(navigationItem)
+        view.backgroundColor = MargenTheme.Companion.canvas
+        MargenTheme.Companion.styleNavigation(navigationItem)
 
         searchBar.delegate = self
         searchBar.placeholder = "Palabra o frase"
         searchBar.searchBarStyle = .minimal
-        searchBar.tintColor = MargenTheme.TabContent.accentText
+        searchBar.tintColor = MargenTheme.Companion.marginal
         searchBar.searchTextField.font = MargenTheme.TabContent.font(.callout)
         searchBar.searchTextField.adjustsFontForContentSizeCategory = true
-        searchBar.searchTextField.backgroundColor = MargenTheme.TabContent.raisedSurface
+        searchBar.searchTextField.backgroundColor = MargenTheme.Companion.inset
         searchBar.searchTextField.accessibilityLabel = "Buscar en el libro"
         searchBar.translatesAutoresizingMaskIntoConstraints = false
 
         table.backgroundColor = .clear
-        table.separatorStyle = .none
+        table.separatorStyle = .singleLine
+        table.separatorColor = MargenTheme.Companion.rule
+        table.separatorInset = UIEdgeInsets(top: 0, left: 14, bottom: 0, right: 14)
+        table.tableFooterView = UIView(frame: .zero)
         table.dataSource = self
         table.delegate = self
         table.rowHeight = UITableView.automaticDimension
@@ -517,12 +524,12 @@ final class BookSearchViewController: UIViewController, UISearchBarDelegate, UIT
         let showSection = indexPath.row == 0 || results[indexPath.row - 1].sectionIndex != result.sectionIndex
         let snippet = NSMutableAttributedString(string: result.snippet, attributes: [
             .font: MargenTheme.TabContent.font(.subheadline),
-            .foregroundColor: MargenTheme.TabContent.text,
+            .foregroundColor: MargenTheme.Companion.text,
         ])
         if NSMaxRange(result.snippetMatch) <= snippet.length {
             snippet.addAttributes([
                 .font: MargenTheme.TabContent.font(.subheadline, weight: .bold),
-                .backgroundColor: MargenTheme.Interface.selection,
+                .backgroundColor: MargenTheme.Companion.selection,
             ], range: result.snippetMatch)
         }
         if showSection {
@@ -538,11 +545,9 @@ final class BookSearchViewController: UIViewController, UISearchBarDelegate, UIT
         configuration.directionalLayoutMargins = NSDirectionalEdgeInsets(top: 12, leading: 14, bottom: 12, trailing: 14)
         configuration.secondaryTextProperties.color = .secondaryLabel
         configuration.textProperties.font = MargenTheme.TabContent.font(.footnote, weight: .semibold)
-        configuration.textProperties.color = MargenTheme.TabContent.accentText
+        configuration.textProperties.color = MargenTheme.Companion.marginal
         var background = UIBackgroundConfiguration.clear()
-        background.backgroundColor = MargenTheme.TabContent.surface
-        background.cornerRadius = 15
-        background.backgroundInsets = NSDirectionalEdgeInsets(top: 3, leading: 0, bottom: 3, trailing: 0)
+        background.backgroundColor = .clear
         cell.backgroundConfiguration = background
         configuration.secondaryTextProperties.font = MargenTheme.TabContent.font(.footnote)
         cell.contentConfiguration = configuration
@@ -576,8 +581,8 @@ final class NoteEditorViewController: UIViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
         navigationItem.largeTitleDisplayMode = .never
-        view.backgroundColor = MargenTheme.TabContent.canvas
-        MargenTheme.Interface.styleNavigation(navigationItem)
+        view.backgroundColor = MargenTheme.Companion.canvas
+        MargenTheme.Companion.styleNavigation(navigationItem)
         navigationItem.leftBarButtonItem = UIBarButtonItem(title: "Cancelar", primaryAction: UIAction { [weak self] _ in
             self?.dismiss(animated: true)
         })
@@ -593,9 +598,10 @@ final class NoteEditorViewController: UIViewController {
         textView.font = MargenTheme.TabContent.font(.body)
         textView.text = initialText
         textView.adjustsFontForContentSizeCategory = true
-        textView.tintColor = MargenTheme.TabContent.accentText
+        textView.textColor = MargenTheme.Companion.text
+        textView.tintColor = MargenTheme.Companion.marginal
         textView.textContainerInset = UIEdgeInsets(top: 14, left: 12, bottom: 14, right: 12)
-        MargenTheme.Interface.card(textView)
+        MargenTheme.Interface.card(textView, fill: MargenTheme.Companion.surface)
         textView.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(textView)
         NSLayoutConstraint.activate([

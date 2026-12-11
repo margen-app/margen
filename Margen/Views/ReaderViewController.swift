@@ -240,7 +240,8 @@ final class ReaderViewController: UIViewController {
         }
         MargenTheme.Interface.styleNavigation(
             navigationItem, background: readerSettings.backgroundOverride ?? readerChromeColor(.systemBackground),
-            foreground: readerChromeColor(.label)
+            foreground: readerChromeColor(.label),
+            divider: readerChromeColor(.separator).withAlphaComponent(0.24)
         )
         if hasReaderBarTint {
             navigationController?.navigationBar.tintColor = readerChromeColor(.label)
@@ -916,8 +917,8 @@ final class ReaderViewController: UIViewController {
             ]
         )
         let groups: [UIMenuElement] = [
-            UIMenu(options: .displayInline, children: navigationActions),
-            UIMenu(options: .displayInline, children: readingActions),
+            UIMenu(title: "En el libro", options: .displayInline, children: navigationActions),
+            UIMenu(title: "Herramientas de lectura", options: .displayInline, children: readingActions),
             reminderMenu,
         ]
 
@@ -2867,19 +2868,24 @@ final class ReaderSelectedActionsRow: UIView {
     override init(frame: CGRect) {
         super.init(frame: frame)
 
-        let palette = MargenTheme.TabContent.self
         listenButton.configuration = MargenTheme.Interface.action(
-            "Escuchar", symbol: "speaker.wave.2", fill: palette.peach, foreground: palette.ink
+            "Escuchar", symbol: "speaker.wave.2", fill: MargenTheme.Companion.inset, foreground: MargenTheme.Companion.text
         )
         listenButton.accessibilityLabel = "Escuchar este fragmento"
         listenButton.accessibilityHint = "Elige la voz del iPhone o Deepgram"
         understandButton.configuration = MargenTheme.Interface.action(
-            "Entender", symbol: "text.bubble", fill: palette.lavender, foreground: palette.ink
+            "Entender", symbol: "text.bubble", fill: MargenTheme.Companion.selection, foreground: MargenTheme.Companion.text
         )
         understandButton.accessibilityLabel = "Entender este fragmento"
+        understandButton.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
         let buttons = UIStackView(arrangedSubviews: [listenButton, understandButton])
         buttons.distribution = .fillEqually
         buttons.spacing = 8
+        registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (row: ReaderSelectedActionsRow, _) in
+            let stacked = row.traitCollection.preferredContentSizeCategory.isAccessibilityCategory
+            buttons.axis = stacked ? .vertical : .horizontal
+            buttons.distribution = stacked ? .fill : .fillEqually
+        }
         let stack = UIStackView(arrangedSubviews: [snippetLabel, buttons])
         stack.axis = .vertical
         stack.spacing = 6
@@ -2944,7 +2950,7 @@ final class ReaderPageIndicatorView: UIView {
         let label = UILabel()
         label.numberOfLines = 1
         label.font = MargenTheme.TabContent.font(.caption1)
-        label.textColor = MargenTheme.TabContent.secondaryText
+        label.textColor = UIColor.secondaryLabel
         label.adjustsFontForContentSizeCategory = true
         return label
     }()
@@ -2952,7 +2958,7 @@ final class ReaderPageIndicatorView: UIView {
         let label = UILabel()
         label.numberOfLines = 1
         label.font = MargenTheme.TabContent.font(.caption1, weight: .semibold)
-        label.textColor = MargenTheme.TabContent.text
+        label.textColor = UIColor.label
         label.adjustsFontForContentSizeCategory = true
         return label
     }()
@@ -2961,7 +2967,7 @@ final class ReaderPageIndicatorView: UIView {
         super.init(frame: frame)
 
         cueIcon.contentMode = .center
-        cueIcon.tintColor = MargenTheme.TabContent.accentText
+        cueIcon.tintColor = UIColor.secondaryLabel
         cueIcon.accessibilityElementsHidden = true
 
         let stack = UIStackView(arrangedSubviews: [cueIcon, cueLabel, pageLabel])

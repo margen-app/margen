@@ -10,6 +10,7 @@ final class ReaderSettingsViewController: UIViewController, UITableViewDataSourc
     private let table = UITableView(frame: .zero, style: .insetGrouped)
     private typealias Palette = MargenTheme.TabContent
     private typealias Interface = MargenTheme.Interface
+    private typealias Style = MargenTheme.Companion
 
     private enum Section: Int, CaseIterable {
         case preview, layout, text, movement, guide, storage
@@ -27,14 +28,14 @@ final class ReaderSettingsViewController: UIViewController, UITableViewDataSourc
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = Palette.canvas
+        view.backgroundColor = Style.canvas
         navigationItem.largeTitleDisplayMode = .never
-        Interface.styleNavigation(navigationItem)
+        Style.styleNavigation(navigationItem)
         navigationItem.rightBarButtonItem = UIBarButtonItem(title: "Listo", primaryAction: UIAction { [weak self] _ in
             self?.dismiss(animated: true)
         })
 
-        table.backgroundColor = Palette.canvas
+        table.backgroundColor = Style.canvas
         table.separatorStyle = .none
         table.cellLayoutMarginsFollowReadableWidth = true
         table.dataSource = self
@@ -102,7 +103,7 @@ final class ReaderSettingsViewController: UIViewController, UITableViewDataSourc
         case .guide:
             let toggle = UISwitch()
             toggle.accessibilityLabel = "Guía de línea"
-            toggle.onTintColor = Palette.accentText
+            toggle.onTintColor = Style.olive
             toggle.isOn = settings.lineGuideEnabled
             toggle.addAction(UIAction { [weak self, weak toggle] _ in
                 guard let self, let toggle else { return }
@@ -120,7 +121,7 @@ final class ReaderSettingsViewController: UIViewController, UITableViewDataSourc
         case .storage:
             let button = UIButton(type: .system)
             button.configuration = Interface.action(
-                "Borrar audio en caché", symbol: "trash", fill: Palette.raisedSurface, foreground: Interface.destructiveText
+                "Borrar audio en caché", symbol: "trash", fill: Style.inset, foreground: Style.destructiveText
             )
             button.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
             button.addAction(UIAction { [weak self, weak button] _ in self?.confirmClearAudioCache(from: button) },
@@ -168,7 +169,7 @@ final class ReaderSettingsViewController: UIViewController, UITableViewDataSourc
     }
 
     private func fontSample(_ choice: ReaderSettings.FontChoice) -> Sample {
-        Sample(font: readingFont(choice, style: .title2), paper: Palette.raisedSurface, ink: Palette.text)
+        Sample(font: readingFont(choice, style: .title2), paper: colors(for: settings.theme).0, ink: colors(for: settings.theme).1)
     }
 
     private func previewCell() -> UITableViewCell {
@@ -215,12 +216,12 @@ final class ReaderSettingsViewController: UIViewController, UITableViewDataSourc
                 var config = Interface.action(
                     title,
                     symbol: selected && visual == nil ? "checkmark" : nil,
-                    fill: visual?.paper ?? (selected ? Interface.selection : Palette.raisedSurface),
-                    foreground: visual?.ink ?? Palette.text
+                    fill: visual?.paper ?? (selected ? Style.selection : Style.inset),
+                    foreground: visual?.ink ?? Style.text
                 )
-                config.cornerStyle = .fixed
-                config.background.cornerRadius = 14
-                config.background.strokeColor = selected ? Palette.accentText : Palette.raisedSurface
+                config.cornerStyle = visual == nil ? .capsule : .fixed
+                config.background.cornerRadius = 12
+                config.background.strokeColor = selected ? Style.marginal : Style.rule
                 config.background.strokeWidth = selected ? 2 : 1
                 config.contentInsets = NSDirectionalEdgeInsets(top: 8, leading: 6, bottom: 8, trailing: 6)
                 config.titleAlignment = .center
@@ -259,7 +260,7 @@ final class ReaderSettingsViewController: UIViewController, UITableViewDataSourc
         let label = UILabel()
         Palette.style(label, as: secondary ? .footnote : .headline, weight: secondary ? .regular : .bold)
         label.text = text
-        label.textColor = secondary ? Palette.secondaryText : Palette.text
+        label.textColor = secondary ? Style.muted : Style.text
         if !secondary { label.accessibilityTraits = .header }
         return label
     }
@@ -267,8 +268,8 @@ final class ReaderSettingsViewController: UIViewController, UITableViewDataSourc
     private func cell(_ views: [UIView]) -> UITableViewCell {
         let cell = UITableViewCell()
         cell.selectionStyle = .none
-        cell.backgroundColor = Palette.surface
-        let stack = UIStackView(arrangedSubviews: views)
+        cell.backgroundColor = .clear
+        let stack = UIStackView(arrangedSubviews: views + [Style.divider()])
         stack.axis = .vertical
         stack.spacing = 8
         stack.translatesAutoresizingMaskIntoConstraints = false
