@@ -303,6 +303,7 @@ final class HomeViewController: UIViewController {
         let actions: [UIButton] = [importShortcut, goToLibraryButton, reviewButton]
         for button in actions {
             button.removeFromSuperview()
+            button.setTitle(nil, for: .normal)
             button.contentHorizontalAlignment = .leading
         }
         shortcuts.axis = .vertical
@@ -426,12 +427,12 @@ final class HomeViewController: UIViewController {
         emptyLibraryCard.isHidden = latest != nil
         goToLibraryButton.isHidden = latest == nil
         if let latest {
-            let place = savedPlace(for: latest)
-            let details = [latest.format.displayName, subtitle(for: latest, place: place)].joined(separator: " · ")
+            let place = latest.importState == .ready ? savedPlace(for: latest) : nil
+            let details = "\(latest.format.displayName) · \(subtitle(for: latest))"
             continueCard.apply(
                 title: latest.title,
                 detail: details,
-                spokenDetail: [latest.format.displayName, subtitle(for: latest, place: place, forDisplay: false)].joined(separator: " · "),
+                savedSection: place,
                 action: latest.resumableParagraphID == nil ? "Comenzar a leer" : "Continuar leyendo",
                 document: latest
             )
@@ -495,9 +496,7 @@ final class HomeViewController: UIViewController {
 
     // MARK: - Subtitles
 
-    /// Distinguishes saved reading (with its place when known), a not-started
-    /// document, and an incomplete import — without a fake percentage.
-    private func subtitle(for document: ReadingDocument, place: String?, forDisplay: Bool = true) -> String {
+    private func subtitle(for document: ReadingDocument) -> String {
         if document.importState == .importing {
             return document.importTotal > 0
                 ? "Importando \(document.importCursor) de \(document.importTotal)"
@@ -510,10 +509,6 @@ final class HomeViewController: UIViewController {
             return "Importación con error"
         }
         if document.resumableParagraphID != nil {
-            if let place {
-                let isAllCaps = place == place.uppercased() && place != place.lowercased()
-                return "Guardado · \(forDisplay && isAllCaps ? place.capitalized : place)"
-            }
             return "Guardado"
         }
         return "Sin empezar"
@@ -551,6 +546,7 @@ final class HomeReadingCard: UIButton {
     private typealias Style = MargenTheme.Companion
     private let headingLabel = UILabel()
     private let detailLabel = UILabel()
+    private let sectionLabel = UILabel()
     private let actionLabel = UILabel()
     private let artwork = CompanionDocumentArtworkView()
     private let cover = UIView()
@@ -571,23 +567,25 @@ final class HomeReadingCard: UIButton {
     }
 
     func apply(
-        title: String, detail: String, spokenDetail: String? = nil, action: String, document: ReadingDocument? = nil
+        title: String, detail: String, savedSection: String? = nil, action: String, document: ReadingDocument? = nil
     ) {
         setTitle(nil, for: .normal)
         headingLabel.text = title
         detailLabel.text = detail
+        sectionLabel.text = savedSection.map { Style.displaySectionTitle($0) }
+        sectionLabel.isHidden = savedSection == nil
         actionLabel.text = action
         cover.isHidden = document == nil
         if let document { artwork.configure(document) }
-        accessibilityLabel = [title, spokenDetail ?? detail].joined(separator: ". ")
+        accessibilityLabel = [title, detail, savedSection].compactMap { $0 }.joined(separator: ". ")
         accessibilityHint = action
     }
 
     func useVerticalLayout(_ vertical: Bool) {
         feature.axis = vertical ? .vertical : .horizontal
         feature.alignment = vertical ? .fill : .center
-        detailLabel.numberOfLines = vertical ? 0 : 2
-        detailLabel.lineBreakMode = vertical ? .byWordWrapping : .byTruncatingTail
+        sectionLabel.numberOfLines = vertical ? 0 : 1
+        sectionLabel.lineBreakMode = vertical ? .byWordWrapping : .byTruncatingTail
     }
 
     private func buildContent() {
@@ -596,12 +594,15 @@ final class HomeReadingCard: UIButton {
         let typography = Style.Typography.self
         typography.style(headingLabel, as: .title2, weight: .bold, pointSize: 23)
         headingLabel.lineBreakMode = .byWordWrapping
-        typography.style(detailLabel, as: .footnote, weight: .medium)
-        detailLabel.accessibilityIdentifier = "Inicio.PosiciónGuardada"
+        typography.style(detailLabel, as: .footnote, weight: .semibold)
+        detailLabel.accessibilityIdentifier = "Inicio.EstadoLectura"
+        typography.style(sectionLabel, as: .caption1)
+        sectionLabel.accessibilityIdentifier = "Inicio.PosiciónGuardada"
         typography.style(actionLabel, as: .subheadline, weight: .bold)
         actionLabel.accessibilityIdentifier = "Inicio.AcciónLectura"
         headingLabel.textColor = Style.text
-        detailLabel.textColor = Style.muted
+        detailLabel.textColor = Style.olive
+        sectionLabel.textColor = Style.muted
         actionLabel.textColor = Style.ink
 
         let arrow = UIImageView(image: UIImage(systemName: "arrow.right", withConfiguration: UIImage.SymbolConfiguration(pointSize: 13, weight: .semibold)))
@@ -625,10 +626,13 @@ final class HomeReadingCard: UIButton {
         let coverBottom = artwork.bottomAnchor.constraint(equalTo: cover.bottomAnchor)
         coverBottom.priority = UILayoutPriority(999)
         right.priority = UILayoutPriority(999)
-        let copy = UIStackView(arrangedSubviews: [headingLabel, detailLabel, action])
+        let metadata = UIStackView(arrangedSubviews: [detailLabel, sectionLabel])
+        metadata.axis = .vertical
+        metadata.spacing = 2
+        let copy = UIStackView(arrangedSubviews: [headingLabel, metadata, action])
         copy.axis = .vertical
         copy.spacing = 6
-        copy.setCustomSpacing(11, after: detailLabel)
+        copy.setCustomSpacing(11, after: metadata)
         feature.addArrangedSubview(cover)
         feature.addArrangedSubview(copy)
         feature.alignment = .center

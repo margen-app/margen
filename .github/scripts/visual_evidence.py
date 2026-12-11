@@ -48,6 +48,10 @@ V6 = {
     for appearance in ("claro", "oscuro")
 } | {"MargenOffline-v6-inicio-texto-grande"}
 V6_1 = {f"MargenOffline-v61-repaso-final-{appearance}" for appearance in ("claro", "oscuro")}
+V6_2 = {
+    "MargenOffline-v62-inicio-final-texto-grande",
+    "MargenOffline-v62-escuchar-texto-grande-fixture",
+}
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 
 
@@ -158,10 +162,10 @@ def expected_evidence(mode):
     if mode == "ocr":
         return {OCR}
     if mode == "visual":
-        return INTEGRATED | V5 | V5_1 | V5_2 | V5_3 | V6 | V6_1
+        return INTEGRATED | V5 | V5_1 | V5_2 | V5_3 | V6 | V6_1 | V6_2
     if mode == "inspect":
         return HANDOFF | INTEGRATED
-    return HANDOFF | INTEGRATED | V5 | V5_1 | V5_2 | V5_3 | V6 | V6_1
+    return HANDOFF | INTEGRATED | V5 | V5_1 | V5_2 | V5_3 | V6 | V6_1 | V6_2
 
 
 def main():
@@ -184,7 +188,7 @@ def main():
         if expected:
             try:
                 xcresult(args.xcresult, "export", "attachments", "--output-path", str(attachments))
-                accepted = expected | V5 | V5_1 | V5_2 | V5_3 | V6 | V6_1 if args.mode == "inspect" else expected
+                accepted = expected | V5 | V5_1 | V5_2 | V5_3 | V6 | V6_1 | V6_2 if args.mode == "inspect" else expected
                 rejected = collect_attachments(attachments, args.output, accepted)
             except subprocess.CalledProcessError as error:
                 extraction_error = error.stderr.strip() or f"xcresulttool exited {error.returncode}"

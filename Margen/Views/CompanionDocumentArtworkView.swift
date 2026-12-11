@@ -7,7 +7,7 @@ import UIKit
 /// while the app's retained source is read on a utility task.
 final class CompanionDocumentArtworkView: UIView {
     private typealias Style = MargenTheme.Companion
-    private let initialLabel = UILabel()
+    private let coverTitle = UILabel()
     private let imprintLabel = UILabel()
     private let imageView = UIImageView()
     private let jacket = UIStackView()
@@ -25,21 +25,20 @@ final class CompanionDocumentArtworkView: UIView {
         accessibilityElementsHidden = true
         accessibilityIdentifier = "Companion.Cubierta"
 
-        initialLabel.font = Style.Typography.unscaledFont(27, weight: .bold)
-        initialLabel.textColor = Style.text
-        initialLabel.textAlignment = .center
-        initialLabel.adjustsFontSizeToFitWidth = true
-        initialLabel.minimumScaleFactor = 0.5
+        coverTitle.textColor = Style.text
+        coverTitle.lineBreakMode = .byTruncatingTail
+        coverTitle.setContentHuggingPriority(.required, for: .vertical)
+        coverTitle.accessibilityIdentifier = "Companion.TítuloCubierta"
         imprintLabel.text = "Margen"
-        imprintLabel.font = Style.Typography.unscaledFont(9, weight: .semibold)
-        imprintLabel.textColor = Style.text
-        imprintLabel.textAlignment = .center
+        imprintLabel.textColor = Style.muted
+        imprintLabel.setContentHuggingPriority(.required, for: .vertical)
         imprintLabel.accessibilityIdentifier = "Companion.CubiertaTipográfica"
-        jacket.addArrangedSubview(initialLabel)
-        jacket.addArrangedSubview(imprintLabel)
+        for child in [Style.divider(), coverTitle, UIView(), imprintLabel] {
+            jacket.addArrangedSubview(child)
+        }
         jacket.axis = .vertical
-        jacket.distribution = .fill
-        jacket.directionalLayoutMargins = .init(top: 4, leading: 2, bottom: 5, trailing: 2)
+        jacket.spacing = 3
+        jacket.directionalLayoutMargins = .init(top: 6, leading: 5, bottom: 5, trailing: 5)
         jacket.isLayoutMarginsRelativeArrangement = true
         imageView.contentMode = .scaleAspectFit
         for child in [jacket, imageView] {
@@ -57,12 +56,30 @@ final class CompanionDocumentArtworkView: UIView {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("Programmatic UI only") }
 
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        guard bounds.width > 0, bounds.height > 0 else { return }
+        // The jacket is decorative artwork. The adjacent real title retains
+        // its Dynamic Type sizing and remains the accessibility name.
+        let titleSize = max(8, min(14, floor(bounds.width / 7)))
+        let imprintSize = max(7, min(9, floor(bounds.width / 11)))
+        if coverTitle.font.pointSize != titleSize {
+            coverTitle.font = Style.Typography.unscaledFont(titleSize, weight: .bold)
+        }
+        if imprintLabel.font.pointSize != imprintSize {
+            imprintLabel.font = Style.Typography.unscaledFont(imprintSize, weight: .semibold)
+        }
+        let titleRoom = bounds.height - 6 - 11 - 3 * jacket.spacing - 1 - ceil(imprintLabel.font.lineHeight)
+        let maxLines = max(1, Int(floor(titleRoom / ceil(coverTitle.font.lineHeight))))
+        if coverTitle.numberOfLines != maxLines { coverTitle.numberOfLines = maxLines }
+    }
+
     deinit {
         previewTask?.cancel()
     }
 
     func configure(_ document: ReadingDocument) {
-        initialLabel.text = document.title.first.map { String($0).uppercased() } ?? "–"
+        coverTitle.text = document.title
         switch document.format {
         case .epub: backgroundColor = Style.lilac
         case .pdf: backgroundColor = Style.formatPDF

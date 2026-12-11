@@ -263,12 +263,21 @@ final class RepasoHomeViewController: UIViewController {
         Style.Typography.style(prompt, as: .caption1, weight: .bold)
         prompt.textColor = Style.olive
         let section = savedSectionTitle(for: document)
-        let heading = makeHeader(section ?? document.title)
+        let heading = makeHeader(document.title)
         Style.Typography.style(heading, as: .title2, weight: .bold)
-        let detail = note(section == nil ? subtitle(document) : "\(document.title) · \(document.format.displayName)")
-        let ruledCopy = UIStackView(arrangedSubviews: [prompt, heading, detail])
+        let ruledCopy = UIStackView(arrangedSubviews: [prompt, heading, note(subtitle(document))])
         ruledCopy.axis = .vertical
         ruledCopy.spacing = 5
+        if let section {
+            let position = note(Style.displaySectionTitle(section))
+            Style.Typography.style(position, as: .caption1)
+            position.accessibilityLabel = section
+            if !traitCollection.preferredContentSizeCategory.isAccessibilityCategory {
+                position.numberOfLines = 1
+                position.lineBreakMode = .byTruncatingTail
+            }
+            ruledCopy.addArrangedSubview(position)
+        }
         let accent = UIView()
         accent.backgroundColor = Style.olive
         accent.layer.cornerRadius = 2
@@ -309,7 +318,7 @@ final class RepasoHomeViewController: UIViewController {
         guard let paragraph = try? context.fetch(request).first else { return nil }
         let title = document.sections.first { $0.index == Int(paragraph.sectionIndex) }?.title ?? paragraph.sectionTitle
         guard let title, !title.isEmpty, title != document.title else { return nil }
-        return title == title.uppercased() && title != title.lowercased() ? title.capitalized : title
+        return title
     }
 
     private func note(_ text: String) -> UILabel {
@@ -386,15 +395,17 @@ final class RepasoHomeViewController: UIViewController {
             list.spacing = 8
             for session in savedSessions {
                 guard let document = session.document else { continue }
+                let detail = sessionDetail(session)
                 let row = rowButton(
-                    title: session.sectionTitle,
-                    subtitle: "\(document.title) · \(sessionDetail(session))",
+                    title: document.title,
+                    subtitle: "\(Style.displaySectionTitle(session.sectionTitle))\n\(detail)",
                     subtitleFont: scaledFont(.caption1),
                     chevron: true,
                     action: { [weak self] in
                         self?.openRepaso(document, session: session)
                     }
                 )
+                row.accessibilityLabel = [document.title, session.sectionTitle, detail].joined(separator: ". ")
                 row.accessibilityIdentifier = "Repaso.IntentoGuardado"
                 list.addArrangedSubview(Style.divider())
                 list.addArrangedSubview(row)

@@ -337,6 +337,10 @@ extension MargenTheme {
         static let formatTXT = Typography.adaptive(light: 0xF9E8CF, dark: 0x523525)
         static let marginal = Typography.adaptive(light: 0x745080, dark: 0xDAC1E8)
 
+        static func displaySectionTitle(_ title: String) -> String {
+            title == title.uppercased() && title != title.lowercased() ? title.capitalized : title
+        }
+
         static func primary(_ title: String, symbol: String = "arrow.right") -> UIButton.Configuration {
             Typography.button(title, symbol: symbol, fill: marker, foreground: ink)
         }

@@ -54,7 +54,10 @@ final class TabGeometryTests: XCTestCase {
                             if hasDocuments {
                                 let cover = try view("Inicio.Portada", in: card)
                                 let position = try XCTUnwrap(view("Inicio.PosiciónGuardada", in: card) as? UILabel)
-                                XCTAssertTrue(position.text?.contains(savedPlace.capitalized) == true)
+                                let state = try XCTUnwrap(view("Inicio.EstadoLectura", in: card) as? UILabel)
+                                XCTAssertEqual(state.text, "EPUB · Guardado")
+                                XCTAssertEqual(position.text, savedPlace.capitalized)
+                                XCTAssertEqual(position.numberOfLines, category.isAccessibilityCategory ? 0 : 1)
                                 XCTAssertTrue(card.accessibilityLabel?.contains(savedPlace) == true)
                                 XCTAssertGreaterThanOrEqual(cover.bounds.height, 116)
                                 XCTAssertGreaterThanOrEqual(libraryFrame.minY + 1, card.frame.maxY)
@@ -71,6 +74,11 @@ final class TabGeometryTests: XCTestCase {
                             let actionFrame = action.convert(action.bounds, to: scroll)
                             scroll.scrollRectToVisible(actionFrame, animated: false)
                             XCTAssertTrue(scroll.bounds.insetBy(dx: -1, dy: -1).contains(actionFrame))
+                            for control in [review, importButton] {
+                                let frame = control.convert(control.bounds, to: scroll)
+                                scroll.scrollRectToVisible(frame, animated: false)
+                                XCTAssertTrue(scroll.bounds.insetBy(dx: -1, dy: -1).contains(frame))
+                            }
                         }
                     }
                 }
@@ -996,7 +1004,14 @@ final class IntegratedOfflineCaptureTests: XCTestCase {
                             }
                             return artwork.count == books.count && artwork.filter { $0.hasPreview }.count == 2
                         }
-                        try await self.capture("MargenOffline-v6-biblioteca-\(appearance)", window: window)
+                        try await self.capture("MargenOffline-v6-biblioteca-\(appearance)", window: window) {
+                            let title = try XCTUnwrap(books[.txt]?.title)
+                            let jacket = try XCTUnwrap(descendants(of: table).compactMap { $0 as? UILabel }.first {
+                                $0.accessibilityIdentifier == "Companion.TítuloCubierta" && $0.text == title
+                            })
+                            XCTAssertEqual(jacket.superview?.isHidden, false)
+                            XCTAssertGreaterThan(jacket.bounds.height, jacket.font.lineHeight)
+                        }
 
                         tabs.selectedIndex = AppTab.repaso.index
                         try await waitForCapture("Repaso opportunity and saved attempts") {
@@ -1014,6 +1029,23 @@ final class IntegratedOfflineCaptureTests: XCTestCase {
                     tabs.selectedIndex = AppTab.inicio.index
                     home.traitOverrides.preferredContentSizeCategory = .accessibilityExtraExtraExtraLarge
                     try await self.capture("MargenOffline-v6-inicio-texto-grande", window: window)
+                    let column = try view("Inicio.Contenido", in: home.view)
+                    let scroll = try XCTUnwrap(column.superview as? UIScrollView)
+                    let inset = scroll.adjustedContentInset
+                    let end = scroll.contentSize.height - scroll.bounds.height + inset.bottom
+                    XCTAssertGreaterThan(end, -inset.top)
+                    scroll.setContentOffset(CGPoint(x: 0, y: max(-inset.top, end)), animated: false)
+                    try await self.capture("MargenOffline-v62-inicio-final-texto-grande", window: window) {
+                        let capsule = try view("Margen.TabCapsule", in: tabs.tabBar)
+                        let capsuleTop = capsule.convert(capsule.bounds, to: window).minY
+                        for id in ["Inicio.Repaso", "Inicio.Importar"] {
+                            let control = try view(id, in: scroll)
+                            let frame = control.convert(control.bounds, to: scroll)
+                            XCTAssertTrue(scroll.bounds.insetBy(dx: -1, dy: -1).contains(frame), id)
+                            XCTAssertGreaterThanOrEqual(frame.height, 44, id)
+                            XCTAssertLessThanOrEqual(control.convert(control.bounds, to: window).maxY, capsuleTop, id)
+                        }
+                    }
                 }
             }
         }
@@ -1215,6 +1247,28 @@ final class IntegratedOfflineCaptureTests: XCTestCase {
         try await capture("MargenOffline-escuchar-error-fixture", window: window) {
             let message = try XCTUnwrap(view("reader.audio.error.message", in: bottom) as? UILabel)
             XCTAssertGreaterThan(message.bounds.width, bottom.bounds.width * 0.72)
+        }
+        let previousCategory = bottom.traitCollection.preferredContentSizeCategory
+        bottom.traitOverrides.preferredContentSizeCategory = .accessibilityExtraExtraExtraLarge
+        defer { bottom.traitOverrides.preferredContentSizeCategory = previousCategory }
+        var accessible = ReaderBottomBarState.hidden
+        accessible.player = .init(
+            speed: 1.25, speedOptions: [0.75, 1, 1.25, 1.5],
+            elapsed: 3_601, remaining: 3_780, isLoading: false, isPlaying: true,
+            isFinished: false, canSkipBack: true, canSkipForward: true,
+            onSpeed: { _ in }, onSkipBack: {}, onPlayPause: {}, onSkipForward: {}, onStop: {}
+        )
+        bottom.configure(state: accessible)
+        try await capture("MargenOffline-v62-escuchar-texto-grande-fixture", window: window) {
+            XCTAssertLessThanOrEqual(bottom.bounds.height, 250)
+            for (identifier, value) in [("reader.audio.elapsed", "60:01"), ("reader.audio.remaining", "-63:00")] {
+                let label = try XCTUnwrap(view(identifier, in: bottom) as? UILabel)
+                XCTAssertEqual(label.text, value)
+                XCTAssertFalse(label.hasAmbiguousLayout)
+                let font = try XCTUnwrap(label.font)
+                let needed = (value as NSString).size(withAttributes: [.font: font]).width
+                XCTAssertGreaterThanOrEqual(label.bounds.width + 1, needed)
+            }
         }
     }
 
