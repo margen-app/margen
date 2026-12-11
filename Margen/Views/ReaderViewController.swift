@@ -2496,7 +2496,7 @@ final class ReaderPageContentView: UIView {
         overflowView = overflow
         overflow.translatesAutoresizingMaskIntoConstraints = false
         overflow.showsVerticalScrollIndicator = false
-        overflow.directionalLockEnabled = true
+        overflow.isDirectionalLockEnabled = true
         overflow.scrollsToTop = false
         let paper = UIView()
         paper.translatesAutoresizingMaskIntoConstraints = false
