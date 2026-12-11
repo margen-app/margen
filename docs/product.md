@@ -83,6 +83,8 @@ room. The launch animation is a transition into **Inicio**.
 
 The V6 first phase gives **Inicio**, **Biblioteca**, **Mi repaso**, and their native tabs a shared Reading Companion identity. Inicio leads from Margi to the actual reading position and retains the 13-week streak. Biblioteca distinguishes documents with local covers, PDF first-page previews, and format-specific jackets. Mi repaso separates the next opportunity from saved attempts. The first phase is ready for review when the team has inspected native screenshots of the candidate SHA. [V6 first-phase decision and verification](v6-companion-phase-1.md)
 
+V7 extends the identity to reader tools, audio, fragment help, review, account, PDF, OCR, and launch. The document retains its own reading theme. The [V7 handoff](v7-reading-companion.md) records the changes and the native checks still due.
+
 ## Reader control and source fidelity
 
 The reader stays quiet: text reads like a book page, and the per-block
