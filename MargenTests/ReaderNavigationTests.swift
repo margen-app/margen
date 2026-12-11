@@ -454,7 +454,12 @@ final class ReaderNavigationTests: XCTestCase {
         for position in 2..<tailPosition {
             addParagraph(to: document, position: position, text: " \t\n", in: context)
         }
-        let tail = addParagraph(to: document, position: tailPosition, text: "Última frase narrable.", in: context)
+        let tail = addParagraph(
+            to: document,
+            position: tailPosition,
+            text: String(repeating: "Última frase narrable. ", count: 800),
+            in: context
+        )
         document.paragraphCount = tailPosition + 1
         document.lastParagraphID = paragraph.id
         try context.save()
@@ -462,6 +467,7 @@ final class ReaderNavigationTests: XCTestCase {
         let model = ReaderViewModel()
         model.start(context: context, documentID: document.id)
         let residentIDs = model.paragraphs.map(\.id)
+        let residentItems = model.displayItems()
         let initialCursor = model.currentBlockID
         let initialRequest = model.blockScrollRequest
         let blocks = model.displayBlocks(for: paragraph)
@@ -476,14 +482,25 @@ final class ReaderNavigationTests: XCTestCase {
         XCTAssertEqual(nextInParagraph?.id, ReadingBlockID(paragraphID: paragraph.id, index: 1))
         let afterImage = try await model.firstNarratableBlock(atOrAfter: ReadingBlockID(paragraphID: image.id, index: 0))
         let afterParagraph = try await model.nextNarratableBlock(after: last.id)
-        let tailID = ReadingBlockID(paragraphID: tail.id, index: 0)
-        XCTAssertEqual(afterImage?.id, tailID)
-        XCTAssertEqual(afterParagraph?.id, tailID)
-        XCTAssertEqual(afterParagraph?.text, tail.text)
-        let end = try await model.nextNarratableBlock(after: tailID)
+        let tailBlocks = ReadingBlockSegmenter.blocks(for: tail.text, paragraphID: tail.id)
+        let tailFirst = try XCTUnwrap(tailBlocks.first)
+        let tailLast = try XCTUnwrap(tailBlocks.last)
+        XCTAssertEqual(afterImage, tailFirst)
+        XCTAssertEqual(afterParagraph, tailFirst)
+        let nextInTail = try await model.nextNarratableBlock(after: tailFirst.id)
+        XCTAssertEqual(nextInTail, tailBlocks.dropFirst().first)
+
+        // A long paragraph must also resume when narration runs out of cached blocks.
+        let beyondSnapshot = tailBlocks.dropFirst(ReaderViewModel.windowSize)
+        let following = try XCTUnwrap(beyondSnapshot.first)
+        let beforeFollowing = ReadingBlockID(paragraphID: tail.id, index: following.index - 1)
+        let crossedSnapshot = try await model.nextNarratableBlock(after: beforeFollowing)
+        XCTAssertEqual(crossedSnapshot, following)
+        let end = try await model.nextNarratableBlock(after: tailLast.id)
         XCTAssertNil(end)
 
         XCTAssertEqual(model.paragraphs.map(\.id), residentIDs)
+        XCTAssertEqual(model.displayItems(), residentItems)
         XCTAssertEqual(model.currentBlockID, initialCursor)
         XCTAssertEqual(model.currentParagraphID, paragraph.id)
         XCTAssertEqual(model.blockScrollRequest, initialRequest)
