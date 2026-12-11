@@ -334,6 +334,8 @@ private final class ConsentScreen: RepasoScrollScreen {
     private let problemRow = makeErrorRowView(color: ReviewStyle.warningText)
     private let consentSwitch = UISwitch()
     private let consentLabel = UILabel()
+    private let toggleRow = UIStackView()
+    private lazy var stackedConsentLabelWidth = consentLabel.widthAnchor.constraint(equalTo: toggleRow.widthAnchor)
     private let errorRow = makeErrorRowView(color: ReviewStyle.destructiveText)
     private let generateButton = UIButton(type: .system)
     private var showsSectionText = false
@@ -386,13 +388,22 @@ private final class ConsentScreen: RepasoScrollScreen {
         consentLabel.textColor = ReviewStyle.text
         consentLabel.adjustsFontForContentSizeCategory = true
         consentLabel.numberOfLines = 0
-        let toggleRow = UIStackView(arrangedSubviews: [consentLabel, consentSwitch])
+        consentLabel.lineBreakMode = .byWordWrapping
+        consentLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        consentSwitch.setContentCompressionResistancePriority(.required, for: .horizontal)
+        consentSwitch.setContentHuggingPriority(.required, for: .horizontal)
+        toggleRow.addArrangedSubview(consentLabel)
+        toggleRow.addArrangedSubview(consentSwitch)
         toggleRow.axis = .horizontal
         toggleRow.alignment = .center
         toggleRow.spacing = 12
         contentStack.addArrangedSubview(toggleRow)
+        registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (screen: ConsentScreen, _) in
+            screen.setNeedsLayout()
+        }
 
         consentSwitch.onTintColor = ReviewStyle.marginal
+        consentSwitch.accessibilityIdentifier = "Repaso.Consentimiento.Control"
         consentSwitch.accessibilityLabel = consentLabel.text
         consentLabel.isAccessibilityElement = false
         consentSwitch.addAction(UIAction { [weak self] _ in
@@ -416,6 +427,21 @@ private final class ConsentScreen: RepasoScrollScreen {
         contentStack.addArrangedSubview(borderedButton(title: "Elegir otra sección") { [weak self] in
             self?.onBackToSections?()
         })
+    }
+
+    override func layoutSubviews() {
+        let stacked = (bounds.width > 0 && bounds.width < 375)
+            || traitCollection.preferredContentSizeCategory.isAccessibilityCategory
+        if stacked && toggleRow.axis == .horizontal {
+            toggleRow.axis = .vertical
+            toggleRow.alignment = .leading
+            stackedConsentLabelWidth.isActive = true
+        } else if !stacked && toggleRow.axis == .vertical {
+            stackedConsentLabelWidth.isActive = false
+            toggleRow.axis = .horizontal
+            toggleRow.alignment = .center
+        }
+        super.layoutSubviews()
     }
 
     private func toggleDisclosure() {

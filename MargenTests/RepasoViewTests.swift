@@ -123,6 +123,7 @@ final class RepasoViewTests: XCTestCase {
             },
             currentParagraphID: saved
         )
+        repaso.traitOverrides.preferredContentSizeCategory = .large
         let window = try makeWindow(width: 320, root: UINavigationController(rootViewController: repaso))
         await settle(seconds: 0.5)
 
@@ -145,6 +146,7 @@ final class RepasoViewTests: XCTestCase {
 
         // The switch and the generate action must stay inside the column.
         let toggle = try XCTUnwrap(findView(ofType: UISwitch.self, in: repaso.view), "The consent switch is missing.")
+        try assertConsentSwitchFits(toggle, in: consentScroll, stacked: true)
         toggle.setOn(true, animated: false)
         toggle.sendActions(for: .valueChanged)
         await settle(seconds: 0.2)
@@ -153,6 +155,20 @@ final class RepasoViewTests: XCTestCase {
             "The generate action disappeared on the narrow width."
         )
         XCTAssertTrue(generate.isEnabled, "Consent did not enable the generate action.")
+
+        window.frame.size.width = 402
+        window.setNeedsLayout()
+        window.layoutIfNeeded()
+        await settle(seconds: 0.2)
+        try assertConsentSwitchFits(toggle, in: consentScroll, stacked: false)
+
+        repaso.traitOverrides.preferredContentSizeCategory = .accessibilityExtraExtraExtraLarge
+        await settle(seconds: 0.2)
+        try assertColumnFitsViewport(scroll: consentScroll, inset: 22, name: "consentimiento con texto grande")
+        try assertConsentSwitchFits(toggle, in: consentScroll, stacked: true)
+        try assertLastActionReachable(scroll: consentScroll, root: repaso.view, name: "consentimiento con texto grande")
+        XCTAssertTrue(toggle.isOn)
+        XCTAssertTrue(generate.isEnabled)
     }
 
     func testRepasoGenerationFailureLeavesARetryAction() async throws {
@@ -445,6 +461,30 @@ final class RepasoViewTests: XCTestCase {
 
     private func findScroll(in controller: UIViewController) -> UIScrollView? {
         findView(ofType: UIScrollView.self, in: controller.view)
+    }
+
+    private func assertConsentSwitchFits(_ toggle: UISwitch, in scroll: UIScrollView, stacked: Bool) throws {
+        let row = try XCTUnwrap(toggle.superview as? UIStackView)
+        let label = try XCTUnwrap(row.arrangedSubviews.first as? UILabel)
+        let toggleFrame = toggle.convert(toggle.bounds, to: scroll)
+        let labelFrame = label.convert(label.bounds, to: scroll)
+        let rowFrame = row.convert(row.bounds, to: scroll)
+        XCTAssertEqual(toggle.accessibilityIdentifier, "Repaso.Consentimiento.Control")
+        XCTAssertEqual(toggle.accessibilityLabel, label.text)
+        XCTAssertFalse(toggle.hasAmbiguousLayout)
+        XCTAssertEqual(toggleFrame.width, toggle.intrinsicContentSize.width, accuracy: 1)
+        XCTAssertTrue(rowFrame.insetBy(dx: -1, dy: -1).contains(toggleFrame))
+        XCTAssertTrue(rowFrame.insetBy(dx: -1, dy: -1).contains(labelFrame))
+        XCTAssertGreaterThanOrEqual(rowFrame.minX, scroll.bounds.minX - 1)
+        XCTAssertLessThanOrEqual(rowFrame.maxX, scroll.bounds.maxX + 1)
+        if stacked {
+            XCTAssertGreaterThanOrEqual(toggleFrame.minY, labelFrame.maxY)
+        } else {
+            XCTAssertGreaterThanOrEqual(toggleFrame.minX, labelFrame.maxX)
+            XCTAssertEqual(toggleFrame.midY, rowFrame.midY, accuracy: 1)
+        }
+        scroll.scrollRectToVisible(toggleFrame.insetBy(dx: 0, dy: -1), animated: false)
+        XCTAssertTrue(scroll.bounds.insetBy(dx: -1, dy: -1).contains(toggleFrame))
     }
 
     /// The scrollable width must equal the viewport width and the column must
