@@ -2,7 +2,9 @@
 
 ## Base y procedencia de las evidencias
 
-V8 parte de `f31f43e5cb154e04a7058099e11871bf8b0064a9` en `feat/sebastian-margen-v7` y se prepara en `feat/sebastian-margen-v8-experience`. GitHub y la referencia de seguimiento `origin/main` coincidían en `e3deb128d6ef340c73b4aaa01026eeaada13172d`, ancestro de la base V7. La rama local `main` conserva `26a603004df258f534eb65f15eab40f0b6dcbd52`. No fue necesaria una integración adicional para partir del SHA solicitado.
+V8 parte de `f31f43e5cb154e04a7058099e11871bf8b0064a9` y quedó registrada en `d420b1d638e0e4ec94ea913735c0f1815766b061` en `feat/sebastian-margen-v8-experience`. La integración avanzó `main` local de `26a603004df258f534eb65f15eab40f0b6dcbd52` a `origin/main` en `e3deb128d6ef340c73b4aaa01026eeaada13172d` y luego a V8. Ambos pasos fueron fast-forward, sin conflictos. Se conservaron los commits de colaboradores y las ramas locales previas. GitHub seguía apuntando a `e3deb128` cuando se preparó la publicación.
+
+Ya estaban incorporadas la biblioteca inicial (PR #10), las mejoras del lector, audio y Repaso (PR #11), las cuentas y estadísticas optativas (PR #12), la corrección de autenticación y migraciones (PR #13), la moderación y el bloqueo de versiones SwiftPM (PR #15), y la documentación de los PR #16 y #17. El fetch añadió la referencia remota `docs/complete-quality-pass`, cuyo commit `cb5aff1` ya formaba parte de `origin/main`.
 
 | Evidencia | Qué se comprobó |
 | --- | --- |
@@ -10,6 +12,7 @@ V8 parte de `f31f43e5cb154e04a7058099e11871bf8b0064a9` en `feat/sebastian-margen
 | V7, build 61.1 | El [run `48832152403`](https://github.com/margen-app/margen/actions/runs/48832152403) corresponde a `f31f43e5cb154e04a7058099e11871bf8b0064a9`. Compiló UIKit, aprobó el job de backend y exportó Appetize ARM64. El `xcresult` registró 177 de 178 métodos aprobados y cuatro aserciones fallidas en `testCaptureAudioAndHelp`. El manifiesto exportó 74 de 74 PNG y registra el resultado XCTest como fallo. |
 | Referencias de Emanuel | Queda pendiente comparar los materiales de Emanuel y la misma edición de *Ideas* en Apple Books y Margen. En el árbol revisado y en los archivos de handoff inspeccionados no apareció un archivo de *Ideas* ni un conjunto verificable de capturas asociadas a esa edición. |
 | V8 en Arch Linux | 71 de 71 pruebas de backend aprobadas con Node 26.13.1 y PostgreSQL 17.12 temporal en loopback, sin omisiones. Pasaron `actionlint`, `git diff --check`, el análisis XML y el exportador con `xcresulttool` simulado. Tree-sitter aceptó los demás archivos Swift modificados. `EPUBExtraction.swift` conserva una cascada de diagnósticos presente en la base; los fragmentos cambiados se analizaron aparte. Esta herramienta no valida los tipos de UIKit. Los 178 métodos de V7 aparecen en la fuente V8, que declara 192 métodos en total. |
+| Main local tras integrar V8 | Repetidas las 71 pruebas de backend, con PostgreSQL temporal y cero omisiones. Pasaron `actionlint`, `git diff --check`, la validación XML y de referencias a recursos y la prueba del exportador con PNG válido y truncado. El inventario confirma 192 métodos XCTest y 76 nombres de capturas esperados en Full. |
 | V8 en plataformas Apple | Pendientes la compilación con Xcode, XCTest, la galería nativa, los recorridos en Appetize y las mediciones con Instruments y en iPhone. |
 
 En las cuatro capturas históricas revisadas, el modo Páginas conserva título y regreso pero muestra el marco de la imagen y el texto como elementos discretos. En Sepia, la guía cae sobre una línea real de esa muestra. El reproductor de prueba muestra tiempos y controles en texto normal y accesible. Esas imágenes corresponden al build 60.1. El reproductor allí usa estados de fixture y la grabación de tiempos de audio requiere una ejecución interactiva.
@@ -27,17 +30,36 @@ Las cinco capturas de Ayuda de 61.1 muestran el estado esperado, incluidas las c
 | iPhone e Instruments | Medir hilos, fotogramas, memoria y latencia hasta audio audible. Verificar gestos, VoiceOver, audio local con el dispositivo desconectado y cambios de ruta si se incluyen en el ensayo. |
 | Ensayo conectado autorizado | Verificar Deepgram, consentimiento, solicitudes, resultados y recuperación con las credenciales y el entorno de ensayo que proporcione Emanuel. Mantener la configuración fuera del código, el ZIP y los artifacts. |
 
-## Ejecutar la validación nativa
+## Publicar y validar V8
 
-Tras la publicación autorizada de la rama, iniciar cada modo por separado. El grupo de concurrencia comparte la referencia de Git y cancela ejecuciones anteriores de esa rama.
+GitHub exige un PR para `main`. Tras recibir autorización, publica el commit de `main` local bajo el nombre de la rama V8 existente. El primer comando comprueba que el `main` remoto sigue incluido. Si la comprobación falla, revisa e integra los cambios de los colaboradores antes de publicar.
 
 ```bash
 repo=margen-app/margen
 ref=feat/sebastian-margen-v8-experience
+git fetch origin && git merge-base --is-ancestor origin/main main && \
+  git push origin "refs/heads/main:refs/heads/$ref"
+```
+
+Inicia los modos por separado. El grupo de concurrencia comparte la referencia y cancela ejecuciones anteriores de la misma rama. Usa el ID que devuelve el disparo o consúltalo con `gh run list`. Espera el diagnóstico antes de iniciar Full.
+
+```bash
 gh workflow run ios.yml --repo "$repo" --ref "$ref" -f mode=reader-experience
 gh run list --repo "$repo" --workflow ios.yml --branch "$ref" --limit 5
 gh run watch RUN_ID --repo "$repo" --exit-status
 gh workflow run ios.yml --repo "$repo" --ref "$ref" -f mode=full
+gh run list --repo "$repo" --workflow ios.yml --branch "$ref" --limit 5
+gh run watch FULL_RUN_ID --repo "$repo" --exit-status
+```
+
+Con Full aprobado para el SHA publicado, abre el PR con la misma rama. Tras revisar los checks del PR, el merge con commit conserva los SHA de V8 y permite volver a sincronizar `main` local por fast-forward.
+
+```bash
+pr=$(gh pr create --repo "$repo" --base main --head "$ref" \
+  --title 'Integrar Margen V8' --body 'Consolida V8 y la metodología de desarrollo sobre main.')
+gh pr checks "$pr" --repo "$repo" --watch
+gh pr merge "$pr" --repo "$repo" --merge
+git switch main && git fetch origin && git merge --ff-only origin/main
 ```
 
 | Modo | Alcance |
