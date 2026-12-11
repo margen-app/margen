@@ -286,7 +286,7 @@ final class BookAudioPreparation: ObservableObject {
 
     // MARK: - Planning
 
-    struct PlannedChunk {
+    struct PlannedChunk: Sendable {
         let text: String
         let language: String
     }
@@ -311,7 +311,7 @@ final class BookAudioPreparation: ObservableObject {
     /// blocks first, then sentence-aware chunks per block. Shared with
     /// `ParagraphSpeech.playDeepgram`'s chunking so preparation and passage
     /// playback can never disagree about a digest.
-    static func playbackChunks(for paragraphText: String) -> [PlannedChunk] {
+    nonisolated static func playbackChunks(for paragraphText: String) -> [PlannedChunk] {
         ReadingBlockSegmenter.blocks(for: paragraphText, paragraphID: UUID())
             .flatMap { block -> [PlannedChunk] in
                 let language = SpeechLanguage.code(for: block.text)
@@ -389,18 +389,34 @@ final class BookAudioPreparation: ObservableObject {
     /// back to pending; the audio is requested again only through that
     /// document's already-consented preparation queue or a per-passage
     /// consent. The opt-in itself is untouched.
-    static func reconcileMissingCachedAudio(context: NSManagedObjectContext) {
+    nonisolated static func reconcileMissingCachedAudio(
+        context: NSManagedObjectContext,
+        digests: ArraySlice<String>?
+    ) throws -> [NSManagedObjectID] {
         let request = NSFetchRequest<PreparedAudioChunk>(entityName: "PreparedAudioChunk")
-        request.predicate = NSPredicate(format: "stateRaw == %@", PreparedAudioChunk.State.ready.rawValue)
-        let records = (try? context.fetch(request)) ?? []
+        let ready = NSPredicate(format: "stateRaw == %@", PreparedAudioChunk.State.ready.rawValue)
+        if let digests {
+            request.predicate = NSCompoundPredicate(andPredicateWithSubpredicates: [
+                ready,
+                NSPredicate(format: "digestHex IN %@", Array(digests)),
+            ])
+        } else {
+            request.predicate = ready
+        }
+        let records = try context.fetch(request)
         let stale = records.filter { !SpeechAudioCache.hasPreparedAudio(forDigest: $0.digestHex) }
-        guard !stale.isEmpty else { return }
+        guard !stale.isEmpty else { return [] }
         for record in stale {
             record.stateRaw = PreparedAudioChunk.State.pending.rawValue
             record.byteCount = 0
             record.errorText = nil
         }
-        try? context.save()
+        try context.save()
+        return stale.map(\.objectID)
+    }
+
+    static func reconcileMissingCachedAudio(context: NSManagedObjectContext) {
+        _ = try? reconcileMissingCachedAudio(context: context, digests: nil)
     }
 
     private func publishCounts(

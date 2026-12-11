@@ -34,6 +34,7 @@ final class ImportCoordinator: ObservableObject {
 
     @Published private(set) var job: Job?
     private var task: Task<Void, Never>?
+    private var removingDocumentIDs: Set<UUID> = []
 
     /// Opt-in activity recording. Injected by the app shell; tests and
     /// unsigned-in readers leave it nil.
@@ -85,6 +86,27 @@ final class ImportCoordinator: ObservableObject {
         await task?.value
     }
 
+    func isRemovingDocument(_ documentID: UUID) -> Bool {
+        removingDocumentIDs.contains(documentID)
+    }
+
+    /// Reserve an identity before waiting for its writer to finish, so its
+    /// import cannot restart between cancellation and the committed removal.
+    func beginDocumentRemoval(_ documentID: UUID) -> Bool {
+        removingDocumentIDs.insert(documentID).inserted
+    }
+
+    func cancelImportForDocumentRemoval(_ documentID: UUID) async {
+        guard job?.documentID == documentID, let task else { return }
+        task.cancel()
+        await task.value
+    }
+
+    func endDocumentRemoval(_ documentID: UUID, deleted: Bool) {
+        if deleted, job?.documentID == documentID { clearFinished() }
+        removingDocumentIDs.remove(documentID)
+    }
+
     @discardableResult
     func start(
         url: URL,
@@ -94,6 +116,7 @@ final class ImportCoordinator: ObservableObject {
         wantsBookAudio: Bool = false
     ) -> Bool {
         guard !hasActiveJob else { return false }
+        if let preferredDocumentID, isRemovingDocument(preferredDocumentID) { return false }
         guard let format = DocumentImporter.format(for: url) else {
             job = Job(
                 title: url.lastPathComponent,
@@ -109,6 +132,7 @@ final class ImportCoordinator: ObservableObject {
 
         let background = backgroundContext(from: context)
         job = Job(
+            documentID: preferredDocumentID,
             title: url.deletingPathExtension().lastPathComponent,
             completed: 0,
             total: 0,
@@ -153,7 +177,7 @@ final class ImportCoordinator: ObservableObject {
         total: Int,
         origin: ImportOrigin = .manual
     ) {
-        guard !hasActiveJob else { return }
+        guard !hasActiveJob, !isRemovingDocument(documentID) else { return }
         let background = backgroundContext(from: context)
         job = Job(
             documentID: documentID,

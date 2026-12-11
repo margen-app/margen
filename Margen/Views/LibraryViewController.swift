@@ -1,5 +1,6 @@
 import Combine
 import CoreData
+import os
 import UIKit
 import UniformTypeIdentifiers
 
@@ -43,7 +44,6 @@ final class LibraryViewController: UIViewController {
     private var usesEditorialSpread = false
     private var displayedRows: [[ReadingDocument]] = []
     private var opensPickerOnAppearance = false
-    private var documentPendingDeletion: ReadingDocument?
     private var cancellables: Set<AnyCancellable> = []
 
     init(
@@ -328,7 +328,7 @@ final class LibraryViewController: UIViewController {
             importer: importer,
             context: context,
             onOpen: { [weak self] id in
-                guard let self else { return }
+                guard let self, !self.importer.isRemovingDocument(id) else { return }
                 // The progress controller dismisses itself before asking to
                 // open, so presentingViewController is normally already nil.
                 // Dismiss first only when the sheet is somehow still up.
@@ -351,7 +351,7 @@ final class LibraryViewController: UIViewController {
     }
 
     private func resume(_ document: ReadingDocument) {
-        guard !importer.hasActiveJob else { return }
+        guard canResume(document), !importer.hasActiveJob else { return }
         importer.beginManualPresentation()
         importer.resume(
             documentID: document.id,
@@ -366,18 +366,18 @@ final class LibraryViewController: UIViewController {
     // MARK: - Deletion
 
     private func confirmDeletion(_ document: ReadingDocument, sourceView: UIView? = nil) {
-        documentPendingDeletion = document
+        let documentID = document.id
+        let objectID = document.objectID
+        guard !importer.isRemovingDocument(documentID) else { return }
         let alert = UIAlertController(
             title: "¿Eliminar este documento?",
             message: "Se eliminará «\(document.title)» de este iPhone, con su avance de lectura y sus repasos guardados. Esta acción no se puede deshacer.",
             preferredStyle: .actionSheet
         )
         alert.addAction(UIAlertAction(title: "Eliminar documento", style: .destructive) { [weak self] _ in
-            self?.performDeletion()
+            self?.performDeletion(documentID: documentID, objectID: objectID)
         })
-        alert.addAction(UIAlertAction(title: "Cancelar", style: .cancel) { [weak self] _ in
-            self?.documentPendingDeletion = nil
-        })
+        alert.addAction(UIAlertAction(title: "Cancelar", style: .cancel))
         if let popover = alert.popoverPresentationController {
             let source: UIView = sourceView.flatMap { $0.window == nil ? nil : $0 } ?? view
             popover.sourceView = source
@@ -386,76 +386,36 @@ final class LibraryViewController: UIViewController {
         present(alert, animated: true)
     }
 
-    /// Deletion never races an active writer for the same document, and the
-    /// Core Data removal commits before the irreversible source or reminder
-    /// cleanup. A failed save rolls the context back and keeps every asset.
-    /// The document's prepared-audio manifest cascades away with it, and its
-    /// cached audio files — prepared and on-demand passages alike — are
-    /// removed after the deletion commits.
-    private func performDeletion() {
-        guard let document = documentPendingDeletion else { return }
-        documentPendingDeletion = nil
-        if importer.job?.documentID == document.id, importer.hasActiveJob {
-            importer.cancel()
-            showError("Se canceló la importación. Espera un momento y vuelve a eliminarlo.")
-            return
-        }
-        let documentID = document.id
-        AppServices.audioPreparation?.pause(documentID: documentID)
-        let digests = Self.audioDigests(document: document, in: context)
-        switch DocumentRemoval.perform(document, in: context) {
-        case .deleted:
-            SpeechAudioCache.remove(digests: digests)
-            // Content-addressed chunks may also be referenced by another
-            // document. If deletion evicted one of those shared files, its
-            // prepared manifest must stop claiming that the audio is ready.
-            BookAudioPreparation.reconcileMissingCachedAudio(context: context)
-            DefaultLibraryImporter.recordBundledDocumentRemoval(documentID)
-        case let .failed(message):
-            showError(message)
-        }
-    }
+    private func performDeletion(documentID: UUID, objectID: NSManagedObjectID) {
+        guard importer.beginDocumentRemoval(documentID) else { return }
+        updateDisplayedRows()
 
-    /// Every cache digest that belongs to one document: the digests its
-    /// prepared-audio manifest recorded, plus the on-demand passage chunks,
-    /// which have no manifest and are therefore recomputed deterministically
-    /// from the stored source text through the exact playback path
-    /// (display blocks → sentence-aware chunks → digest). Only digests are
-    /// handled here; no raw passage text is stored in file names or
-    /// metadata.
-    ///
-    /// Cache files are content-addressed, so an identical passage shared
-    /// with another document removes one shared entry for both. That never
-    /// breaks the other document: its next playback simply misses the cache
-    /// and asks its own consent again, and any of its prepared chunks are
-    /// reset to pending by the manifest reconciliation and re-requested
-    /// through its already-consented queue.
-    static func audioDigests(document: ReadingDocument, in context: NSManagedObjectContext) -> [String] {
-        var digests = Set<String>()
-
-        let manifestRequest = NSFetchRequest<PreparedAudioChunk>(entityName: "PreparedAudioChunk")
-        manifestRequest.predicate = NSPredicate(format: "document == %@", document)
-        let manifest = (try? context.fetch(manifestRequest)) ?? []
-        for record in manifest where !record.digestHex.isEmpty {
-            digests.insert(record.digestHex)
-        }
-
-        for paragraph in document.orderedParagraphs where paragraph.kind != .image {
-            for chunk in BookAudioPreparation.playbackChunks(for: paragraph.text) {
-                digests.insert(SpeechAudioCache.digest(of: chunk.text, language: chunk.language))
+        Task { [weak self, context, importer] in
+            await importer.cancelImportForDocumentRemoval(documentID)
+            AppServices.audioPreparation?.pause(documentID: documentID)
+            let outcome = await DocumentRemoval.perform(objectID, in: context) {
+                DefaultLibraryImporter.recordBundledDocumentRemoval(documentID)
+            }
+            importer.endDocumentRemoval(documentID, deleted: outcome == .deleted)
+            if case let .failed(message) = outcome {
+                self?.updateDisplayedRows()
+                self?.showError(message, title: "No se pudo eliminar")
             }
         }
-        return Array(digests)
     }
 
-    private func showError(_ message: String) {
+    private func showError(_ message: String, title: String = "No se pudo importar") {
         let alert = UIAlertController(
-            title: "No se pudo importar",
+            title: title,
             message: message,
             preferredStyle: .alert
         )
         alert.addAction(UIAlertAction(title: "Aceptar", style: .cancel))
         present(alert, animated: true)
+    }
+
+    static func audioDigests(document: ReadingDocument, in context: NSManagedObjectContext) -> [String] {
+        (try? DocumentRemoval.audioDigests(document: document, in: context)) ?? []
     }
 }
 
@@ -473,9 +433,10 @@ extension LibraryViewController: UITableViewDataSource {
             ) as! LibrarySpreadCell
             spread.configure(displayedRows[indexPath.row]) { [weak self] tile, document in
                 guard let self else { return }
+                let documentID = document.id
                 tile.configure(
                     document, subtitle: self.subtitle(for: document), menu: self.documentMenu(document, sourceView: tile),
-                    open: { [weak self] in self?.onOpenReader(document.id) }
+                    open: { [weak self] in self?.openDocument(documentID) }
                 )
             }
             return spread
@@ -498,6 +459,7 @@ extension LibraryViewController: UITableViewDataSource {
     }
 
     private func subtitle(for document: ReadingDocument) -> String {
+        if importer.isRemovingDocument(document.id) { return "\(document.format.displayName) · Eliminando…" }
         let importProgress = document.importTotal > 0 ? "\(document.importCursor) de \(document.importTotal)" : nil
         let state = switch document.importState {
         case .importing: ["Importando", importProgress].compactMap { $0 }.joined(separator: " · ")
@@ -515,7 +477,12 @@ extension LibraryViewController: UITableViewDelegate {
     /// Opening a document is the row's NavigationLink equivalent.
     func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) {
         tableView.deselectRow(at: indexPath, animated: true)
-        if let document = documentAtRow(indexPath) { onOpenReader(document.id) }
+        if let document = documentAtRow(indexPath) { openDocument(document.id) }
+    }
+
+    private func openDocument(_ documentID: UUID) {
+        guard !importer.isRemovingDocument(documentID) else { return }
+        onOpenReader(documentID)
     }
 
     func tableView(
@@ -537,10 +504,10 @@ extension LibraryViewController: UITableViewDelegate {
         _ tableView: UITableView,
         trailingSwipeActionsConfigurationForRowAt indexPath: IndexPath
     ) -> UISwipeActionsConfiguration? {
-        guard let document = documentAtRow(indexPath) else { return nil }
+        guard let document = documentAtRow(indexPath), !importer.isRemovingDocument(document.id) else { return nil }
         let action = UIContextualAction(style: .destructive, title: "Eliminar") { [weak self] _, _, completion in
             self?.confirmDeletion(document, sourceView: tableView.cellForRow(at: indexPath))
-            completion(true)
+            completion(false)
         }
         action.backgroundColor = .systemRed
         let configuration = UISwipeActionsConfiguration(actions: [action])
@@ -553,13 +520,14 @@ extension LibraryViewController: UITableViewDelegate {
         contextMenuConfigurationForRowAt indexPath: IndexPath,
         point: CGPoint
     ) -> UIContextMenuConfiguration? {
-        guard let document = documentAtRow(indexPath) else { return nil }
+        guard let document = documentAtRow(indexPath), !importer.isRemovingDocument(document.id) else { return nil }
         return UIContextMenuConfiguration(actionProvider: { [weak self, weak tableView] _ in
             self?.documentMenu(document, sourceView: tableView?.cellForRow(at: indexPath))
         })
     }
 
     private func documentMenu(_ document: ReadingDocument, sourceView: UIView?) -> UIMenu {
+        guard !importer.isRemovingDocument(document.id) else { return UIMenu(children: []) }
         var actions: [UIAction] = []
         if canResume(document) {
             actions.append(UIAction(title: "Continuar importación") { [weak self] _ in
@@ -573,7 +541,8 @@ extension LibraryViewController: UITableViewDelegate {
     }
 
     private func canResume(_ document: ReadingDocument) -> Bool {
-        (document.importState == .partial || document.importState == .failed)
+        !importer.isRemovingDocument(document.id)
+            && (document.importState == .partial || document.importState == .failed)
             && document.storedSourceURL != nil
     }
 }
@@ -929,6 +898,7 @@ private final class LibraryShelfTile: UIView {
         openButton.accessibilityLabel = [document.title, subtitle].joined(separator: ". ")
         menuButton.accessibilityLabel = "Acciones de \(document.title)"
         menuButton.menu = menu
+        menuButton.isEnabled = !menu.children.isEmpty
         self.open = open
     }
 
@@ -951,25 +921,126 @@ enum DocumentRemoval {
         case failed(String)
     }
 
+    private enum RemovalError: Error {
+        case invalidDocument
+    }
+
+    private struct RemovalPlan {
+        let documentID: UUID
+        let relativePath: String?
+        let audioDigests: [String]
+        let deletedObjectIDs: [NSManagedObjectID]
+    }
+
+    private static let timing = OSLog(subsystem: "app.margen", category: "Library deletion")
+    private static let logger = Logger(subsystem: "app.margen", category: "Library deletion")
+
     @MainActor
     static func perform(
-        _ document: ReadingDocument,
-        in context: NSManagedObjectContext
-    ) -> Outcome {
-        let relativePath = document.sourceRelativePath
-        let documentID = document.id
-        context.delete(document)
-        do {
-            try context.save()
-        } catch {
-            context.rollback()
-            return .failed("No se pudo eliminar el documento. \(error.localizedDescription)")
+        _ objectID: NSManagedObjectID,
+        in context: NSManagedObjectContext,
+        onCommitted: () -> Void = {}
+    ) async -> Outcome {
+        guard !objectID.isTemporaryID, let coordinator = context.persistentStoreCoordinator else {
+            return .failed("No se pudo eliminar el documento. Inténtalo de nuevo.")
         }
-        // Irreversible cleanup only after the removal is committed.
-        ReadingReminder.cancel(for: documentID)
-        DocumentStorage.deleteSource(relativePath: relativePath)
-        DocumentStorage.deleteImages(documentID: documentID)
+        let worker = NSManagedObjectContext(concurrencyType: .privateQueueConcurrencyType)
+        worker.persistentStoreCoordinator = coordinator
+        worker.undoManager = nil
+        let mergesCascades = context.automaticallyMergesChangesFromParent
+
+        let plan: RemovalPlan
+        do {
+            plan = try await worker.perform {
+                let trace = OSSignpostID(log: timing)
+                os_signpost(.begin, log: timing, name: "Document deletion commit", signpostID: trace)
+                defer { os_signpost(.end, log: timing, name: "Document deletion commit", signpostID: trace) }
+                guard let document = try worker.existingObject(with: objectID) as? ReadingDocument else {
+                    throw RemovalError.invalidDocument
+                }
+                let relativePath = document.sourceRelativePath
+                let documentID = document.id
+                let digests = hasCachedAudio() ? try audioDigests(document: document, in: worker) : []
+                worker.delete(document)
+                worker.processPendingChanges()
+                // The main store already merges writer saves for related
+                // objects. Merge the row explicitly without enumerating a
+                // large cascade a second time in the interactive context.
+                let deletedIDs = mergesCascades ? [objectID] : worker.deletedObjects.map(\.objectID)
+                try worker.save()
+                return RemovalPlan(
+                    documentID: documentID,
+                    relativePath: relativePath,
+                    audioDigests: digests,
+                    deletedObjectIDs: deletedIDs.contains(objectID) ? deletedIDs : deletedIDs + [objectID]
+                )
+            }
+        } catch {
+            logger.error("Document deletion could not be committed (\((error as NSError).code, privacy: .public)).")
+            return .failed("No se pudo eliminar el documento. Se conserva en tu biblioteca. Inténtalo de nuevo.")
+        }
+
+        NSManagedObjectContext.mergeChanges(
+            fromRemoteContextSave: [NSDeletedObjectsKey: plan.deletedObjectIDs],
+            into: [context]
+        )
+        await context.perform(schedule: .enqueued) {}
+        onCommitted()
+        ReadingReminder.cancel(for: plan.documentID)
+
+        let updatedIDs: [NSManagedObjectID] = await worker.perform {
+            let trace = OSSignpostID(log: timing)
+            os_signpost(.begin, log: timing, name: "Document deletion cleanup", signpostID: trace)
+            defer { os_signpost(.end, log: timing, name: "Document deletion cleanup", signpostID: trace) }
+            DocumentStorage.deleteSource(relativePath: plan.relativePath)
+            DocumentStorage.deleteImages(documentID: plan.documentID)
+            SpeechAudioCache.remove(digests: plan.audioDigests)
+
+            // Chunks shared by another book can be fetched again through
+            // its own consent. Only manifests for the affected keys change.
+            var updatedIDs: [NSManagedObjectID] = []
+            for start in stride(from: 0, to: plan.audioDigests.count, by: 128) {
+                let batch = plan.audioDigests[start..<min(start + 128, plan.audioDigests.count)]
+                do {
+                    updatedIDs += try BookAudioPreparation.reconcileMissingCachedAudio(context: worker, digests: batch)
+                } catch {
+                    worker.rollback()
+                    logger.error("A shared audio cache manifest could not be updated (\((error as NSError).code, privacy: .public)).")
+                }
+            }
+            return updatedIDs
+        }
+        if !updatedIDs.isEmpty {
+            NSManagedObjectContext.mergeChanges(fromRemoteContextSave: [NSUpdatedObjectsKey: updatedIDs], into: [context])
+            await context.perform(schedule: .enqueued) {}
+        }
         return .deleted
+    }
+
+    private static func hasCachedAudio() -> Bool {
+        [SpeechAudioCache.ephemeralDirectory, SpeechAudioCache.preparedDirectory].contains { directory in
+            let files = FileManager.default.enumerator(atPath: directory.path)
+            return files?.nextObject() != nil
+        }
+    }
+
+    /// Prepared digests come from their manifest. On-demand passages use
+    /// the same block and chunk boundaries as the playback path.
+    static func audioDigests(document: ReadingDocument, in context: NSManagedObjectContext) throws -> [String] {
+        let manifest = NSFetchRequest<PreparedAudioChunk>(entityName: "PreparedAudioChunk")
+        manifest.predicate = NSPredicate(format: "document == %@", document)
+        manifest.fetchBatchSize = 128
+        var digests = Set(try context.fetch(manifest).lazy.map(\.digestHex).filter { !$0.isEmpty })
+
+        let paragraphs = NSFetchRequest<ReadingParagraph>(entityName: "ReadingParagraph")
+        paragraphs.predicate = NSPredicate(format: "document == %@", document)
+        paragraphs.fetchBatchSize = 128
+        for paragraph in try context.fetch(paragraphs) where paragraph.kind != .image {
+            for chunk in BookAudioPreparation.playbackChunks(for: paragraph.text) {
+                digests.insert(SpeechAudioCache.digest(of: chunk.text, language: chunk.language))
+            }
+        }
+        return Array(digests)
     }
 }
 
