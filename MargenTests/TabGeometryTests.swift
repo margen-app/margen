@@ -32,11 +32,11 @@ final class TabGeometryTests: XCTestCase {
                             let importButton = try view("Inicio.Importar", in: column)
                             let library = try view("Inicio.Biblioteca", in: column)
                             let review = try view("Inicio.Repaso", in: column)
-                            let large = category.isAccessibilityCategory
                             let importFrame = importButton.convert(importButton.bounds, to: column)
                             let libraryFrame = library.convert(library.bounds, to: column)
                             let reviewFrame = review.convert(review.bounds, to: column)
-                            for frame in [importFrame, libraryFrame, reviewFrame] {
+                            XCTAssertEqual(library.isHidden, !hasDocuments)
+                            for frame in [importFrame, reviewFrame] + (hasDocuments ? [libraryFrame] : []) {
                                 XCTAssertGreaterThanOrEqual(frame.width, 44)
                                 XCTAssertGreaterThanOrEqual(frame.height, 44)
                                 XCTAssertTrue(column.bounds.insetBy(dx: -1, dy: -1).contains(frame))
@@ -44,18 +44,21 @@ final class TabGeometryTests: XCTestCase {
                             let margi = try view("Inicio.Margi", in: column)
                             XCTAssertTrue(margi.accessibilityElementsHidden)
                             XCTAssertFalse(margi.hasAmbiguousLayout)
-                            if large {
-                                XCTAssertGreaterThanOrEqual(libraryFrame.minY + 1, importFrame.maxY)
+                            if hasDocuments {
+                                let cover = try view("Inicio.Portada", in: card)
+                                XCTAssertGreaterThanOrEqual(cover.bounds.height, 116)
+                                XCTAssertGreaterThanOrEqual(libraryFrame.minY + 1, card.frame.maxY)
                                 XCTAssertGreaterThanOrEqual(reviewFrame.minY + 1, libraryFrame.maxY)
-                                XCTAssertEqual(importFrame.width, column.bounds.width, accuracy: 1)
-                            } else {
-                                XCTAssertGreaterThanOrEqual(libraryFrame.minX + 1, importFrame.maxX)
-                                XCTAssertGreaterThanOrEqual(reviewFrame.minX + 1, libraryFrame.maxX)
-                                XCTAssertEqual(reviewFrame.midY, importFrame.midY, accuracy: 1)
                             }
+                            XCTAssertGreaterThanOrEqual(importFrame.minY + 1, reviewFrame.maxY)
+                            let week = try XCTUnwrap(view("Inicio.Semana", in: column) as? UIStackView)
+                            XCTAssertEqual(week.arrangedSubviews.count, 7)
                             let heatmap = try XCTUnwrap(view("Inicio.Calendario", in: column) as? UIStackView)
                             XCTAssertEqual(heatmap.arrangedSubviews.count, 13)
+                            XCTAssertLessThan(week.convert(week.bounds, to: column).maxY, heatmap.convert(heatmap.bounds, to: column).minY)
                             XCTAssertLessThanOrEqual(heatmap.convert(heatmap.bounds, to: column).maxX, column.bounds.maxX + 1)
+                            scroll.scrollRectToVisible(card.convert(card.bounds, to: scroll), animated: false)
+                            XCTAssertTrue(scroll.bounds.intersects(card.convert(card.bounds, to: scroll)))
                         }
                     }
                 }
@@ -504,24 +507,30 @@ final class TabGeometryTests: XCTestCase {
     }
 
     func testInicioKeepsImportAndLibraryAsDistinctActions() async throws {
-        let container = try await store(populated: false)
-        let streak = try makeStreak()
-        var opened: [String] = []
-        let controller = UIStoryboard(name: "Inicio", bundle: nil).instantiateViewController(
-            identifier: "HomeViewController"
-        ) { coder in
-            HomeViewController(
-                coder: coder, context: container.viewContext, importer: ImportCoordinator(), streak: streak,
-                onOpenLibrary: { opened.append("library") }, onOpenReader: { _ in },
-                onOpenRepaso: { opened.append("review") }, onImport: { opened.append("import") }
-            )
-        }
-        try withWindow(root: controller, width: 320) { _ in
-            for id in ["Inicio.Biblioteca", "Inicio.Importar", "Inicio.Repaso"] {
-                let button = try XCTUnwrap(view(id, in: controller.view) as? UIButton)
-                button.sendActions(for: .touchUpInside)
+        for hasDocuments in [false, true] {
+            let container = try await store(populated: hasDocuments)
+            let streak = try makeStreak()
+            var opened: [String] = []
+            let controller = UIStoryboard(name: "Inicio", bundle: nil).instantiateViewController(
+                identifier: "HomeViewController"
+            ) { coder in
+                HomeViewController(
+                    coder: coder, context: container.viewContext, importer: ImportCoordinator(), streak: streak,
+                    onOpenLibrary: { opened.append("library") }, onOpenReader: { _ in opened.append("continue") },
+                    onOpenRepaso: { opened.append("review") }, onOpenAccount: { opened.append("account") },
+                    onImport: { opened.append("import") }
+                )
             }
-            XCTAssertEqual(opened, ["library", "import", "review"])
+            try withWindow(root: controller, width: 320) { _ in
+                let ids = [hasDocuments ? "Inicio.Biblioteca" : "Inicio.PrimeraLectura", "Inicio.Importar",
+                           "Inicio.Repaso", "Inicio.Cuenta"] + (hasDocuments ? ["Inicio.Continuar"] : [])
+                for id in ids {
+                    let button = try XCTUnwrap(view(id, in: controller.view) as? UIButton)
+                    XCTAssertFalse(button.isHidden)
+                    button.sendActions(for: id == "Inicio.Cuenta" ? .primaryActionTriggered : .touchUpInside)
+                }
+                XCTAssertEqual(opened, ["library", "import", "review", "account"] + (hasDocuments ? ["continue"] : []))
+            }
         }
     }
 

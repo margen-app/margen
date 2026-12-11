@@ -65,6 +65,22 @@ final class StreakCardView: UIView {
         return stack
     }()
 
+    private let weekTitle: UILabel = {
+        let label = UILabel()
+        label.text = "Últimos 7 días"
+        Theme.style(label, as: .footnote, weight: .semibold)
+        label.textColor = Style.olive
+        return label
+    }()
+
+    private let weekStack: UIStackView = {
+        let stack = UIStackView()
+        stack.distribution = .fillEqually
+        stack.spacing = 3
+        stack.accessibilityIdentifier = "Inicio.Semana"
+        return stack
+    }()
+
     private let footnoteLabel: UILabel = {
         let label = UILabel()
         label.text = "Últimas 13 semanas"
@@ -97,11 +113,12 @@ final class StreakCardView: UIView {
         footer.spacing = MargenTheme.Spacing.s
         todayBadge.setContentHuggingPriority(.required, for: .horizontal)
 
-        let content = UIStackView(arrangedSubviews: [header, heatmapStack, footer])
+        let content = UIStackView(arrangedSubviews: [header, weekTitle, weekStack, Style.divider(), footer, heatmapStack])
         content.axis = .vertical
         content.alignment = .fill
         content.spacing = MargenTheme.Spacing.m
-        content.setCustomSpacing(8, after: heatmapStack)
+        content.setCustomSpacing(6, after: weekTitle)
+        content.setCustomSpacing(6, after: footer)
         content.translatesAutoresizingMaskIntoConstraints = false
         addSubview(content)
 
@@ -153,13 +170,39 @@ final class StreakCardView: UIView {
 
         todayBadge.isHidden = !snapshot.todayActive
 
-        rebuildHeatmap()
+        let days = streak.heatmap(weeks: 13)
+        rebuildWeek(days.suffix(7))
+        rebuildHeatmap(days)
         accessibilityLabel = accessibilitySummary
     }
 
-    private func rebuildHeatmap() {
+    private func rebuildWeek(_ days: ArraySlice<ReadingHeatDay>) {
+        weekStack.arrangedSubviews.forEach { $0.removeFromSuperview() }
+        for day in days {
+            let marker = UIImageView(image: UIImage(
+                systemName: day.isActive ? "checkmark" : "minus",
+                withConfiguration: UIImage.SymbolConfiguration(pointSize: 11, weight: .bold)
+            ))
+            marker.contentMode = .center
+            marker.tintColor = day.isActive ? Style.ink : Style.olive
+            marker.backgroundColor = day.isActive ? Style.marker : Style.inactiveDay
+            marker.layer.cornerRadius = 10
+            marker.layer.cornerCurve = .continuous
+            marker.heightAnchor.constraint(equalToConstant: 25).isActive = true
+            let label = UILabel()
+            label.text = day.day.formatted(.dateTime.weekday(.narrow))
+            label.textAlignment = .center
+            label.font = Theme.unscaledFont(11, weight: day.isToday ? .bold : .medium)
+            label.textColor = Style.olive
+            let entry = UIStackView(arrangedSubviews: [marker, label])
+            entry.axis = .vertical
+            entry.spacing = 3
+            weekStack.addArrangedSubview(entry)
+        }
+    }
+
+    private func rebuildHeatmap(_ days: [ReadingHeatDay]) {
         heatmapStack.arrangedSubviews.forEach { $0.removeFromSuperview() }
-        let days = streak.heatmap(weeks: 13)
         var dayCursor = 0
         let todayColor = Style.olive
         while dayCursor < days.count {
@@ -188,8 +231,10 @@ final class StreakCardView: UIView {
             return "Racha de lectura: todavía no hay días registrados."
         }
         let today = snapshot.todayActive ? " Hoy ya está registrado." : ""
+        let recent = streak.heatmap(weeks: 2).suffix(7).filter(\.isActive).count
         return "Racha de lectura: \(snapshot.currentStreak) días seguidos. " +
-            "Mejor racha \(snapshot.longestStreak) días. \(snapshot.activeDays) días leyendo." + today
+            "Mejor racha \(snapshot.longestStreak) días. \(snapshot.activeDays) días leyendo. " +
+            "Últimos siete días: \(recent) \(recent == 1 ? "día" : "días") con registro." + today
     }
 }
 

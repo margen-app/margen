@@ -214,7 +214,7 @@ final class HomeViewController: UIViewController {
         Theme.style(wordmarkLabel, as: .title3, weight: .bold, pointSize: 20)
         wordmarkLabel.textColor = Companion.text
 
-        Theme.style(headingLabel, as: .largeTitle, weight: .bold, pointSize: 38)
+        Theme.style(headingLabel, as: .largeTitle, weight: .bold, pointSize: 43)
         headingLabel.textColor = Companion.text
         headingLabel.accessibilityTraits.insert(.header)
         Theme.style(introLabel, as: .subheadline)
@@ -226,10 +226,6 @@ final class HomeViewController: UIViewController {
             detail: "Empieza con un texto de Biblioteca.",
             action: "Ir a Biblioteca"
         )
-
-        if let index = contentStack.arrangedSubviews.firstIndex(of: shortcuts) {
-            contentStack.insertArrangedSubview(Companion.divider(), at: index)
-        }
 
         contentStack.accessibilityIdentifier = "Inicio.Contenido"
         headingLabel.accessibilityIdentifier = "Inicio.Título"
@@ -246,10 +242,11 @@ final class HomeViewController: UIViewController {
         }
         reviewButton.isHidden = onOpenRepaso == nil
         streakContainer.addArrangedSubview(streakCard)
+        installReadingActions()
         buildImportBanner()
-        updateShortcuts()
+        updateLayoutForTextSize()
         registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (controller: HomeViewController, _) in
-            controller.updateShortcuts()
+            controller.updateLayoutForTextSize()
         }
     }
 
@@ -260,35 +257,74 @@ final class HomeViewController: UIViewController {
         let copy = UIStackView(arrangedSubviews: [headingLabel, introLabel])
         copy.axis = .vertical
         copy.spacing = 8
-        let art = Companion.margi()
-        art.accessibilityIdentifier = "Inicio.Margi"
+        let art = makeWelcomeArtwork()
         welcome.addArrangedSubview(copy)
         welcome.addArrangedSubview(art)
-        welcome.alignment = .center
-        welcome.isLayoutMarginsRelativeArrangement = true
-        welcome.directionalLayoutMargins = .init(top: 17, leading: 17, bottom: 17, trailing: 12)
-        welcome.backgroundColor = Companion.lilac
-        welcome.layer.cornerRadius = 22
-        welcome.layer.cornerCurve = .continuous
-        welcome.spacing = 6
+        welcome.spacing = 3
         identity.addArrangedSubview(welcome)
-        identity.spacing = 14
-        art.heightAnchor.constraint(equalToConstant: 125).isActive = true
-        welcomeArtworkWidth = art.widthAnchor.constraint(equalTo: welcome.widthAnchor, multiplier: 0.39)
+        identity.spacing = 10
+        welcomeArtworkWidth = art.widthAnchor.constraint(equalTo: welcome.widthAnchor, multiplier: 0.40)
     }
 
-    private func updateShortcuts() {
+    private func makeWelcomeArtwork() -> UIView {
+        let scene = UIView()
+        scene.accessibilityElementsHidden = true
+        scene.heightAnchor.constraint(equalToConstant: 144).isActive = true
+        let field = UIView()
+        field.backgroundColor = Companion.lilac
+        field.layer.cornerRadius = 51
+        field.layer.cornerCurve = .continuous
+        field.layer.maskedCorners = [.layerMinXMinYCorner, .layerMaxXMinYCorner, .layerMaxXMaxYCorner]
+        let art = Companion.margi()
+        art.accessibilityIdentifier = "Inicio.Margi"
+        for child in [field, art] {
+            child.translatesAutoresizingMaskIntoConstraints = false
+            scene.addSubview(child)
+        }
+        let center = scene.centerXAnchor
+        let preferredArtWidth = art.widthAnchor.constraint(equalTo: scene.widthAnchor)
+        preferredArtWidth.priority = .defaultHigh
+        NSLayoutConstraint.activate([
+            field.centerXAnchor.constraint(equalTo: center, constant: 4),
+            field.widthAnchor.constraint(equalTo: art.widthAnchor, multiplier: 0.89),
+            field.bottomAnchor.constraint(equalTo: scene.bottomAnchor, constant: -9),
+            field.heightAnchor.constraint(equalToConstant: 110),
+            art.centerXAnchor.constraint(equalTo: center),
+            art.widthAnchor.constraint(lessThanOrEqualTo: scene.widthAnchor),
+            art.widthAnchor.constraint(lessThanOrEqualToConstant: 156),
+            preferredArtWidth,
+            art.topAnchor.constraint(equalTo: scene.topAnchor),
+            art.bottomAnchor.constraint(equalTo: scene.bottomAnchor),
+        ])
+        return scene
+    }
+
+    private func installReadingActions() {
+        for button in [importShortcut, goToLibraryButton, reviewButton] as [UIButton] {
+            button.removeFromSuperview()
+            button.contentHorizontalAlignment = .leading
+        }
+        shortcuts.axis = .vertical
+        shortcuts.addArrangedSubview(importShortcut)
+        if let index = contentStack.arrangedSubviews.firstIndex(of: emptyLibraryCard) {
+            contentStack.insertArrangedSubview(goToLibraryButton, at: index + 1)
+        }
+        streakContainer.addArrangedSubview(reviewButton)
+        streakContainer.setCustomSpacing(7, after: streakCard)
+        contentStack.setCustomSpacing(2, after: continueCard)
+        contentStack.setCustomSpacing(2, after: emptyLibraryCard)
+    }
+
+    private func updateLayoutForTextSize() {
         let largeText = traitCollection.preferredContentSizeCategory.isAccessibilityCategory
-        shortcuts.axis = largeText ? .vertical : .horizontal
-        shortcuts.distribution = largeText ? .fill : .fillEqually
         welcome.axis = largeText ? .vertical : .horizontal
         welcome.alignment = largeText ? .fill : .center
         welcomeArtworkWidth?.isActive = !largeText
         continueCard.useVerticalLayout(largeText)
         emptyLibraryCard.useVerticalLayout(largeText)
-        importShortcut.configuration = Companion.link("Importar", symbol: "plus")
-        goToLibraryButton.configuration = Companion.link("Biblioteca", symbol: "books.vertical")
-        reviewButton.configuration = Companion.link("Repasar", symbol: "checkmark.circle")
+        importShortcut.configuration = Companion.link("Importar un texto", symbol: "plus")
+        goToLibraryButton.configuration = Companion.link("Elegir otro texto", symbol: "books.vertical")
+        reviewButton.configuration = Companion.link("Repasar lo leído", symbol: "checkmark.circle")
     }
 
     /// The direct initializer is still supported. The app uses the same
@@ -387,11 +423,14 @@ final class HomeViewController: UIViewController {
             : "Tu espacio para entender más."
         continueCard.isHidden = latest == nil
         emptyLibraryCard.isHidden = latest != nil
+        goToLibraryButton.isHidden = latest == nil
         if let latest {
-            let details = [latest.format.displayName, subtitle(for: latest)].joined(separator: " · ")
+            let place = savedPlace(for: latest)
+            let details = [latest.format.displayName, subtitle(for: latest, place: place)].joined(separator: " · ")
             continueCard.apply(
                 title: latest.title,
                 detail: details,
+                spokenDetail: [latest.format.displayName, subtitle(for: latest, place: place, forDisplay: false)].joined(separator: " · "),
                 action: latest.resumableParagraphID == nil ? "Comenzar a leer" : "Continuar leyendo",
                 document: latest
             )
@@ -434,6 +473,7 @@ final class HomeViewController: UIViewController {
 
     @IBAction private func openLatest() {
         guard let latestDocument else { return }
+        UIImpactFeedbackGenerator(style: .soft).impactOccurred()
         onOpenReader(latestDocument.id)
     }
 
@@ -456,7 +496,7 @@ final class HomeViewController: UIViewController {
 
     /// Distinguishes saved reading (with its place when known), a not-started
     /// document, and an incomplete import — without a fake percentage.
-    private func subtitle(for document: ReadingDocument) -> String {
+    private func subtitle(for document: ReadingDocument, place: String?, forDisplay: Bool = true) -> String {
         if document.importState == .importing {
             return document.importTotal > 0
                 ? "Importando \(document.importCursor) de \(document.importTotal)"
@@ -469,8 +509,9 @@ final class HomeViewController: UIViewController {
             return "Importación con error"
         }
         if document.resumableParagraphID != nil {
-            if let place = savedPlace(for: document) {
-                return "Guardado · \(place)"
+            if let place {
+                let isAllCaps = place == place.uppercased() && place != place.lowercased()
+                return "Guardado · \(forDisplay && isAllCaps ? place.capitalized : place)"
             }
             return "Guardado"
         }
@@ -511,6 +552,7 @@ final class HomeReadingCard: UIButton {
     private let detailLabel = UILabel()
     private let actionLabel = UILabel()
     private let artwork = CompanionDocumentArtworkView()
+    private let cover = UIView()
     private let feature = UIStackView()
 
     override init(frame: CGRect) {
@@ -527,20 +569,24 @@ final class HomeReadingCard: UIButton {
         didSet { alpha = isHighlighted ? 0.76 : 1 }
     }
 
-    func apply(title: String, detail: String, action: String, document: ReadingDocument? = nil) {
+    func apply(
+        title: String, detail: String, spokenDetail: String? = nil, action: String, document: ReadingDocument? = nil
+    ) {
         setTitle(nil, for: .normal)
         headingLabel.text = title
         detailLabel.text = detail
         actionLabel.text = action
-        artwork.isHidden = document == nil
+        cover.isHidden = document == nil
         if let document { artwork.configure(document) }
-        accessibilityLabel = [title, detail].joined(separator: ". ")
+        accessibilityLabel = [title, spokenDetail ?? detail].joined(separator: ". ")
         accessibilityHint = action
     }
 
     func useVerticalLayout(_ vertical: Bool) {
         feature.axis = vertical ? .vertical : .horizontal
-        feature.alignment = vertical ? .leading : .center
+        feature.alignment = vertical ? .fill : .center
+        detailLabel.numberOfLines = vertical ? 0 : 2
+        detailLabel.lineBreakMode = vertical ? .byWordWrapping : .byTruncatingTail
     }
 
     private func buildContent() {
@@ -566,17 +612,26 @@ final class HomeReadingCard: UIButton {
         action.layer.cornerRadius = 13
         action.layer.cornerCurve = .continuous
 
-        let copy = UIStackView(arrangedSubviews: [headingLabel, detailLabel])
+        cover.addSubview(artwork)
+        artwork.translatesAutoresizingMaskIntoConstraints = false
+        let left = artwork.leadingAnchor.constraint(equalTo: cover.leadingAnchor)
+        let right = artwork.trailingAnchor.constraint(lessThanOrEqualTo: cover.trailingAnchor)
+        let preferredRight = artwork.trailingAnchor.constraint(equalTo: cover.trailingAnchor)
+        preferredRight.priority = .defaultHigh
+        let coverBottom = artwork.bottomAnchor.constraint(equalTo: cover.bottomAnchor)
+        coverBottom.priority = UILayoutPriority(999)
+        right.priority = UILayoutPriority(999)
+        let copy = UIStackView(arrangedSubviews: [headingLabel, detailLabel, action])
         copy.axis = .vertical
-        copy.spacing = 5
-        feature.addArrangedSubview(artwork)
+        copy.spacing = 6
+        copy.setCustomSpacing(11, after: detailLabel)
+        feature.addArrangedSubview(cover)
         feature.addArrangedSubview(copy)
         feature.alignment = .center
-        feature.spacing = 13
+        feature.spacing = 14
+        cover.accessibilityIdentifier = "Inicio.Portada"
 
-        let content = UIStackView(arrangedSubviews: [feature, action])
-        content.axis = .vertical
-        content.spacing = 11
+        let content = feature
         content.translatesAutoresizingMaskIntoConstraints = false
         content.isUserInteractionEnabled = false
         content.accessibilityElementsHidden = true
@@ -584,15 +639,15 @@ final class HomeReadingCard: UIButton {
 
         let bottom = content.bottomAnchor.constraint(equalTo: bottomAnchor)
         bottom.priority = UILayoutPriority(999)
-        let artWidth = artwork.widthAnchor.constraint(equalToConstant: 58)
-        artWidth.priority = UILayoutPriority(999)
-        let artHeight = artwork.heightAnchor.constraint(equalToConstant: 77)
-        artHeight.priority = UILayoutPriority(999)
+        let artWidth = artwork.widthAnchor.constraint(equalToConstant: 88)
         NSLayoutConstraint.activate([
             arrow.widthAnchor.constraint(equalToConstant: 18),
             arrow.heightAnchor.constraint(equalToConstant: 18),
             action.heightAnchor.constraint(greaterThanOrEqualToConstant: 44),
-            artWidth, artHeight,
+            artWidth, left, right, preferredRight,
+            artwork.topAnchor.constraint(equalTo: cover.topAnchor),
+            coverBottom,
+            artwork.heightAnchor.constraint(equalToConstant: 117),
             content.topAnchor.constraint(equalTo: topAnchor),
             bottom,
             content.leadingAnchor.constraint(equalTo: leadingAnchor),
