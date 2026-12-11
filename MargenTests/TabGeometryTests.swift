@@ -589,12 +589,39 @@ final class TabGeometryTests: XCTestCase {
                 (palette.text, palette.lilac), (palette.muted, palette.lilac),
                 (palette.olive, palette.journal), (palette.ink, palette.marker),
                 (palette.muted, palette.tabMaterial), (palette.text, palette.tabSelection),
+                (palette.text, palette.surface), (palette.muted, palette.inset),
+                (palette.text, palette.selection), (palette.muted, palette.selection),
+                (palette.successText, palette.successFill), (palette.warningText, palette.warningFill),
+                (palette.destructiveText, palette.errorFill), (palette.disabledText, palette.disabledFill),
+                (palette.transportText, palette.transport), (palette.transportDetail, palette.transport),
+                (palette.marker, palette.transport),
             ] {
                 let fg = luminance(foreground.resolvedColor(with: traits))
                 let bg = luminance(background.resolvedColor(with: traits))
                 XCTAssertGreaterThanOrEqual((max(fg, bg) + 0.05) / (min(fg, bg) + 0.05), 4.5)
             }
         }
+    }
+
+    func testRasterFigureShowsNoVectorNoticeWhileDecoding() async throws {
+        let document = UUID()
+        defer { DocumentStorage.deleteImages(documentID: document) }
+        let bitmap = UIGraphicsImageRenderer(size: CGSize(width: 20, height: 24)).image { context in
+            UIColor.orange.setFill()
+            context.cgContext.fill(CGRect(x: 0, y: 0, width: 20, height: 24))
+        }
+        let bytes = try XCTUnwrap(bitmap.jpegData(compressionQuality: 0.9))
+        let rasterPath = try DocumentStorage.storeImage(bytes, documentID: document, fileExtension: "jpg")
+        let raster = StoredImageView(relativePath: rasterPath)
+        let rasterNotice = try view("reader.figure.status", in: raster)
+        XCTAssertTrue(rasterNotice.isHidden)
+        try await waitForCapture("Local raster decoding") { raster.image != nil }
+        XCTAssertTrue(rasterNotice.isHidden)
+
+        let vector = StoredImageView(relativePath: "fixture.svg")
+        let vectorNotice = try view("reader.figure.status", in: vector)
+        XCTAssertFalse(vectorNotice.isHidden)
+        XCTAssertEqual(vector.accessibilityLabel, "Figura vectorial del documento")
     }
 
     func testInicioKeepsImportAndLibraryAsDistinctActions() async throws {
@@ -1395,14 +1422,99 @@ final class IntegratedOfflineCaptureTests: XCTestCase {
                     XCTAssertLessThanOrEqual(scroll.convert(scroll.bounds, to: help.view).maxY,
                                              help.view.keyboardLayoutGuide.layoutFrame.minY + 1)
                     XCTAssertTrue(scroll.bounds.intersects(consent.convert(consent.bounds, to: scroll)))
+                    let submit = try view("paragraphHelp.submit", in: help.view)
+                    let submitFrame = submit.convert(submit.bounds, to: scroll)
+                    scroll.scrollRectToVisible(submitFrame, animated: false)
+                    XCTAssertTrue(scroll.bounds.insetBy(dx: -1, dy: -1).contains(submitFrame))
                     textEditor.resignFirstResponder()
 
                     help.traitOverrides.preferredContentSizeCategory = .accessibilityExtraExtraExtraLarge
                     window.layoutIfNeeded()
                     try self.assertHelpEditorFits(help)
                 }
+                try await self.captureHelpToolResults(paragraph: excerpt.text)
+                try await self.captureHelpRequestStates(paragraph: excerpt.text)
             }
         }
+    }
+
+    private func captureHelpToolResults(paragraph: String) async throws {
+        let quote = String(paragraph.prefix(100))
+        let cases: [(String, String, UIUserInterfaceStyle, ParagraphHelpViewController.Results)] = [
+            ("pista", "Pista generada por IA", .light, .init(
+                hint: "Vuelve al aviso que abre esta edición y fíjate en las condiciones de uso.",
+                claro: nil, feedback: nil
+            )),
+            ("claro", "Versión generada por IA", .dark, .init(
+                hint: nil, claro: "El aviso explica bajo qué condiciones puedes usar el libro digital.",
+                feedback: nil
+            )),
+            ("explicacion", "Comentarios generados por IA", .light, .init(
+                hint: nil, claro: nil, explanation: "El aviso explica las condiciones para usar este libro digital.",
+                feedback: .init(
+                    strengths: ["Reconociste que el aviso habla del uso del libro digital."],
+                    gaps: ["Vuelve al original para localizar las condiciones aplicables."],
+                    citations: [quote], discardedCitations: 0
+                )
+            )),
+        ]
+        for (name, heading, appearance, results) in cases {
+            let help = ParagraphHelpViewController(paragraph: paragraph, client: client, results: results)
+            try await withCaptureWindow(root: UINavigationController(rootViewController: help), style: appearance) { window in
+                if name == "claro" {
+                    let picker = try XCTUnwrap(findSubview(in: help.view) { $0 is UISegmentedControl } as? UISegmentedControl)
+                    picker.selectedSegmentIndex = 0
+                    picker.sendActions(for: .valueChanged)
+                    XCTAssertEqual(picker.accessibilityValue, "Original")
+                    XCTAssertNotNil(findSubview(in: help.view) { ($0 as? UITextView)?.text == paragraph })
+                    picker.selectedSegmentIndex = 1
+                    picker.sendActions(for: .valueChanged)
+                    XCTAssertEqual(picker.accessibilityValue, "Claro")
+                }
+                try scrollHelp(help, to: heading)
+                try await capture("MargenOffline-v7-ayuda-\(name)-fixture", window: window)
+            }
+        }
+    }
+
+    private func captureHelpRequestStates(paragraph: String) async throws {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [HelpEvidenceURLProtocol.self]
+        let session = URLSession(configuration: configuration)
+        defer { session.invalidateAndCancel() }
+        let offlineFixture = ReaderAPI(configuredURL: "https://margen-fixture.invalid", token: nil, session: session)
+        let help = ParagraphHelpViewController(paragraph: paragraph, client: offlineFixture)
+        try await withCaptureWindow(root: UINavigationController(rootViewController: help), style: .dark) { window in
+            let editor = try XCTUnwrap(view("paragraphHelp.explanation", in: help.view) as? UITextView)
+            editor.text = "El aviso presenta las condiciones de uso de la edición."
+            help.textViewDidChange(editor)
+            let consent = try XCTUnwrap(view("paragraphHelp.consent", in: help.view) as? UISwitch)
+            let submit = try XCTUnwrap(view("paragraphHelp.submit", in: help.view) as? UIButton)
+            XCTAssertFalse(submit.isEnabled)
+            consent.setOn(true, animated: false)
+            consent.sendActions(for: .valueChanged)
+            XCTAssertTrue(submit.isEnabled)
+            submit.sendActions(for: .primaryActionTriggered)
+            try scrollHelp(help, to: "Comparando tu explicación…")
+            try await capture("MargenOffline-v7-ayuda-carga-fixture", window: window)
+            let message = "No se pudo completar la solicitud. Inténtalo de nuevo."
+            try await waitForCapture("Offline fixture error") {
+                findSubview(in: help.view) { ($0 as? UILabel)?.text == message } != nil
+            }
+            try scrollHelp(help, to: message)
+            try await capture("MargenOffline-v7-ayuda-error-fixture", window: window) {
+                XCTAssertEqual(submit.configuration?.title, "Reintentar explicación")
+            }
+        }
+    }
+
+    private func scrollHelp(_ help: ParagraphHelpViewController, to text: String) throws {
+        help.view.layoutIfNeeded()
+        let scroll = try XCTUnwrap(help.view.subviews.compactMap { $0 as? UIScrollView }.first)
+        let target = try XCTUnwrap(findSubview(in: scroll) { ($0 as? UILabel)?.text == text })
+        let frame = target.convert(target.bounds, to: scroll)
+        scroll.scrollRectToVisible(frame.insetBy(dx: 0, dy: -90), animated: false)
+        XCTAssertTrue(scroll.bounds.intersects(frame), text)
     }
 
     private func assertHelpEditorFits(_ help: ParagraphHelpViewController) throws {
@@ -1448,6 +1560,36 @@ final class IntegratedOfflineCaptureTests: XCTestCase {
                     try await self.capture("MargenOffline-repaso-resultados-fixture", window: window)
                     window.overrideUserInterfaceStyle = .dark
                     try await self.capture("MargenOffline-repaso-resultados-oscuro-fixture", window: window)
+                }
+                let draft = try self.savedRepasoFixture(book: book, context: context)
+                draft.completedAt = nil
+                draft.answersData = try ReviewPayloadCodec.encodeAnswers([0, nil, nil])
+                try context.save()
+                let quiz = RepasoViewController(
+                    context: context, documentID: book.id, client: self.client,
+                    currentParagraphID: draft.lastParagraphID, initialSessionID: draft.id,
+                    onOpenCitation: { _ in }
+                )
+                try await withCaptureWindow(root: UINavigationController(rootViewController: quiz)) { window in
+                    let firstOption = "Repaso.Pregunta.0.Opción.0"
+                    try await waitForCapture("Restored Repaso quiz") {
+                        findSubview(in: quiz.view) { $0.accessibilityIdentifier == firstOption } != nil
+                    }
+                    let validate = {
+                        let selected = try view(firstOption, in: quiz.view)
+                        XCTAssertTrue(selected.accessibilityTraits.contains(.selected))
+                        XCTAssertGreaterThanOrEqual(selected.bounds.height, 44)
+                        let submit = try XCTUnwrap(view("Repaso.Comprobar", in: quiz.view) as? UIButton)
+                        XCTAssertFalse(submit.isEnabled)
+                    }
+                    try await self.capture("MargenOffline-v7-repaso-cuestionario-fixture", window: window, validate: validate)
+                    quiz.traitOverrides.preferredContentSizeCategory = .accessibilityMedium
+                    window.overrideUserInterfaceStyle = .dark
+                    try await self.capture("MargenOffline-v7-repaso-cuestionario-texto-grande-fixture", window: window) {
+                        try validate()
+                        let option = try view(firstOption, in: quiz.view)
+                        XCTAssertEqual(option.traitCollection.preferredContentSizeCategory, .accessibilityMedium)
+                    }
                 }
             }
         }
@@ -1774,6 +1916,29 @@ private func assertReviewFooterVisible(
 
 private func captureLog(_ message: String) {
     FileHandle.standardError.write(Data("[MargenCapture] \(message)\n".utf8))
+}
+
+private final class HelpEvidenceURLProtocol: URLProtocol, @unchecked Sendable {
+    override class func canInit(with request: URLRequest) -> Bool {
+        request.url?.host == "margen-fixture.invalid"
+    }
+
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+
+    override func startLoading() {
+        guard let url = request.url,
+              let response = HTTPURLResponse(url: url, statusCode: 503, httpVersion: nil, headerFields: nil) else {
+            client?.urlProtocol(self, didFailWithError: URLError(.badURL))
+            return
+        }
+        DispatchQueue.global().asyncAfter(deadline: .now() + 3) { [weak self] in
+            guard let self else { return }
+            self.client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+            self.client?.urlProtocolDidFinishLoading(self)
+        }
+    }
+
+    override func stopLoading() {}
 }
 
 @MainActor

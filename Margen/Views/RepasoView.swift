@@ -285,7 +285,7 @@ private final class ChooseScreen: RepasoScrollScreen {
         }
 
         if !model.savedSessions.isEmpty {
-            contentStack.addArrangedSubview(makeDivider())
+            contentStack.addArrangedSubview(ReviewStyle.divider())
             contentStack.addArrangedSubview(makeHeader("Repasos guardados"))
             let list = UIStackView()
             list.axis = .vertical
@@ -533,6 +533,14 @@ private final class QuizScreen: RepasoScrollScreen {
 
     init() {
         super.init(spacing: 22, verticalInset: MargenTheme.Spacing.xl, horizontalInset: MargenTheme.contentMargin)
+        registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (screen: QuizScreen, _) in
+            for buttons in screen.optionButtons {
+                for button in buttons {
+                    guard let title = button.accessibilityLabel else { continue }
+                    screen.styleRadio(button, title: title, selected: button.accessibilityTraits.contains(.selected))
+                }
+            }
+        }
     }
 
     func update(_ model: RepasoViewModel) {
@@ -681,7 +689,7 @@ private final class QuizScreen: RepasoScrollScreen {
         configuration.background.strokeColor = selected ? ReviewStyle.marginal : .clear
         configuration.background.strokeWidth = selected ? 1 : 0
         var attributes = AttributeContainer()
-        attributes.font = scaledFont(.body)
+        attributes.font = ReviewStyle.Typography.font(.body, compatibleWith: traitCollection)
         attributes.foregroundColor = UIColor.label
         configuration.attributedTitle = AttributedString(title, attributes: attributes)
         button.configuration = configuration
@@ -943,16 +951,19 @@ private func styleReviewCard(_ stack: UIStackView, fill: UIColor) {
     MargenTheme.Interface.card(stack, fill: fill, radius: MargenTheme.TabContent.tileRadius)
 }
 
+@MainActor
 private func makeHeader(_ text: String) -> UILabel {
     let label = UILabel()
     label.text = text
     label.font = scaledFont(.headline)
+    label.textColor = ReviewStyle.text
     label.numberOfLines = 0
     label.adjustsFontForContentSizeCategory = true
     label.accessibilityTraits = .header
     return label
 }
 
+@MainActor
 private func makeNote(_ text: String) -> UILabel {
     let label = UILabel()
     label.text = text
@@ -961,14 +972,6 @@ private func makeNote(_ text: String) -> UILabel {
     label.numberOfLines = 0
     label.adjustsFontForContentSizeCategory = true
     return label
-}
-
-private func makeDivider() -> UIView {
-    let divider = UIView()
-    divider.translatesAutoresizingMaskIntoConstraints = false
-    divider.backgroundColor = ReviewStyle.rule
-    divider.heightAnchor.constraint(equalToConstant: 0.5).isActive = true
-    return divider
 }
 
 private func iconLabel(
@@ -998,6 +1001,7 @@ private func iconLabel(
     return stack
 }
 
+@MainActor
 private func makeErrorRow(_ text: String) -> ErrorRow {
     let row = makeErrorRowView(color: ReviewStyle.destructiveText)
     row.setText(text)
@@ -1088,7 +1092,7 @@ private func borderedButton(
     action: @escaping () -> Void
 ) -> UIButton {
     let configuration = ReviewStyle.action(
-        title, symbol: systemImage, fill: MargenTheme.TabContent.raisedSurface, foreground: MargenTheme.TabContent.text
+        title, symbol: systemImage, fill: ReviewStyle.inset, foreground: ReviewStyle.text
     )
     let button = UIButton(configuration: configuration, primaryAction: UIAction { _ in action() })
     button.translatesAutoresizingMaskIntoConstraints = false

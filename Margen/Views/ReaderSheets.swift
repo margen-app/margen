@@ -725,7 +725,6 @@ final class BookAudioSheetViewController: UIViewController {
         artwork.accessibilityElementsHidden = true
         artwork.heightAnchor.constraint(equalToConstant: 106).isActive = true
         let width = artwork.widthAnchor.constraint(equalToConstant: 80)
-        width.priority = .defaultHigh
         width.isActive = true
         listeningArt.contentMode = .scaleAspectFit
         for item in [cover, listeningArt] {

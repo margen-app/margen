@@ -39,6 +39,8 @@ final class StoredImageView: UIView {
         label.textAlignment = .center
         label.numberOfLines = 0
         label.adjustsFontForContentSizeCategory = true
+        label.isHidden = true
+        label.accessibilityIdentifier = "reader.figure.status"
         return label
     }()
 
@@ -54,6 +56,7 @@ final class StoredImageView: UIView {
         addSubview(imageView)
         addSubview(spinner)
         addSubview(vectorLabel)
+        spinner.hidesWhenStopped = true
         imageView.translatesAutoresizingMaskIntoConstraints = false
         spinner.translatesAutoresizingMaskIntoConstraints = false
         vectorLabel.translatesAutoresizingMaskIntoConstraints = false

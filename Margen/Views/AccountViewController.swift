@@ -272,7 +272,7 @@ final class AccountViewController: UIViewController {
         if let statusMessage {
             contentStack.addArrangedSubview(makeCard(
                 [makeStatus(statusMessage, isError: showsErrorStatus)],
-                fill: showsErrorStatus ? Style.errorFill : Style.selection
+                fill: showsErrorStatus ? Style.errorFill : Style.successFill
             ))
         }
     }
@@ -315,7 +315,7 @@ final class AccountViewController: UIViewController {
         if let statusMessage {
             contentStack.addArrangedSubview(makeCard(
                 [makeStatus(statusMessage, isError: showsErrorStatus)],
-                fill: showsErrorStatus ? Style.errorFill : Style.selection
+                fill: showsErrorStatus ? Style.errorFill : Style.successFill
             ))
         }
     }
@@ -417,13 +417,13 @@ final class AccountViewController: UIViewController {
         return stack
     }
 
-    private func makeCard(_ rows: [UIView], fill: UIColor = Style.surface) -> UIView {
+    private func makeCard(_ rows: [UIView], fill: UIColor? = nil) -> UIView {
         let stack = UIStackView(arrangedSubviews: rows)
         stack.axis = .vertical
         stack.spacing = 10
         stack.isLayoutMarginsRelativeArrangement = true
         stack.directionalLayoutMargins = NSDirectionalEdgeInsets(top: 16, leading: 16, bottom: 16, trailing: 16)
-        MargenTheme.Interface.card(stack, fill: fill, radius: palette.tileRadius)
+        MargenTheme.Interface.card(stack, fill: fill ?? Style.surface, radius: palette.tileRadius)
         return stack
     }
 

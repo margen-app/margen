@@ -147,14 +147,15 @@ extension MargenTheme {
         static func font(
             _ style: UIFont.TextStyle,
             weight: UIFont.Weight = .regular,
-            pointSize: CGFloat? = nil
+            pointSize: CGFloat? = nil,
+            compatibleWith traits: UITraitCollection? = nil
         ) -> UIFont {
             let base = UIFontDescriptor.preferredFontDescriptor(
                 withTextStyle: style,
                 compatibleWith: UITraitCollection(preferredContentSizeCategory: .large)
             )
             return UIFontMetrics(forTextStyle: style).scaledFont(
-                for: unscaledFont(pointSize ?? base.pointSize, weight: weight)
+                for: unscaledFont(pointSize ?? base.pointSize, weight: weight), compatibleWith: traits
             )
         }
 
@@ -361,9 +362,9 @@ extension MargenTheme {
         }
 
         static func action(
-            _ title: String, symbol: String? = nil, fill: UIColor = marker, foreground: UIColor = ink
+            _ title: String, symbol: String? = nil, fill: UIColor? = nil, foreground: UIColor? = nil
         ) -> UIButton.Configuration {
-            Interface.action(title, symbol: symbol, fill: fill, foreground: foreground)
+            Interface.action(title, symbol: symbol, fill: fill ?? marker, foreground: foreground ?? ink)
         }
 
         static func styleNavigation(_ item: UINavigationItem) {
