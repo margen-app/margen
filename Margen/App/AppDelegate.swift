@@ -297,6 +297,7 @@ final class RootContainerViewController: UIViewController {
 
     /// Push on the originating tab so UIKit Back restores that same stack.
     private func openReader(_ documentID: UUID, on tab: AppTab) {
+        guard AppServices.importer?.isRemovingDocument(documentID) != true else { return }
         selectTab(tab)
         guard let navigation = tabController?.viewControllers?[tab.index] as? UINavigationController else { return }
         let reader = ReaderViewController(documentID: documentID, client: client, analytics: analytics)
@@ -305,6 +306,7 @@ final class RootContainerViewController: UIViewController {
     }
 
     private func openReaderFromRepaso(documentID: UUID, paragraphID: UUID?) {
+        guard AppServices.importer?.isRemovingDocument(documentID) != true else { return }
         selectTab(.repaso)
         guard let navigation = tabController?.viewControllers?[AppTab.repaso.index] as? UINavigationController else { return }
         let reader = ReaderViewController(
