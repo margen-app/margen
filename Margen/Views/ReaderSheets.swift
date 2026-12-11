@@ -630,6 +630,9 @@ final class BookAudioSheetViewController: UIViewController {
     private let preparation: BookAudioPreparation
     private var cancellables: Set<AnyCancellable> = []
 
+    private typealias Style = MargenTheme.Companion
+    private let cover = CompanionDocumentArtworkView()
+    private let listeningArt = UIImageView(image: UIImage(named: "ListeningBook"))
     private let titleLabel = UILabel()
     private let stateLabel = UILabel()
     private let disclosure = UIStackView()
@@ -666,47 +669,47 @@ final class BookAudioSheetViewController: UIViewController {
         super.viewDidLoad()
         navigationItem.largeTitleDisplayMode = .never
         let palette = MargenTheme.TabContent.self
-        view.backgroundColor = palette.canvas
-        MargenTheme.Interface.styleNavigation(navigationItem)
+        view.backgroundColor = Style.canvas
+        Style.styleNavigation(navigationItem)
         navigationItem.rightBarButtonItem = UIBarButtonItem(title: "Cerrar", primaryAction: UIAction { [weak self] _ in
             self?.dismiss(animated: true)
         })
 
         titleLabel.font = palette.font(.title2, weight: .bold)
-        titleLabel.textColor = .white
+        titleLabel.textColor = Style.transportText
+        titleLabel.accessibilityTraits = .header
         titleLabel.numberOfLines = 0
         titleLabel.adjustsFontForContentSizeCategory = true
 
         palette.style(stateLabel, as: .footnote, weight: .bold)
-        stateLabel.textColor = palette.peach
-        stateLabel.accessibilityTraits = .header
+        stateLabel.textColor = Style.marker
         statusLabel.font = palette.font(.subheadline)
-        statusLabel.textColor = MargenTheme.Interface.playerSecondary
+        statusLabel.textColor = Style.transportDetail
         statusLabel.numberOfLines = 0
         statusLabel.adjustsFontForContentSizeCategory = true
 
         disclosureLabel.font = palette.font(.footnote)
-        disclosureLabel.textColor = palette.text
+        disclosureLabel.textColor = Style.text
         disclosureLabel.numberOfLines = 0
         disclosureLabel.adjustsFontForContentSizeCategory = true
 
         progressLabel.font = palette.font(.footnote)
-        progressLabel.textColor = MargenTheme.Interface.playerSecondary
-        progressView.progressTintColor = palette.orange
-        progressView.trackTintColor = MargenTheme.Interface.playerSecondary.withAlphaComponent(0.25)
-        spinner.color = palette.orange
+        progressLabel.textColor = Style.transportDetail
+        progressView.progressTintColor = Style.marker
+        progressView.trackTintColor = Style.transportDetail.withAlphaComponent(0.25)
+        spinner.color = Style.marker
         progressLabel.numberOfLines = 0
         progressLabel.adjustsFontForContentSizeCategory = true
 
         errorLabel.font = palette.font(.footnote)
-        errorLabel.textColor = MargenTheme.Interface.destructiveText
+        errorLabel.textColor = Style.destructiveText
         errorLabel.numberOfLines = 0
         errorLabel.adjustsFontForContentSizeCategory = true
 
         func styled(_ button: UIButton, title: String, symbol: String, prominent: Bool = false) {
-            button.configuration = MargenTheme.Interface.action(
-                title, symbol: symbol, fill: prominent ? palette.orange : palette.raisedSurface,
-                foreground: prominent ? palette.ink : palette.text
+            button.configuration = Style.action(
+                title, symbol: symbol, fill: prominent ? Style.marker : Style.inset,
+                foreground: prominent ? Style.ink : Style.text
             )
             button.translatesAutoresizingMaskIntoConstraints = false
             button.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).withFallbackPriority().isActive = true
@@ -716,19 +719,47 @@ final class BookAudioSheetViewController: UIViewController {
         styled(pauseButton, title: "Pausar", symbol: "pause")
         styled(retryButton, title: "Reintentar fragmentos fallidos", symbol: "arrow.clockwise")
         styled(deleteButton, title: "Eliminar audio preparado", symbol: "trash")
-        deleteButton.configuration?.baseForegroundColor = MargenTheme.Interface.destructiveText
+        deleteButton.configuration?.baseForegroundColor = Style.destructiveText
 
-        let artwork = UIImageView(image: UIImage(named: "ListeningBook"))
-        artwork.contentMode = .scaleAspectFit
+        let artwork = UIView()
         artwork.accessibilityElementsHidden = true
-        artwork.heightAnchor.constraint(equalToConstant: 118).isActive = true
-        let summary = UIStackView(arrangedSubviews: [artwork, stateLabel, titleLabel, statusLabel, progressView, progressLabel, spinner])
+        artwork.heightAnchor.constraint(equalToConstant: 106).isActive = true
+        let width = artwork.widthAnchor.constraint(equalToConstant: 80)
+        width.priority = .defaultHigh
+        width.isActive = true
+        listeningArt.contentMode = .scaleAspectFit
+        for item in [cover, listeningArt] {
+            item.translatesAutoresizingMaskIntoConstraints = false
+            artwork.addSubview(item)
+            NSLayoutConstraint.activate([
+                item.leadingAnchor.constraint(equalTo: artwork.leadingAnchor),
+                item.topAnchor.constraint(equalTo: artwork.topAnchor),
+                item.widthAnchor.constraint(equalToConstant: 80),
+                item.bottomAnchor.constraint(equalTo: artwork.bottomAnchor),
+            ])
+        }
+        let book = UIStackView(arrangedSubviews: [titleLabel, stateLabel])
+        book.axis = .vertical
+        book.spacing = 5
+        let identity = UIStackView(arrangedSubviews: [artwork, book])
+        identity.spacing = 14
+        let arrangeIdentity = { (category: UIContentSizeCategory) in
+            let stacked = category.isAccessibilityCategory
+            identity.axis = stacked ? .vertical : .horizontal
+            identity.alignment = stacked ? .fill : .center
+            width.isActive = !stacked
+        }
+        arrangeIdentity(traitCollection.preferredContentSizeCategory)
+        registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (sheet: BookAudioSheetViewController, _) in
+            arrangeIdentity(sheet.traitCollection.preferredContentSizeCategory)
+        }
+        let summary = UIStackView(arrangedSubviews: [identity, statusLabel, progressView, progressLabel, spinner])
         summary.axis = .vertical
         summary.spacing = 7
-        summary.setCustomSpacing(14, after: artwork)
+        summary.setCustomSpacing(13, after: identity)
         summary.isLayoutMarginsRelativeArrangement = true
         summary.directionalLayoutMargins = NSDirectionalEdgeInsets(top: 16, leading: 19, bottom: 20, trailing: 19)
-        MargenTheme.Interface.card(summary, fill: MargenTheme.Interface.player, radius: palette.radius)
+        MargenTheme.Interface.card(summary, fill: Style.transport, radius: palette.radius)
 
         let disclosureTitle = UILabel()
         palette.style(disclosureTitle, as: .subheadline, weight: .bold)
@@ -740,7 +771,8 @@ final class BookAudioSheetViewController: UIViewController {
         disclosure.directionalLayoutMargins = NSDirectionalEdgeInsets(top: 13, leading: 14, bottom: 13, trailing: 14)
         disclosure.addArrangedSubview(disclosureTitle)
         disclosure.addArrangedSubview(disclosureLabel)
-        MargenTheme.Interface.card(disclosure)
+        disclosureTitle.textColor = Style.olive
+        MargenTheme.Interface.card(disclosure, fill: Style.journal, radius: 12)
 
         let scroll = UIScrollView()
         scroll.alwaysBounceVertical = true
@@ -809,6 +841,9 @@ final class BookAudioSheetViewController: UIViewController {
             return
         }
         titleLabel.text = document.title
+        cover.isHidden = document.format == .txt
+        listeningArt.isHidden = !cover.isHidden
+        if !cover.isHidden { cover.configure(document) }
 
         let counts = preparation.counts(documentID: documentID, context: context)
         let optedIn = document.audioOptInAt != nil
@@ -846,6 +881,8 @@ final class BookAudioSheetViewController: UIViewController {
             } else {
                 "Preparación incompleta"
             }
+            stateLabel.textColor = counts.total > 0 && counts.ready == counts.total
+                ? Style.transportText : Style.marker
             statusLabel.text = if counts.isRunning {
                 "Preparando el audio. Puedes seguir leyendo mientras termina."
             } else if continueOffered {
@@ -875,6 +912,7 @@ final class BookAudioSheetViewController: UIViewController {
                 + "por fragmentos, uno a la vez, para generar el audio en la nube. "
                 + "Puedes pausar o cancelar cuando quieras, y el audio queda guardado en este iPhone."
             stateLabel.text = "Audio del libro sin preparar"
+            stateLabel.textColor = Style.marker
             statusLabel.text = optedIn
                 ? "Elegiste preparar el audio de este libro. Empieza cuando quieras."
                 : "Este libro no tiene audio preparado. Puedes escuchar fragmentos con Escuchar."

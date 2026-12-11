@@ -2450,6 +2450,7 @@ final class ReaderSpeechErrorRow: UIView {
     private let titleLabel: UILabel = {
         let label = UILabel()
         label.text = "No se pudo reproducir el audio"
+        label.textColor = MargenTheme.Companion.destructiveText
         label.accessibilityIdentifier = "reader.audio.error.title"
         label.numberOfLines = 0
         label.font = MargenTheme.TabContent.font(.footnote, weight: .semibold)
@@ -2460,7 +2461,7 @@ final class ReaderSpeechErrorRow: UIView {
     private let messageLabel: UILabel = {
         let label = UILabel()
         label.font = MargenTheme.TabContent.font(.caption1)
-        label.textColor = .secondaryLabel
+        label.textColor = MargenTheme.Companion.text
         label.accessibilityIdentifier = "reader.audio.error.message"
         label.numberOfLines = 0
         label.adjustsFontForContentSizeCategory = true
@@ -2478,7 +2479,7 @@ final class ReaderSpeechErrorRow: UIView {
         super.init(frame: frame)
 
         let icon = UIImageView(image: UIImage(systemName: "exclamationmark.triangle"))
-        icon.tintColor = MargenTheme.TabContent.accentText
+        icon.tintColor = MargenTheme.Companion.destructiveText
         icon.contentMode = .center
         icon.accessibilityElementsHidden = true
         let titleRow = UIStackView(arrangedSubviews: [icon, titleLabel])
@@ -2487,12 +2488,12 @@ final class ReaderSpeechErrorRow: UIView {
         titleRow.alignment = .center
 
         retryButton.setTitle("Reintentar", for: .normal)
-        retryButton.tintColor = MargenTheme.TabContent.accentText
+        retryButton.tintColor = MargenTheme.Companion.destructiveText
         retryButton.titleLabel?.font = MargenTheme.TabContent.font(.footnote, weight: .semibold)
         retryButton.titleLabel?.adjustsFontForContentSizeCategory = true
         retryButton.contentHorizontalAlignment = .leading
         closeButton.setTitle("Cerrar", for: .normal)
-        closeButton.tintColor = MargenTheme.TabContent.text
+        closeButton.tintColor = MargenTheme.Companion.text
         closeButton.titleLabel?.font = MargenTheme.TabContent.font(.footnote)
         closeButton.titleLabel?.adjustsFontForContentSizeCategory = true
         closeButton.contentHorizontalAlignment = .leading
@@ -2504,7 +2505,7 @@ final class ReaderSpeechErrorRow: UIView {
         stack.translatesAutoresizingMaskIntoConstraints = false
         stack.isLayoutMarginsRelativeArrangement = true
         stack.layoutMargins = UIEdgeInsets(top: 8, left: 16, bottom: 8, right: 16)
-        MargenTheme.Interface.card(stack, fill: MargenTheme.Interface.warning)
+        MargenTheme.Interface.card(stack, fill: MargenTheme.Companion.errorFill)
         addSubview(stack)
         updateActionsLayout()
         registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (row: ReaderSpeechErrorRow, _) in
@@ -2558,7 +2559,7 @@ final class ReaderPlayerBarView: UIView {
     private let elapsedLabel: UILabel = {
         let label = UILabel()
         label.font = MargenTheme.TabContent.font(.caption1, weight: .regular)
-        label.textColor = MargenTheme.Interface.playerSecondary
+        label.textColor = MargenTheme.Companion.transportDetail
         label.adjustsFontForContentSizeCategory = true
         return label
     }()
@@ -2568,7 +2569,7 @@ final class ReaderPlayerBarView: UIView {
     private let remainingLabel: UILabel = {
         let label = UILabel()
         label.font = MargenTheme.TabContent.font(.caption1, weight: .regular)
-        label.textColor = MargenTheme.Interface.playerSecondary
+        label.textColor = MargenTheme.Companion.transportDetail
         label.adjustsFontForContentSizeCategory = true
         return label
     }()
@@ -2611,7 +2612,7 @@ final class ReaderPlayerBarView: UIView {
         skipBackButton.heightAnchor.constraint(equalToConstant: 44).isActive = true
         skipBackButton.widthAnchor.constraint(equalToConstant: 44).isActive = true
 
-        playPauseButton.tintColor = MargenTheme.TabContent.ink
+        playPauseButton.tintColor = MargenTheme.Companion.ink
         playPauseButton.accessibilityLabel = "Pausar"
         playPauseButton.translatesAutoresizingMaskIntoConstraints = false
         playPauseButton.widthAnchor.constraint(equalToConstant: 48).isActive = true
@@ -2630,10 +2631,10 @@ final class ReaderPlayerBarView: UIView {
         stopButton.widthAnchor.constraint(equalToConstant: 44).isActive = true
 
         for button in [skipBackButton, skipForwardButton, stopButton] {
-            button.tintColor = MargenTheme.Interface.playerSecondary
+            button.tintColor = MargenTheme.Companion.transportDetail
         }
         MargenTheme.TabContent.style(statusLabel, as: .caption1, weight: .bold)
-        statusLabel.textColor = .white
+        statusLabel.textColor = MargenTheme.Companion.transportText
         statusLabel.accessibilityIdentifier = "reader.audio.status"
         statusLabel.lineBreakMode = .byWordWrapping
         statusLabel.setContentHuggingPriority(.defaultLow, for: .horizontal)
@@ -2676,7 +2677,7 @@ final class ReaderPlayerBarView: UIView {
         stack.translatesAutoresizingMaskIntoConstraints = false
         stack.isLayoutMarginsRelativeArrangement = true
         stack.directionalLayoutMargins = NSDirectionalEdgeInsets(top: 3, leading: 14, bottom: 8, trailing: 14)
-        MargenTheme.Interface.card(stack, fill: MargenTheme.Interface.player, radius: 20)
+        MargenTheme.Interface.card(stack, fill: MargenTheme.Companion.transport, radius: 20)
         addSubview(stack)
 
         metadata.insertArrangedSubview(statusLabel, at: 0)
@@ -2795,7 +2796,7 @@ final class ReaderPlayerBarView: UIView {
 
         speedButton.removeTarget(nil, action: nil, for: .primaryActionTriggered)
         speedButton.setTitle(speedLabel(state.speed), for: .normal)
-        speedButton.setTitleColor(MargenTheme.TabContent.peach, for: .normal)
+        speedButton.setTitleColor(MargenTheme.Companion.marker, for: .normal)
         let children = state.speedOptions.map { value -> UIAction in
             UIAction(title: speedLabel(value), state: value == state.speed ? .on : .off) { [weak self] _ in
                 self?.state?.onSpeed(value)
@@ -2814,7 +2815,7 @@ final class ReaderPlayerBarView: UIView {
         skipForwardButton.isEnabled = state.canSkipForward && !state.isFinished
         playPauseButton.isEnabled = !state.isLoading
         playPauseButton.backgroundColor = state.isLoading
-            ? MargenTheme.TabContent.orange.withAlphaComponent(0.5) : MargenTheme.TabContent.orange
+            ? MargenTheme.Companion.marker.withAlphaComponent(0.5) : MargenTheme.Companion.marker
         updatePlayback(elapsed: state.elapsed, remaining: state.remaining)
         let symbol = state.isFinished ? "arrow.counterclockwise" : (state.isPlaying ? "pause.fill" : "play.fill")
         playPauseButton.setImage(UIImage(systemName: symbol), for: .normal)
