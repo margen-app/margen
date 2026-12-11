@@ -589,20 +589,23 @@ final class ReaderExperienceCorrectionsTests: XCTestCase {
                 .font: UIFont.systemFont(ofSize: pointSize), .paragraphStyle: paragraph,
             ])
             for (block, origin) in [(first, CGFloat(8)), (second, size.height / 2 + 35)] {
-                block.attributedText = text
                 let width = size.width - 48
+                block.frame = CGRect(x: 24, y: origin, width: width, height: 1)
+                block.attributedText = text
                 let height = block.sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude)).height
-                block.frame = CGRect(x: 24, y: origin, width: width, height: ceil(height))
+                block.frame.size.height = ceil(height)
                 block.layoutIfNeeded()
+            }
+            let initialRows = try renderedRows(in: second, relativeTo: container)
+            guard initialRows.count == 3 else {
+                return XCTFail("Expected three independently measured TextKit rows, got \(initialRows)")
             }
             guide.refresh()
             container.layoutIfNeeded()
             let initialBand = try XCTUnwrap(guide.highlightedLine)
-            let initialRows = try lineCarets(in: second, relativeTo: container)
             XCTAssertGreaterThan(first.bounds.height, pointSize)
             XCTAssertLessThan(first.frame.maxY, container.bounds.midY, "The preferred point must land in the gap.")
-            XCTAssertEqual(initialBand.midY, initialRows[0].midY, accuracy: 1)
-            XCTAssertEqual(initialBand.height, initialRows[0].height + 4, accuracy: 1)
+            try assertBand(initialBand, highlights: initialRows[0], in: second, relativeTo: container)
             XCTAssertTrue(handle.accessibilityTraits.contains(.adjustable))
             XCTAssertGreaterThanOrEqual(handle.bounds.width, 44)
             XCTAssertGreaterThanOrEqual(handle.bounds.height, 44)
@@ -613,8 +616,11 @@ final class ReaderExperienceCorrectionsTests: XCTestCase {
             scroll.setContentOffset(CGPoint(x: 0, y: offset), animated: false)
             guide.refresh()
             let scrolledBand = try XCTUnwrap(guide.highlightedLine)
-            let scrolledRows = try lineCarets(in: second, relativeTo: container)
-            XCTAssertEqual(scrolledBand.midY, scrolledRows[1].midY, accuracy: 1)
+            let scrolledRows = try renderedRows(in: second, relativeTo: container)
+            guard scrolledRows.count == 3 else {
+                return XCTFail("Expected three rows after scrolling, got \(scrolledRows)")
+            }
+            try assertBand(scrolledBand, highlights: scrolledRows[1], in: second, relativeTo: container)
             XCTAssertLessThan(scrolledBand.maxY, scrolledRows[2].midY)
             XCTAssertGreaterThan(scrolledBand.minY, scrolledRows[0].midY)
         }
@@ -625,12 +631,33 @@ final class ReaderExperienceCorrectionsTests: XCTestCase {
         XCTAssertTrue(handle.isHidden)
     }
 
-    private func lineCarets(in text: BlockTextView, relativeTo container: UIView) throws -> [CGRect] {
-        try ["Primera", "Segunda", "Tercera"].map { word in
-            let offset = (text.text as NSString).range(of: word).location + 2
-            let position = try XCTUnwrap(text.position(from: text.beginningOfDocument, offset: offset))
-            return text.convert(text.caretRect(for: position), to: container)
+    private func renderedRows(in text: BlockTextView, relativeTo container: UIView) throws -> [CGRect] {
+        let manager = try XCTUnwrap(text.textLayoutManager)
+        manager.ensureLayout(for: manager.documentRange)
+        var rows: [CGRect] = []
+        manager.enumerateTextLayoutFragments(from: manager.documentRange.location, options: [.ensuresLayout]) { fragment in
+            for line in fragment.textLineFragments where line.characterRange.length > 0 {
+                let bounds = line.typographicBounds.offsetBy(
+                    dx: fragment.layoutFragmentFrame.minX + text.textContainerInset.left,
+                    dy: fragment.layoutFragmentFrame.minY + text.textContainerInset.top
+                )
+                rows.append(text.convert(bounds, to: container))
+            }
+            return true
         }
+        return rows.sorted { $0.midY < $1.midY }
+    }
+
+    private func assertBand(
+        _ band: CGRect, highlights row: CGRect, in text: BlockTextView, relativeTo container: UIView
+    ) throws {
+        let geometry = "band \(band), TextKit row \(row), text \(text.convert(text.bounds, to: container)), viewport \(container.bounds)"
+        XCTAssertTrue(row.minY...row.maxY ~= band.midY, geometry)
+        let point = text.convert(CGPoint(x: row.midX, y: row.midY), from: container)
+        let position = try XCTUnwrap(text.closestPosition(to: point), geometry)
+        let caret = text.convert(text.caretRect(for: position), to: container)
+        XCTAssertEqual(band.midY, caret.midY, accuracy: 1, geometry)
+        XCTAssertEqual(band.height, caret.height + 4, accuracy: 1, geometry)
     }
 
 }
