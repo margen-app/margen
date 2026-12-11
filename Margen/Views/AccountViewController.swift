@@ -30,6 +30,7 @@ final class AccountViewController: UIViewController {
         case signUp
     }
 
+    private typealias Style = MargenTheme.Companion
     private let palette = MargenTheme.TabContent.self
     private let auth: SupabaseAuthController
     private let analytics: AnalyticsService
@@ -58,8 +59,8 @@ final class AccountViewController: UIViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = palette.canvas
-        MargenTheme.Interface.styleNavigation(navigationItem)
+        view.backgroundColor = Style.canvas
+        Style.styleNavigation(navigationItem)
         navigationItem.largeTitleDisplayMode = .never
         navigationItem.rightBarButtonItem = UIBarButtonItem(
             systemItem: .close,
@@ -113,14 +114,15 @@ final class AccountViewController: UIViewController {
             field.borderStyle = .none
             field.font = palette.font(.body)
             field.adjustsFontForContentSizeCategory = true
-            field.tintColor = palette.accentText
+            field.tintColor = Style.marginal
+            field.textColor = Style.text
             let padding = UIView(frame: CGRect(x: 0, y: 0, width: 12, height: 1))
             field.leftView = padding
             field.leftViewMode = .always
             let trailing = UIView(frame: CGRect(x: 0, y: 0, width: 12, height: 1))
             field.rightView = trailing
             field.rightViewMode = .always
-            MargenTheme.Interface.card(field, fill: palette.raisedSurface, radius: 12)
+            MargenTheme.Interface.card(field, fill: Style.inset, radius: 12)
             field.heightAnchor.constraint(greaterThanOrEqualToConstant: 48).isActive = true
         }
     }
@@ -165,18 +167,21 @@ final class AccountViewController: UIViewController {
         let icon = UIImageView(image: UIImage(
             systemName: "person.crop.circle", withConfiguration: UIImage.SymbolConfiguration(textStyle: .title2)
         ))
-        icon.tintColor = palette.accentText
+        icon.tintColor = Style.marginal
         icon.accessibilityElementsHidden = true
         icon.setContentHuggingPriority(.required, for: .horizontal)
-        let identity = UIStackView(arrangedSubviews: [
-            icon, makeHeader(auth.session == nil ? "Lees como invitado" : "Tu cuenta")
-        ])
+        let sessionTitle = makeHeader(auth.session == nil ? "Lees como invitado" : "Tu cuenta")
+        palette.style(sessionTitle, as: .largeTitle, weight: .bold, pointSize: 32)
+        let identity = UIStackView(arrangedSubviews: [icon, sessionTitle])
         identity.alignment = .center
         identity.spacing = 10
         let introduction = makeNote(
             "La cuenta es opcional. Puedes seguir leyendo como invitado: la biblioteca, el avance y Repaso se guardan en este iPhone."
         )
-        contentStack.addArrangedSubview(makeCard([identity, introduction], fill: MargenTheme.Interface.selection))
+        let cover = UIStackView(arrangedSubviews: [identity, introduction, Style.divider()])
+        cover.axis = .vertical
+        cover.spacing = 10
+        contentStack.addArrangedSubview(cover)
 
         guard auth.isConfigured else {
             contentStack.addArrangedSubview(makeCard([
@@ -212,7 +217,7 @@ final class AccountViewController: UIViewController {
         ))
 
         let consentSwitch = UISwitch()
-        consentSwitch.onTintColor = palette.accentText
+        consentSwitch.onTintColor = Style.olive
         consentSwitch.isOn = session.userID.map { analytics.isGranted(for: $0) } ?? false
         consentSwitch.accessibilityLabel = "Enviar estadísticas de uso"
         consentSwitch.addAction(UIAction { [weak self] action in
@@ -246,11 +251,11 @@ final class AccountViewController: UIViewController {
             ))
         }
 
-        contentStack.addArrangedSubview(makeCard(statistics))
+        contentStack.addArrangedSubview(makeCard(statistics, fill: Style.journal))
         let signOut = UIButton(type: .system)
         signOut.configuration = MargenTheme.Interface.action(
             "Cerrar sesión", symbol: "rectangle.portrait.and.arrow.right",
-            fill: palette.raisedSurface, foreground: MargenTheme.Interface.destructiveText
+            fill: Style.inset, foreground: Style.destructiveText
         )
         signOut.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
         signOut.addAction(UIAction { [weak self] _ in
@@ -267,7 +272,7 @@ final class AccountViewController: UIViewController {
         if let statusMessage {
             contentStack.addArrangedSubview(makeCard(
                 [makeStatus(statusMessage, isError: showsErrorStatus)],
-                fill: showsErrorStatus ? MargenTheme.Interface.warning : MargenTheme.Interface.selection
+                fill: showsErrorStatus ? Style.errorFill : Style.selection
             ))
         }
     }
@@ -275,7 +280,9 @@ final class AccountViewController: UIViewController {
     private func renderSignedOut() {
         let fields: [UIView] = [
             makeHeader("Iniciar sesión o crear una cuenta"),
-            emailField, passwordField, usernameField,
+            labeledField("Correo electrónico", emailField),
+            labeledField("Contraseña", passwordField),
+            labeledField("Nombre visible (opcional)", usernameField),
         ]
         contentStack.addArrangedSubview(makeCard(fields))
 
@@ -284,7 +291,7 @@ final class AccountViewController: UIViewController {
         }
         let signUp = UIButton(type: .system)
         signUp.configuration = MargenTheme.Interface.action(
-            "Crear cuenta", fill: MargenTheme.Interface.selection, foreground: palette.text
+            "Crear cuenta", fill: Style.selection, foreground: Style.text
         )
         signUp.isEnabled = !isBusy
         signUp.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
@@ -308,7 +315,7 @@ final class AccountViewController: UIViewController {
         if let statusMessage {
             contentStack.addArrangedSubview(makeCard(
                 [makeStatus(statusMessage, isError: showsErrorStatus)],
-                fill: showsErrorStatus ? MargenTheme.Interface.warning : MargenTheme.Interface.selection
+                fill: showsErrorStatus ? Style.errorFill : Style.selection
             ))
         }
     }
@@ -359,7 +366,8 @@ final class AccountViewController: UIViewController {
         let label = UILabel()
         label.text = text
         label.font = palette.font(.title3, weight: .semibold)
-        label.textColor = .label
+        label.textColor = Style.text
+        label.accessibilityTraits = .header
         label.numberOfLines = 0
         label.adjustsFontForContentSizeCategory = true
         return label
@@ -369,7 +377,7 @@ final class AccountViewController: UIViewController {
         let label = UILabel()
         label.text = text
         label.font = palette.font(.footnote)
-        label.textColor = palette.secondaryText
+        label.textColor = Style.muted
         label.numberOfLines = 0
         label.adjustsFontForContentSizeCategory = true
         return label
@@ -379,7 +387,7 @@ final class AccountViewController: UIViewController {
         let label = UILabel()
         label.text = text
         label.font = palette.font(.footnote, weight: .semibold)
-        label.textColor = isError ? MargenTheme.Interface.destructiveText : palette.text
+        label.textColor = isError ? Style.destructiveText : Style.text
         label.numberOfLines = 0
         label.adjustsFontForContentSizeCategory = true
         return label
@@ -400,7 +408,16 @@ final class AccountViewController: UIViewController {
         return label
     }
 
-    private func makeCard(_ rows: [UIView], fill: UIColor = MargenTheme.TabContent.surface) -> UIView {
+    private func labeledField(_ title: String, _ field: UITextField) -> UIView {
+        let label = makeNote(title)
+        label.isAccessibilityElement = false
+        let stack = UIStackView(arrangedSubviews: [label, field])
+        stack.axis = .vertical
+        stack.spacing = 4
+        return stack
+    }
+
+    private func makeCard(_ rows: [UIView], fill: UIColor = Style.surface) -> UIView {
         let stack = UIStackView(arrangedSubviews: rows)
         stack.axis = .vertical
         stack.spacing = 10
@@ -412,7 +429,7 @@ final class AccountViewController: UIViewController {
 
     private func makePrimaryButton(_ title: String, action: @escaping () -> Void) -> UIButton {
         let button = UIButton(type: .system)
-        button.configuration = MargenTheme.Interface.action(title, fill: palette.orange, foreground: palette.ink)
+        button.configuration = MargenTheme.Interface.action(title, fill: Style.marker, foreground: Style.ink)
         button.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
         button.addAction(UIAction { _ in action() }, for: .primaryActionTriggered)
         return button

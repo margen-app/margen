@@ -2,6 +2,8 @@ import CoreData
 import PDFKit
 import UIKit
 
+private typealias PageToolStyle = MargenTheme.Companion
+
 /// Bounded, optional, on-device recognition for a small group of already
 /// imported scanned PDF pages: preview, then keep or discard. No camera, no
 /// server, and a cancel path at every stage.
@@ -58,7 +60,7 @@ final class ScannedPagesViewController: UIViewController {
             self.task?.cancel()
             self.dismiss(animated: true)
         })
-        MargenTheme.Interface.styleNavigation(navigationItem)
+        PageToolStyle.styleNavigation(navigationItem)
         buildLayout()
         render()
     }
@@ -71,11 +73,13 @@ final class ScannedPagesViewController: UIViewController {
     }
 
     private func buildLayout() {
-        view.backgroundColor = MargenTheme.TabContent.canvas
-        workingProgress.progressTintColor = MargenTheme.TabContent.accentText
+        view.backgroundColor = PageToolStyle.canvas
+        workingProgress.progressTintColor = PageToolStyle.olive
+        workingProgress.trackTintColor = PageToolStyle.inset
+        workingLabel.textColor = PageToolStyle.text
         MargenTheme.TabContent.style(workingLabel, as: .subheadline, weight: .semibold)
         MargenTheme.TabContent.style(failedLabel, as: .subheadline)
-        failedLabel.textColor = MargenTheme.Interface.destructiveText
+        failedLabel.textColor = PageToolStyle.destructiveText
 
         scrollView.alwaysBounceVertical = true
         scrollView.translatesAutoresizingMaskIntoConstraints = false
@@ -153,7 +157,7 @@ final class ScannedPagesViewController: UIViewController {
         let illustration = UIImageView(image: UIImage(named: "ImportPapers"))
         illustration.contentMode = .scaleAspectFit
         illustration.accessibilityElementsHidden = true
-        illustration.heightAnchor.constraint(equalToConstant: 82).isActive = true
+        illustration.heightAnchor.constraint(equalToConstant: 66).isActive = true
         illustration.widthAnchor.constraint(equalToConstant: 116).isActive = true
 
         let heading = headline("Reconocimiento en el dispositivo", symbol: "text.viewfinder", horizontalPadding: 24)
@@ -161,15 +165,15 @@ final class ScannedPagesViewController: UIViewController {
         let pending = UILabel()
         MargenTheme.TabContent.style(pending, as: .footnote, weight: .semibold)
         pending.textAlignment = .center
-        pending.textColor = MargenTheme.TabContent.secondaryText
+        pending.textColor = PageToolStyle.muted
         pending.text = pages.count == 1 ? "Página pendiente: \(list)" : "Páginas pendientes: \(list)"
-        let hero = UIStackView(arrangedSubviews: [illustration, heading, pending])
+        let hero = UIStackView(arrangedSubviews: [heading, pending, illustration])
         hero.axis = .vertical
         hero.alignment = .center
         hero.spacing = 10
         hero.isLayoutMarginsRelativeArrangement = true
         hero.directionalLayoutMargins = NSDirectionalEdgeInsets(top: 14, leading: 12, bottom: 16, trailing: 12)
-        MargenTheme.Interface.card(hero, fill: MargenTheme.Interface.selection)
+        MargenTheme.Interface.card(hero, fill: PageToolStyle.journal)
         phaseWidthConstraints.append(pending.widthAnchor.constraint(lessThanOrEqualTo: contentStack.widthAnchor, constant: -24))
         stack.addArrangedSubview(hero)
 
@@ -192,7 +196,7 @@ final class ScannedPagesViewController: UIViewController {
 
         workingProgress.setProgress(
             total > 0 ? Float(done) / Float(max(total, 1)) : 0,
-            animated: true
+            animated: !UIAccessibility.isReduceMotionEnabled
         )
         workingLabel.text = total == 1 ? "Reconociendo la página…"
             : "Página \(min(done + 1, total)) de \(total)…"
@@ -225,7 +229,8 @@ final class ScannedPagesViewController: UIViewController {
             let title = UILabel()
             title.text = "Página \(page + 1)"
             title.font = MargenTheme.TabContent.font(.caption1, weight: .semibold)
-            title.textColor = .secondaryLabel
+            title.textColor = PageToolStyle.olive
+            title.accessibilityTraits = .header
             title.adjustsFontForContentSizeCategory = true
             column.addArrangedSubview(title)
 
@@ -264,7 +269,7 @@ final class ScannedPagesViewController: UIViewController {
         stack.spacing = 12
 
         failedLabel.text = message
-        let row = UIStackView(arrangedSubviews: [icon("exclamationmark.circle", 14, MargenTheme.Interface.destructiveText), failedLabel])
+        let row = UIStackView(arrangedSubviews: [icon("exclamationmark.circle", 14, PageToolStyle.destructiveText), failedLabel])
         row.axis = .horizontal
         row.alignment = .top
         row.spacing = 6
@@ -352,15 +357,15 @@ final class ScannedPagesViewController: UIViewController {
         let label = UILabel()
         MargenTheme.TabContent.style(label, as: .footnote)
         label.text = message
-        label.textColor = MargenTheme.TabContent.text
+        label.textColor = PageToolStyle.warningText
         let row = UIStackView(arrangedSubviews: [
-            icon("exclamationmark.triangle", 14, MargenTheme.TabContent.accentText), label,
+            icon("exclamationmark.triangle", 14, PageToolStyle.warningText), label,
         ])
         row.alignment = .top
         row.spacing = 8
         row.isLayoutMarginsRelativeArrangement = true
         row.directionalLayoutMargins = NSDirectionalEdgeInsets(top: 11, leading: 12, bottom: 11, trailing: 12)
-        MargenTheme.Interface.card(row, fill: MargenTheme.Interface.warning, radius: 14)
+        MargenTheme.Interface.card(row, fill: PageToolStyle.warningFill, radius: 14)
         phaseWidthConstraints.append(row.widthAnchor.constraint(equalTo: contentStack.widthAnchor))
         return row
     }
@@ -368,13 +373,15 @@ final class ScannedPagesViewController: UIViewController {
     private func headline(_ text: String, symbol: String, horizontalPadding: CGFloat = 0) -> UIView {
         let label = UILabel()
         label.text = text
+        label.textColor = PageToolStyle.text
+        label.accessibilityTraits = .header
         label.font = MargenTheme.TabContent.font(.headline, weight: .bold)
         label.numberOfLines = 0
         label.adjustsFontForContentSizeCategory = true
         phaseWidthConstraints.append(label.widthAnchor.constraint(
             lessThanOrEqualTo: contentStack.widthAnchor, constant: -22 - horizontalPadding
         ))
-        let row = UIStackView(arrangedSubviews: [icon(symbol, 14, MargenTheme.TabContent.accentText), label])
+        let row = UIStackView(arrangedSubviews: [icon(symbol, 14, PageToolStyle.marginal), label])
         row.axis = .horizontal
         row.alignment = .center
         row.spacing = 8
@@ -385,7 +392,7 @@ final class ScannedPagesViewController: UIViewController {
         let label = UILabel()
         label.text = text
         label.font = MargenTheme.TabContent.font(style)
-        label.textColor = MargenTheme.TabContent.secondaryText
+        label.textColor = PageToolStyle.muted
         label.numberOfLines = 0
         label.adjustsFontForContentSizeCategory = true
         // The outer stack aligns to the leading edge, so a long note needs an
@@ -427,7 +434,7 @@ final class ScannedPagesViewController: UIViewController {
     private func prominentButton(_ title: String, action: @escaping () -> Void) -> UIButton {
         let button = UIButton(type: .system)
         button.configuration = MargenTheme.Interface.action(
-            title, fill: MargenTheme.TabContent.orange, foreground: MargenTheme.TabContent.ink
+            title, fill: PageToolStyle.marker, foreground: PageToolStyle.ink
         )
         phaseWidthConstraints.append(button.widthAnchor.constraint(lessThanOrEqualTo: contentStack.widthAnchor))
         button.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
@@ -438,8 +445,8 @@ final class ScannedPagesViewController: UIViewController {
     private func borderButton(_ title: String, destructive: Bool, action: @escaping () -> Void) -> UIButton {
         let button = UIButton(type: .system)
         button.configuration = MargenTheme.Interface.action(
-            title, fill: MargenTheme.TabContent.raisedSurface,
-            foreground: destructive ? MargenTheme.Interface.destructiveText : MargenTheme.TabContent.text
+            title, fill: PageToolStyle.inset,
+            foreground: destructive ? PageToolStyle.destructiveText : PageToolStyle.text
         )
         phaseWidthConstraints.append(button.widthAnchor.constraint(lessThanOrEqualTo: contentStack.widthAnchor))
         button.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
@@ -470,8 +477,8 @@ final class PDFPageImageViewController: UIViewController, UIScrollViewDelegate {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = MargenTheme.TabContent.canvas
-        MargenTheme.Interface.styleNavigation(navigationItem)
+        view.backgroundColor = PageToolStyle.inset
+        PageToolStyle.styleNavigation(navigationItem)
         let close = UIBarButtonItem(title: "Cerrar", primaryAction: UIAction { [weak self] _ in
             self?.dismiss(animated: true)
         })
