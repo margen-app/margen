@@ -365,7 +365,7 @@ final class LibraryViewController: UIViewController {
 
     // MARK: - Deletion
 
-    private func confirmDeletion(_ document: ReadingDocument) {
+    private func confirmDeletion(_ document: ReadingDocument, sourceView: UIView? = nil) {
         documentPendingDeletion = document
         let alert = UIAlertController(
             title: "¿Eliminar este documento?",
@@ -378,6 +378,11 @@ final class LibraryViewController: UIViewController {
         alert.addAction(UIAlertAction(title: "Cancelar", style: .cancel) { [weak self] _ in
             self?.documentPendingDeletion = nil
         })
+        if let popover = alert.popoverPresentationController {
+            let source = sourceView ?? view
+            popover.sourceView = source
+            popover.sourceRect = source.bounds
+        }
         present(alert, animated: true)
     }
 
@@ -469,7 +474,7 @@ extension LibraryViewController: UITableViewDataSource {
             spread.configure(displayedRows[indexPath.row]) { [weak self] tile, document in
                 guard let self else { return }
                 tile.configure(
-                    document, subtitle: self.subtitle(for: document), menu: self.documentMenu(document),
+                    document, subtitle: self.subtitle(for: document), menu: self.documentMenu(document, sourceView: tile),
                     open: { [weak self] in self?.onOpenReader(document.id) }
                 )
             }
@@ -484,6 +489,7 @@ extension LibraryViewController: UITableViewDataSource {
             document: document,
             subtitle: subtitle(for: document),
             featured: document.id == featuredDocumentID,
+            stacked: traitCollection.preferredContentSizeCategory.isAccessibilityCategory,
             canResume: canResume(document),
             resumeEnabled: !importer.hasActiveJob,
             onResume: { [weak self] in self?.resume(document) }
@@ -533,7 +539,7 @@ extension LibraryViewController: UITableViewDelegate {
     ) -> UISwipeActionsConfiguration? {
         guard let document = documentAtRow(indexPath) else { return nil }
         let action = UIContextualAction(style: .destructive, title: "Eliminar") { [weak self] _, _, completion in
-            self?.confirmDeletion(document)
+            self?.confirmDeletion(document, sourceView: tableView.cellForRow(at: indexPath))
             completion(true)
         }
         action.backgroundColor = .systemRed
@@ -548,18 +554,20 @@ extension LibraryViewController: UITableViewDelegate {
         point: CGPoint
     ) -> UIContextMenuConfiguration? {
         guard let document = documentAtRow(indexPath) else { return nil }
-        return UIContextMenuConfiguration(actionProvider: { [weak self] _ in self?.documentMenu(document) })
+        return UIContextMenuConfiguration(actionProvider: { [weak self, weak tableView] _ in
+            self?.documentMenu(document, sourceView: tableView?.cellForRow(at: indexPath))
+        })
     }
 
-    private func documentMenu(_ document: ReadingDocument) -> UIMenu {
+    private func documentMenu(_ document: ReadingDocument, sourceView: UIView?) -> UIMenu {
         var actions: [UIAction] = []
         if canResume(document) {
             actions.append(UIAction(title: "Continuar importación") { [weak self] _ in
                 self?.resume(document)
             })
         }
-        actions.append(UIAction(title: "Eliminar", attributes: .destructive) { [weak self] _ in
-            self?.confirmDeletion(document)
+        actions.append(UIAction(title: "Eliminar", attributes: .destructive) { [weak self, weak sourceView] _ in
+            self?.confirmDeletion(document, sourceView: sourceView)
         })
         return UIMenu(children: actions)
     }
@@ -751,20 +759,21 @@ final class LibraryDocumentCell: UITableViewCell {
         document: ReadingDocument,
         subtitle: String,
         featured: Bool,
+        stacked: Bool,
         canResume: Bool,
         resumeEnabled: Bool,
         onResume: @escaping () -> Void
     ) {
         Style.Typography.style(titleLabel, as: featured ? .title2 : .headline, weight: featured ? .bold : .semibold)
         titleLabel.text = document.title
+        titleLabel.lineBreakMode = .byWordWrapping
         subtitleLabel.text = subtitle
         featureLabel.isHidden = !featured
         featureLabel.text = document.resumableParagraphID != nil ? "Lectura actual" : "En tu biblioteca"
         artwork.configure(document)
-        let alternate = traitCollection.preferredContentSizeCategory.isAccessibilityCategory
-        summary.axis = alternate ? .vertical : .horizontal
-        summary.alignment = alternate ? .fill : .center
-        menuArrow.isHidden = alternate
+        summary.axis = stacked ? .vertical : .horizontal
+        summary.alignment = stacked ? .fill : .center
+        menuArrow.isHidden = stacked
         artworkWidth?.constant = featured ? 101 : 62
         artworkHeight?.constant = featured ? 134 : 83
         row.directionalLayoutMargins = .init(top: featured ? 14 : 9, leading: 10, bottom: featured ? 14 : 9, trailing: 10)
@@ -857,6 +866,7 @@ private final class LibraryShelfTile: UIView {
     init() {
         super.init(frame: .zero)
         Style.Typography.style(title, as: .headline, weight: .semibold)
+        title.lineBreakMode = .byWordWrapping
         Style.Typography.style(metadata, as: .footnote)
         title.textColor = Style.text
         metadata.textColor = Style.muted
