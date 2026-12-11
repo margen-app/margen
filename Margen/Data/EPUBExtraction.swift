@@ -108,6 +108,16 @@ final class EPUBExtractionSession {
             totalProgressionRange: { nil },
             locator: locator
         )
+        // The iterator preserves the sequence of elements but currently emits
+        // body roles. An ID selector can omit the originating tag entirely.
+        // Read a bounded XHTML resource for semantic metadata only.
+        var textStructure = EPUBTextStructure()
+        let length = (try? await resource.estimatedLength().get()) ?? nil
+        if let length, let byteCount = Int(exactly: length), byteCount > 0, byteCount <= Self.maxStructureBytes,
+           let xhtml = try? await resource.read().get(), xhtml.count <= Self.maxStructureBytes {
+            textStructure = EPUBTextStructure(xhtml: xhtml)
+        }
+        try Task.checkCancellation()
         var paragraphs: [ImportedParagraph] = []
         var heading: String?
         while let element = try await iterator.next() {
@@ -134,7 +144,7 @@ final class EPUBExtractionSession {
             guard !text.isEmpty else { continue }
 
             let selector = textElement.locator.locations.otherLocations["cssSelector"]?.string ?? ""
-            var kind: ParagraphKind
+            let kind: ParagraphKind
             switch textElement.role {
             case .heading:
                 kind = .heading
@@ -143,12 +153,7 @@ final class EPUBExtractionSession {
             case .footnote:
                 kind = .footnote
             case .body:
-                kind = .body
-                if selector.contains("h1") || selector.contains("h2") || selector.contains("h3") {
-                    kind = .heading
-                } else if selector.contains("blockquote") {
-                    kind = .quote
-                }
+                kind = textStructure.kind(forSelector: selector)
             @unknown default:
                 kind = .body
             }
@@ -211,6 +216,7 @@ final class EPUBExtractionSession {
     }
 
     private static let maxImageBytes = 10 * 1_024 * 1_024
+    private static let maxStructureBytes = 1_024 * 1_024
 
     private static func fileExtension(for mediaType: MediaType?) -> String {
         switch mediaType?.subtype.lowercased() {
@@ -237,6 +243,76 @@ final class EPUBExtractionSession {
             .components(separatedBy: .whitespacesAndNewlines)
             .filter { !$0.isEmpty }
             .joined(separator: " ")
+    }
+}
+
+/// Resolves the presentation role of Readium's selectors without changing its
+/// text, order, or persisted paragraph keys. Invalid XHTML falls back to the
+/// semantic tag names that the iterator still includes in path selectors.
+struct EPUBTextStructure {
+    private let rolesByIDSelector: [String: ParagraphKind]
+
+    init(xhtml: Data? = nil) {
+        guard let xhtml else {
+            rolesByIDSelector = [:]
+            return
+        }
+        let index = Index()
+        let parser = XMLParser(data: xhtml)
+        parser.delegate = index
+        parser.shouldResolveExternalEntities = false
+        rolesByIDSelector = parser.parse() ? index.roles : [:]
+    }
+
+    func kind(forSelector selector: String) -> ParagraphKind {
+        for component in selector.components(separatedBy: " > ").reversed() {
+            if let role = rolesByIDSelector[component] { return role }
+            let tag = component.prefix { $0.isLetter || $0.isNumber || $0 == "|" }
+            if let role = Self.kind(forTag: tag.split(separator: "|").last ?? tag) { return role }
+        }
+        return .body
+    }
+
+    private static func kind(forTag tag: Substring) -> ParagraphKind? {
+        switch tag.lowercased() {
+        case "h1", "h2", "h3", "h4", "h5", "h6": .heading
+        case "blockquote": .quote
+        default: nil
+        }
+    }
+
+    private final class Index: NSObject, XMLParserDelegate {
+        private var ancestors: [ParagraphKind?] = []
+        private(set) var roles: [String: ParagraphKind] = [:]
+
+        func parser(
+            _ parser: XMLParser, didStartElement elementName: String,
+            namespaceURI: String?, qualifiedName qName: String?, attributes: [String: String]
+        ) {
+            let tag = elementName.split(separator: ":").last ?? ""
+            let epubTypes = attributes["epub:type"]?.split(whereSeparator: \.isWhitespace) ?? []
+            let ariaRoles = attributes["role"]?.split(whereSeparator: \.isWhitespace) ?? []
+            let isFootnote = epubTypes.contains("footnote") || epubTypes.contains("endnote")
+                || ariaRoles.contains("doc-footnote") || ariaRoles.contains("doc-endnote")
+            let inherited = ancestors.last ?? nil
+            let role = (isFootnote ? ParagraphKind.footnote : EPUBTextStructure.kind(forTag: tag)) ?? inherited
+            ancestors.append(role)
+
+            if let id = attributes["id"], !id.isEmpty, let role {
+                let selector = "#" + id.map { character in
+                    character.isLetter || character.isNumber || character == "-" || character == "_"
+                        ? String(character) : "\\\(character)"
+                }.joined()
+                if roles[selector] == nil { roles[selector] = role }
+            }
+        }
+
+        func parser(
+            _ parser: XMLParser, didEndElement elementName: String,
+            namespaceURI: String?, qualifiedName qName: String?
+        ) {
+            _ = ancestors.popLast()
+        }
     }
 }
 
