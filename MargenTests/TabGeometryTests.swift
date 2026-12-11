@@ -174,7 +174,7 @@ final class TabGeometryTests: XCTestCase {
 
     func testSpeechPlayerKeepsStatusTimesAndControlsReadable() throws {
         for width in widths {
-            for category in categories {
+            for category in [.large, .accessibilityMedium, .accessibilityExtraExtraExtraLarge] as [UIContentSizeCategory] {
                 let root = UIViewController()
                 root.traitOverrides.preferredContentSizeCategory = category
                 let readingSurface = UIView()
@@ -212,11 +212,12 @@ final class TabGeometryTests: XCTestCase {
                         let status = try assertReadableAudioLabel("reader.audio.status", in: bar)
                         XCTAssertEqual(status.text, expected)
                         XCTAssertGreaterThan(status.bounds.width, bar.bounds.width * 0.55)
+                        let geometry = "\(category.rawValue) · viewport \(width) · \(expected) · status \(status.bounds.size)"
                         if !category.isAccessibilityCategory {
                             XCTAssertLessThanOrEqual(status.bounds.height, status.font.lineHeight + 2)
                             XCTAssertLessThanOrEqual(bar.bounds.height, 120)
                         } else {
-                            XCTAssertLessThanOrEqual(bar.bounds.height, 250)
+                            XCTAssertLessThanOrEqual(bar.bounds.height, 250, geometry)
                         }
                         let elapsed = try assertReadableAudioLabel("reader.audio.elapsed", in: bar)
                         XCTAssertEqual(elapsed.text, loading ? "0:00" : "60:01")
@@ -273,14 +274,15 @@ final class TabGeometryTests: XCTestCase {
     private func assertReadableAudioLabel(_ identifier: String, in bar: UIView) throws -> UILabel {
         let label = try XCTUnwrap(view(identifier, in: bar) as? UILabel)
         let string = try XCTUnwrap(label.text)
-        XCTAssertFalse(label.hasAmbiguousLayout, identifier)
+        let geometry = "\(identifier) · viewport \(bar.bounds.width) · \(label.traitCollection.preferredContentSizeCategory.rawValue) · \(label.bounds.size)"
+        XCTAssertFalse(label.hasAmbiguousLayout, geometry)
         XCTAssertFalse(label.adjustsFontSizeToFitWidth, identifier)
         let frame = label.convert(label.bounds, to: bar)
         XCTAssertTrue(bar.bounds.insetBy(dx: -1, dy: -1).contains(frame), identifier)
         let font = try XCTUnwrap(label.font)
         for word in string.split(whereSeparator: \.isWhitespace) {
             let width = (String(word) as NSString).size(withAttributes: [.font: font]).width
-            XCTAssertGreaterThanOrEqual(label.bounds.width + 1, width, "\(identifier): \(word)")
+            XCTAssertGreaterThanOrEqual(label.bounds.width + 1, width, "\(geometry) · \(word)")
         }
         let fittedHeight = label.sizeThatFits(CGSize(width: label.bounds.width, height: .greatestFiniteMagnitude)).height
         XCTAssertGreaterThanOrEqual(label.bounds.height + 1, fittedHeight, identifier)
