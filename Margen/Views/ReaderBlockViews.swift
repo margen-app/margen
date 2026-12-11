@@ -7,13 +7,20 @@ final class StoredImageCache: @unchecked Sendable {
     static let shared = StoredImageCache()
     private let cache = NSCache<NSString, UIImage>()
 
+    private init() {
+        cache.countLimit = 32
+        cache.totalCostLimit = 24 * 1024 * 1024
+    }
+
     func image(forKey key: String) -> UIImage? {
         cache.object(forKey: key as NSString)
     }
 
     func store(_ image: UIImage?, forKey key: String) {
-        guard let image else { return }
-        cache.setObject(image, forKey: key as NSString)
+        guard let image, let pixels = image.cgImage else { return }
+        let (cost, overflow) = pixels.bytesPerRow.multipliedReportingOverflow(by: pixels.height)
+        guard !overflow, cost <= cache.totalCostLimit else { return }
+        cache.setObject(image, forKey: key as NSString, cost: cost)
     }
 }
 
@@ -272,6 +279,9 @@ final class ImagePreviewViewController: UIViewController, UIScrollViewDelegate {
 /// The exact text of one reading block, with the spoken-word highlight only
 /// while that block is speaking. Selectable, like the previous SwiftUI text.
 final class BlockTextView: UITextView {
+    private var marks: [NSRange] = []
+    private var speechHighlight: NSRange?
+    private(set) var isUpdatingSpeechHighlight = false
     init() {
         super.init(frame: .zero, textContainer: nil)
         isEditable = false
@@ -286,12 +296,40 @@ final class BlockTextView: UITextView {
     required init?(coder: NSCoder) { fatalError("Programmatic UI only") }
 
     func render(text: String, kind: ParagraphKind, highlight: NSRange?, annotationRanges: [NSRange] = []) {
+        marks = annotationRanges
+        speechHighlight = nil
         attributedText = Self.attributed(
             text: text,
             kind: kind,
-            highlight: highlight,
+            highlight: nil,
             annotationRanges: annotationRanges
         )
+        updateSpeechHighlight(highlight)
+    }
+
+    func updateSpeechHighlight(_ highlight: NSRange?) {
+        guard let text else { return }
+        let visible: NSRange? = highlight.flatMap { range in
+            range.length > 0 && Range(range, in: text) != nil ? range : nil
+        }
+        guard visible != speechHighlight else { return }
+        isUpdatingSpeechHighlight = true
+        textStorage.beginEditing()
+        if let previous = speechHighlight {
+            textStorage.removeAttribute(.backgroundColor, range: previous)
+            for mark in marks {
+                let overlap = NSIntersectionRange(mark, previous)
+                if overlap.length > 0 {
+                    textStorage.addAttribute(.backgroundColor, value: UIColor.systemYellow.withAlphaComponent(0.28), range: overlap)
+                }
+            }
+        }
+        if let visible {
+            textStorage.addAttribute(.backgroundColor, value: MargenTheme.Companion.marker.withAlphaComponent(0.44), range: visible)
+        }
+        speechHighlight = visible
+        textStorage.endEditing()
+        isUpdatingSpeechHighlight = false
     }
 
     static func attributed(
@@ -352,6 +390,7 @@ final class ReaderBlockContentView: UIView {
 
     private let contentStack = UIStackView()
     private let textView = BlockTextView()
+    var readingTextView: BlockTextView? { textView.isHidden ? nil : textView }
     private var imageView: StoredImageView?
     private let actionsRow = UIStackView()
     private let listenButton = UIButton(type: .system)
@@ -368,6 +407,7 @@ final class ReaderBlockContentView: UIView {
     private var isSelected = false
 
     var onSelect: (() -> Void)?
+    var onSelectParagraph: (() -> Void)?
     private var onListenDevice: (() -> Void)?
     private var onListenCloud: (() -> Void)?
     private var onUnderstand: (() -> Void)?
@@ -446,12 +486,6 @@ final class ReaderBlockContentView: UIView {
         actionsRow.isHidden = true
         statusRow.isHidden = true
 
-        let tap = UITapGestureRecognizer(target: self, action: #selector(tapped(_:)))
-        // Taps are observed without stealing them from the Escuchar and
-        // Entender buttons inside the block.
-        tap.cancelsTouchesInView = false
-        addGestureRecognizer(tap)
-
         NSLayoutConstraint.activate([
             contentStack.topAnchor.constraint(equalTo: topAnchor, constant: 2),
             contentStack.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 12),
@@ -476,6 +510,7 @@ final class ReaderBlockContentView: UIView {
         annotationRanges: [NSRange] = [],
         preferredVoice: String = "device",
         showsInlineActions: Bool = true,
+        showsInlineSpeechStatus: Bool = true,
         onSelect: @escaping () -> Void,
         onListenDevice: @escaping () -> Void,
         onListenCloud: @escaping () -> Void,
@@ -484,6 +519,13 @@ final class ReaderBlockContentView: UIView {
         self.block = block
         self.kind = kind
         self.onSelect = onSelect
+        textView.accessibilityCustomActions = kind == .image ? nil : [
+            UIAccessibilityCustomAction(name: "Seleccionar párrafo") { [weak self] _ in
+                guard let self else { return false }
+                self.onSelectParagraph?()
+                return true
+            }
+        ]
         self.onListenDevice = onListenDevice
         self.onListenCloud = onListenCloud
         self.onUnderstand = onUnderstand
@@ -522,7 +564,7 @@ final class ReaderBlockContentView: UIView {
 
         rebuildListenMenu()
         actionsRow.isHidden = !isSelected || !showsInlineActions
-        statusRow.isHidden = !isSpeaking
+        statusRow.isHidden = !isSpeaking || !showsInlineSpeechStatus
         self.isSelected = isSelected
         isShowingSpeech = isSpeaking
         if let speechState {
@@ -544,15 +586,10 @@ final class ReaderBlockContentView: UIView {
         speechState: (label: String, symbol: String)?,
         showsInlineStatus: Bool = true
     ) {
-        guard let block, kind != .image else { return }
+        guard block != nil, kind != .image else { return }
         let speaking = speechState != nil
         isShowingSpeech = speaking
-        textView.render(
-            text: block.text,
-            kind: kind,
-            highlight: speaking ? wordRange : nil,
-            annotationRanges: annotationRanges
-        )
+        textView.updateSpeechHighlight(speaking ? wordRange : nil)
         statusRow.isHidden = !speaking || !showsInlineStatus
         if let speechState {
             statusIcon.image = UIImage(systemName: speechState.symbol)
@@ -566,17 +603,6 @@ final class ReaderBlockContentView: UIView {
             backgroundColor = nil
         }
         layer.cornerRadius = (speaking || isSelected) ? MargenTheme.cardRadius : 0
-    }
-
-    @objc private func tapped(_ gesture: UITapGestureRecognizer) {
-        guard kind != .image else { return }
-        // Buttons handle their own touches; the block tap only toggles
-        // selection on the text.
-        if let hitView = gesture.view?.hitTest(gesture.location(in: gesture.view), with: nil),
-           hitView.selfOrAncestor(ofType: UIControl.self) != nil {
-            return
-        }
-        onSelect?()
     }
 
     /// The reader's remembered voice ("device" or "cloud") drives the order
@@ -605,8 +631,23 @@ final class ReaderBlockContentView: UIView {
 /// Reports precise text selections out of the block so the reader can offer
 /// highlight, note, search, copy, and share on the exact range.
 extension ReaderBlockContentView: UITextViewDelegate {
+    func textView(
+        _ textView: UITextView,
+        editMenuForTextIn range: NSRange,
+        suggestedActions: [UIMenuElement]
+    ) -> UIMenu? {
+        guard kind != .image, range.length > 0 else { return nil }
+        let fragment = UIAction(title: "Elegir fragmento", image: UIImage(systemName: "text.cursor")) { [weak self] _ in
+            self?.onSelect?()
+        }
+        let paragraph = UIAction(title: "Seleccionar párrafo", image: UIImage(systemName: "text.alignleft")) { [weak self] _ in
+            self?.onSelectParagraph?()
+        }
+        return UIMenu(children: suggestedActions + [fragment, paragraph])
+    }
+
     func textViewDidChangeSelection(_ textView: UITextView) {
-        guard let block, kind != .image else { return }
+        guard let block, kind != .image, !self.textView.isUpdatingSpeechHighlight else { return }
         let selected = textView.selectedRange
         guard selected.length > 0, selected.location != NSNotFound,
               selected.location + selected.length <= block.text.utf16.count

@@ -21,6 +21,9 @@ struct SelectionActions {
     let onCopy: () -> Void
     let onShare: () -> Void
     let onUnderstand: () -> Void
+    let onListenDevice: () -> Void
+    let onListenCloud: () -> Void
+    let onDismiss: () -> Void
 }
 
 final class SelectionActionsBar: UIView {
@@ -29,6 +32,8 @@ final class SelectionActionsBar: UIView {
     private let removeButton = UIButton(type: .system)
     private let utilityButton = UIButton(type: .system)
     private let understandButton = UIButton(type: .system)
+    private let listenButton = UIButton(type: .system)
+    private let closeButton = UIButton(type: .system)
     private var actions: SelectionActions?
 
     override init(frame: CGRect) {
@@ -60,6 +65,18 @@ final class SelectionActionsBar: UIView {
             UIAction(title: "Compartir", image: UIImage(systemName: "square.and.arrow.up")) { [weak self] _ in self?.actions?.onShare() },
         ])
         styled(understandButton, title: "Entender", symbol: "text.bubble")
+        styled(listenButton, title: "Escuchar", symbol: "headphones")
+        styled(closeButton, title: "Cerrar", symbol: "xmark", hint: "Cerrar acciones de la selección")
+        closeButton.addAction(UIAction { [weak self] _ in self?.actions?.onDismiss() }, for: .primaryActionTriggered)
+        listenButton.showsMenuAsPrimaryAction = true
+        listenButton.menu = UIMenu(children: [
+            UIAction(title: "Voz del iPhone", image: UIImage(systemName: "speaker.wave.2")) { [weak self] _ in
+                self?.actions?.onListenDevice()
+            },
+            UIAction(title: "Deepgram (nube)", image: UIImage(systemName: "waveform")) { [weak self] _ in
+                self?.actions?.onListenCloud()
+            },
+        ])
 
         let editRow = UIStackView(arrangedSubviews: [highlightButton, removeButton, noteButton])
         let toolsRow = UIStackView(arrangedSubviews: [understandButton, utilityButton])
@@ -67,7 +84,10 @@ final class SelectionActionsBar: UIView {
             row.distribution = .fillEqually
             row.spacing = 4
         }
-        let stack = UIStackView(arrangedSubviews: [editRow, toolsRow])
+        let playbackRow = UIStackView(arrangedSubviews: [listenButton, closeButton])
+        playbackRow.distribution = .fillEqually
+        playbackRow.spacing = 4
+        let stack = UIStackView(arrangedSubviews: [editRow, playbackRow, toolsRow])
         stack.axis = .vertical
         stack.spacing = 4
         stack.translatesAutoresizingMaskIntoConstraints = false
@@ -140,10 +160,10 @@ final class ReaderContentsViewController: UIViewController, UITableViewDataSourc
     var onSelect: ((DocumentSection) -> Void)?
     var onSelectBookmark: ((BookmarkRow) -> Void)?
     var onSelectAnnotation: ((AnnotationRow) -> Void)?
-    var onDeleteAnnotation: ((AnnotationRow) -> Void)?
+    var onDeleteAnnotation: ((AnnotationRow) -> Bool)?
 
     private let bookmarkRows: [BookmarkRow]
-    private let annotationRows: [AnnotationRow]
+    private var annotationRows: [AnnotationRow]
     private var segment = Segment.index
     private let selector = UIStackView()
     private let table = UITableView(frame: .zero, style: .plain)
@@ -164,6 +184,11 @@ final class ReaderContentsViewController: UIViewController, UITableViewDataSourc
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("Programmatic UI only") }
+
+    func updateAnnotations(_ rows: [AnnotationRow]) {
+        annotationRows = rows
+        if isViewLoaded, segment == .annotations { table.reloadData() }
+    }
 
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -317,11 +342,10 @@ final class ReaderContentsViewController: UIViewController, UITableViewDataSourc
         _ tableView: UITableView,
         trailingSwipeActionsConfigurationForRowAt indexPath: IndexPath
     ) -> UISwipeActionsConfiguration? {
-        guard segment == .annotations else { return nil }
+        guard segment == .annotations, annotationRows.indices.contains(indexPath.row) else { return nil }
+        let row = annotationRows[indexPath.row]
         let delete = UIContextualAction(style: .destructive, title: "Eliminar") { [weak self] _, _, completion in
-            guard let self else { return completion(true) }
-            self.onDeleteAnnotation?(self.annotationRows[indexPath.row])
-            completion(true)
+            completion(self?.onDeleteAnnotation?(row) ?? false)
         }
         let configuration = UISwipeActionsConfiguration(actions: [delete])
         configuration.performsFirstActionWithFullSwipe = false
@@ -615,6 +639,101 @@ final class NoteEditorViewController: UIViewController {
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
         textView.becomeFirstResponder()
+    }
+}
+
+/// Keeps the saved note and its quote at hand without moving the reader.
+final class ReaderNoteDetailViewController: UIViewController {
+    var onEdit: (() -> Void)?
+    var onDelete: (() -> Void)?
+    var onJump: (() -> Void)?
+    private let quote: String
+    private let note = UILabel()
+    private let canLocateQuote: Bool
+
+    init(note text: String, quote: String, canLocateQuote: Bool) {
+        self.quote = quote
+        self.canLocateQuote = canLocateQuote
+        super.init(nibName: nil, bundle: nil)
+        note.text = text
+        title = "Nota"
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("Programmatic UI only") }
+
+    func setNote(_ text: String) { note.text = text }
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        view.backgroundColor = MargenTheme.Companion.canvas
+        MargenTheme.Companion.styleNavigation(navigationItem)
+        navigationItem.rightBarButtonItem = UIBarButtonItem(title: "Editar", primaryAction: UIAction { [weak self] _ in
+            self?.onEdit?()
+        })
+
+        let quoteHeading = UILabel()
+        quoteHeading.text = "Fragmento guardado"
+        quoteHeading.font = MargenTheme.TabContent.font(.subheadline, weight: .semibold)
+        quoteHeading.textColor = MargenTheme.Companion.text
+        quoteHeading.adjustsFontForContentSizeCategory = true
+        quoteHeading.numberOfLines = 0
+        quoteHeading.accessibilityTraits = .header
+
+        let quoteLabel = UILabel()
+        quoteLabel.text = quote
+        quoteLabel.font = MargenTheme.TabContent.font(.body)
+        quoteLabel.textColor = MargenTheme.Companion.muted
+        quoteLabel.adjustsFontForContentSizeCategory = true
+        quoteLabel.numberOfLines = 0
+        note.font = MargenTheme.TabContent.font(.title3)
+        note.textColor = MargenTheme.Companion.text
+        note.adjustsFontForContentSizeCategory = true
+        note.numberOfLines = 0
+        note.accessibilityIdentifier = "reader.note.detail"
+
+        let jump = UIButton(type: .system)
+        jump.configuration = MargenTheme.Companion.primary("Ver en el texto", symbol: "arrow.turn.down.right")
+        jump.isEnabled = canLocateQuote
+        jump.addAction(UIAction { [weak self] _ in self?.onJump?() }, for: .primaryActionTriggered)
+
+        let delete = UIButton(type: .system)
+        delete.configuration = .plain()
+        delete.configuration?.title = "Eliminar nota"
+        delete.configuration?.baseForegroundColor = MargenTheme.Companion.destructiveText
+        delete.addAction(UIAction { [weak self] _ in self?.confirmDeletion() }, for: .primaryActionTriggered)
+
+        let stack = UIStackView(arrangedSubviews: [note, quoteHeading, quoteLabel, jump, delete])
+        stack.axis = .vertical
+        stack.spacing = 12
+        stack.setCustomSpacing(24, after: note)
+        stack.setCustomSpacing(20, after: quoteLabel)
+        stack.translatesAutoresizingMaskIntoConstraints = false
+
+        let scroll = UIScrollView()
+        scroll.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(scroll)
+        scroll.addSubview(stack)
+        NSLayoutConstraint.activate([
+            scroll.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
+            scroll.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor),
+            scroll.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            scroll.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            stack.topAnchor.constraint(equalTo: scroll.contentLayoutGuide.topAnchor, constant: 20),
+            stack.bottomAnchor.constraint(equalTo: scroll.contentLayoutGuide.bottomAnchor, constant: -20),
+            stack.leadingAnchor.constraint(equalTo: scroll.contentLayoutGuide.leadingAnchor, constant: 20),
+            stack.trailingAnchor.constraint(equalTo: scroll.contentLayoutGuide.trailingAnchor, constant: -20),
+            stack.widthAnchor.constraint(equalTo: scroll.frameLayoutGuide.widthAnchor, constant: -40),
+            jump.heightAnchor.constraint(greaterThanOrEqualToConstant: 44),
+            delete.heightAnchor.constraint(greaterThanOrEqualToConstant: 44),
+        ])
+    }
+
+    private func confirmDeletion() {
+        let alert = UIAlertController(title: "¿Eliminar la nota?", message: nil, preferredStyle: .alert)
+        alert.addAction(UIAlertAction(title: "Cancelar", style: .cancel))
+        alert.addAction(UIAlertAction(title: "Eliminar", style: .destructive) { [weak self] _ in self?.onDelete?() })
+        present(alert, animated: true)
     }
 }
 
