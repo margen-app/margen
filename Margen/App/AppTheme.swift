@@ -315,13 +315,15 @@ extension MargenTheme {
 }
 
 extension MargenTheme {
-    /// Reading Companion colors for the three root tabs and their shared
-    /// navigation capsule. The reader and its sheets own their existing themes.
+    /// Reading Companion chrome. ReaderSettings supplies the document's paper
+    /// and ink independently of this palette.
     @MainActor
     enum Companion {
         typealias Typography = TabContent
 
         static let canvas = Typography.adaptive(light: 0xFFFBF3, dark: 0x21172B)
+        static let surface = Typography.adaptive(light: 0xFFFFFF, dark: 0x2C2037)
+        static let inset = Typography.adaptive(light: 0xF4EDE4, dark: 0x362942)
         static let text = Typography.adaptive(light: 0x2E163A, dark: 0xFFF1E4)
         static let muted = Typography.adaptive(light: 0x66506F, dark: 0xD2BDDA)
         static let lilac = Typography.adaptive(light: 0xECDFF4, dark: 0x3A2947)
@@ -336,6 +338,18 @@ extension MargenTheme {
         static let formatPDF = Typography.adaptive(light: 0xEAE7CF, dark: 0x463D30)
         static let formatTXT = Typography.adaptive(light: 0xF9E8CF, dark: 0x523525)
         static let marginal = Typography.adaptive(light: 0x745080, dark: 0xDAC1E8)
+        static let selection = Typography.adaptive(light: 0xECDFF4, dark: 0x483456)
+        static let successFill = Typography.adaptive(light: 0xE8EBD9, dark: 0x303B30)
+        static let successText = Typography.adaptive(light: 0x405231, dark: 0xCBDFC1)
+        static let warningFill = Typography.adaptive(light: 0xF8E8CB, dark: 0x493326)
+        static let warningText = Typography.adaptive(light: 0x764515, dark: 0xFFD9A7)
+        static let errorFill = Typography.adaptive(light: 0xF6E1E2, dark: 0x4D293A)
+        static let destructiveText = Typography.adaptive(light: 0x90253A, dark: 0xFFBAC5)
+        static let disabledFill = Typography.adaptive(light: 0xEDE6DE, dark: 0x372C40)
+        static let disabledText = Typography.adaptive(light: 0x695B69, dark: 0xBCAABC)
+        static let transport = Typography.color(0x2E163A)
+        static let transportText = Typography.color(0xFFF1E4)
+        static let transportDetail = Typography.color(0xECDFF4)
 
         static func displaySectionTitle(_ title: String) -> String {
             title == title.uppercased() && title != title.lowercased() ? title.capitalized : title
@@ -343,6 +357,16 @@ extension MargenTheme {
 
         static func primary(_ title: String, symbol: String = "arrow.right") -> UIButton.Configuration {
             Typography.button(title, symbol: symbol, fill: marker, foreground: ink)
+        }
+
+        static func action(
+            _ title: String, symbol: String? = nil, fill: UIColor = marker, foreground: UIColor = ink
+        ) -> UIButton.Configuration {
+            Interface.action(title, symbol: symbol, fill: fill, foreground: foreground)
+        }
+
+        static func styleNavigation(_ item: UINavigationItem) {
+            Interface.styleNavigation(item, background: canvas, foreground: text)
         }
 
         static func link(_ title: String, symbol: String? = nil) -> UIButton.Configuration {
