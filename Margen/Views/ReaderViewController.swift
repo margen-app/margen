@@ -2578,7 +2578,13 @@ final class ReaderPlayerBarView: UIView {
     private let timeline = UIStackView()
     private let timelineSpacer = UIView()
     private let metadata = UIStackView()
+    private let details = UIStackView()
+    private let transport = UIStackView()
+    private let speedRow = UIStackView()
     private let stack = UIStackView()
+    private lazy var speedWidth = speedButton.widthAnchor.constraint(equalToConstant: 44)
+    private var cardLeading: NSLayoutConstraint!
+    private var cardTrailing: NSLayoutConstraint!
 
     private var state: ReaderBottomBarState.PlayerState?
 
@@ -2588,12 +2594,10 @@ final class ReaderPlayerBarView: UIView {
         speedButton.titleLabel?.font = MargenTheme.TabContent.font(.subheadline, weight: .semibold)
         speedButton.titleLabel?.adjustsFontForContentSizeCategory = true
         speedButton.showsMenuAsPrimaryAction = true
-        speedButton.setContentHuggingPriority(UILayoutPriority(999), for: .horizontal)
-        speedButton.setContentCompressionResistancePriority(.required, for: .horizontal)
         speedButton.accessibilityLabel = "Velocidad de reproducción"
         speedButton.translatesAutoresizingMaskIntoConstraints = false
         speedButton.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
-        speedButton.widthAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
+        speedWidth.isActive = true
 
         elapsedLabel.accessibilityIdentifier = "reader.audio.elapsed"
         remainingLabel.accessibilityIdentifier = "reader.audio.remaining"
@@ -2637,14 +2641,22 @@ final class ReaderPlayerBarView: UIView {
         metadata.addArrangedSubview(timeline)
         metadata.axis = .vertical
         metadata.spacing = 2
-        let transport = UIStackView(arrangedSubviews: [skipBackButton, playPauseButton, skipForwardButton, stopButton])
+        for button in [skipBackButton, playPauseButton, skipForwardButton, stopButton] {
+            transport.addArrangedSubview(button)
+        }
         transport.alignment = .center
         transport.distribution = .equalSpacing
-        let details = UIStackView(arrangedSubviews: [metadata, speedButton])
+        transport.spacing = 4
+        details.addArrangedSubview(metadata)
+        details.addArrangedSubview(speedButton)
         details.alignment = .center
         details.spacing = 8
+        speedRow.alignment = .center
+        speedRow.addArrangedSubview(UIView())
+        speedRow.isHidden = true
 
         stack.addArrangedSubview(details)
+        stack.addArrangedSubview(speedRow)
         stack.addArrangedSubview(transport)
         stack.axis = .vertical
         stack.translatesAutoresizingMaskIntoConstraints = false
@@ -2653,19 +2665,20 @@ final class ReaderPlayerBarView: UIView {
         MargenTheme.Interface.card(stack, fill: MargenTheme.Interface.player, radius: 20)
         addSubview(stack)
 
-        updateMetadataLayout()
+        metadata.insertArrangedSubview(statusLabel, at: 0)
         registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (player: ReaderPlayerBarView, _) in
-            player.updateMetadataLayout()
+            player.setNeedsLayout()
         }
 
         playPauseButton.layer.cornerRadius = 24
         playPauseButton.layer.masksToBounds = true
 
+        cardLeading = stack.leadingAnchor.constraint(equalTo: safeAreaLayoutGuide.leadingAnchor, constant: 16)
+        cardTrailing = stack.trailingAnchor.constraint(equalTo: safeAreaLayoutGuide.trailingAnchor, constant: -16)
         NSLayoutConstraint.activate([
             stack.topAnchor.constraint(equalTo: topAnchor, constant: 6),
             stack.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -2).withFallbackPriority(),
-            stack.leadingAnchor.constraint(equalTo: safeAreaLayoutGuide.leadingAnchor, constant: 16),
-            stack.trailingAnchor.constraint(equalTo: safeAreaLayoutGuide.trailingAnchor, constant: -16),
+            cardLeading, cardTrailing,
         ])
 
         skipBackButton.addAction(UIAction { [weak self] _ in self?.state?.onSkipBack() }, for: .primaryActionTriggered)
@@ -2677,18 +2690,79 @@ final class ReaderPlayerBarView: UIView {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("Programmatic UI only") }
 
-    private func updateMetadataLayout() {
+    override func layoutSubviews() {
+        let width = safeAreaLayoutGuide.layoutFrame.width
+        if width > 0 { updateMetadataLayout(width: width) }
+        super.layoutSubviews()
+    }
+
+    private func updateMetadataLayout(width: CGFloat) {
         let accessible = traitCollection.preferredContentSizeCategory.isAccessibilityCategory
-        let statusStack = accessible ? stack : metadata
-        if statusLabel.superview !== statusStack {
-            statusLabel.removeFromSuperview()
-            statusStack.insertArrangedSubview(statusLabel, at: 0)
+        let outer: CGFloat = accessible ? 6 : 16
+        let inner: CGFloat = accessible ? 4 : 14
+        if cardLeading.constant != outer {
+            cardLeading.constant = outer
+            cardTrailing.constant = -outer
+            stack.directionalLayoutMargins = NSDirectionalEdgeInsets(top: 3, leading: inner, bottom: 8, trailing: inner)
         }
-        // In the horizontal layout the spacer absorbs surplus width, keeping
-        // the times together and the speed control at its intrinsic width.
-        timeline.axis = accessible ? .vertical : .horizontal
-        timeline.spacing = accessible ? 2 : 8
-        timelineSpacer.isHidden = accessible
+        let available = max(0, width - 2 * (outer + inner))
+        let speed = max(44, ceil(speedButton.intrinsicContentSize.width))
+        if speedWidth.constant != speed { speedWidth.constant = speed }
+
+        let elapsed = ceil(elapsedLabel.intrinsicContentSize.width)
+        let remaining = remainingLabel.isHidden ? 0 : ceil(remainingLabel.intrinsicContentSize.width)
+        let clocks = elapsed + (remaining > 0 ? timeline.spacing + remaining : 0)
+        let transportWidths: CGFloat = 44 + 48 + 44 + 44
+        let controlsGap = transport.spacing
+        let stopWidth: CGFloat = 44
+
+        // Keep the speed button at its measured width. If the clocks need the
+        // whole row, move speed beside transport. The stop button can share
+        // the time row so the largest text still leaves room for reading.
+        let speedStack: UIStackView
+        var stopByClocks = false
+        var stackClocks = false
+        if clocks + details.spacing + speed <= available {
+            speedStack = details
+        } else if clocks <= available && transportWidths + 4 * controlsGap + speed <= available {
+            speedStack = transport
+        } else if clocks + timeline.spacing + stopWidth <= available
+                    && transportWidths - stopWidth + 3 * controlsGap + speed <= available {
+            speedStack = transport
+            stopByClocks = true
+        } else if max(elapsed, remaining) + details.spacing + speed <= available {
+            speedStack = details
+            stackClocks = true
+        } else {
+            speedStack = speedRow
+            stackClocks = clocks > available
+        }
+
+        let metadataWidth = speedStack === details ? available - details.spacing - speed : available
+        let statusWidth = statusLabel.sizeThatFits(CGSize(
+            width: .greatestFiniteMagnitude, height: .greatestFiniteMagnitude
+        )).width
+        let statusStack = statusWidth > metadataWidth ? stack : metadata
+        arrange(statusLabel, in: statusStack, at: 0)
+        arrange(stopButton, in: stopByClocks ? timeline : transport, at: 3)
+        if speedButton.superview !== speedStack {
+            speedButton.removeFromSuperview()
+            speedStack.addArrangedSubview(speedButton)
+        }
+        let hideExtraSpeedRow = speedStack !== speedRow
+        if speedRow.isHidden != hideExtraSpeedRow { speedRow.isHidden = hideExtraSpeedRow }
+        let axis: NSLayoutConstraint.Axis = stackClocks ? .vertical : .horizontal
+        if timeline.axis != axis {
+            timeline.axis = axis
+            timeline.alignment = stackClocks ? .leading : .center
+            timelineSpacer.isHidden = stackClocks
+        }
+    }
+
+    private func arrange(_ view: UIView, in destination: UIStackView, at index: Int) {
+        guard view.superview !== destination else { return }
+        view.removeFromSuperview()
+        destination.insertArrangedSubview(view, at: index)
     }
 
     func configure(_ state: ReaderBottomBarState.PlayerState) {
@@ -2722,14 +2796,17 @@ final class ReaderPlayerBarView: UIView {
         playPauseButton.accessibilityLabel = state.isFinished
             ? "Repetir"
             : (state.isPlaying ? "Pausar" : "Reanudar")
+        setNeedsLayout()
     }
 
     func updatePlayback(elapsed: TimeInterval, remaining: TimeInterval?) {
         let elapsedText = timeLabel(elapsed)
         let remainingText = remaining.map { "-" + timeLabel($0) }
-        if elapsedLabel.text != elapsedText { elapsedLabel.text = elapsedText }
-        if remainingLabel.text != remainingText { remainingLabel.text = remainingText }
+        guard elapsedLabel.text != elapsedText || remainingLabel.text != remainingText else { return }
+        elapsedLabel.text = elapsedText
+        remainingLabel.text = remainingText
         remainingLabel.isHidden = remaining == nil
+        setNeedsLayout()
     }
 
     private func speedLabel(_ value: Double) -> String {

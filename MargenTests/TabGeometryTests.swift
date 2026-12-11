@@ -151,7 +151,7 @@ final class TabGeometryTests: XCTestCase {
                         let speed = try assertAudioControl("Velocidad de reproducción", in: bar)
                         XCTAssertEqual(speed.currentTitle, "1,25×")
                         XCTAssertGreaterThan(speed.convert(speed.bounds, to: bar).midX, bar.bounds.midX)
-                        XCTAssertLessThan(speed.bounds.width, bar.bounds.width * 0.45)
+                        XCTAssertLessThan(speed.bounds.width, max(44, ceil(speed.intrinsicContentSize.width)) + 1)
                         let play = try assertAudioControl(playing ? "Pausar" : "Reanudar", in: bar)
                         XCTAssertEqual(play.isEnabled, !loading)
                         XCTAssertEqual(try assertAudioControl("Retroceder 15 segundos", in: bar).isEnabled, !loading)
