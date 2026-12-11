@@ -6,9 +6,9 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: Full suite, integrated screenshots, OCR only, or inspect an earlier XCTest artifact
+        description: Full suite, integrated screenshots, OCR, reader regressions, or inspect an earlier XCTest artifact
         type: choice
-        options: [full, visual, ocr, inspect]
+        options: [full, visual, ocr, inspect, reader-regressions]
         default: full
       source_run:
         description: Previous Margen CI run ID for inspect mode
@@ -132,6 +132,9 @@ jobs:
             ocr) set -- -parallel-testing-enabled NO \
               -only-testing:MargenTests/IntegratedOfflineCaptureTests/testCaptureOCR \
               -only-testing:MargenTests/TabGeometryTests/testScannedPagesReadyScreenLoadsAndFits ;;
+            reader-regressions) set -- -parallel-testing-enabled NO \
+              -only-testing:MargenTests/TabGeometryTests/testSpeechPlayerKeepsStatusTimesAndControlsReadable \
+              -only-testing:MargenTests/ReaderExperienceCorrectionsTests/testLineGuideSnapsToRenderedRowsAcrossGapsScrollAndResize ;;
             full) set -- ;;
           esac
           xcodebuild test "$@" \
@@ -193,11 +196,11 @@ jobs:
           python3 .github/scripts/visual_evidence.py TestResults.xcresult \
             MargenVisual BUILD-INFO.json "$MARGEN_CI_MODE" "$XCTEST_OUTCOME"
 
-      - name: Upload the available UIKit evidence
+      - name: Upload UIKit evidence or focused reader diagnostics
         if: ${{ !cancelled() && hashFiles('MargenVisual/MANIFEST.json') != '' }}
         uses: actions/upload-artifact@v4
         with:
-          name: Margen-Visual
+          name: ${{ inputs.mode == 'reader-regressions' && 'Margen-Reader-Regressions' || 'Margen-Visual' }}
           path: MargenVisual/
           if-no-files-found: error
           retention-days: 3

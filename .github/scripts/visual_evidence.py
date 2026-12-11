@@ -119,12 +119,16 @@ def collect_diagnostics(result, work, target, mode):
         "summary.json": ("get", "test-results", "summary"),
         "tests.json": ("get", "test-results", "tests"),
     }
-    case = {
-        "ocr": "IntegratedOfflineCaptureTests/testCaptureOCR()",
-        "inspect": "TabGeometryTests/testCaptureIntegratedOfflineSections()",
-    }.get(mode)
-    if case:
-        commands["activities.json"] = ("get", "test-results", "activities", "--test-id", case)
+    activities = {
+        "ocr": {"activities.json": "IntegratedOfflineCaptureTests/testCaptureOCR()"},
+        "inspect": {"activities.json": "TabGeometryTests/testCaptureIntegratedOfflineSections()"},
+        "reader-regressions": {
+            "audio-activities.json": "TabGeometryTests/testSpeechPlayerKeepsStatusTimesAndControlsReadable()",
+            "line-guide-activities.json": "ReaderExperienceCorrectionsTests/testLineGuideSnapsToRenderedRowsAcrossGapsScrollAndResize()",
+        },
+    }
+    for filename, case in activities.get(mode, {}).items():
+        commands[filename] = ("get", "test-results", "activities", "--test-id", case)
     for filename, command in commands.items():
         try:
             (target / filename).write_text(xcresult(result, *command))
@@ -149,6 +153,8 @@ def collect_diagnostics(result, work, target, mode):
 
 
 def expected_evidence(mode):
+    if mode == "reader-regressions":
+        return set()
     if mode == "ocr":
         return {OCR}
     if mode == "visual":
@@ -163,7 +169,7 @@ def main():
     parser.add_argument("xcresult", type=Path)
     parser.add_argument("output", type=Path)
     parser.add_argument("build_info", type=Path)
-    parser.add_argument("mode", choices=("full", "visual", "ocr", "inspect"))
+    parser.add_argument("mode", choices=("full", "visual", "ocr", "inspect", "reader-regressions"))
     parser.add_argument("xctest_outcome")
     args = parser.parse_args()
 
@@ -175,14 +181,15 @@ def main():
     with tempfile.TemporaryDirectory() as temporary:
         work = Path(temporary)
         attachments = work / "attachments"
-        try:
-            xcresult(args.xcresult, "export", "attachments", "--output-path", str(attachments))
-            accepted = expected | V5 | V5_1 | V5_2 | V5_3 | V6 | V6_1 if args.mode == "inspect" else expected
-            rejected = collect_attachments(attachments, args.output, accepted)
-        except subprocess.CalledProcessError as error:
-            extraction_error = error.stderr.strip() or f"xcresulttool exited {error.returncode}"
-        except (OSError, ValueError, TypeError, KeyError) as error:
-            extraction_error = str(error)
+        if expected:
+            try:
+                xcresult(args.xcresult, "export", "attachments", "--output-path", str(attachments))
+                accepted = expected | V5 | V5_1 | V5_2 | V5_3 | V6 | V6_1 if args.mode == "inspect" else expected
+                rejected = collect_attachments(attachments, args.output, accepted)
+            except subprocess.CalledProcessError as error:
+                extraction_error = error.stderr.strip() or f"xcresulttool exited {error.returncode}"
+            except (OSError, ValueError, TypeError, KeyError) as error:
+                extraction_error = str(error)
 
         # Preserve the count if xcresulttool's manifest has a bad entry after valid ones.
         available = {image.stem for image in args.output.glob("*.png")}
@@ -197,10 +204,13 @@ def main():
             "rejected": sorted(f"{name}.png" for name in rejected),
             "extraction_error": extraction_error,
         })
-        if args.xctest_outcome != "success" or args.mode in {"visual", "ocr"}:
+        if args.xctest_outcome != "success" or args.mode in {"visual", "ocr", "reader-regressions"}:
             collect_diagnostics(args.xcresult, work, args.output / "diagnostics", args.mode)
 
-    print(f"Margen-Visual: {status} ({len(available)}/{len(expected | available)} PNGs)")
+    if args.mode == "reader-regressions":
+        print(f"Margen-Reader-Regressions: XCTest {args.xctest_outcome}. No gallery requested.")
+    else:
+        print(f"Margen-Visual: {status} ({len(available)}/{len(expected | available)} PNGs)")
     if extraction_error:
         parser.exit(1, f"Could not extract XCTest attachments: {extraction_error}\n")
     if missing and args.xctest_outcome == "success":
