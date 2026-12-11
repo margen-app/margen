@@ -81,7 +81,8 @@ final class TabGeometryTests: XCTestCase {
                             XCTAssertGreaterThanOrEqual(try view("Biblioteca.Importar", in: table).bounds.height, 44)
                             let empty = try view("Biblioteca.Vacía", in: table)
                             XCTAssertEqual(empty.isHidden, hasDocuments)
-                            XCTAssertEqual(table.numberOfRows(inSection: 0), hasDocuments ? 5 : 0)
+                            let usesSpread = width >= 568 && !category.isAccessibilityCategory
+                            XCTAssertEqual(table.numberOfRows(inSection: 0), hasDocuments ? (usesSpread ? 3 : 5) : 0)
                             XCTAssertLessThanOrEqual(table.contentSize.width, width + 1)
                             if hasDocuments {
                                 let cell = try XCTUnwrap(table.visibleCells.first)
@@ -94,6 +95,67 @@ final class TabGeometryTests: XCTestCase {
                         }
                     }
                 }
+            }
+        }
+    }
+
+    func testBibliotecaEditorialSpreadKeepsEveryWorkAndItsOwnActions() async throws {
+        for count in [1, 3, 5, 17] {
+            let container = try await store(populated: true)
+            let context = container.viewContext
+            let request = NSFetchRequest<ReadingDocument>(entityName: "ReadingDocument")
+            request.sortDescriptors = [NSSortDescriptor(key: "importedAt", ascending: false)]
+            let original = try context.fetch(request)
+            for extra in original.dropFirst(count) { context.delete(extra) }
+            let entity = try XCTUnwrap(original.first?.entity)
+            for index in original.count..<max(count, original.count) {
+                let extra = ReadingDocument(entity: entity, insertInto: context)
+                extra.id = UUID()
+                extra.title = "Cuaderno de lectura \(index)"
+                extra.importedAt = Date(timeIntervalSince1970: -Double(index))
+                extra.originalText = "Texto de prueba."
+                extra.formatRaw = ReadingFormat.txt.rawValue
+                extra.importStateRaw = ImportState.ready.rawValue
+            }
+            try context.save()
+            let all = try context.fetch(request)
+            var opened = Set<UUID>()
+            let library = LibraryViewController(
+                context: context, importer: ImportCoordinator(), client: ReaderAPI(configuredURL: nil, token: nil),
+                onOpenReader: { _ = opened.insert($0) }
+            )
+            try withWindow(root: library, width: 700) { window in
+                let table = try XCTUnwrap(view("Biblioteca.Lista", in: library.view) as? UITableView)
+                let rowCount = 1 + count / 2
+                XCTAssertEqual(table.numberOfRows(inSection: 0), rowCount)
+                for row in 0..<rowCount {
+                    let index = IndexPath(row: row, section: 0)
+                    table.scrollToRow(at: index, at: .middle, animated: false)
+                    window.layoutIfNeeded()
+                    let cell = try XCTUnwrap(table.cellForRow(at: index))
+                    if row == 0 {
+                        library.tableView(table, didSelectRowAt: index)
+                    } else {
+                        let tiles = descendants(of: cell).compactMap { $0 as? UIButton }.filter {
+                            $0.accessibilityIdentifier == "Biblioteca.AbrirObra" && $0.accessibilityLabel != nil
+                        }
+                        let actions = descendants(of: cell).compactMap { $0 as? UIButton }.filter {
+                            $0.accessibilityIdentifier == "Biblioteca.AccionesObra" && $0.menu != nil
+                        }
+                        XCTAssertEqual(tiles.count, min(2, count - (2 * row - 1)))
+                        XCTAssertEqual(actions.count, tiles.count)
+                        for action in actions {
+                            XCTAssertGreaterThanOrEqual(action.bounds.width, 44)
+                            XCTAssertGreaterThanOrEqual(action.bounds.height, 44)
+                            XCTAssertTrue(action.menu?.children.contains { $0.title == "Eliminar" } == true)
+                        }
+                        for tile in tiles { tile.sendActions(for: .primaryActionTriggered) }
+                    }
+                }
+                XCTAssertEqual(opened, Set(all.map(\.id)))
+                library.traitOverrides.preferredContentSizeCategory = .accessibilityExtraExtraExtraLarge
+                window.layoutIfNeeded()
+                XCTAssertEqual(table.numberOfRows(inSection: 0), count)
             }
         }
     }
@@ -1560,6 +1622,11 @@ private func findSubview(in root: UIView, matching predicate: (UIView) -> Bool) 
         if let match = findSubview(in: child, matching: predicate) { return match }
     }
     return nil
+}
+
+@MainActor
+private func descendants(of view: UIView) -> [UIView] {
+    view.subviews.flatMap { [$0] + descendants(of: $0) }
 }
 
 private func captureLog(_ message: String) {

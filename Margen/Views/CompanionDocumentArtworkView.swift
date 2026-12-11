@@ -8,7 +8,9 @@ import UIKit
 final class CompanionDocumentArtworkView: UIView {
     private typealias Style = MargenTheme.Companion
     private let initialLabel = UILabel()
+    private let imprintLabel = UILabel()
     private let imageView = UIImageView()
+    private let jacket = UIStackView()
     private var previewTask: Task<Void, Never>?
     private var source: CompanionArtworkSource?
 
@@ -28,8 +30,19 @@ final class CompanionDocumentArtworkView: UIView {
         initialLabel.textAlignment = .center
         initialLabel.adjustsFontSizeToFitWidth = true
         initialLabel.minimumScaleFactor = 0.5
+        imprintLabel.text = "Margen"
+        imprintLabel.font = Style.Typography.unscaledFont(9, weight: .semibold)
+        imprintLabel.textColor = Style.text
+        imprintLabel.textAlignment = .center
+        imprintLabel.accessibilityIdentifier = "Companion.CubiertaTipográfica"
+        jacket.addArrangedSubview(initialLabel)
+        jacket.addArrangedSubview(imprintLabel)
+        jacket.axis = .vertical
+        jacket.distribution = .fill
+        jacket.directionalLayoutMargins = .init(top: 4, leading: 2, bottom: 5, trailing: 2)
+        jacket.isLayoutMarginsRelativeArrangement = true
         imageView.contentMode = .scaleAspectFit
-        for child in [initialLabel, imageView] {
+        for child in [jacket, imageView] {
             addSubview(child)
             child.translatesAutoresizingMaskIntoConstraints = false
             NSLayoutConstraint.activate([
@@ -67,7 +80,7 @@ final class CompanionDocumentArtworkView: UIView {
             guard !Task.isCancelled, let self, self.source == next,
                   let data, let image = UIImage(data: data) else { return }
             self.imageView.image = image
-            self.initialLabel.isHidden = true
+            self.jacket.isHidden = true
         }
     }
 
@@ -76,7 +89,7 @@ final class CompanionDocumentArtworkView: UIView {
         previewTask = nil
         source = nil
         imageView.image = nil
-        initialLabel.isHidden = false
+        jacket.isHidden = false
     }
 }
 

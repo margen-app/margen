@@ -40,6 +40,8 @@ final class LibraryViewController: UIViewController {
     @IBOutlet private var emptyImportButton: UIButton! = UIButton(type: .system)
 
     private var featuredDocumentID: UUID?
+    private var usesEditorialSpread = false
+    private var displayedRows: [[ReadingDocument]] = []
     private var opensPickerOnAppearance = false
     private var documentPendingDeletion: ReadingDocument?
     private var cancellables: Set<AnyCancellable> = []
@@ -94,7 +96,7 @@ final class LibraryViewController: UIViewController {
         renderEmptyState()
         registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (controller: LibraryViewController, _) in
             controller.renderToolbar()
-            controller.tableView.reloadData()
+            controller.updateDisplayedRows()
         }
     }
 
@@ -110,6 +112,7 @@ final class LibraryViewController: UIViewController {
         super.viewDidLayoutSubviews()
         let width = tableView.bounds.width
         guard width > 0 else { return }
+        if wantsEditorialSpread != usesEditorialSpread { updateDisplayedRows() }
         let inset = Theme.columnInset(for: width)
         let margins = NSDirectionalEdgeInsets(top: 16, leading: inset, bottom: 16, trailing: inset)
         if headerView.directionalLayoutMargins.leading != inset || headerView.directionalLayoutMargins.top != 16 {
@@ -146,6 +149,7 @@ final class LibraryViewController: UIViewController {
         tableView.dataSource = self
         tableView.delegate = self
         tableView.register(LibraryDocumentCell.self, forCellReuseIdentifier: LibraryDocumentCell.reuseIdentifier)
+        tableView.register(LibrarySpreadCell.self, forCellReuseIdentifier: LibrarySpreadCell.reuseIdentifier)
 
         Theme.styleMark(brandIcon)
         importButton.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
@@ -255,7 +259,32 @@ final class LibraryViewController: UIViewController {
         case 1: "1 documento"
         default: "\(count) documentos"
         }
+        updateDisplayedRows()
         view.setNeedsLayout()
+    }
+
+    private func updateDisplayedRows() {
+        usesEditorialSpread = wantsEditorialSpread
+        let library = documents()
+        let featured = library.first { $0.id == featuredDocumentID }
+        let remaining = library.filter { $0.id != featuredDocumentID }
+        displayedRows = featured.map { [[$0]] } ?? []
+        let columns = usesEditorialSpread ? 2 : 1
+        for start in stride(from: 0, to: remaining.count, by: columns) {
+            displayedRows.append(Array(remaining[start..<min(start + columns, remaining.count)]))
+        }
+        tableView.reloadData()
+    }
+
+    private var wantsEditorialSpread: Bool {
+        tableView.bounds.width >= 568 && !traitCollection.preferredContentSizeCategory.isAccessibilityCategory
+    }
+
+    private func documentAtRow(_ indexPath: IndexPath) -> ReadingDocument? {
+        guard displayedRows.indices.contains(indexPath.row) else { return nil }
+        let row = displayedRows[indexPath.row]
+        if usesEditorialSpread, row.first?.id != featuredDocumentID { return nil }
+        return row.first
     }
 
     private func renderToolbar() {
@@ -429,15 +458,28 @@ final class LibraryViewController: UIViewController {
 
 extension LibraryViewController: UITableViewDataSource {
     func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int {
-        documents().count
+        displayedRows.count
     }
 
     func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
+        if documentAtRow(indexPath) == nil {
+            let spread = tableView.dequeueReusableCell(
+                withIdentifier: LibrarySpreadCell.reuseIdentifier, for: indexPath
+            ) as! LibrarySpreadCell
+            spread.configure(displayedRows[indexPath.row]) { [weak self] tile, document in
+                guard let self else { return }
+                tile.configure(
+                    document, subtitle: self.subtitle(for: document), menu: self.documentMenu(document),
+                    open: { [weak self] in self?.onOpenReader(document.id) }
+                )
+            }
+            return spread
+        }
         let cell = tableView.dequeueReusableCell(
             withIdentifier: LibraryDocumentCell.reuseIdentifier,
             for: indexPath
         ) as! LibraryDocumentCell
-        let document = documents()[indexPath.row]
+        let document = displayedRows[indexPath.row][0]
         cell.configure(
             document: document,
             subtitle: subtitle(for: document),
@@ -467,15 +509,14 @@ extension LibraryViewController: UITableViewDelegate {
     /// Opening a document is the row's NavigationLink equivalent.
     func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) {
         tableView.deselectRow(at: indexPath, animated: true)
-        onOpenReader(documents()[indexPath.row].id)
+        if let document = documentAtRow(indexPath) { onOpenReader(document.id) }
     }
 
     func tableView(
         _ tableView: UITableView,
         leadingSwipeActionsConfigurationForRowAt indexPath: IndexPath
     ) -> UISwipeActionsConfiguration? {
-        let document = documents()[indexPath.row]
-        guard canResume(document) else { return nil }
+        guard let document = documentAtRow(indexPath), canResume(document) else { return nil }
         let action = UIContextualAction(style: .normal, title: "Continuar") { [weak self] _, _, completion in
             self?.resume(document)
             completion(true)
@@ -490,7 +531,7 @@ extension LibraryViewController: UITableViewDelegate {
         _ tableView: UITableView,
         trailingSwipeActionsConfigurationForRowAt indexPath: IndexPath
     ) -> UISwipeActionsConfiguration? {
-        let document = documents()[indexPath.row]
+        guard let document = documentAtRow(indexPath) else { return nil }
         let action = UIContextualAction(style: .destructive, title: "Eliminar") { [weak self] _, _, completion in
             self?.confirmDeletion(document)
             completion(true)
@@ -506,7 +547,11 @@ extension LibraryViewController: UITableViewDelegate {
         contextMenuConfigurationForRowAt indexPath: IndexPath,
         point: CGPoint
     ) -> UIContextMenuConfiguration? {
-        let document = documents()[indexPath.row]
+        guard let document = documentAtRow(indexPath) else { return nil }
+        return UIContextMenuConfiguration(actionProvider: { [weak self] _ in self?.documentMenu(document) })
+    }
+
+    private func documentMenu(_ document: ReadingDocument) -> UIMenu {
         var actions: [UIAction] = []
         if canResume(document) {
             actions.append(UIAction(title: "Continuar importación") { [weak self] _ in
@@ -516,7 +561,7 @@ extension LibraryViewController: UITableViewDelegate {
         actions.append(UIAction(title: "Eliminar", attributes: .destructive) { [weak self] _ in
             self?.confirmDeletion(document)
         })
-        return UIContextMenuConfiguration(actionProvider: { _ in UIMenu(children: actions) })
+        return UIMenu(children: actions)
     }
 
     private func canResume(_ document: ReadingDocument) -> Bool {
@@ -529,7 +574,6 @@ extension LibraryViewController: UITableViewDelegate {
 
 extension LibraryViewController: NSFetchedResultsControllerDelegate {
     func controllerDidChangeContent(_ controller: NSFetchedResultsController<NSFetchRequestResult>) {
-        tableView.reloadData()
         renderEmptyState()
     }
 }
@@ -581,7 +625,13 @@ final class LibraryDocumentCell: UITableViewCell {
 
     private typealias Style = MargenTheme.Companion
     private let row = UIStackView()
+    private let summary = UIStackView()
     private let artwork = CompanionDocumentArtworkView()
+    private let cover = UIView()
+    private let featureLabel = UILabel()
+    private let menuArrow = UIImageView(image: UIImage(
+        systemName: "arrow.up.right", withConfiguration: UIImage.SymbolConfiguration(pointSize: 13, weight: .semibold)
+    ))
     private let titleLabel = UILabel()
     private let subtitleLabel = UILabel()
     private let resumeButton = UIButton(type: .system)
@@ -607,20 +657,26 @@ final class LibraryDocumentCell: UITableViewCell {
         row.layer.cornerRadius = 13
         row.layer.cornerCurve = .continuous
 
-        let copy = UIStackView(arrangedSubviews: [titleLabel, subtitleLabel])
+        let copy = UIStackView(arrangedSubviews: [featureLabel, titleLabel, subtitleLabel])
         copy.axis = .vertical
-        copy.spacing = 5
+        copy.spacing = 6
+        Style.Typography.style(featureLabel, as: .caption1, weight: .semibold)
+        featureLabel.textColor = Style.marginal
         Style.Typography.style(subtitleLabel, as: .footnote)
         subtitleLabel.accessibilityIdentifier = "Biblioteca.Metadatos"
         subtitleLabel.textColor = Style.muted
         titleLabel.textColor = Style.text
 
-        let arrow = UIImageView(image: UIImage(systemName: "arrow.up.right", withConfiguration: UIImage.SymbolConfiguration(pointSize: 13, weight: .semibold)))
+        let arrow = menuArrow
         arrow.tintColor = Style.marginal
         arrow.contentMode = .center
         arrow.accessibilityElementsHidden = true
-        let summary = UIStackView(arrangedSubviews: [artwork, copy, arrow])
-        summary.spacing = 12
+        cover.addSubview(artwork)
+        artwork.translatesAutoresizingMaskIntoConstraints = false
+        let snug = artwork.trailingAnchor.constraint(equalTo: cover.trailingAnchor)
+        snug.priority = .defaultHigh
+        for child in [cover, copy, arrow] { summary.addArrangedSubview(child) }
+        summary.spacing = 14
         summary.alignment = .center
 
         resumeButton.translatesAutoresizingMaskIntoConstraints = false
@@ -648,8 +704,13 @@ final class LibraryDocumentCell: UITableViewCell {
         artworkHeight = artHeight
         NSLayoutConstraint.activate([
             artWidth, artHeight,
-            arrow.widthAnchor.constraint(equalToConstant: 17),
-            arrow.heightAnchor.constraint(equalToConstant: 18),
+            artwork.leadingAnchor.constraint(equalTo: cover.leadingAnchor),
+            artwork.topAnchor.constraint(equalTo: cover.topAnchor),
+            artwork.bottomAnchor.constraint(equalTo: cover.bottomAnchor),
+            artwork.trailingAnchor.constraint(lessThanOrEqualTo: cover.trailingAnchor),
+            snug,
+            arrow.widthAnchor.constraint(equalToConstant: 17).withFallbackPriority(),
+            arrow.heightAnchor.constraint(equalToConstant: 18).withFallbackPriority(),
             content.topAnchor.constraint(equalTo: contentView.topAnchor, constant: 3),
             content.bottomAnchor.constraint(equalTo: contentView.bottomAnchor, constant: -2),
             content.leadingAnchor.constraint(equalTo: margins.leadingAnchor),
@@ -694,13 +755,19 @@ final class LibraryDocumentCell: UITableViewCell {
         resumeEnabled: Bool,
         onResume: @escaping () -> Void
     ) {
-        Style.Typography.style(titleLabel, as: featured ? .title3 : .headline, weight: featured ? .bold : .semibold)
+        Style.Typography.style(titleLabel, as: featured ? .title2 : .headline, weight: featured ? .bold : .semibold)
         titleLabel.text = document.title
         subtitleLabel.text = subtitle
+        featureLabel.isHidden = !featured
+        featureLabel.text = document.resumableParagraphID != nil ? "Lectura actual" : "En tu biblioteca"
         artwork.configure(document)
-        artworkWidth?.constant = featured && !traitCollection.preferredContentSizeCategory.isAccessibilityCategory ? 66 : 48
-        artworkHeight?.constant = artworkWidth?.constant == 66 ? 88 : 64
-        row.directionalLayoutMargins = .init(top: featured ? 12 : 7, leading: 8, bottom: featured ? 12 : 7, trailing: 8)
+        let alternate = traitCollection.preferredContentSizeCategory.isAccessibilityCategory
+        summary.axis = alternate ? .vertical : .horizontal
+        summary.alignment = alternate ? .fill : .center
+        menuArrow.isHidden = alternate
+        artworkWidth?.constant = featured ? 101 : 62
+        artworkHeight?.constant = featured ? 134 : 83
+        row.directionalLayoutMargins = .init(top: featured ? 14 : 9, leading: 10, bottom: featured ? 14 : 9, trailing: 10)
         row.backgroundColor = featured ? Style.lilac : .clear
         resumeButton.configuration = Style.link("Continuar importación", symbol: "arrow.clockwise")
         self.onResume = onResume
@@ -715,6 +782,151 @@ final class LibraryDocumentCell: UITableViewCell {
                 return true
             },
         ] : nil
+    }
+}
+
+/// A reusable shelf row. Each work has independent native open and menu
+/// buttons, so a two-column row never redirects an action to its neighbor.
+private final class LibrarySpreadCell: UITableViewCell {
+    static let reuseIdentifier = "LibrarySpreadCell"
+    private let tiles = [LibraryShelfTile(), LibraryShelfTile()]
+
+    override init(style: UITableViewCell.CellStyle, reuseIdentifier: String?) {
+        super.init(style: style, reuseIdentifier: reuseIdentifier)
+        backgroundColor = .clear
+        selectionStyle = .none
+        let row = UIStackView(arrangedSubviews: tiles)
+        row.alignment = .top
+        row.distribution = .fillEqually
+        row.spacing = 16
+        row.translatesAutoresizingMaskIntoConstraints = false
+        contentView.insetsLayoutMarginsFromSafeArea = false
+        contentView.addSubview(row)
+        let margins = contentView.layoutMarginsGuide
+        NSLayoutConstraint.activate([
+            row.leadingAnchor.constraint(equalTo: margins.leadingAnchor),
+            row.trailingAnchor.constraint(equalTo: margins.trailingAnchor),
+            row.topAnchor.constraint(equalTo: contentView.topAnchor, constant: 8),
+            row.bottomAnchor.constraint(equalTo: contentView.bottomAnchor, constant: -14).withFallbackPriority(),
+        ])
+        accessibilityIdentifier = "Biblioteca.Estante"
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("Programmatic UI only") }
+
+    override func layoutSubviews() {
+        let inset = MargenTheme.Companion.Typography.columnInset(for: bounds.width)
+        if contentView.directionalLayoutMargins.leading != inset {
+            contentView.directionalLayoutMargins = .init(top: 0, leading: inset, bottom: 0, trailing: inset)
+        }
+        super.layoutSubviews()
+    }
+
+    override func prepareForReuse() {
+        super.prepareForReuse()
+        for tile in tiles { tile.reset() }
+    }
+
+    func configure(_ documents: [ReadingDocument], configureTile: (LibraryShelfTile, ReadingDocument) -> Void) {
+        for (index, tile) in tiles.enumerated() {
+            if documents.indices.contains(index) {
+                tile.alpha = 1
+                tile.isUserInteractionEnabled = true
+                tile.accessibilityElementsHidden = false
+                configureTile(tile, documents[index])
+            } else {
+                tile.reset()
+                tile.alpha = 0
+                tile.isUserInteractionEnabled = false
+                tile.accessibilityElementsHidden = true
+            }
+        }
+    }
+}
+
+private final class LibraryShelfTile: UIView {
+    private typealias Style = MargenTheme.Companion
+    private let artwork = CompanionDocumentArtworkView()
+    private let title = UILabel()
+    private let metadata = UILabel()
+    private let openButton = UIButton(type: .system)
+    private let menuButton = UIButton(type: .system)
+    private var open: (() -> Void)?
+
+    init() {
+        super.init(frame: .zero)
+        Style.Typography.style(title, as: .headline, weight: .semibold)
+        Style.Typography.style(metadata, as: .footnote)
+        title.textColor = Style.text
+        metadata.textColor = Style.muted
+
+        let matte = UIView()
+        matte.backgroundColor = Style.lilac
+        matte.layer.cornerRadius = 18
+        matte.layer.cornerCurve = .continuous
+        matte.addSubview(artwork)
+        artwork.translatesAutoresizingMaskIntoConstraints = false
+        NSLayoutConstraint.activate([
+            artwork.widthAnchor.constraint(equalToConstant: 96),
+            artwork.heightAnchor.constraint(equalToConstant: 128),
+            artwork.centerXAnchor.constraint(equalTo: matte.centerXAnchor),
+            artwork.topAnchor.constraint(equalTo: matte.topAnchor, constant: 14),
+            artwork.bottomAnchor.constraint(equalTo: matte.bottomAnchor, constant: -14),
+        ])
+        let face = UIStackView(arrangedSubviews: [matte, title, metadata])
+        face.axis = .vertical
+        face.spacing = 4
+        face.setCustomSpacing(9, after: matte)
+        face.isUserInteractionEnabled = false
+        face.accessibilityElementsHidden = true
+        face.translatesAutoresizingMaskIntoConstraints = false
+        openButton.addSubview(face)
+        openButton.accessibilityIdentifier = "Biblioteca.AbrirObra"
+        openButton.addAction(UIAction { [weak self] _ in self?.open?() }, for: .primaryActionTriggered)
+        menuButton.accessibilityIdentifier = "Biblioteca.AccionesObra"
+        menuButton.setImage(UIImage(systemName: "ellipsis.circle"), for: .normal)
+        menuButton.tintColor = Style.marginal
+        menuButton.showsMenuAsPrimaryAction = true
+        let footer = UIStackView(arrangedSubviews: [UIView(), menuButton])
+        let tile = UIStackView(arrangedSubviews: [openButton, footer, Style.divider()])
+        tile.axis = .vertical
+        tile.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(tile)
+        NSLayoutConstraint.activate([
+            menuButton.widthAnchor.constraint(equalToConstant: 44),
+            menuButton.heightAnchor.constraint(equalToConstant: 44),
+            face.leadingAnchor.constraint(equalTo: openButton.leadingAnchor),
+            face.trailingAnchor.constraint(equalTo: openButton.trailingAnchor),
+            face.topAnchor.constraint(equalTo: openButton.topAnchor),
+            face.bottomAnchor.constraint(equalTo: openButton.bottomAnchor),
+            tile.leadingAnchor.constraint(equalTo: leadingAnchor),
+            tile.trailingAnchor.constraint(equalTo: trailingAnchor),
+            tile.topAnchor.constraint(equalTo: topAnchor),
+            tile.bottomAnchor.constraint(equalTo: bottomAnchor),
+        ])
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("Programmatic UI only") }
+
+    func configure(_ document: ReadingDocument, subtitle: String, menu: UIMenu, open: @escaping () -> Void) {
+        artwork.configure(document)
+        title.text = document.title
+        metadata.text = subtitle
+        openButton.accessibilityLabel = [document.title, subtitle].joined(separator: ". ")
+        menuButton.accessibilityLabel = "Acciones de \(document.title)"
+        menuButton.menu = menu
+        self.open = open
+    }
+
+    func reset() {
+        artwork.resetPreview()
+        title.text = nil
+        metadata.text = nil
+        openButton.accessibilityLabel = nil
+        menuButton.menu = nil
+        open = nil
     }
 }
 
