@@ -23,6 +23,9 @@ Las cinco capturas de Ayuda de 61.1 muestran el estado esperado, incluidas las c
 ## Estabilización del build 63.1
 
 - **E12.** El registro mide el ancho de `BlockTextView` y su origen en el mismo espacio del lector. En márgenes amplios, los 302 pt de Scroll corresponden a 38 pt de preferencia más 12 pt de padding por lado. Los 326 pt de Páginas corresponden al ajuste normal de 26 pt más los mismos 12 pt. La composición y el montaje usan ahora el ajuste del controlador. La prueba mantiene 1 pt de tolerancia y comprueba 28, 38 y 50 pt efectivos por lado desde el área segura, con un caso asimétrico.
+- **E10.** El registro muestra tres comparaciones de 51 pt de marco frente a 49 pt de ancho intrínseco. La contención falló en el caso horizontal de 402 pt. [UIKit coloca las restricciones sobre el rectángulo de alineación](https://developer.apple.com/documentation/uikit/uiview/alignmentrect(forframe:)). La fila reserva el espacio que indica la conversión nativa y la prueba compara anchos en el rectángulo de alineación con la tolerancia original de 1 pt. También exige que el marco completo quede en la fila, que se pueda alcanzar desplazando y que su centro reciba toques. Comprueba que generar requiere activar el consentimiento y se deshabilita al revocarlo. Los insets nativos exactos y el comportamiento al girar el iPhone se deben verificar en plataformas Apple.
+
+En Arch Linux, las 71 pruebas backend pasaron con Node 26.13.1 y PostgreSQL 17.12 temporal en loopback. Pasaron `git diff --check`, `actionlint`, el análisis sintáctico de los siete archivos Swift modificados con Tree-sitter, el análisis XML y la comprobación del exportador con un PNG válido y uno truncado. Se conservaron los 192 métodos XCTest, los seis modos y los 76 nombres de captura para Full. Quedan pendientes la compilación con UIKit y los XCTest del candidato corregido, primero en `reader-experience` y luego en `full`.
 
 ## Niveles de evidencia
 

@@ -335,7 +335,9 @@ private final class ConsentScreen: RepasoScrollScreen {
     private let consentSwitch = UISwitch()
     private let consentLabel = UILabel()
     private let toggleRow = UIStackView()
-    private lazy var stackedConsentLabelWidth = consentLabel.widthAnchor.constraint(equalTo: toggleRow.widthAnchor)
+    private lazy var stackedConsentLabelWidth = consentLabel.widthAnchor.constraint(
+        equalTo: toggleRow.layoutMarginsGuide.widthAnchor
+    )
     private let errorRow = makeErrorRowView(color: ReviewStyle.destructiveText)
     private let generateButton = UIButton(type: .system)
     private var showsSectionText = false
@@ -397,6 +399,8 @@ private final class ConsentScreen: RepasoScrollScreen {
         toggleRow.axis = .horizontal
         toggleRow.alignment = .center
         toggleRow.spacing = 12
+        toggleRow.insetsLayoutMarginsFromSafeArea = false
+        toggleRow.isLayoutMarginsRelativeArrangement = true
         contentStack.addArrangedSubview(toggleRow)
         registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (screen: ConsentScreen, _) in
             screen.setNeedsLayout()
@@ -430,6 +434,17 @@ private final class ConsentScreen: RepasoScrollScreen {
     }
 
     override func layoutSubviews() {
+        // Stack constraints position the alignment rect. Reserve room in the
+        // row for any part of the native control frame that extends beyond it.
+        let alignment = CGRect(origin: .zero, size: consentSwitch.intrinsicContentSize)
+        let frame = consentSwitch.frame(forAlignmentRect: alignment)
+        let horizontal = max(0, alignment.minX - frame.minX, frame.maxX - alignment.maxX)
+        let vertical = max(0, alignment.minY - frame.minY, frame.maxY - alignment.maxY)
+        let margins = UIEdgeInsets(top: vertical, left: horizontal, bottom: vertical, right: horizontal)
+        if toggleRow.layoutMargins != margins {
+            toggleRow.layoutMargins = margins
+        }
+
         let stacked = (bounds.width > 0 && bounds.width < 375)
             || traitCollection.preferredContentSizeCategory.isAccessibilityCategory
         if stacked && toggleRow.axis == .horizontal {
