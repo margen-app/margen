@@ -7,7 +7,7 @@ import XCTest
 
 @MainActor
 final class TabGeometryTests: XCTestCase {
-    private let widths: [CGFloat] = [320, 375, 393, 402, 430, 700]
+    private let widths: [CGFloat] = [320, 375, 390, 393, 402, 430, 700]
     private let categories: [UIContentSizeCategory] = [.large, .accessibilityExtraExtraExtraLarge]
 
     func testInicioColumnAndShortcutsFitBothConstructionPaths() async throws {
@@ -371,7 +371,10 @@ final class TabGeometryTests: XCTestCase {
         let container = try await store(populated: true)
         let home = makeHome(container.viewContext, streak: try makeStreak(), storyboard: true)
         let library = makeLibrary(container.viewContext, storyboard: true)
-        let tabs = makeTabs(home: home, library: library)
+        let repaso = RepasoHomeViewController(
+            context: container.viewContext, onOpenLibrary: {}, onOpenRepaso: { _ in }, onOpenReader: { _, _ in }
+        )
+        let tabs = makeTabs(home: home, library: library, repaso: repaso)
         tabs.traitOverrides.verticalSizeClass = .regular
         tabs.traitOverrides.horizontalSizeClass = .compact
 
@@ -393,6 +396,17 @@ final class TabGeometryTests: XCTestCase {
                 XCTAssertFalse(capsule.isUserInteractionEnabled)
                 XCTAssertTrue(capsule.accessibilityElementsHidden)
                 XCTAssertNotNil(bar.standardAppearance.selectionIndicatorImage)
+                tabs.traitOverrides.accessibilityContrast = .high
+                tabs.updateCapsuleMaterial(reduceTransparency: false)
+                XCTAssertNil(capsule.effect)
+                XCTAssertGreaterThanOrEqual(selection.layer.borderWidth, 1)
+                let border = UIColor(cgColor: try XCTUnwrap(selection.layer.borderColor))
+                let fill = try XCTUnwrap(selection.backgroundColor)
+                let borderLight = luminance(border)
+                let fillLight = luminance(fill.resolvedColor(with: tabs.traitCollection))
+                XCTAssertGreaterThanOrEqual((max(borderLight, fillLight) + 0.05) / (min(borderLight, fillLight) + 0.05), 3)
+                tabs.traitOverrides.accessibilityContrast = .normal
+                tabs.updateCapsuleMaterial()
                 assertCapsuleFits(capsule, selection: selection, in: bar)
                 legacyPresentation = (capsule, selection)
             }
@@ -408,6 +422,12 @@ final class TabGeometryTests: XCTestCase {
                 window.layoutIfNeeded()
                 bar.layoutIfNeeded()
                 XCTAssertEqual(bar.selectedItem?.title, tab.title)
+                if #available(iOS 26.0, *) {
+                    let navigation = try XCTUnwrap(tabs.selectedViewController as? UINavigationController)
+                    let root = try XCTUnwrap(navigation.topViewController?.view)
+                    let scroll = try XCTUnwrap(findSubview(in: root) { $0 is UIScrollView } as? UIScrollView)
+                    assertViewportExtendsUnderTabBar(scroll, in: root)
+                }
                 if let selection = legacyPresentation?.selection {
                     if let previousPosition {
                         XCTAssertGreaterThan(selection.frame.midX, previousPosition)
@@ -436,11 +456,29 @@ final class TabGeometryTests: XCTestCase {
             if let legacyPresentation {
                 assertCapsuleFits(legacyPresentation.capsule, selection: legacyPresentation.selection, in: bar)
             }
-            let table = try view("Biblioteca.Lista", in: library.view)
-            let contentBottom = table.convert(table.bounds, to: window).maxY
-            let tabTop = try tabContentBoundary(of: tabs, in: window)
-            XCTAssertLessThanOrEqual(contentBottom, tabTop + 1)
+            let table = try XCTUnwrap(view("Biblioteca.Lista", in: library.view) as? UITableView)
+            if #available(iOS 26.0, *) {
+                assertViewportExtendsUnderTabBar(table, in: library.view)
+            } else {
+                let contentBottom = table.convert(table.bounds, to: window).maxY
+                let tabTop = try tabContentBoundary(of: tabs, in: window)
+                XCTAssertLessThanOrEqual(contentBottom, tabTop + 1)
+            }
         }
+    }
+
+    private func assertViewportExtendsUnderTabBar(_ scroll: UIScrollView, in root: UIView) {
+        let frame = scroll.convert(scroll.bounds, to: root)
+        let safe = root.safeAreaLayoutGuide.layoutFrame
+        XCTAssertEqual(frame.maxY, root.bounds.maxY, accuracy: 1)
+        XCTAssertEqual(frame.minY, safe.minY, accuracy: 1)
+        XCTAssertEqual(
+            scroll.adjustedContentInset.bottom - scroll.contentInset.bottom,
+            frame.maxY - safe.maxY,
+            accuracy: 1,
+            "The native tab bar's safe area must be added once."
+        )
+        XCTAssertEqual(scroll.adjustedContentInset.top, scroll.contentInset.top, accuracy: 1)
     }
 
     private func assertNativeTabTitleIsCentered(on selection: UIView, in bar: UITabBar, window: UIWindow) throws {
@@ -613,10 +651,56 @@ final class TabGeometryTests: XCTestCase {
         return 0.2126 * linear(red) + 0.7152 * linear(green) + 0.0722 * linear(blue)
     }
 
+    func testExplanationConsentFitsAtCompactAndAccessibleWidths() throws {
+        for (width, category, stacked) in [
+            (CGFloat(320), UIContentSizeCategory.large, true),
+            (375, .large, false),
+            (430, .accessibilityExtraExtraExtraLarge, true),
+        ] {
+            let unsent = ParagraphHelpViewController.Results(explanation: "Mi interpretación todavía no se ha enviado.")
+            let help = ParagraphHelpViewController(
+                paragraph: "Este es el fragmento original.", client: ReaderAPI(configuredURL: nil), results: unsent
+            )
+            help.traitOverrides.preferredContentSizeCategory = category
+            try withWindow(root: help, width: width) { window in
+                let explain = try XCTUnwrap(view("paragraphHelp.explain", in: help.view) as? UIButton)
+                UIView.performWithoutAnimation { explain.sendActions(for: .primaryActionTriggered) }
+                for _ in 0..<2 {
+                    window.layoutIfNeeded()
+                    help.view.layoutIfNeeded()
+                }
+                let toggle = try XCTUnwrap(view("paragraphHelp.consent", in: help.view) as? UISwitch)
+                let row = try XCTUnwrap(toggle.superview as? UIStackView)
+                let label = try XCTUnwrap(row.arrangedSubviews.first as? UILabel)
+                let scroll = try XCTUnwrap(help.view.subviews.compactMap { $0 as? UIScrollView }.first)
+                let toggleInRow = toggle.convert(toggle.bounds, to: row)
+                let labelInRow = label.convert(label.bounds, to: row)
+                XCTAssertEqual(scroll.bounds.width, width, accuracy: 1)
+                XCTAssertEqual(row.axis, stacked ? .vertical : .horizontal)
+                XCTAssertEqual(toggle.accessibilityLabel, label.text)
+                XCTAssertGreaterThan(toggleInRow.width, 0)
+                XCTAssertGreaterThan(labelInRow.width, 0)
+                XCTAssertTrue(row.bounds.insetBy(dx: -1, dy: -1).contains(toggleInRow))
+                XCTAssertTrue(row.bounds.insetBy(dx: -1, dy: -1).contains(labelInRow))
+                let toggleInScroll = toggle.convert(toggle.bounds, to: scroll)
+                scroll.scrollRectToVisible(toggleInScroll, animated: false)
+                XCTAssertTrue(scroll.bounds.insetBy(dx: -1, dy: -1).contains(toggleInScroll))
+                let submit = try XCTUnwrap(view("paragraphHelp.submit", in: help.view) as? UIButton)
+                XCTAssertFalse(toggle.isOn)
+                XCTAssertFalse(submit.isEnabled)
+                toggle.setOn(true, animated: false)
+                toggle.sendActions(for: .valueChanged)
+                XCTAssertTrue(submit.isEnabled)
+            }
+        }
+    }
+
     func testCompanionContrastAcrossSurfaces() {
         let palette = MargenTheme.Companion.self
-        for appearance in [UIUserInterfaceStyle.light, .dark] {
-            let traits = UITraitCollection(userInterfaceStyle: appearance)
+        for (appearance, contrast) in [(UIUserInterfaceStyle.light, UIAccessibilityContrast.normal),
+                                       (.dark, .normal), (.light, .high), (.dark, .high)] {
+            let traits = UITraitCollection(traitsFrom: [UITraitCollection(userInterfaceStyle: appearance),
+                                                       UITraitCollection(accessibilityContrast: contrast)])
             for (foreground, background) in [
                 (palette.text, palette.canvas), (palette.muted, palette.canvas),
                 (palette.text, palette.lilac), (palette.muted, palette.lilac),
@@ -631,7 +715,8 @@ final class TabGeometryTests: XCTestCase {
             ] {
                 let fg = luminance(foreground.resolvedColor(with: traits))
                 let bg = luminance(background.resolvedColor(with: traits))
-                XCTAssertGreaterThanOrEqual((max(fg, bg) + 0.05) / (min(fg, bg) + 0.05), 4.5)
+                XCTAssertGreaterThanOrEqual((max(fg, bg) + 0.05) / (min(fg, bg) + 0.05), 4.5,
+                                            "\(appearance.rawValue)/\(contrast.rawValue), \(foreground) on \(background)")
             }
         }
     }
@@ -1104,6 +1189,17 @@ final class IntegratedOfflineCaptureTests: XCTestCase {
                             XCTAssertLessThanOrEqual(control.convert(control.bounds, to: window).maxY, tabTop, id)
                         }
                     }
+                    window.overrideUserInterfaceStyle = .dark
+                    home.traitOverrides.accessibilityContrast = .high
+                    home.traitOverrides.preferredContentSizeCategory = .accessibilityMedium
+                    scroll.setContentOffset(.zero, animated: false)
+                    try await self.capture("MargenOffline-v8-2-inicio-oscuro-contraste-fixture", window: window) {
+                        let account = try view("Inicio.Cuenta", in: home.view)
+                        XCTAssertEqual(account.traitCollection.accessibilityContrast, .high)
+                        XCTAssertEqual(account.traitCollection.preferredContentSizeCategory, .accessibilityMedium)
+                        XCTAssertGreaterThanOrEqual(account.bounds.width, 44)
+                        XCTAssertGreaterThanOrEqual(account.bounds.height, 44)
+                    }
                 }
             }
         }
@@ -1191,6 +1287,24 @@ final class IntegratedOfflineCaptureTests: XCTestCase {
                 let tabs = makeTabs(home: home, library: library, repaso: repaso)
                 try await self.withReaderState(in: context) {
                     try await withCaptureWindow(root: tabs) { window in
+                        tabs.selectedIndex = AppTab.biblioteca.index
+                        try await self.capture("MargenOffline-v8-2-navegacion-claro", window: window) {
+                            XCTAssertEqual(tabs.tabBar.selectedItem?.title, AppTab.biblioteca.title)
+                            XCTAssertEqual(tabs.viewControllers?.count, 3)
+                        }
+                        window.overrideUserInterfaceStyle = .dark
+                        tabs.traitOverrides.accessibilityContrast = .high
+                        try await self.capture("MargenOffline-v8-2-navegacion-oscuro-contraste", window: window) {
+                            XCTAssertEqual(tabs.tabBar.selectedItem?.title, AppTab.biblioteca.title)
+                            XCTAssertEqual(tabs.tabBar.traitCollection.accessibilityContrast, .high)
+                            if #available(iOS 26.0, *) {
+                                XCTAssertNil(findSubview(in: tabs.tabBar) { $0.accessibilityIdentifier == "Margen.TabCapsule" })
+                            } else {
+                                let material = try XCTUnwrap(view("Margen.TabCapsule", in: tabs.tabBar) as? UIVisualEffectView)
+                                XCTAssertNil(material.effect)
+                            }
+                        }
+                        tabs.traitOverrides.accessibilityContrast = .normal
                         tabs.selectedIndex = AppTab.repaso.index
                         window.overrideUserInterfaceStyle = .dark
                         try await self.capture("MargenOffline-navegacion-repaso-oscuro", window: window) {
@@ -1199,8 +1313,17 @@ final class IntegratedOfflineCaptureTests: XCTestCase {
                             XCTAssertEqual(tabs.tabBar.selectedItem?.title, "Repaso")
                         }
                         tabs.selectedIndex = AppTab.biblioteca.index
-                        tabs.updateCapsuleMaterial(reduceTransparency: true)
-                        try await self.capture("MargenOffline-navegacion-opaca", window: window) {
+                        let fixtureReduceTransparency: Bool?
+                        if #available(iOS 26.0, *) {
+                            fixtureReduceTransparency = nil
+                        } else {
+                            tabs.updateCapsuleMaterial(reduceTransparency: true)
+                            fixtureReduceTransparency = true
+                        }
+                        try await self.capture(
+                            "MargenOffline-navegacion-opaca", window: window, traitSource: tabs.tabBar,
+                            fixtureReduceTransparency: fixtureReduceTransparency
+                        ) {
                             if #available(iOS 26.0, *) {
                                 XCTAssertNil(findSubview(in: tabs.tabBar) { $0.accessibilityIdentifier == "Margen.TabCapsule" })
                                 captureLog("Native tab material follows system Reduce Transparency: \(UIAccessibility.isReduceTransparencyEnabled)")
@@ -1365,7 +1488,7 @@ final class IntegratedOfflineCaptureTests: XCTestCase {
             onSpeed: { _ in }, onSkipBack: {}, onPlayPause: {}, onSkipForward: {}, onStop: {}
         )
         bottom.configure(state: accessible)
-        try await capture("MargenOffline-v62-escuchar-texto-grande-fixture", window: window) {
+        try await capture("MargenOffline-v62-escuchar-texto-grande-fixture", window: window, traitSource: bottom) {
             try verifyNavigation()
             XCTAssertLessThanOrEqual(bottom.bounds.height, 250)
             for (identifier, value) in [("reader.audio.elapsed", "60:01"), ("reader.audio.remaining", "-63:00")] {
@@ -1698,8 +1821,14 @@ final class IntegratedOfflineCaptureTests: XCTestCase {
                 let audio = BookAudioSheetViewController(documentID: book.id, context: context,
                                                          client: self.client, preparation: BookAudioPreparation())
                 let audioNavigation = UINavigationController(rootViewController: audio)
-                try await self.capture("MargenOffline-audio-sin-descarga", root: audioNavigation)
-                try await self.capture("MargenOffline-audio-oscuro", root: audioNavigation, style: .dark)
+                try await withCaptureWindow(root: audioNavigation) { window in
+                    try await waitForCapture("Local cover in Audio del libro") {
+                        descendants(of: audio.view).compactMap { $0 as? CompanionDocumentArtworkView }.contains { $0.hasPreview }
+                    }
+                    try await self.capture("MargenOffline-audio-sin-descarga", window: window)
+                    window.overrideUserInterfaceStyle = .dark
+                    try await self.capture("MargenOffline-audio-oscuro", window: window)
+                }
                 let excerpt = try self.readingExcerpt(from: book, in: context)
                 let help = ParagraphHelpViewController(paragraph: excerpt.text, client: self.client)
                 try await withCaptureWindow(root: UINavigationController(rootViewController: help)) { window in
@@ -2057,7 +2186,34 @@ final class IntegratedOfflineCaptureTests: XCTestCase {
         captureLog("group ocr-dark: complete")
     }
 
-    private func captureOCR(named name: String, style: UIUserInterfaceStyle = .light) async throws -> Data {
+    func testCaptureUnsupportedImportWithReadableError() async throws {
+        try await withLibrary([]) { context, _, _, scratch in
+            let importer = ImportCoordinator()
+            let unsupported = scratch.appendingPathComponent("Documento no compatible.rtf")
+            XCTAssertFalse(importer.start(url: unsupported, context: context))
+            XCTAssertFalse(importer.hasActiveJob)
+            let progress = ImportProgressViewController(importer: importer, context: context) { _ in
+                XCTFail("An unsupported document must not open")
+            }
+            let navigation = UINavigationController(rootViewController: progress)
+            let message = "No se pudo completar la importación"
+            try await withCaptureWindow(root: navigation, style: .dark) { window in
+                try await waitForCapture("Unsupported import error") {
+                    findSubview(in: progress.view) { ($0 as? UILabel)?.text == message } != nil
+                }
+                try await self.capture("MargenOffline-v8-2-importacion-error-fixture", window: window) {
+                    let label = try XCTUnwrap(findSubview(in: progress.view) { ($0 as? UILabel)?.text == message })
+                    let frame = label.convert(label.bounds, to: window)
+                    XCTAssertEqual(label.traitCollection.userInterfaceStyle, .dark)
+                    XCTAssertFalse(label.isHidden)
+                    XCTAssertFalse(frame.isEmpty)
+                    XCTAssertTrue(window.bounds.contains(frame))
+                }
+            }
+        }
+    }
+
+    private func captureOCR(named name: String, style: UIUserInterfaceStyle = .light) async throws -> CapturedEvidence {
         try await withLibrary([]) { context, _, _, scratch in
             let url = scratch.appendingPathComponent("Pagina escaneada.pdf")
             let id = UUID()
@@ -2375,10 +2531,21 @@ private final class HelpEvidenceURLProtocol: URLProtocol, @unchecked Sendable {
     override func stopLoading() {}
 }
 
+private struct CapturedEvidence {
+    let png: Data
+    let appearance: String
+    let textCategory: String
+    let contrast: String
+    let reduceTransparency: String
+    let transparencySource: String
+    let systemTransparency: String
+}
+
 @MainActor
 private func capturePNG(
-    named name: String, in window: UIWindow, validate: (@MainActor () throws -> Void)? = nil
-) async throws -> Data {
+    named name: String, in window: UIWindow, traitSource: UIView? = nil,
+    fixtureReduceTransparency: Bool? = nil, validate: (@MainActor () throws -> Void)? = nil
+) async throws -> CapturedEvidence {
     captureLog("\(name): verify window begin")
     var visibleController = window.rootViewController
     while let presented = visibleController?.presentedViewController {
@@ -2421,25 +2588,56 @@ private func capturePNG(
         return data
     }
     guard let png else { throw CaptureError.image(name) }
-    return png
+    // Resolve the visible view after layout so a reader's theme or a sheet's
+    // text override is recorded. A capture of a specific component can supply its view.
+    var displayed = window.rootViewController
+    while let controller = displayed {
+        if let next = controller.presentedViewController
+            ?? (controller as? UITabBarController)?.selectedViewController
+            ?? (controller as? UINavigationController)?.visibleViewController {
+            displayed = next
+        } else {
+            break
+        }
+    }
+    let traits = (traitSource ?? displayed?.viewIfLoaded)?.traitCollection ?? window.traitCollection
+    let systemReduced = UIAccessibility.isReduceTransparencyEnabled
+    let capturedReduced = fixtureReduceTransparency ?? systemReduced
+    return CapturedEvidence(
+        png: png,
+        appearance: traits.userInterfaceStyle == .dark ? "dark" : "light",
+        textCategory: traits.preferredContentSizeCategory.rawValue,
+        contrast: traits.accessibilityContrast == .high ? "high" : "normal",
+        reduceTransparency: capturedReduced ? "reduced" : "standard",
+        transparencySource: fixtureReduceTransparency == nil ? "system" : "fixture",
+        systemTransparency: systemReduced ? "reduced" : "standard"
+    )
 }
 
 private extension XCTestCase {
     @MainActor
-    func capture(_ name: String, window: UIWindow, validate: (@MainActor () throws -> Void)? = nil) async throws {
-        let png = try await capturePNG(named: name, in: window, validate: validate)
+    func capture(
+        _ name: String, window: UIWindow, traitSource: UIView? = nil,
+        fixtureReduceTransparency: Bool? = nil, validate: (@MainActor () throws -> Void)? = nil
+    ) async throws {
+        let png = try await capturePNG(
+            named: name, in: window, traitSource: traitSource,
+            fixtureReduceTransparency: fixtureReduceTransparency, validate: validate
+        )
         attachCapture(png, named: name)
     }
 
     @MainActor
-    func attachCapture(_ png: Data, named name: String) {
+    func attachCapture(_ evidence: CapturedEvidence, named name: String) {
         captureLog("\(name): XCTAttachment init begin")
-        let attachment = XCTAttachment(data: png, uniformTypeIdentifier: "public.png")
+        let attachment = XCTAttachment(data: evidence.png, uniformTypeIdentifier: "public.png")
         captureLog("\(name): XCTAttachment init complete")
-        attachment.name = name
+        attachment.name = [name, evidence.appearance, evidence.textCategory, evidence.contrast,
+                           evidence.reduceTransparency, evidence.transparencySource, evidence.systemTransparency]
+            .joined(separator: "__")
         attachment.lifetime = .keepAlways
         captureLog("\(name): add(attachment) begin")
         add(attachment)
-        captureLog("\(name): add(attachment) complete (\(png.count) bytes)")
+        captureLog("\(name): add(attachment) complete (\(evidence.png.count) bytes)")
     }
 }

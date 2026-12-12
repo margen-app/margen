@@ -65,8 +65,20 @@ V8_1_NARRATION = {
     "MargenOffline-v8-1-narracion-seguimiento-fixture",
 }
 V8_1_REPASO = {"MargenOffline-v8-1-repaso-consentimiento-fixture"}
+V8_2 = {"MargenOffline-v8-2-" + suffix for suffix in (
+    "inicio-oscuro-contraste-fixture", "navegacion-claro", "navegacion-oscuro-contraste", "importacion-error-fixture",
+)}
 DIAGNOSTIC_MODES = {"reader-regressions", "reader-experience"}
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
+CAPTURE_CAPTION = re.compile(
+    r"^(?P<name>[^_.]+)(?:__(?P<appearance>light|dark)__(?P<text_category>[^_.]+)"
+    r"__(?P<contrast>normal|high)__(?P<transparency>standard|reduced)"
+    r"(?:__(?P<transparency_source>system|fixture)__(?P<system_transparency>standard|reduced))?)?"
+)
+OFFLINE_OPERATIONS = {"MargenOffline-" + suffix for suffix in (
+    "biblioteca-epub-pdf-txt", "lector-scroll", "lector-paginas", "lector-paginas-oscuro",
+    "lector-sepia", "pdf-original", "pdf-original-oscuro", "v8-2-importacion-error-fixture",
+)}
 
 
 def valid_png(data):
@@ -92,7 +104,25 @@ def valid_png(data):
     return False
 
 
-def collect_attachments(source, target, expected):
+def capture_metadata(name, traits, build):
+    evidence = {
+        "file": f"{name}.png",
+        "state": name.split("-", 1)[1],
+        "source": "uikit_xctest",
+        "scenario": "offline_operation" if name in OFFLINE_OPERATIONS else "fixture",
+        **traits,
+    }
+    if "-navegacion-" in name:
+        sdk = str(build.get("sdk", "")).split(".", 1)[0]
+        system = str(build.get("system_version", "")).split(".", 1)[0]
+        if sdk.isdecimal() and system.isdecimal():
+            evidence["navigation_material"] = (
+                "uikit_ios26" if int(sdk) >= 26 and int(system) >= 26 else "compatibility"
+            )
+    return evidence
+
+
+def collect_attachments(source, target, expected, build, evidence):
     manifest = source / "manifest.json"
     tests = json.loads(manifest.read_text())
     if not isinstance(tests, list):
@@ -102,7 +132,11 @@ def collect_attachments(source, target, expected):
     for test in tests:
         for attachment in test.get("attachments", []):
             caption = attachment["suggestedHumanReadableName"]
-            name = re.split(r"[_.]", caption, maxsplit=1)[0]
+            match = CAPTURE_CAPTION.match(caption)
+            if not match:
+                continue
+            traits = match.groupdict()
+            name = traits.pop("name")
             if name not in expected or name in available:
                 continue
             filename = Path(attachment["exportedFileName"])
@@ -116,6 +150,7 @@ def collect_attachments(source, target, expected):
                 continue
             (target / f"{name}.png").write_bytes(data)
             available.add(name)
+            evidence[name] = capture_metadata(name, traits, build)
     return rejected - available
 
 
@@ -176,10 +211,10 @@ def expected_evidence(mode):
     if mode == "ocr":
         return {OCR}
     if mode == "visual":
-        return INTEGRATED | V5 | V5_1 | V5_2 | V5_3 | V6 | V6_1 | V6_2 | V7 | V8 | V8_1_NARRATION | V8_1_REPASO
+        return INTEGRATED | V5 | V5_1 | V5_2 | V5_3 | V6 | V6_1 | V6_2 | V7 | V8 | V8_1_NARRATION | V8_1_REPASO | V8_2
     if mode == "inspect":
         return HANDOFF | INTEGRATED
-    return HANDOFF | INTEGRATED | V5 | V5_1 | V5_2 | V5_3 | V6 | V6_1 | V6_2 | V7 | V8 | V8_1_NARRATION | V8_1_REPASO
+    return HANDOFF | INTEGRATED | V5 | V5_1 | V5_2 | V5_3 | V6 | V6_1 | V6_2 | V7 | V8 | V8_1_NARRATION | V8_1_REPASO | V8_2
 
 
 def main():
@@ -193,6 +228,8 @@ def main():
 
     args.output.mkdir()
     shutil.copyfile(args.build_info, args.output / "BUILD-INFO.json")
+    build = json.loads(args.build_info.read_text())
+    evidence = {}
     expected = expected_evidence(args.mode)
     rejected = set()
     extraction_error = None
@@ -203,7 +240,7 @@ def main():
             try:
                 xcresult(args.xcresult, "export", "attachments", "--output-path", str(attachments))
                 accepted = expected_evidence("full") if args.mode == "inspect" else expected
-                rejected = collect_attachments(attachments, args.output, accepted)
+                rejected = collect_attachments(attachments, args.output, accepted, build, evidence)
             except subprocess.CalledProcessError as error:
                 extraction_error = error.stderr.strip() or f"xcresulttool exited {error.returncode}"
             except (OSError, ValueError, TypeError, KeyError) as error:
@@ -217,6 +254,8 @@ def main():
             "status": status,
             "scope": args.mode,
             "xctest_outcome": args.xctest_outcome,
+            "build": build,
+            "evidence": [evidence[name] for name in sorted(evidence)],
             "available": sorted(f"{name}.png" for name in available),
             "missing": sorted(f"{name}.png" for name in missing),
             "rejected": sorted(f"{name}.png" for name in rejected),

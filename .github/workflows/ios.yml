@@ -10,6 +10,11 @@ on:
         type: choice
         options: [full, visual, ocr, inspect, reader-regressions, reader-experience]
         default: full
+      toolchain:
+        description: Default macOS 15 environment or an iOS 26 SDK and simulator
+        type: choice
+        options: [default, ios26]
+        default: default
       source_run:
         description: Previous Margen CI run ID for inspect mode
         type: string
@@ -56,19 +61,99 @@ jobs:
 
   ios:
     name: iOS simulator build and XCTest
-    runs-on: macos-15
+    runs-on: ${{ inputs.toolchain == 'ios26' && 'macos-26' || 'macos-15' }}
     permissions:
       contents: read
       actions: read
     env:
       MARGEN_CI_MODE: ${{ inputs.mode || 'full' }}
+      MARGEN_CI_TOOLCHAIN: ${{ inputs.toolchain || 'default' }}
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
 
-      - name: Record the checked-out commit and build number
+      - name: Verify Apple Silicon runner and select Xcode
+        shell: bash
+        run: |
+          if [ "$(uname -m)" != arm64 ]; then
+            echo "The iOS job requires an arm64 macOS runner." >&2
+            exit 1
+          fi
+          if [ "$MARGEN_CI_TOOLCHAIN" = ios26 ]; then
+            DEVELOPER_DIR=$(python3 - <<'PY'
+          import os, re, subprocess
+          from pathlib import Path
+
+          candidates = []
+          for app in Path("/Applications").glob("Xcode*.app"):
+              # Check the bundle as well as its alias so Xcode.app does not
+              # accidentally opt a beta installation into this stable route.
+              bundle = app.resolve()
+              stable_name = r"Xcode(?:_[\d.]+)?\.app"
+              if not re.fullmatch(stable_name, app.name) or not re.fullmatch(stable_name, bundle.name):
+                  continue
+              developer = bundle / "Contents" / "Developer"
+              if not (developer / "usr" / "bin" / "xcodebuild").is_file():
+                  continue
+              env = dict(os.environ, DEVELOPER_DIR=str(developer))
+              version = subprocess.run(["xcodebuild", "-version"], env=env, capture_output=True, text=True)
+              release = re.search(r"^Xcode (26(?:\.\d+)+)$", version.stdout, re.MULTILINE)
+              if version.returncode or not release:
+                  continue
+              sdk = subprocess.run(["xcrun", "--sdk", "iphonesimulator", "--show-sdk-version"], env=env, capture_output=True, text=True)
+              if not sdk.returncode and sdk.stdout.strip().split(".")[0] == "26":
+                  candidates.append((tuple(map(int, release[1].split("."))), str(developer)))
+          if not candidates:
+              raise SystemExit("No stable Xcode 26.x with an iOS 26 Simulator SDK is installed.")
+          print(max(candidates)[1])
+          PY
+            )
+            export DEVELOPER_DIR
+            echo "DEVELOPER_DIR=$DEVELOPER_DIR" >> "$GITHUB_ENV"
+          fi
+          xcodebuild -version
+          xcodebuild -showsdks
+          xcrun swift --version
+
+      - name: Pick an available iPhone simulator
         if: inputs.mode != 'inspect'
+        id: simulator
+        run: |
+          python3 - <<'PY'
+          import json, os, re, subprocess
+
+          data = json.loads(subprocess.check_output(["xcrun", "simctl", "list", "devices", "available", "-j"]))
+          modern = os.environ["MARGEN_CI_TOOLCHAIN"] == "ios26"
+          candidates = []
+          for runtime, devices in data["devices"].items():
+              match = re.search(r"\.iOS-(\d+(?:-\d+)*)$", runtime)
+              if not match:
+                  continue
+              version = tuple(map(int, match[1].split("-")))
+              if modern and version[0] != 26:
+                  continue
+              for device in devices:
+                  if device.get("isAvailable") and device["name"].startswith("iPhone"):
+                      candidates.append((version, runtime, device))
+          if not candidates:
+              raise SystemExit("No available iPhone for the selected simulator toolchain.")
+          if modern:
+              candidates.sort(key=lambda item: (item[0], item[2]["name"] == "iPhone 17 Pro"), reverse=True)
+          version, runtime, device = candidates[0]
+          with open(os.environ["GITHUB_OUTPUT"], "a") as output:
+              print(f"udid={device['udid']}", file=output)
+              print(f"device={device['name']}", file=output)
+              print(f"system_version={'.'.join(map(str, version))}", file=output)
+              print(f"runtime={runtime}", file=output)
+          PY
+
+      - name: Record the checked-out commit, build and simulator
+        if: inputs.mode != 'inspect'
+        env:
+          SIMULATOR_DEVICE: ${{ steps.simulator.outputs.device }}
+          SIMULATOR_SYSTEM: ${{ steps.simulator.outputs.system_version }}
+          SIMULATOR_RUNTIME: ${{ steps.simulator.outputs.runtime }}
         run: |
           build_number="$GITHUB_RUN_NUMBER.$GITHUB_RUN_ATTEMPT"
           echo "MARGEN_BUILD_NUMBER=$build_number" >> "$GITHUB_ENV"
@@ -79,23 +164,26 @@ jobs:
           import sys
           from pathlib import Path
 
+          def command(*args):
+              return subprocess.check_output(args, text=True).strip()
+
           info = {
               "build_number": sys.argv[1],
-              "commit": subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip(),
+              "commit": command("git", "rev-parse", "HEAD"),
               "ref": os.environ["GITHUB_REF"],
               "run_url": f'{os.environ["GITHUB_SERVER_URL"]}/{os.environ["GITHUB_REPOSITORY"]}/actions/runs/{os.environ["GITHUB_RUN_ID"]}/attempts/{os.environ["GITHUB_RUN_ATTEMPT"]}',
               "configuration": "Debug / iOS Simulator / arm64 / offline",
+              "toolchain": os.environ["MARGEN_CI_TOOLCHAIN"],
+              "sdk": command("xcrun", "--sdk", "iphonesimulator", "--show-sdk-version"),
+              "xcode": command("xcodebuild", "-version"),
+              "swift": command("xcrun", "swift", "--version"),
+              "architecture": command("uname", "-m"),
+              "system_version": os.environ["SIMULATOR_SYSTEM"],
+              "device": os.environ["SIMULATOR_DEVICE"],
+              "runtime": os.environ["SIMULATOR_RUNTIME"],
           }
           Path("BUILD-INFO.json").write_text(json.dumps(info, indent=2) + "\n")
           PY
-
-      - name: Verify Apple Silicon runner and show Xcode version
-        run: |
-          if [ "$(uname -m)" != arm64 ]; then
-            echo "The iOS job requires an arm64 macOS runner." >&2
-            exit 1
-          fi
-          xcodebuild -version
 
       - name: Resolve Swift packages
         if: inputs.mode != 'inspect'
@@ -105,22 +193,6 @@ jobs:
             -project Margen.xcodeproj \
             -scheme Margen \
             -derivedDataPath "$RUNNER_TEMP/MargenDerivedData"
-
-      - name: Pick an available iPhone simulator
-        if: inputs.mode != 'inspect'
-        id: simulator
-        run: |
-          UDID=$(python3 - <<'PY'
-          import json, subprocess
-          data = json.loads(subprocess.check_output(["xcrun", "simctl", "list", "devices", "available", "-j"]))
-          candidates = [device for runtime in data["devices"].values() for device in runtime if device.get("isAvailable")]
-          iphones = [device for device in candidates if device["name"].startswith("iPhone")]
-          if not iphones:
-              raise SystemExit("No iPhone simulator is available")
-          print(iphones[0]["udid"])
-          PY
-          )
-          echo "udid=$UDID" >> "$GITHUB_OUTPUT"
 
       - name: Build and test on iOS simulator
         if: inputs.mode != 'inspect'

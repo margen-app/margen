@@ -48,3 +48,10 @@ gh workflow run ios.yml --ref "$ref" -f mode=full -f toolchain=default
 ```
 
 [Capas por plataforma](v8-2-liquid-glass.md) · [Procedencia de Margi](v8-2-margi-assets.md) · [Referencias visuales](v8-2-design-references.md)
+
+## Registro local
+
+- SQLite de pruebas · `5ef71904d6b8e015839eecff0849a56ca3984260`
+- Document Alive direction and add contextual Margi artwork · `dc234ba23cd709e19f8c601862615e17cb804ad0`
+- Apply Obsidian Paper and refine the UIKit reading companion · `0ac6dde1db851d69dbe20c1540afc89d1959c85c`
+- La verificación y el workflow quedaron en el commit que contiene este registro.
