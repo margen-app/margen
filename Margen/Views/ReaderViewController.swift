@@ -165,7 +165,6 @@ final class ReaderViewController: UIViewController {
 
     // Views
     private let containerView = UIView()
-    private let documentTitleLabel = UILabel()
     private let tableView = UITableView(frame: .zero, style: .plain)
     private let pager = PagedReaderView()
     private let loadingLabel = UILabel()
@@ -211,13 +210,6 @@ final class ReaderViewController: UIViewController {
         view.backgroundColor = .systemBackground
         navigationItem.backButtonDisplayMode = .minimal
         navigationItem.largeTitleDisplayMode = .never
-        documentTitleLabel.font = MargenTheme.TabContent.font(.subheadline, weight: .semibold)
-        documentTitleLabel.adjustsFontForContentSizeCategory = true
-        documentTitleLabel.textAlignment = .center
-        documentTitleLabel.lineBreakMode = .byTruncatingTail
-        documentTitleLabel.accessibilityTraits = .header
-        documentTitleLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-        navigationItem.titleView = documentTitleLabel
         buildLayout()
         installSelectionBar()
         installLineGuide()
@@ -229,7 +221,6 @@ final class ReaderViewController: UIViewController {
         guard let context = AppServices.context else { return }
         model.start(context: context, documentID: documentID, initialParagraphID: initialParagraphID)
         annotationsStore.start(context: context, documentID: documentID)
-        updateDocumentTitle()
         applyReaderSettings(animated: false)
         renderContent(animated: false)
         renderFooter()
@@ -273,11 +264,7 @@ final class ReaderViewController: UIViewController {
         view.overrideUserInterfaceStyle = readerSettings.interfaceStyle
         tableView.backgroundColor = readerSettings.backgroundOverride ?? .clear
         pager.paperColor = readerSettings.backgroundOverride ?? readerChromeColor(.systemBackground)
-        MargenTheme.Interface.styleNavigation(
-            navigationItem, background: readerSettings.backgroundOverride ?? readerChromeColor(.systemBackground),
-            foreground: readerChromeColor(.label),
-            divider: readerChromeColor(.separator).withAlphaComponent(0.24)
-        )
+        updateNavigationAppearance()
         if hasReaderBarTint {
             navigationController?.navigationBar.tintColor = readerChromeColor(.label)
         }
@@ -332,6 +319,7 @@ final class ReaderViewController: UIViewController {
         super.traitCollectionDidChange(previousTraitCollection)
         if previousTraitCollection?.preferredContentSizeCategory
             != traitCollection.preferredContentSizeCategory {
+            updateNavigationAppearance()
             // Font metrics changed: both the scroll rows and the page
             // estimates need a fresh pass.
             lastPageSignature = nil
@@ -674,18 +662,10 @@ final class ReaderViewController: UIViewController {
 
     // MARK: - Rendering
 
-    private func updateDocumentTitle() {
-        navigationItem.title = model.document?.title
-        documentTitleLabel.text = navigationItem.title
-        documentTitleLabel.accessibilityLabel = navigationItem.title
-        documentTitleLabel.textColor = readerChromeColor(.label)
-    }
-
     private func modelDidChange() {
         if navigationItem.title != model.document?.title
             || lastToolbarSectionCount != model.sections.count
             || lastToolbarHasPosition != (model.currentBlockID != nil) {
-            updateDocumentTitle()
             renderToolbar()
         }
         renderContent(animated: true)
@@ -957,8 +937,28 @@ final class ReaderViewController: UIViewController {
         return color.resolvedColor(with: UITraitCollection(userInterfaceStyle: readerSettings.interfaceStyle))
     }
 
+    private func updateNavigationAppearance() {
+        let foreground = readerChromeColor(.label)
+        let appearance = MargenTheme.Interface.navigationAppearance(
+            background: readerSettings.backgroundOverride ?? readerChromeColor(.systemBackground),
+            foreground: foreground,
+            divider: readerChromeColor(.separator).withAlphaComponent(0.24)
+        )
+        appearance.titleTextAttributes = [
+            .font: MargenTheme.TabContent.font(.subheadline, weight: .semibold, compatibleWith: traitCollection),
+            .foregroundColor: foreground,
+        ]
+        navigationItem.standardAppearance = appearance
+        navigationItem.scrollEdgeAppearance = appearance
+        navigationItem.compactAppearance = appearance
+    }
+
     private func renderToolbar() {
-        updateDocumentTitle()
+        // The native navigation label sizes alongside Back and the toolbar
+        // actions without relying on a custom view installed before loading.
+        if navigationItem.title != model.document?.title {
+            navigationItem.title = model.document?.title
+        }
         lastToolbarSectionCount = model.sections.count
         lastToolbarHasPosition = model.currentBlockID != nil
         var items: [UIBarButtonItem] = []

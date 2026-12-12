@@ -1126,14 +1126,10 @@ final class IntegratedOfflineCaptureTests: XCTestCase {
                         navigation.setNavigationBarHidden(false, animated: false)
                         navigation.pushViewController(reader, animated: false)
                         let verifyNavigation = {
-                            guard navigation.visibleViewController === reader,
-                                  navigation.navigationBar.backItem === library.navigationItem,
-                                  !navigation.isNavigationBarHidden,
-                                  let label = findSubview(in: navigation.navigationBar, matching: {
-                                      ($0 as? UILabel)?.text == book.title && !$0.isHidden
-                                  }), label.bounds.width > 36, label.window === window else {
-                                throw CaptureError.notReady("Reader shows the real title and native Back")
+                            guard navigation.navigationBar.backItem === library.navigationItem else {
+                                throw CaptureError.notReady("Reader shows native Back")
                             }
+                            try self.verifyReaderTitle(book.title, reader: reader, window: window)
                         }
                         try await self.capture("MargenOffline-lector-scroll", window: window, validate: verifyNavigation)
                         let table = try XCTUnwrap(findSubview(in: reader.view) { $0 is UITableView } as? UITableView)
@@ -1230,6 +1226,7 @@ final class IntegratedOfflineCaptureTests: XCTestCase {
                         let reader = ReaderViewController(documentID: book.id, initialParagraphID: excerpt.id, client: self.client)
                         nav.pushViewController(reader, animated: false)
                         try await self.capture("MargenOffline-lector-sepia", window: window) {
+                            try self.verifyReaderTitle(book.title, reader: reader, window: window)
                             var settings = ReaderSettings()
                             settings.theme = .sepia
                             XCTAssertEqual(reader.view.backgroundColor, settings.backgroundOverride)
@@ -1246,6 +1243,7 @@ final class IntegratedOfflineCaptureTests: XCTestCase {
                         text.selectedRange = range
                         cell.content.textViewDidChangeSelection(text)
                         try await self.capture("MargenOffline-lector-seleccion-contextual", window: window) {
+                            try self.verifyReaderTitle(book.title, reader: reader, window: window)
                             let actions = try view("reader.textSelection.actions", in: reader.view)
                             XCTAssertFalse(actions.isHidden)
                             XCTAssertEqual(text.selectedRange, range)
@@ -1258,7 +1256,9 @@ final class IntegratedOfflineCaptureTests: XCTestCase {
                         let bottom = try XCTUnwrap(findSubview(in: reader.view) { $0 is ReaderBottomBarView } as? ReaderBottomBarView)
                         text.selectedRange = NSRange(location: 0, length: 0)
                         cell.content.textViewDidChangeSelection(text)
-                        try await self.capturePlayerFixtures(bottom: bottom, window: window)
+                        try await self.capturePlayerFixtures(bottom: bottom, window: window) {
+                            try self.verifyReaderTitle(book.title, reader: reader, window: window)
+                        }
                         XCTAssertTrue(nav.popViewController(animated: false) === reader)
 
                         UserDefaults.standard.set(true, forKey: "readerLineGuide")
@@ -1274,6 +1274,7 @@ final class IntegratedOfflineCaptureTests: XCTestCase {
                             )
                             nav.pushViewController(guided, animated: false)
                             try await self.capture("MargenOffline-lector-guia-linea-\(suffix)", window: window) {
+                                try self.verifyReaderTitle(book.title, reader: guided, window: window)
                                 let handle = try XCTUnwrap(findSubview(in: guided.view) {
                                     $0 is LineGuideHandleView
                                 } as? LineGuideHandleView)
@@ -1290,7 +1291,34 @@ final class IntegratedOfflineCaptureTests: XCTestCase {
         }
     }
 
-    private func capturePlayerFixtures(bottom: ReaderBottomBarView, window: UIWindow) async throws {
+    private func verifyReaderTitle(_ title: String, reader: ReaderViewController, window: UIWindow) throws {
+        guard let navigation = reader.navigationController,
+              navigation.visibleViewController === reader,
+              !navigation.isNavigationBarHidden,
+              reader.navigationItem.title == title else {
+            throw CaptureError.notReady("Reader navigation shows the document title")
+        }
+        let bar = navigation.navigationBar
+        let visibleTitle = descendants(of: bar).compactMap { $0 as? UILabel }.contains { label in
+            guard label.text == title, label.window === window else { return false }
+            var visible = label.convert(label.bounds, to: bar).intersection(bar.bounds)
+            var ancestor: UIView? = label
+            while let view = ancestor {
+                guard !view.isHidden, view.alpha > 0 else { return false }
+                if view.clipsToBounds {
+                    visible = visible.intersection(view.convert(view.bounds, to: bar))
+                }
+                if view === bar { break }
+                ancestor = view.superview
+            }
+            return visible.width > 36 && visible.height > 0
+        }
+        guard visibleTitle else { throw CaptureError.notReady("Document title is visible in the navigation bar") }
+    }
+
+    private func capturePlayerFixtures(
+        bottom: ReaderBottomBarView, window: UIWindow, verifyNavigation: @escaping () throws -> Void
+    ) async throws {
         for (loading, playing, status, name) in [
             (true, false, "Preparando audio…", "preparacion"),
             (false, true, "Reproduciendo fragmento", "reproduccion"),
@@ -1306,6 +1334,7 @@ final class IntegratedOfflineCaptureTests: XCTestCase {
             )
             bottom.configure(state: state)
             try await capture("MargenOffline-escuchar-\(name)-fixture", window: window) {
+                try verifyNavigation()
                 let label = try XCTUnwrap(view("reader.audio.status", in: bottom) as? UILabel)
                 XCTAssertEqual(label.text, status)
                 XCTAssertTrue(label.window === window)
@@ -1320,6 +1349,7 @@ final class IntegratedOfflineCaptureTests: XCTestCase {
         )
         bottom.configure(state: state)
         try await capture("MargenOffline-escuchar-error-fixture", window: window) {
+            try verifyNavigation()
             let message = try XCTUnwrap(view("reader.audio.error.message", in: bottom) as? UILabel)
             XCTAssertGreaterThan(message.bounds.width, bottom.bounds.width * 0.72)
         }
@@ -1335,6 +1365,7 @@ final class IntegratedOfflineCaptureTests: XCTestCase {
         )
         bottom.configure(state: accessible)
         try await capture("MargenOffline-v62-escuchar-texto-grande-fixture", window: window) {
+            try verifyNavigation()
             XCTAssertLessThanOrEqual(bottom.bounds.height, 250)
             for (identifier, value) in [("reader.audio.elapsed", "60:01"), ("reader.audio.remaining", "-63:00")] {
                 let label = try XCTUnwrap(view(identifier, in: bottom) as? UILabel)
@@ -1375,7 +1406,9 @@ final class IntegratedOfflineCaptureTests: XCTestCase {
                     let navigation = UINavigationController(rootViewController: makeLibrary(context, storyboard: true))
                     try await withCaptureWindow(root: navigation) { window in
                         navigation.pushViewController(reader, animated: false)
-                        try await self.capture("MargenOffline-resaltado-en-lector-fixture", window: window)
+                        try await self.capture("MargenOffline-resaltado-en-lector-fixture", window: window) {
+                            try self.verifyReaderTitle(book.title, reader: reader, window: window)
+                        }
                         let savedPosition = book.lastParagraphID
                         let indexItem = try XCTUnwrap(reader.navigationItem.rightBarButtonItems?.first {
                             $0.accessibilityLabel == "Índice"

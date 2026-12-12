@@ -106,6 +106,55 @@ final class ReaderInitialLayoutTests: XCTestCase {
 
     // MARK: - Page mode round trip
 
+    func testNativeDocumentTitleStaysVisibleWithBackInBothReadingModes() async throws {
+        let defaults = UserDefaults.standard
+        let oldTheme = defaults.object(forKey: "readerTheme")
+        defer { defaults.set(oldTheme, forKey: "readerTheme") }
+        defaults.set(ReaderSettings.Theme.sepia.rawValue, forKey: "readerTheme")
+
+        let title = "Un título largo que identifica la obra al volver a la lectura"
+        let store = try await makeStore()
+        let id = try await importTXT(into: store, paragraphs: 60, title: title)
+        let source = UIViewController()
+        source.navigationItem.title = "Biblioteca"
+        let reader = try makeWindowedReader(documentID: id, from: source)
+        let navigation = try XCTUnwrap(reader.navigationController)
+        let bar = navigation.navigationBar
+
+        func titleLabel(in view: UIView) -> UILabel? {
+            guard !view.isHidden, view.alpha > 0 else { return nil }
+            if let label = view as? UILabel, label.text == title { return label }
+            return view.subviews.lazy.compactMap { titleLabel(in: $0) }.first
+        }
+
+        func assertTitleVisible() throws {
+            XCTAssertEqual(reader.navigationItem.title, title)
+            XCTAssertNil(reader.navigationItem.titleView, "The native title must coexist with the Back item.")
+            XCTAssertTrue(bar.backItem === source.navigationItem)
+            let label = try XCTUnwrap(titleLabel(in: bar), "The navigation bar did not display the document title.")
+            XCTAssertTrue(label.window === window)
+            let visibleFrame = label.convert(label.bounds, to: bar).intersection(bar.bounds)
+            XCTAssertGreaterThan(visibleFrame.width, 36)
+            XCTAssertGreaterThan(visibleFrame.height, 0)
+        }
+
+        await settle(seconds: 0.2)
+        try assertTitleVisible()
+
+        let table = try XCTUnwrap(findView(ofType: UITableView.self, in: reader.view))
+        let row = try XCTUnwrap(table.visibleCells.compactMap { $0 as? ReaderBlockCell }.first)
+        try XCTUnwrap(row.content.onSelectParagraph)()
+        await settle(seconds: 0.2)
+        try assertTitleVisible()
+
+        try switchMode(in: reader)
+        navigation.traitOverrides.preferredContentSizeCategory = .accessibilityMedium
+        await settle(seconds: 0.4)
+        try assertTitleVisible()
+        XCTAssertTrue(navigation.popViewController(animated: false) === reader)
+        XCTAssertTrue(navigation.visibleViewController === source)
+    }
+
     @MainActor
     func testPageModeShowsVisiblePagesFlipsToADistinguishablePageAndReturnsToTheSameBlock() async throws {
         let store = try await makeStore()
@@ -689,9 +738,11 @@ final class ReaderInitialLayoutTests: XCTestCase {
     }
 
     @MainActor
-    private func importTXT(into store: NSPersistentContainer, paragraphs: Int) async throws -> UUID {
+    private func importTXT(
+        into store: NSPersistentContainer, paragraphs: Int, title: String = "Libro de prueba"
+    ) async throws -> UUID {
         let directory = try temporaryDirectory()
-        let url = directory.appendingPathComponent("Libro de prueba.txt")
+        let url = directory.appendingPathComponent(title).appendingPathExtension("txt")
         let lines = (0..<paragraphs).map { "Párrafo número \($0) del libro de prueba." }
         try Data(lines.joined(separator: "\n\n").utf8).write(to: url)
         return try await ImportEngine.importDocument(from: url, format: .txt, into: store.viewContext, progress: { _ in })
@@ -748,11 +799,12 @@ final class ReaderInitialLayoutTests: XCTestCase {
     @MainActor
     private func makeWindowedReader(
         documentID: UUID,
-        client: ReaderAPI = ReaderAPI()
+        client: ReaderAPI = ReaderAPI(),
+        from source: UIViewController? = nil
     ) throws -> ReaderViewController {
         let reader = ReaderViewController(documentID: documentID, client: client)
         reader.hidesBottomBarWhenPushed = true
-        let navigation = UINavigationController(rootViewController: reader)
+        let navigation = UINavigationController(rootViewController: source ?? reader)
 
         let screenBounds: CGRect
         if let scene = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first {
@@ -767,6 +819,9 @@ final class ReaderInitialLayoutTests: XCTestCase {
         window.makeKeyAndVisible()
         window.layoutIfNeeded()
         self.window = window
+        if source != nil {
+            navigation.pushViewController(reader, animated: false)
+        }
         return reader
     }
 
