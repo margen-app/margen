@@ -171,7 +171,8 @@ final class DefaultLibraryTests: XCTestCase {
         let firstParagraph = try XCTUnwrap(document.orderedParagraphs.first)
         try document.savePosition(firstParagraph.id)
 
-        XCTAssertEqual(DocumentRemoval.perform(document, in: container.viewContext), .deleted)
+        let removal = await DocumentRemoval.perform(document.objectID, in: container.viewContext)
+        XCTAssertEqual(removal, .deleted)
         await importer.importPendingSeeds(context: container.viewContext, seeds: [txt])
         XCTAssertEqual(try documentCount(in: container.viewContext), 0, "Un ejemplo eliminado no vuelve a importarse.")
         XCTAssertTrue(importer.isComplete(txt))
@@ -403,11 +404,11 @@ final class DefaultLibraryTests: XCTestCase {
         document.importStateRaw = ImportState.partial.rawValue
         try container.viewContext.save()
 
-        // Mirror LibraryViewController.performDeletion on the committed
-        // removal: DocumentRemoval first, then the removal marker.
-        XCTAssertEqual(DocumentRemoval.perform(document, in: container.viewContext), .deleted)
         let defaults = try makeIsolatedDefaults()
-        DefaultLibraryImporter.recordBundledDocumentRemoval(seed.documentID, defaults: defaults, seeds: [seed])
+        let removal = await DocumentRemoval.perform(document.objectID, in: container.viewContext) {
+            DefaultLibraryImporter.recordBundledDocumentRemoval(seed.documentID, defaults: defaults, seeds: [seed])
+        }
+        XCTAssertEqual(removal, .deleted)
 
         let importer = DefaultLibraryImporter(
             importer: ImportCoordinator(),

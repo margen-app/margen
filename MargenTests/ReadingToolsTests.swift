@@ -202,9 +202,12 @@ final class ReadingToolsTests: XCTestCase {
             .appendingPathComponent("AudioManifest-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let storeURL = directory.appendingPathComponent("Margen.sqlite")
+        var activeContainer: NSPersistentContainer?
+        defer { cleanUpFixture(at: directory, activeContainer: activeContainer) }
 
         do {
             let container = try await makeStore(storeURL: storeURL)
+            activeContainer = container
             let document = try makeDocumentWithParagraphs(in: container.viewContext)
             let chunks = BookAudioPreparation.planChunks(for: document, in: container.viewContext)
             XCTAssertFalse(chunks.isEmpty)
@@ -225,9 +228,11 @@ final class ReadingToolsTests: XCTestCase {
             document.audioOptInAt = .now
             try container.viewContext.save()
             try removeStores(from: container)
+            activeContainer = nil
         }
 
         let reopened = try await makeStore(storeURL: storeURL)
+        activeContainer = reopened
         let context = reopened.viewContext
         let request = NSFetchRequest<ReadingDocument>(entityName: "ReadingDocument")
         let document = try XCTUnwrap(try context.fetch(request).first)
@@ -249,7 +254,6 @@ final class ReadingToolsTests: XCTestCase {
                 records[index].digestHex
             )
         }
-        try? FileManager.default.removeItem(at: directory)
     }
 
     // MARK: - v2 migration
@@ -260,12 +264,15 @@ final class ReadingToolsTests: XCTestCase {
             .appendingPathComponent("V2Migration-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let storeURL = directory.appendingPathComponent("Margen.sqlite")
+        var activeContainer: NSPersistentContainer?
+        defer { cleanUpFixture(at: directory, activeContainer: activeContainer) }
         let documentID = UUID()
         let paragraphID = UUID()
 
         // A store written with the exact v2 model (no reading tools).
         do {
             let v2 = try await makeStore(storeURL: storeURL, model: Persistence.makeModelVersion2())
+            activeContainer = v2
             let document = ReadingDocument(context: v2.viewContext)
             document.id = documentID
             document.title = "Viejo"
@@ -290,11 +297,13 @@ final class ReadingToolsTests: XCTestCase {
             review.document = document
             try v2.viewContext.save()
             try removeStores(from: v2)
+            activeContainer = nil
         }
 
         // Opening with the current model migrates additively: old records
         // stay, and the new tools work on the migrated store.
         let migrated = try await makeStore(storeURL: storeURL)
+        activeContainer = migrated
         let context = migrated.viewContext
         let request = NSFetchRequest<ReadingDocument>(entityName: "ReadingDocument")
         let document = try XCTUnwrap(try context.fetch(request).first)
@@ -316,13 +325,26 @@ final class ReadingToolsTests: XCTestCase {
             label: nil
         )
         XCTAssertNotNil(bookmark, "The migrated store supports the new bookmark entity.")
-        try? FileManager.default.removeItem(at: directory)
     }
 
     // MARK: - Helpers
 
     @MainActor
+    private func cleanUpFixture(at directory: URL, activeContainer: NSPersistentContainer?) {
+        do {
+            // Close SQLite before unlinking its files, even when an assertion throws.
+            if let activeContainer {
+                try removeStores(from: activeContainer)
+            }
+            try FileManager.default.removeItem(at: directory)
+        } catch {
+            XCTFail("Could not clean up SQLite fixture at \(directory.lastPathComponent): \(error)")
+        }
+    }
+
+    @MainActor
     private func removeStores(from container: NSPersistentContainer) throws {
+        container.viewContext.reset()
         let coordinator = container.persistentStoreCoordinator
         for store in coordinator.persistentStores {
             try coordinator.remove(store)

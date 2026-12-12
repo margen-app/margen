@@ -1,5 +1,6 @@
 import CoreData
 import Foundation
+import os
 import PDFKit
 
 struct ImportUpdate: Sendable {
@@ -15,6 +16,8 @@ struct ImportUpdate: Sendable {
 /// The first batch is saved as soon as it exists; the caller can open the
 /// document while the remaining chapters or pages continue to arrive.
 enum ImportEngine {
+    private static let timing = OSLog(subsystem: "Margen", category: .pointsOfInterest)
+
     private struct Job {
         let id: UUID
         var title: String
@@ -29,6 +32,10 @@ enum ImportEngine {
             let url = DocumentStorage.sourceURL(relativePath: sourceRelativePath)
             return FileManager.default.fileExists(atPath: url.path) ? url : nil
         }
+
+        var sectionTitlesByIndex: [Int: String] {
+            Dictionary(sections.map { ($0.index, $0.title) }, uniquingKeysWith: { first, _ in first })
+        }
     }
 
     static func importDocument(
@@ -39,6 +46,9 @@ enum ImportEngine {
         preferredDocumentID: UUID? = nil,
         progress: @escaping @Sendable (ImportUpdate) async -> Void
     ) async throws -> UUID {
+        let trace = OSSignpostID(log: timing)
+        os_signpost(.begin, log: timing, name: "Import document", signpostID: trace)
+        defer { os_signpost(.end, log: timing, name: "Import document", signpostID: trace) }
         try Task.checkCancellation()
         // Bundled default examples pass a fixed identity so every launch
         // addresses the same record; ordinary imports generate a new one.
@@ -86,7 +96,7 @@ enum ImportEngine {
                 try await persist(
                     job: job,
                     seeds: imported.paragraphs,
-                    sectionTitle: nil,
+                    sectionTitlesByIndex: job.sectionTitlesByIndex,
                     cursor: 1,
                     state: .ready,
                     context: context
@@ -155,6 +165,9 @@ enum ImportEngine {
         batchSize: Int = 5,
         progress: @escaping @Sendable (ImportUpdate) async -> Void
     ) async throws {
+        let trace = OSSignpostID(log: timing)
+        os_signpost(.begin, log: timing, name: "Resume import", signpostID: trace)
+        defer { os_signpost(.end, log: timing, name: "Resume import", signpostID: trace) }
         guard let job = try await loadJob(documentID: documentID, context: context) else {
             throw DocumentImporter.ImportError.missingSource
         }
@@ -173,7 +186,7 @@ enum ImportEngine {
                     try await persist(
                         job: job,
                         seeds: imported.paragraphs,
-                        sectionTitle: nil,
+                        sectionTitlesByIndex: job.sectionTitlesByIndex,
                         cursor: job.total,
                         state: .ready,
                         context: context
@@ -266,6 +279,7 @@ enum ImportEngine {
             return
         }
 
+        let sectionTitlesByIndex = job.sectionTitlesByIndex
         while job.cursor < pageCount {
             if Task.isCancelled { throw CancellationError() }
             let upper = min(job.cursor + max(1, batchSize), pageCount)
@@ -295,7 +309,7 @@ enum ImportEngine {
             try await persist(
                 job: job,
                 seeds: seeds,
-                sectionTitle: nil,
+                sectionTitlesByIndex: sectionTitlesByIndex,
                 cursor: next,
                 state: next >= pageCount ? .ready : .importing,
                 context: context
@@ -327,18 +341,23 @@ enum ImportEngine {
             return
         }
 
+        let sectionOffsets = Dictionary(
+            job.sections.enumerated().map { ($0.element.index, $0.offset) },
+            uniquingKeysWith: { first, _ in first }
+        )
         while job.cursor < job.total {
             if Task.isCancelled { throw CancellationError() }
             let index = job.cursor
-            let fallbackTitle = job.sections.first { $0.index == index }?.title
+            let sectionOffset = sectionOffsets[index]
+            let fallbackTitle = sectionOffset.map { job.sections[$0].title }
             let result = try await session.extractSection(at: index, documentID: job.id)
             let extractedTitle = result.heading?.trimmingCharacters(in: .whitespacesAndNewlines)
             let currentTitle = session.sectionTitle(at: index, fallback: fallbackTitle)
             var title = currentTitle
 
             if let extractedTitle, !extractedTitle.isEmpty, currentTitle.hasPrefix("Sección ") {
-                if let position = job.sections.firstIndex(where: { $0.index == index }) {
-                    job.sections[position] = DocumentSection(index: index, title: extractedTitle)
+                if let sectionOffset {
+                    job.sections[sectionOffset] = DocumentSection(index: index, title: extractedTitle)
                     title = extractedTitle
                 }
             }
@@ -418,11 +437,15 @@ enum ImportEngine {
     private static func persist(
         job: Job,
         seeds: [ImportedParagraph],
-        sectionTitle: String?,
+        sectionTitle: String? = nil,
+        sectionTitlesByIndex: [Int: String] = [:],
         cursor: Int,
         state: ImportState,
         context: NSManagedObjectContext
     ) async throws {
+        let trace = OSSignpostID(log: timing)
+        os_signpost(.begin, log: timing, name: "Save import batch", signpostID: trace)
+        defer { os_signpost(.end, log: timing, name: "Save import batch", signpostID: trace) }
         let sectionsData = try? JSONEncoder().encode(job.sections)
         let missingData = job.missingPages.isEmpty ? nil : try? JSONEncoder().encode(job.missingPages)
         try await context.perform {
@@ -449,13 +472,13 @@ enum ImportEngine {
                 paragraph.text = seed.text
                 paragraph.sectionIndex = Int64(seed.sectionIndex)
                 paragraph.orderInSection = Int64(seed.orderInSection)
-                paragraph.sectionTitle = sectionTitle
-                    ?? job.sections.first { $0.index == seed.sectionIndex }?.title
+                paragraph.sectionTitle = sectionTitle ?? sectionTitlesByIndex[seed.sectionIndex]
                 paragraph.kindRaw = seed.kind.rawValue
                 paragraph.document = document
                 nextPosition += 1
             }
 
+            let firstContentBatch = document.paragraphCount == 0 && !seeds.isEmpty
             document.paragraphCount += Int64(seeds.count)
             document.importCursor = Int64(cursor)
             document.importTotal = Int64(job.total)
@@ -464,6 +487,9 @@ enum ImportEngine {
             document.sectionsData = sectionsData
             document.missingPagesData = missingData
             try context.save()
+            if firstContentBatch {
+                os_signpost(.event, log: timing, name: "First import content saved")
+            }
         }
     }
 

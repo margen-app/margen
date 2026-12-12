@@ -2,7 +2,25 @@ import AVFoundation
 import Combine
 import CoreData
 import NaturalLanguage
+import os
 import UIKit
+
+/// Paragraph speech is projected onto every visible logical block it covers.
+/// The ordinary scope keeps ranges relative to one source block.
+struct ReaderSpeechMark {
+    let blockID: ReadingBlockID
+    let range: NSRange
+    let wholeParagraph: Bool
+
+    func range(in block: ReadingBlock) -> NSRange? {
+        guard wholeParagraph else { return block.id == blockID ? range : nil }
+        guard block.paragraphID == blockID.paragraphID else { return nil }
+        let overlap = NSIntersectionRange(range, NSRange(
+            location: block.startUTF16, length: block.endUTF16 - block.startUTF16
+        ))
+        return overlap.length > 0 ? NSRange(location: overlap.location - block.startUTF16, length: overlap.length) : nil
+    }
+}
 
 /// **Lector**: the open document in the default vertical **scroll** mode or
 /// the horizontal, full-page **pages** mode, with per-block actions that stay
@@ -11,22 +29,45 @@ import UIKit
 /// support sheets. View models, persistence, import, and providers are
 /// reused unchanged from the previous interface.
 final class ReaderViewController: UIViewController {
+    private static let timing = OSLog(subsystem: "Margen", category: .pointsOfInterest)
+    private var audioStart: OSSignpostID?
+    private var reportedFirstPage = false
+    private var speechRenderScheduled = false
+    private var modelRenderScheduled = false
+    private var documentRefreshScheduled = false
+    private var lastSpeechPresentation: SpeechPresentation?
+    private var lastHighlightRange: NSRange?
+
+    private struct SpeechPresentation: Equatable {
+        let block: ReadingBlockID?
+        let loading: Bool
+        let playing: Bool
+        let finished: Bool
+        let canSkipBack: Bool
+        let canSkipForward: Bool
+        let speed: Double
+        let error: String?
+    }
+
     /// The last playback the reader asked for, so a failed request can be
     /// retried on the exact same fragment and through the same consent.
     private struct SpeechRequest {
         let block: ReadingBlock
-        let paragraphID: UUID
+        let text: String
+        let highlightOffset: Int
         let cloud: Bool
+        let wholeParagraph: Bool
     }
 
     /// Everything that changes the composed pages: the resident window and
     /// the page geometry.
     private struct PageSignature: Equatable {
-        let first: UUID?
-        let last: UUID?
+        let first: ReadingBlockID?
+        let last: ReadingBlockID?
         let count: Int
         let width: CGFloat
         let height: CGFloat
+        let safeHeight: CGFloat
         /// Bumped by document reloads, so a text replacement that keeps the
         /// same block identities still recomposes.
         let version: Int
@@ -58,7 +99,9 @@ final class ReaderViewController: UIViewController {
     private let analytics: AnalyticsService?
 
     private let model = ReaderViewModel()
-    private let speech = ParagraphSpeech()
+    private var previousBarTint: UIColor?
+    private var hasReaderBarTint = false
+    private let speech: ParagraphSpeech
     private let annotationsStore = AnnotationsStore()
     private let lineGuide = LineGuideController()
     private let selectionBar = SelectionActionsBar()
@@ -82,6 +125,7 @@ final class ReaderViewController: UIViewController {
     }
     private static let displayModeKey = "readerDisplayMode"
     private static let speechVoiceKey = "readerSpeechVoiceChoice"
+    private static let followsNarrationKey = "readerFollowsNarration"
 
     /// The last voice the reader chose ("device" or "cloud"), so the Escuchar
     /// menu keeps it one tap away.
@@ -95,13 +139,20 @@ final class ReaderViewController: UIViewController {
     private var selectedBlockID: ReadingBlockID?
     private var pages: [ReaderPage] = []
     private var visiblePageIndex = 0
+    private var pageAnchor: ReaderPageID?
+    private var annotationReturnAnchor: (block: ReadingBlockID, page: ReaderPageID?)?
     private var lastSpeechRequest: SpeechRequest?
+    private var narrationStartBlockID: ReadingBlockID?
+    private var narrationOrigin: (id: ReadingBlockID, offset: Int)?
+    private var isFindingNarration = false
+    private var speechTask: Task<Void, Never>?
     private var helpReturnBlockID: ReadingBlockID?
     private weak var helpReturnButton: UIView?
     private var notice: String?
     private var isSchedulingReminder = false
     private var lastImportCompleted: Int?
     private var lastReportedTopBlock: ReadingBlockID?
+    private var lastScrollViewportHeight: CGFloat?
     private var lastPageSignature: PageSignature?
     private var lastScrollSignature: ScrollSignature?
     private var lastHandledScrollRequest: ReaderViewModel.BlockScrollRequest?
@@ -110,6 +161,7 @@ final class ReaderViewController: UIViewController {
     /// grow `model.sections` without the title ever changing, and the Índice
     /// button must wake up when it does.
     private var lastToolbarSectionCount: Int?
+    private var lastToolbarHasPosition = false
 
     // Views
     private let containerView = UIView()
@@ -130,13 +182,15 @@ final class ReaderViewController: UIViewController {
         initialParagraphID: UUID? = nil,
         client: ReaderAPI,
         showsRepasoShortcut: Bool = true,
-        analytics: AnalyticsService? = nil
+        analytics: AnalyticsService? = nil,
+        speech: ParagraphSpeech? = nil
     ) {
         self.documentID = documentID
         self.initialParagraphID = initialParagraphID
         self.client = client
         self.showsRepasoShortcut = showsRepasoShortcut
         self.analytics = analytics
+        self.speech = speech ?? ParagraphSpeech()
         super.init(nibName: nil, bundle: nil)
         hidesBottomBarWhenPushed = true
     }
@@ -152,7 +206,12 @@ final class ReaderViewController: UIViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
+        let trace = OSSignpostID(log: Self.timing)
+        os_signpost(.begin, log: Self.timing, name: "Reader setup", signpostID: trace)
+        defer { os_signpost(.end, log: Self.timing, name: "Reader setup", signpostID: trace) }
         view.backgroundColor = .systemBackground
+        navigationItem.backButtonDisplayMode = .minimal
+        navigationItem.largeTitleDisplayMode = .never
         buildLayout()
         installSelectionBar()
         installLineGuide()
@@ -164,12 +223,31 @@ final class ReaderViewController: UIViewController {
         guard let context = AppServices.context else { return }
         model.start(context: context, documentID: documentID, initialParagraphID: initialParagraphID)
         annotationsStore.start(context: context, documentID: documentID)
-        navigationItem.title = model.document?.title
         applyReaderSettings(animated: false)
-        renderToolbar()
         renderContent(animated: false)
         renderFooter()
         bottomBar.configure(state: bottomBarState())
+    }
+
+    override func viewWillAppear(_ animated: Bool) {
+        super.viewWillAppear(animated)
+        if let stack = navigationController?.viewControllers,
+           let index = stack.firstIndex(where: { $0 === self }), index > stack.startIndex {
+            stack[index - 1].navigationItem.backButtonDisplayMode = .minimal
+        }
+        if let bar = navigationController?.navigationBar, !hasReaderBarTint {
+            previousBarTint = bar.tintColor
+            hasReaderBarTint = true
+            bar.tintColor = readerChromeColor(.label)
+        }
+    }
+
+    override func viewWillDisappear(_ animated: Bool) {
+        super.viewWillDisappear(animated)
+        if hasReaderBarTint {
+            navigationController?.navigationBar.tintColor = previousBarTint
+            hasReaderBarTint = false
+        }
     }
 
     override func viewDidAppear(_ animated: Bool) {
@@ -184,15 +262,17 @@ final class ReaderViewController: UIViewController {
     /// the current block.
     private func applyReaderSettings(animated: Bool) {
         readerSettings = ReaderSettings.load()
+        view.backgroundColor = readerSettings.backgroundOverride ?? .systemBackground
         view.overrideUserInterfaceStyle = readerSettings.interfaceStyle
-        if let paper = readerSettings.backgroundOverride {
-            tableView.backgroundColor = paper
-            pager.backgroundColor = paper
-        } else {
-            tableView.backgroundColor = .clear
-            pager.backgroundColor = nil
+        tableView.backgroundColor = readerSettings.backgroundOverride ?? .clear
+        pager.paperColor = readerSettings.backgroundOverride ?? readerChromeColor(.systemBackground)
+        updateNavigationAppearance()
+        if hasReaderBarTint {
+            navigationController?.navigationBar.tintColor = readerChromeColor(.label)
         }
+        renderToolbar()
         pager.turnStyle = readerSettings.effectivePageTurn
+        lineGuide.paperColor = readerSettings.backgroundOverride ?? .systemBackground
         lineGuide.setEnabled(readerSettings.lineGuideEnabled)
         lastPageSignature = nil
         lastScrollSignature = nil
@@ -224,15 +304,24 @@ final class ReaderViewController: UIViewController {
         super.viewDidDisappear(animated)
         isReaderVisible = false
         endReadingInterval()
-        endListeningInterval()
-        speech.stop()
+        if isMovingFromParent || isBeingDismissed || navigationController?.isBeingDismissed == true
+            || (navigationController != nil && navigationController?.topViewController !== self) {
+            endListeningInterval()
+            stopSpeech()
+        }
         hideSelectionBar()
+    }
+
+    override func didMove(toParent parent: UIViewController?) {
+        super.didMove(toParent: parent)
+        if parent == nil { stopSpeech() }
     }
 
     override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
         super.traitCollectionDidChange(previousTraitCollection)
         if previousTraitCollection?.preferredContentSizeCategory
             != traitCollection.preferredContentSizeCategory {
+            updateNavigationAppearance()
             // Font metrics changed: both the scroll rows and the page
             // estimates need a fresh pass.
             lastPageSignature = nil
@@ -258,10 +347,12 @@ final class ReaderViewController: UIViewController {
 
         pager.translatesAutoresizingMaskIntoConstraints = false
         pager.onPageChange = { [weak self] index in self?.handlePageChange(index) }
+        pager.onPageSwipe = { [weak self] direction in self?.flipPage(by: direction) }
         pager.onBlockTap = { [weak self] block, kind in
             guard kind != .image else { return }
             self?.selectBlock(block)
         }
+        pager.onSelectParagraph = { [weak self] block in self?.selectParagraph(containing: block) }
         containerView.addSubview(pager)
 
         // The single coherent bottom control area: playback, an error, or the
@@ -302,13 +393,13 @@ final class ReaderViewController: UIViewController {
             bottomBar.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor),
 
             tableView.topAnchor.constraint(equalTo: containerView.topAnchor),
-            tableView.leadingAnchor.constraint(equalTo: containerView.leadingAnchor),
-            tableView.trailingAnchor.constraint(equalTo: containerView.trailingAnchor),
+            tableView.leadingAnchor.constraint(equalTo: containerView.safeAreaLayoutGuide.leadingAnchor),
+            tableView.trailingAnchor.constraint(equalTo: containerView.safeAreaLayoutGuide.trailingAnchor),
             tableView.bottomAnchor.constraint(equalTo: containerView.bottomAnchor),
 
             pager.topAnchor.constraint(equalTo: containerView.topAnchor),
-            pager.leadingAnchor.constraint(equalTo: containerView.leadingAnchor),
-            pager.trailingAnchor.constraint(equalTo: containerView.trailingAnchor),
+            pager.leadingAnchor.constraint(equalTo: containerView.safeAreaLayoutGuide.leadingAnchor),
+            pager.trailingAnchor.constraint(equalTo: containerView.safeAreaLayoutGuide.trailingAnchor),
             pager.bottomAnchor.constraint(equalTo: containerView.bottomAnchor),
 
             errorStack.centerYAnchor.constraint(equalTo: containerView.centerYAnchor),
@@ -319,6 +410,7 @@ final class ReaderViewController: UIViewController {
         errorStack.isHidden = true
 
         let tableBackgroundTap = UITapGestureRecognizer(target: self, action: #selector(backgroundTapped(_:)))
+        tableBackgroundTap.cancelsTouchesInView = false
         tableView.addGestureRecognizer(tableBackgroundTap)
         pager.onSurfaceTap = { [weak self] point in
             guard let self else { return }
@@ -336,48 +428,70 @@ final class ReaderViewController: UIViewController {
 
     private func bindModel() {
         model.objectWillChange
-            .receive(on: DispatchQueue.main)
-            .sink { [weak self] _ in self?.modelDidChange() }
+            .sink { [weak self] _ in
+                guard let self, !self.modelRenderScheduled else { return }
+                self.modelRenderScheduled = true
+                DispatchQueue.main.async { [weak self] in
+                    guard let self else { return }
+                    self.modelRenderScheduled = false
+                    self.modelDidChange()
+                }
+            }
             .store(in: &cancellables)
 
         AppServices.importer?.$job
             .receive(on: DispatchQueue.main)
             .sink { [weak self] job in
                 guard let self else { return }
-                if job?.completed != self.lastImportCompleted {
-                    self.lastImportCompleted = job?.completed
-                    self.model.reloadDocument()
+                let completed = job?.documentID == self.documentID ? job?.completed : nil
+                if completed != self.lastImportCompleted {
+                    self.lastImportCompleted = completed
+                    self.scheduleDocumentRefresh()
                 }
-                self.renderFooter()
             }
             .store(in: &cancellables)
     }
 
     private func bindSpeech() {
-        speech.$wordRange
-            .receive(on: DispatchQueue.main)
-            .sink { [weak self] _ in self?.updateSpeechHighlights() }
-            .store(in: &cancellables)
-
-        // objectWillChange lands before the new values do; one run-loop hop
-        // later the bar reads the settled playback state.
+        // AV publishes elapsed, remaining, highlight and state separately.
+        // Settle the burst once on main, and only rebuild menus when their
+        // presentation changes. Position ticks still update the readouts.
         speech.objectWillChange
-            .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in
-                DispatchQueue.main.async {
+                guard let self, !self.speechRenderScheduled else { return }
+                self.speechRenderScheduled = true
+                DispatchQueue.main.async { [weak self] in
                     guard let self else { return }
-                    self.bottomBar.configure(state: self.bottomBarState())
+                    self.speechRenderScheduled = false
+                    self.renderSpeech()
                 }
             }
             .store(in: &cancellables)
+    }
 
-        speech.$errorMessage
-            .receive(on: DispatchQueue.main)
-            .sink { [weak self] _ in
-                guard let self else { return }
-                self.bottomBar.configure(state: self.bottomBarState())
+    private func renderSpeech() {
+        let current = SpeechPresentation(
+            block: speech.activeBlockID, loading: speech.isLoading || isFindingNarration, playing: speech.isPlaying,
+            finished: speech.isFinished, canSkipBack: speech.canSkipBack, canSkipForward: speech.canSkipForward,
+            speed: speech.speed, error: speech.errorMessage
+        )
+        let change = lastSpeechPresentation != current
+        if change {
+            if current.loading && lastSpeechPresentation?.loading != true {
+                os_signpost(.event, log: Self.timing, name: "Reader audio controls ready")
             }
-            .store(in: &cancellables)
+            lastSpeechPresentation = current
+            bottomBar.configure(state: bottomBarState())
+        }
+        if change || lastHighlightRange != speechHighlightRange {
+            lastHighlightRange = speechHighlightRange
+            updateSpeechHighlights()
+        }
+        bottomBar.updatePlayback(elapsed: speech.elapsed, remaining: speech.remaining)
+        if current.playing || current.error != nil { endAudioTiming() }
+        if current.playing && change {
+            os_signpost(.event, log: Self.timing, name: "Reader audio playing state")
+        }
     }
 
     private func bindActivity() {
@@ -523,20 +637,28 @@ final class ReaderViewController: UIViewController {
     }
 
     private func observeContextSaves() {
+        guard let context = AppServices.context else { return }
         contextObserver = NotificationCenter.default.addObserver(
-            forName: .NSManagedObjectContextDidSave,
-            object: nil,
+            forName: NSManagedObjectContext.didMergeChangesObjectIDsNotification,
+            object: context,
             queue: .main
         ) { [weak self] notification in
-            guard let self,
-                  let saved = notification.object as? NSManagedObjectContext,
-                  let context = AppServices.context,
-                  saved !== context
-            else { return }
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) { [weak self] in
-                self?.model.reloadDocument()
-                self?.annotationsStore.refresh()
-            }
+            guard let self, let document = self.model.document else { return }
+            let updated = notification.userInfo?[NSManagedObjectContext.NotificationKey.updatedObjectIDs.rawValue]
+                as? Set<NSManagedObjectID>
+            guard updated?.contains(document.objectID) == true else { return }
+            self.scheduleDocumentRefresh()
+        }
+    }
+
+    private func scheduleDocumentRefresh() {
+        guard !documentRefreshScheduled else { return }
+        documentRefreshScheduled = true
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            self.documentRefreshScheduled = false
+            self.model.reloadDocument()
+            self.annotationsStore.refresh()
         }
     }
 
@@ -544,8 +666,8 @@ final class ReaderViewController: UIViewController {
 
     private func modelDidChange() {
         if navigationItem.title != model.document?.title
-            || lastToolbarSectionCount != model.sections.count {
-            navigationItem.title = model.document?.title
+            || lastToolbarSectionCount != model.sections.count
+            || lastToolbarHasPosition != (model.currentBlockID != nil) {
             renderToolbar()
         }
         renderContent(animated: true)
@@ -593,12 +715,7 @@ final class ReaderViewController: UIViewController {
 
         if displayMode == .scroll {
             let items = displayItems()
-            let signature = ScrollSignature(
-                first: items.first?.id,
-                last: items.last?.id,
-                count: items.count,
-                version: model.tailVersion
-            )
+            let signature = scrollSignature(for: items)
             if signature != lastScrollSignature {
                 let frontShifted = lastScrollSignature?.first != nil
                     && lastScrollSignature?.first != signature.first
@@ -632,9 +749,18 @@ final class ReaderViewController: UIViewController {
 
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
-        recomposePagesIfChanged()
+        if displayMode == .page {
+            recomposePagesIfChanged()
+        } else {
+            scrollToRequestedBlock()
+        }
         fitFooterToContent()
         lineGuide.refresh()
+        if !reportedFirstPage, view.window != nil,
+           (displayMode == .page ? !pages.isEmpty : !tableView.visibleCells.isEmpty) {
+            reportedFirstPage = true
+            os_signpost(.event, log: Self.timing, name: "First reading content laid out")
+        }
     }
 
     /// Composes pages again only when the resident window or the page
@@ -642,22 +768,42 @@ final class ReaderViewController: UIViewController {
     private func recomposePagesIfChanged() {
         guard displayMode == .page else { return }
         let items = model.displayItems()
+        let width = pager.bounds.width
+        let safeHeight = view.safeAreaLayoutGuide.layoutFrame.height
+        let controlsArePresent = speech.activeBlockID != nil || isFindingNarration || speech.errorMessage != nil || selectedBlockID != nil
+        let height: CGFloat
+        if controlsArePresent, let previous = lastPageSignature,
+           previous.width == width, previous.safeHeight == safeHeight {
+            // The player changes the visible area, not where the book's
+            // page starts. The page can scroll vertically while obscured.
+            height = previous.height
+        } else if controlsArePresent {
+            height = max(pager.bounds.height, safeHeight - bottomBar.indicatorHeight)
+        } else {
+            height = pager.bounds.height
+        }
         let signature = PageSignature(
-            first: items.first?.block.paragraphID,
-            last: items.last?.block.paragraphID,
+            first: items.first?.id,
+            last: items.last?.id,
             count: items.count,
-            width: pager.bounds.width,
-            height: pager.bounds.height,
+            width: width,
+            height: height,
+            safeHeight: safeHeight,
             version: model.tailVersion
         )
         guard signature != lastPageSignature else { return }
         lastPageSignature = signature
-        guard pager.bounds.width > 40, pager.bounds.height > 80 else {
+        guard width > 40, height > 80, pager.bounds.height > 1 else {
             lastPageSignature = nil
             return
         }
-        pages = ReaderPageLayout.pages(for: items, width: pager.bounds.width, height: pager.bounds.height)
-        pager.recompose(pages: pages, anchor: targetPageIndex(), annotationsByBlock: annotationRangesByBlock())
+        let trace = OSSignpostID(log: Self.timing)
+        os_signpost(.begin, log: Self.timing, name: "Compose visible reading window", signpostID: trace)
+        defer { os_signpost(.end, log: Self.timing, name: "Compose visible reading window", signpostID: trace) }
+        pages = ReaderPageLayout.pages(for: items, width: width, height: height, margins: readerSettings.margins)
+        visiblePageIndex = targetPageIndex() ?? 0
+        pager.recompose(pages: pages, anchor: visiblePageIndex, annotationsByBlock: annotationRangesByBlock())
+        updateSpeechHighlights()
     }
 
     /// Block-local annotation ranges for the resident window, so highlights
@@ -693,8 +839,9 @@ final class ReaderViewController: UIViewController {
         guard displayMode == .page, !pages.isEmpty,
               let target = targetPageIndex(),
               target != visiblePageIndex else { return }
-        pager.setPage(target)
-        handlePageChange(target)
+        pager.setPage(target, animated: false)
+        visiblePageIndex = target
+        updateSpeechHighlights()
     }
 
     /// The footer after the text: import state, recoverable imports, and the
@@ -748,29 +895,74 @@ final class ReaderViewController: UIViewController {
     }
 
     private func scrollToRequestedBlock() {
+        let items = displayItems()
         guard let request = model.blockScrollRequest,
-              request != lastHandledScrollRequest else { return }
+              request != lastHandledScrollRequest,
+              tableView.window != nil, tableView.bounds.height > 0,
+              lastScrollSignature == scrollSignature(for: items),
+              let index = items.firstIndex(where: { $0.id == request.blockID }),
+              index < tableView.numberOfRows(inSection: 0) else { return }
         lastHandledScrollRequest = request
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.06) { [weak self] in
-            guard let self, self.displayMode == .scroll else { return }
-            let items = self.displayItems()
-            guard let index = items.firstIndex(where: { $0.id == request.blockID }) else { return }
-            self.tableView.scrollToRow(
-                at: IndexPath(row: index, section: 0),
-                at: .top,
-                animated: false
-            )
-        }
+        isApplyingReload = true
+        defer { isApplyingReload = false }
+        tableView.layoutIfNeeded()
+        let path = IndexPath(row: index, section: 0)
+        tableView.scrollToRow(at: path, at: .top, animated: false)
+        lastReportedTopBlock = request.blockID
+        guard let pageAnchor, pageAnchor.firstBlockID == request.blockID,
+              let cell = tableView.cellForRow(at: path) as? ReaderBlockCell,
+              let text = cell.content.readingTextView else { return }
+        let blockStart = cell.content.block?.startUTF16 ?? 0
+        let offset = pageAnchor.firstTextOffset - blockStart
+        guard offset > 0, let position = text.position(from: text.beginningOfDocument, offset: offset) else { return }
+        let target = text.convert(text.caretRect(for: position), to: tableView).minY
+        guard target.isFinite else { return }
+        let inset = tableView.adjustedContentInset
+        let bottom = tableView.contentSize.height + inset.bottom - tableView.bounds.height
+        tableView.setContentOffset(
+            CGPoint(x: tableView.contentOffset.x, y: max(-inset.top, min(target - inset.top, bottom))), animated: false
+        )
     }
 
     private func displayItems() -> [ReaderDisplayItem] {
         model.displayItems()
     }
 
+    private func scrollSignature(for items: [ReaderDisplayItem]) -> ScrollSignature {
+        ScrollSignature(first: items.first?.id, last: items.last?.id, count: items.count, version: model.tailVersion)
+    }
+
     // MARK: - Toolbar
 
+    private func readerChromeColor(_ color: UIColor) -> UIColor {
+        guard readerSettings.interfaceStyle != .unspecified else { return color }
+        return color.resolvedColor(with: UITraitCollection(userInterfaceStyle: readerSettings.interfaceStyle))
+    }
+
+    private func updateNavigationAppearance() {
+        let foreground = readerChromeColor(.label)
+        let appearance = MargenTheme.Interface.navigationAppearance(
+            background: readerSettings.backgroundOverride ?? readerChromeColor(.systemBackground),
+            foreground: foreground,
+            divider: readerChromeColor(.separator).withAlphaComponent(0.24)
+        )
+        appearance.titleTextAttributes = [
+            .font: MargenTheme.TabContent.font(.subheadline, weight: .semibold, compatibleWith: traitCollection),
+            .foregroundColor: foreground,
+        ]
+        navigationItem.standardAppearance = appearance
+        navigationItem.scrollEdgeAppearance = appearance
+        navigationItem.compactAppearance = appearance
+    }
+
     private func renderToolbar() {
+        // The native navigation label sizes alongside Back and the toolbar
+        // actions without relying on a custom view installed before loading.
+        if navigationItem.title != model.document?.title {
+            navigationItem.title = model.document?.title
+        }
         lastToolbarSectionCount = model.sections.count
+        lastToolbarHasPosition = model.currentBlockID != nil
         var items: [UIBarButtonItem] = []
 
         let modeSymbol = displayMode == .scroll ? "rectangle.split.2x1" : "text.justify.leading"
@@ -795,57 +987,65 @@ final class ReaderViewController: UIViewController {
         tocItem.isEnabled = !model.sections.isEmpty
         items.append(tocItem)
 
-        if showsRepasoShortcut {
-            let repasoItem = UIBarButtonItem(
-                image: UIImage(systemName: "checkmark.circle"),
-                style: .plain,
-                target: self,
-                action: #selector(showRepaso)
-            )
-            repasoItem.accessibilityLabel = "Repaso"
-            repasoItem.isEnabled = model.currentParagraphID != nil
-            items.append(repasoItem)
-        }
-
-        // Secondary actions live in one labeled overflow so the top bar stays
-        // calm at narrow widths.
-        var menuChildren: [UIMenuElement] = []
-        if model.format == .pdf {
-            let pdfAction = UIAction(
-                title: "Ver página del PDF",
-                image: UIImage(systemName: "doc.text.magnifyingglass")
-            ) { [weak self] _ in self?.showPDFPage() }
-            pdfAction.attributes = model.sourceURL == nil ? [.disabled] : []
-            menuChildren.append(pdfAction)
-            menuChildren.append(UIMenu(options: .displayInline, children: []))
-        }
-
         let bookmarkTitled = currentLocationBookmarked
         let bookmarkAction = UIAction(
             title: bookmarkTitled ? "Quitar marcador" : "Agregar marcador",
             image: UIImage(systemName: bookmarkTitled ? "bookmark.slash" : "bookmark"),
             attributes: model.currentParagraphID == nil ? [.disabled] : []
         ) { [weak self] _ in self?.toggleBookmark() }
-        menuChildren.append(bookmarkAction)
 
         let searchAction = UIAction(
             title: "Buscar en el libro",
             image: UIImage(systemName: "magnifyingglass")
         ) { [weak self] _ in self?.showSearch() }
-        menuChildren.append(searchAction)
 
         let audioAction = UIAction(
             title: "Audio del libro",
             image: UIImage(systemName: "waveform.circle")
         ) { [weak self] _ in self?.showBookAudio() }
-        menuChildren.append(audioAction)
 
         let settingsAction = UIAction(
             title: "Temas y ajustes",
             image: UIImage(systemName: "textformat")
         ) { [weak self] _ in self?.showSettings() }
-        menuChildren.append(settingsAction)
-        menuChildren.append(UIMenu(options: .displayInline, children: []))
+        var navigationActions: [UIMenuElement] = [bookmarkAction, searchAction]
+        if annotationReturnAnchor != nil {
+            navigationActions.append(UIAction(title: "Volver a la lectura anterior", image: UIImage(systemName: "arrow.uturn.backward")) { [weak self] _ in
+                self?.returnFromAnnotation()
+            })
+        }
+        if model.format == .pdf {
+            navigationActions.append(UIAction(
+                title: "Ver página del PDF", image: UIImage(systemName: "doc.text.magnifyingglass"),
+                attributes: model.sourceURL == nil ? [.disabled] : []
+            ) { [weak self] _ in self?.showPDFPage() })
+        }
+        let hasPosition = model.currentBlockID != nil
+        let narrateAction = UIAction(
+            title: "Escuchar desde aquí", image: UIImage(systemName: "headphones"),
+            attributes: hasPosition ? [] : [.disabled]
+        ) { [weak self] _ in self?.startNarration() }
+        let followAction = UIAction(
+            title: "Seguir la narración en pantalla", image: UIImage(systemName: "eye"),
+            state: followsNarration ? .on : .off
+        ) { [weak self] _ in
+            self?.toggleNarrationFollowing()
+        }
+        let selectAction = UIAction(
+            title: "Seleccionar párrafo actual", image: UIImage(systemName: "text.alignleft"),
+            attributes: hasPosition ? [] : [.disabled]
+        ) { [weak self] _ in
+            guard let self, let id = self.model.currentBlockID,
+                  let item = self.displayItems().first(where: { $0.id == id }), item.kind != .image else { return }
+            self.selectParagraph(containing: item.block)
+        }
+        var readingActions: [UIMenuElement] = [narrateAction, followAction, selectAction, settingsAction, audioAction]
+        if showsRepasoShortcut {
+            readingActions.append(UIAction(
+                title: "Repaso", image: UIImage(systemName: "checkmark.circle"),
+                attributes: model.currentParagraphID == nil ? [.disabled] : []
+            ) { [weak self] _ in self?.showRepaso() })
+        }
 
         let reminderMenu = UIMenu(
             title: "Recordatorio",
@@ -861,15 +1061,25 @@ final class ReaderViewController: UIViewController {
                 },
             ]
         )
-        menuChildren.append(reminderMenu)
+        let groups: [UIMenuElement] = [
+            UIMenu(title: "En el libro", options: .displayInline, children: navigationActions),
+            UIMenu(title: "Herramientas de lectura", options: .displayInline, children: readingActions),
+            reminderMenu,
+        ]
 
         let moreItem = UIBarButtonItem(
             image: UIImage(systemName: "ellipsis.circle"),
-            menu: UIMenu(children: menuChildren)
+            menu: UIMenu(children: groups)
         )
         moreItem.accessibilityLabel = "Más opciones"
+        if hasPosition {
+            moreItem.accessibilityHint = "Incluye Escuchar desde aquí y las herramientas del libro."
+        }
         items.append(moreItem)
 
+        for item in items {
+            item.tintColor = readerChromeColor(.label)
+        }
         navigationItem.rightBarButtonItems = items
     }
 
@@ -881,20 +1091,11 @@ final class ReaderViewController: UIViewController {
         return items[indexPath.row]
     }
 
-    /// Tapping a block reveals its actions in the bottom bar; tapping again
-    /// hides them. The parent paragraph is the saved anchor either way, and
-    /// the selection survives opening sheets and menus.
+    /// An explicit selection only changes the action bar, never the saved location.
     private func selectBlock(_ block: ReadingBlock) {
         let isSelected = selectedBlockID == block.id
         selectedBlockID = isSelected ? nil : block.id
         if !isSelected {
-            model.didScroll(to: block.id)
-            lastReportedTopBlock = block.id
-        } else {
-            lastReportedTopBlock = nil
-        }
-        if !isSelected {
-            // A block tap is not a text selection: hide any precise-range bar.
             hideSelectionBar()
         }
         reloadVisibleBlocks()
@@ -904,8 +1105,7 @@ final class ReaderViewController: UIViewController {
     }
 
     @objc private func backgroundTapped(_ gesture: UITapGestureRecognizer) {
-        // A tap on a text block belongs to the block (it toggles selection);
-        // anywhere else clears the selection.
+        // The text view owns text selection. Tapping outside clears it.
         guard let hitView = gesture.view?.hitTest(gesture.location(in: gesture.view), with: nil),
               hitView.selfOrAncestor(ofType: ReaderBlockContentView.self) == nil
         else { return }
@@ -929,24 +1129,32 @@ final class ReaderViewController: UIViewController {
             : ("En pausa", "speaker.pause")
     }
 
+    private var speechHighlightRange: NSRange? {
+        speech.wordRange ?? (speech.mode == .cloud && speech.isPlaying ? speech.passageRange : nil)
+    }
+
+    private var speechMark: ReaderSpeechMark? {
+        guard let blockID = speech.activeBlockID, let range = speechHighlightRange else { return nil }
+        return ReaderSpeechMark(blockID: blockID, range: range, wholeParagraph: lastSpeechRequest?.wholeParagraph == true)
+    }
+
     /// Word-highlight updates touch only the block being spoken, so the rest
     /// of the page never re-lays out during playback.
     private func updateSpeechHighlights() {
-        let state = speech.activeBlockID != nil ? speechState() : nil
-        let range = speech.wordRange
+        let mark = speechMark
+        let state = mark != nil ? speechState() : nil
 
         for case let cell as ReaderBlockCell in tableView.visibleCells {
-            guard let id = cell.content.block?.id else { continue }
-            if id == speech.activeBlockID {
-                cell.content.updateSpeech(wordRange: range, speechState: state)
+            guard let block = cell.content.block else { continue }
+            if let range = mark?.range(in: block) {
+                cell.content.updateSpeech(wordRange: range, speechState: state, showsInlineStatus: false)
             } else if cell.content.isShowingSpeech {
                 cell.content.updateSpeech(wordRange: nil, speechState: nil)
             }
         }
         if displayMode == .page {
-            pager.updateSpeech(activeBlockID: speech.activeBlockID, wordRange: range, state: state)
+            pager.updateSpeech(mark: mark, state: state)
         }
-        bottomBar.updatePlayback()
     }
 
     // MARK: - Scroll mode
@@ -957,6 +1165,12 @@ final class ReaderViewController: UIViewController {
     /// load lands exactly where the reader was.
     private func targetPageIndex() -> Int? {
         guard let current = model.currentBlockID else { return pages.firstIndex(where: { !$0.items.isEmpty }) }
+        if let pageAnchor, pageAnchor.firstBlockID == current,
+           let matchingPage = pages.firstIndex(where: { page in
+               page.items.contains { $0.id == current && $0.containsSourceOffset(pageAnchor.firstTextOffset) }
+           }) {
+            return matchingPage
+        }
         return pages.firstIndex { page in
             page.items.contains { $0.id == current }
         } ?? pages.firstIndex(where: { !$0.items.isEmpty })
@@ -966,6 +1180,9 @@ final class ReaderViewController: UIViewController {
         guard pages.indices.contains(index) else { return }
         visiblePageIndex = index
         let page = pages[index]
+        pageAnchor = page.id
+        selectedBlockID = nil
+        hideSelectionBar()
         if let first = page.items.first {
             model.didScroll(to: first.id)
         }
@@ -976,6 +1193,7 @@ final class ReaderViewController: UIViewController {
             model.loadMoreBefore()
         }
         bottomBar.configure(state: bottomBarState())
+        updateSpeechHighlights()
         lineGuide.refresh()
     }
 
@@ -999,7 +1217,6 @@ final class ReaderViewController: UIViewController {
         let next = visiblePageIndex + offset
         if pages.indices.contains(next) {
             pager.setPage(next)
-            handlePageChange(next)
         } else if offset > 0 {
             model.loadMoreAfter()
         } else {
@@ -1019,19 +1236,20 @@ final class ReaderViewController: UIViewController {
             title: block.text,
             preferredVoice: preferredSpeechVoice,
             onListenDevice: { [weak self] in
-                self?.playBlockOnDevice(block: block, paragraphID: paragraph.id)
+                self?.playBlockOnDevice(block: block)
             },
             onListenCloud: { [weak self] in
-                self?.requestCloudSpeech(block: block, paragraphID: paragraph.id)
+                self?.requestCloudSpeech(block: block)
             },
             onUnderstand: { [weak self] in
-                self?.openHelp(block: block, paragraphID: paragraph.id)
+                self?.openHelp(block: block)
             }
         )
     }
 
     private func updatePageSelectedActions() {
-        bottomBar.setSelectedActions(pageSelectedActions())
+        bottomBar.setSelectedActions(speech.activeBlockID == nil && !speech.isLoading && !isFindingNarration
+            ? pageSelectedActions() : nil)
     }
 
     // MARK: - Modes
@@ -1040,7 +1258,8 @@ final class ReaderViewController: UIViewController {
         selectedBlockID = nil
         hideSelectionBar()
         lastReportedTopBlock = nil
-        lastPageSignature = nil
+        let trace = OSSignpostID(log: Self.timing)
+        os_signpost(.begin, log: Self.timing, name: "Reading mode transition", signpostID: trace)
         let next: DisplayMode = displayMode == .scroll ? .page : .scroll
         UserDefaults.standard.set(next.rawValue, forKey: Self.displayModeKey)
         if next == .scroll {
@@ -1049,11 +1268,12 @@ final class ReaderViewController: UIViewController {
         renderToolbar()
         UIView.transition(
             with: containerView,
-            duration: 0.2,
+            duration: UIAccessibility.isReduceMotionEnabled ? 0 : 0.2,
             options: [.transitionCrossDissolve, .curveEaseInOut]
         ) {
             self.renderContent(animated: true)
         } completion: { [weak self] _ in
+            os_signpost(.end, log: Self.timing, name: "Reading mode transition", signpostID: trace)
             self?.updatePageSelectedActions()
             guard let self else { return }
             self.bottomBar.configure(state: self.bottomBarState())
@@ -1071,22 +1291,14 @@ final class ReaderViewController: UIViewController {
                 detail: bookmark.sectionTitle ?? "Sección \(bookmark.sectionIndex + 1)"
             )
         }
-        let annotations = annotationsStore.annotationsByParagraph.values.flatMap { $0 }
-            .sorted { $0.createdAt < $1.createdAt }
-            .map { annotation in
-                ReaderContentsViewController.AnnotationRow(
-                    annotation: annotation,
-                    title: annotation.quotedText,
-                    detail: annotation.noteText ?? "Sección \(annotation.sectionIndex + 1)"
-                )
-            }
         let contents = ReaderContentsViewController(
             sections: model.sections,
             currentIndex: model.currentSectionIndex,
             bookmarks: bookmarks,
-            annotations: annotations
+            annotations: annotationRows()
         )
         contents.onSelect = { [weak self] section in
+            self?.pageAnchor = nil
             self?.model.jump(to: section)
             self?.presentedViewController?.dismiss(animated: true)
         }
@@ -1095,22 +1307,134 @@ final class ReaderViewController: UIViewController {
                 // Reopen at the exact saved block, not just the paragraph:
                 // the bookmark keeps the fragment of a long paragraph where
                 // it was placed.
+                self?.pageAnchor = nil
                 self?.model.jump(to: row.paragraphID, blockIndex: row.blockIndex)
             }
         }
-        contents.onSelectAnnotation = { [weak self] row in
-            self?.presentedViewController?.dismiss(animated: true) {
-                self?.model.jump(to: row.annotation.paragraphID)
+        contents.onSelectAnnotation = { [weak self, weak contents] row in
+            guard let self, let contents else { return }
+            if let note = row.annotation.noteText {
+                self.showSavedNote(note, annotation: row.annotation, from: contents)
+            } else {
+                self.jumpToAnnotation(row.annotation, from: contents)
             }
         }
-        contents.onDeleteAnnotation = { [weak self] row in
-            self?.annotationsStore.remove(row.annotation)
+        contents.onDeleteAnnotation = { [weak self, weak contents] row in
+            guard let self, let contents else { return false }
+            return self.removeAnnotation(row.annotation, from: contents, contents: contents)
         }
         let navigation = UINavigationController(rootViewController: contents)
-        contents.navigationItem.rightBarButtonItem = UIBarButtonItem(title: "Cerrar", primaryAction: UIAction { _ in
-            navigation.dismiss(animated: true)
+        navigation.navigationBar.tintColor = MargenTheme.Companion.text
+        contents.navigationItem.rightBarButtonItem = UIBarButtonItem(title: "Cerrar", primaryAction: UIAction { [weak navigation] _ in
+            navigation?.dismiss(animated: true)
         })
         present(navigation, animated: true)
+    }
+
+    private func annotationRows() -> [ReaderContentsViewController.AnnotationRow] {
+        annotationsStore.annotationsByParagraph.values.flatMap { $0 }
+            .sorted { $0.createdAt < $1.createdAt }
+            .map { annotation in
+                ReaderContentsViewController.AnnotationRow(
+                    annotation: annotation,
+                    title: annotation.quotedText,
+                    detail: annotation.noteText ?? "Sección \(annotation.sectionIndex + 1)"
+                )
+            }
+    }
+
+    private func showSavedNote(_ text: String, annotation: ReaderAnnotation, from contents: ReaderContentsViewController) {
+        let detail = ReaderNoteDetailViewController(
+            note: text, quote: annotation.quotedText, canLocateQuote: canLocate(annotation)
+        )
+        detail.onJump = { [weak self, weak detail] in
+            guard let detail else { return }
+            self?.jumpToAnnotation(annotation, from: detail)
+        }
+        detail.onEdit = { [weak self, weak detail, weak contents] in
+            guard let self, let detail, let contents else { return }
+            self.presentNoteEditor(note: annotation.noteText ?? "", from: detail) { [weak self, weak detail, weak contents] note in
+                guard let self, let detail, let contents else { return }
+                do {
+                    try self.annotationsStore.updateNote(annotation, note: note)
+                    detail.setNote(note)
+                    contents.updateAnnotations(self.annotationRows())
+                    self.announceLocalChange("Nota guardada.")
+                } catch {
+                    self.presentAnnotationError("No se pudo guardar la nota.", from: detail)
+                }
+            }
+        }
+        detail.onDelete = { [weak self, weak detail, weak contents] in
+            guard let self, let detail, let contents else { return }
+            if self.removeAnnotation(annotation, from: detail, contents: contents) {
+                detail.navigationController?.popViewController(animated: !UIAccessibility.isReduceMotionEnabled)
+            }
+        }
+        contents.navigationController?.pushViewController(detail, animated: !UIAccessibility.isReduceMotionEnabled)
+    }
+
+    private func canLocate(_ annotation: ReaderAnnotation) -> Bool {
+        guard let context = AppServices.context, let document = model.document else { return false }
+        let request = NSFetchRequest<ReadingParagraph>(entityName: "ReadingParagraph")
+        request.predicate = NSPredicate(format: "id == %@ AND document == %@", annotation.paragraphID as CVarArg, document)
+        request.fetchLimit = 1
+        guard let paragraph = (try? context.fetch(request))?.first else { return false }
+        return !annotationsStore.isStale(annotation, paragraphText: paragraph.text)
+    }
+
+    private func jumpToAnnotation(_ annotation: ReaderAnnotation, from controller: UIViewController) {
+        guard canLocate(annotation) else {
+            presentAnnotationError("El fragmento guardado ya no coincide con el texto.", from: controller)
+            return
+        }
+        let paragraphID = annotation.paragraphID
+        let offset = annotation.paragraphRange.location
+        controller.navigationController?.dismiss(animated: true) { [weak self] in
+            guard let self else { return }
+            if let previous = self.model.currentBlockID {
+                self.annotationReturnAnchor = (previous, self.pageAnchor)
+            }
+            self.model.jump(to: paragraphID, utf16Offset: offset)
+            if let id = self.model.currentBlockID {
+                self.pageAnchor = ReaderPageID(firstBlockID: id, firstTextOffset: offset)
+            }
+            self.renderToolbar()
+        }
+    }
+
+    private func returnFromAnnotation() {
+        guard let anchor = annotationReturnAnchor else { return }
+        annotationReturnAnchor = nil
+        pageAnchor = anchor.page
+        model.jump(to: anchor.block.paragraphID, blockIndex: anchor.block.index)
+        renderToolbar()
+    }
+
+    private func removeAnnotation(
+        _ annotation: ReaderAnnotation, from controller: UIViewController, contents: ReaderContentsViewController
+    ) -> Bool {
+        do {
+            try annotationsStore.remove(annotation)
+            contents.updateAnnotations(annotationRows())
+            refreshAfterAnnotationChange()
+            announceLocalChange("Anotación eliminada.")
+            return true
+        } catch {
+            presentAnnotationError("No se pudo eliminar la anotación.", from: controller)
+            return false
+        }
+    }
+
+    private func presentAnnotationError(_ text: String, from controller: UIViewController) {
+        let alert = UIAlertController(title: text, message: nil, preferredStyle: .alert)
+        alert.addAction(UIAlertAction(title: "Aceptar", style: .default))
+        controller.present(alert, animated: true)
+    }
+
+    private func announceLocalChange(_ message: String) {
+        UINotificationFeedbackGenerator().notificationOccurred(.success)
+        UIAccessibility.post(notification: .announcement, argument: message)
     }
 
     /// True when the exact block the reader is on already has a bookmark.
@@ -1128,8 +1452,11 @@ final class ReaderViewController: UIViewController {
               let paragraph = model.paragraphs.first(where: { $0.id == paragraphID })
         else { return }
         if currentLocationBookmarked {
-            annotationsStore.removeBookmark(document: document, paragraphID: paragraphID, blockIndex: blockIndex)
-            notice = "Marcador quitado."
+            if annotationsStore.removeBookmark(document: document, paragraphID: paragraphID, blockIndex: blockIndex) {
+                announceLocalChange("Marcador quitado.")
+            } else {
+                notice = "No se pudo quitar el marcador."
+            }
         } else {
             do {
                 _ = try annotationsStore.addBookmark(
@@ -1140,7 +1467,7 @@ final class ReaderViewController: UIViewController {
                     blockIndex: blockIndex,
                     label: nil
                 )
-                notice = "Marcador guardado. Lo encuentras en Contenidos."
+                announceLocalChange("Marcador guardado. Lo encuentras en Contenidos.")
             } catch {
                 notice = "No se pudo guardar el marcador. \(error.localizedDescription)"
             }
@@ -1155,6 +1482,7 @@ final class ReaderViewController: UIViewController {
         search.onJump = { [weak self] paragraphID, _ in
             guard let self else { return }
             self.presentedViewController?.dismiss(animated: true) {
+                self.pageAnchor = nil
                 self.model.jump(to: paragraphID)
             }
         }
@@ -1173,6 +1501,8 @@ final class ReaderViewController: UIViewController {
         if let sheet = navigation.sheetPresentationController {
             sheet.detents = [.medium(), .large()]
             sheet.prefersGrabberVisible = true
+            sheet.preferredCornerRadius = 26
+            sheet.prefersScrollingExpandsWhenScrolledToEdge = true
         }
         present(navigation, animated: true)
     }
@@ -1248,43 +1578,149 @@ final class ReaderViewController: UIViewController {
         present(navigation, animated: true)
     }
 
-    private func playBlockOnDevice(block: ReadingBlock, paragraphID: UUID) {
-        savePosition(paragraphID)
-        lastSpeechRequest = SpeechRequest(block: block, paragraphID: paragraphID, cloud: false)
+    private func beginAudioTiming() {
+        endAudioTiming()
+        let trace = OSSignpostID(log: Self.timing)
+        audioStart = trace
+        os_signpost(.begin, log: Self.timing, name: "Audio command to playback state", signpostID: trace)
+    }
+
+    private func endAudioTiming() {
+        guard let trace = audioStart else { return }
+        audioStart = nil
+        os_signpost(.end, log: Self.timing, name: "Audio command to playback state", signpostID: trace)
+    }
+
+    private var followsNarration: Bool {
+        UserDefaults.standard.bool(forKey: Self.followsNarrationKey)
+    }
+
+    func toggleNarrationFollowing() {
+        UserDefaults.standard.set(!followsNarration, forKey: Self.followsNarrationKey)
+        renderToolbar()
+    }
+
+    private func stopSpeech() {
+        speechTask?.cancel()
+        speechTask = nil
+        narrationStartBlockID = nil
+        narrationOrigin = nil
+        isFindingNarration = false
+        endAudioTiming()
+        speech.stop()
+    }
+
+    func startNarration() {
+        startNarration(from: nil, atOffset: nil)
+    }
+
+    private func startNarration(from anchor: ReadingBlockID?, atOffset startingOffset: Int?) {
+        guard let id = anchor ?? model.currentBlockID else { return }
+        let firstSlice = displayMode == .page && pages.indices.contains(visiblePageIndex)
+            ? pages[visiblePageIndex].items.first : nil
+        let visibleOffset = firstSlice?.id == id
+            ? (firstSlice.map { $0.renderedBlock.startUTF16 - $0.block.startUTF16 } ?? 0) : 0
+        let offset = startingOffset ?? visibleOffset
+        stopSpeech()
+        speech.errorMessage = nil
+        lastSpeechRequest = nil
+        narrationStartBlockID = id
+        narrationOrigin = (id, offset)
+        isFindingNarration = true
+        beginAudioTiming()
+        renderSpeech()
+        speechTask = Task { [weak self] in
+            guard let self else { return }
+            do {
+                let first = try await self.model.firstNarratableBlock(atOrAfter: id)
+                try Task.checkCancellation()
+                self.speechTask = nil
+                self.isFindingNarration = false
+                guard let first else {
+                    self.speech.errorMessage = "No queda texto para escuchar."
+                    return
+                }
+                self.speech.playContinuouslyOnDevice(
+                    from: first,
+                    startOffset: first.id == id ? offset : 0,
+                    next: { [weak self] currentID in
+                        try await self?.model.nextNarratableBlock(after: currentID)
+                    },
+                    onBlockStarted: { [weak self] playingID in
+                        guard let self else { return }
+                        self.narrationStartBlockID = playingID
+                        if self.followsNarration, self.model.currentBlockID != playingID {
+                            self.moveReadingToNarration(playingID)
+                        }
+                    }
+                )
+            } catch is CancellationError {
+                return
+            } catch {
+                self.speechTask = nil
+                self.isFindingNarration = false
+                self.speech.errorMessage = "No se pudo preparar el texto para escuchar."
+            }
+        }
+    }
+
+    private func moveReadingToNarration(_ id: ReadingBlockID) {
+        pageAnchor = nil
+        model.jump(to: id.paragraphID, blockIndex: id.index)
+    }
+
+    private func playBlockOnDevice(
+        block: ReadingBlock, text: String? = nil, highlightOffset: Int = 0, wholeParagraph: Bool = false
+    ) {
+        stopSpeech()
+        os_signpost(.event, log: Self.timing, name: "On-device voice selected")
+        beginAudioTiming()
+        let passage = text ?? block.text
+        lastSpeechRequest = SpeechRequest(
+            block: block, text: passage, highlightOffset: highlightOffset, cloud: false, wholeParagraph: wholeParagraph
+        )
         preferredSpeechVoice = "device"
         hideSelectionBar()
-        speech.playOnDevice(id: block.id, text: block.text)
+        speech.playOnDevice(id: block.id, text: passage, highlightOffset: highlightOffset)
     }
 
-    private func requestCloudSpeech(block: ReadingBlock, paragraphID: UUID) {
-        savePosition(paragraphID)
-        lastSpeechRequest = SpeechRequest(block: block, paragraphID: paragraphID, cloud: true)
+    private func requestCloudSpeech(
+        block: ReadingBlock, text: String? = nil, highlightOffset: Int = 0, wholeParagraph: Bool = false
+    ) {
+        stopSpeech()
+        speech.errorMessage = nil
+        let request = SpeechRequest(
+            block: block, text: text ?? block.text, highlightOffset: highlightOffset, cloud: true, wholeParagraph: wholeParagraph
+        )
+        lastSpeechRequest = request
         preferredSpeechVoice = "cloud"
         hideSelectionBar()
-        // Audio already cached locally plays without any request and without
-        // asking again; only a chunk that would leave the device needs the
-        // explicit per-passage consent.
-        if cloudPassageNeedsNetwork(block: block) {
-            presentCloudConsent(block: block)
-        } else {
-            speech.playDeepgram(id: block.id, text: block.text, client: client)
+        speechTask = Task { [weak self] in
+            guard let self else { return }
+            let trace = OSSignpostID(log: Self.timing)
+            os_signpost(.begin, log: Self.timing, name: "Audio cache preflight", signpostID: trace)
+            let cached = await self.speech.hasCachedDeepgramAudio(for: request.text)
+            os_signpost(.end, log: Self.timing, name: "Audio cache preflight", signpostID: trace)
+            guard !Task.isCancelled else { return }
+            self.speechTask = nil
+            if cached {
+                os_signpost(.event, log: Self.timing, name: "Cached cloud voice selected")
+                self.playCloudSpeech(request, permitNetwork: false)
+            } else {
+                self.presentCloudConsent(for: request)
+            }
         }
     }
 
-    /// True when at least one chunk of the passage is not in the local cache
-    /// and would be sent to Deepgram.
-    private func cloudPassageNeedsNetwork(block: ReadingBlock) -> Bool {
-        let language = speechLanguage(for: block.text)
-        return SpeechChunker.chunks(block.text).contains { chunk in
-            !SpeechAudioCache.hasAudio(forDigest: SpeechAudioCache.digest(of: chunk, language: language))
-        }
+    private func playCloudSpeech(_ request: SpeechRequest, permitNetwork: Bool) {
+        beginAudioTiming()
+        speech.playDeepgram(
+            id: request.block.id, text: request.text, client: client,
+            permitNetwork: permitNetwork, highlightOffset: request.highlightOffset
+        )
     }
 
-    private func speechLanguage(for text: String) -> String {
-        SpeechLanguage.code(for: text)
-    }
-
-    private func presentCloudConsent(block: ReadingBlock) {
+    private func presentCloudConsent(for request: SpeechRequest) {
         let alert = UIAlertController(
             title: "Escuchar con Deepgram",
             message: "Se enviará solo este fragmento a Deepgram para generar el audio.",
@@ -1292,14 +1728,20 @@ final class ReaderViewController: UIViewController {
         )
         alert.addAction(UIAlertAction(title: "Enviar y escuchar", style: .default) { [weak self] _ in
             guard let self else { return }
-            self.speech.playDeepgram(id: block.id, text: block.text, client: self.client)
+            os_signpost(.event, log: Self.timing, name: "Cloud voice consent granted")
+            self.playCloudSpeech(request, permitNetwork: true)
         })
         alert.addAction(UIAlertAction(title: "Cancelar", style: .cancel))
+        if let popover = alert.popoverPresentationController {
+            let source: UIView = bottomBar.isHidden ? view : bottomBar
+            popover.sourceView = source
+            popover.sourceRect = source.bounds
+        }
+        guard view.window != nil, presentedViewController == nil else { return }
         present(alert, animated: true)
     }
 
-    private func openHelp(block: ReadingBlock, paragraphID: UUID, passage: String? = nil) {
-        savePosition(paragraphID)
+    private func openHelp(block: ReadingBlock, passage: String? = nil) {
         helpReturnBlockID = block.id
         let help = ParagraphHelpViewController(paragraph: passage ?? block.text, client: client)
         help.modalPresentationStyle = .pageSheet
@@ -1310,16 +1752,6 @@ final class ReaderViewController: UIViewController {
         }
         help.onDisappearCallback = { [weak self] in self?.restoreHelpFocus() }
         present(help, animated: true)
-    }
-
-    private func savePosition(_ id: UUID) {
-        guard let document = model.document else { return }
-        do {
-            try document.savePosition(id)
-        } catch {
-            notice = "No se pudo guardar el avance. \(error.localizedDescription)"
-            presentNotice()
-        }
     }
 
     // MARK: - Selection actions
@@ -1333,8 +1765,27 @@ final class ReaderViewController: UIViewController {
     /// new consent).
     private func showSelectionActions(for block: ReadingBlock, blockRange: NSRange) {
         guard let paragraph = model.paragraphs.first(where: { $0.id == block.paragraphID }),
-              let paragraphRange = block.paragraphRange(forBlockRange: blockRange)
+              let paragraphRange = block.paragraphRange(forBlockRange: blockRange),
+              let logicalBlock = model.displayBlocks(for: paragraph).first(where: { $0.id == block.id })
         else { return }
+        showSelectionActions(for: paragraph, block: logicalBlock, paragraphRange: paragraphRange, wholeParagraph: false)
+    }
+
+    private func selectParagraph(containing block: ReadingBlock) {
+        guard let paragraph = model.paragraphs.first(where: { $0.id == block.paragraphID }),
+              let first = model.displayBlocks(for: paragraph).first else { return }
+        selectedBlockID = nil
+        clearNativeSelection(in: containerView)
+        updatePageSelectedActions()
+        showSelectionActions(
+            for: paragraph, block: first,
+            paragraphRange: NSRange(location: 0, length: paragraph.text.utf16.count), wholeParagraph: true
+        )
+    }
+
+    private func showSelectionActions(
+        for paragraph: ReadingParagraph, block: ReadingBlock, paragraphRange: NSRange, wholeParagraph: Bool
+    ) {
         let selectedText = Self.text(in: paragraph.text, range: paragraphRange)
         guard !selectedText.isEmpty else { return }
         let alreadyHighlighted = annotationsStore.hasAnnotation(
@@ -1375,17 +1826,44 @@ final class ReaderViewController: UIViewController {
             onUnderstand: { [weak self] in
                 guard let self else { return }
                 self.hideSelectionBar()
-                self.openHelp(block: block, paragraphID: block.paragraphID, passage: selectedText)
+                self.openHelp(block: block, passage: selectedText)
+            },
+            onListenDevice: { [weak self] in
+                self?.playBlockOnDevice(block: block, text: selectedText,
+                    highlightOffset: wholeParagraph ? 0 : paragraphRange.location - block.startUTF16, wholeParagraph: wholeParagraph)
+            },
+            onListenCloud: { [weak self] in
+                self?.requestCloudSpeech(block: block, text: selectedText,
+                    highlightOffset: wholeParagraph ? 0 : paragraphRange.location - block.startUTF16, wholeParagraph: wholeParagraph)
+            },
+            onDismiss: { [weak self] in
+                guard let self else { return }
+                self.hideSelectionBar()
+                self.clearNativeSelection(in: self.containerView)
             }
         )
+        let wasHidden = selectionBar.isHidden
         selectionActions = actions
         selectionBar.configure(actions)
         selectionBar.isHidden = false
+        if wasHidden, selectionBar.window != nil, !UIAccessibility.isReduceMotionEnabled {
+            selectionBar.alpha = 0.55
+            UIView.animate(withDuration: 0.14, delay: 0, options: [.allowUserInteraction, .beginFromCurrentState, .curveEaseOut]) {
+                self.selectionBar.alpha = 1
+            }
+        }
     }
 
     func hideSelectionBar() {
         selectionActions = nil
         selectionBar.isHidden = true
+    }
+
+    private func clearNativeSelection(in view: UIView) {
+        if let text = view as? BlockTextView, text.selectedRange.length > 0 {
+            text.selectedRange = NSRange(location: text.selectedRange.location, length: 0)
+        }
+        view.subviews.filter { !$0.isHidden }.forEach(clearNativeSelection(in:))
     }
 
     private static func text(in paragraphText: String, range: NSRange) -> String {
@@ -1414,7 +1892,7 @@ final class ReaderViewController: UIViewController {
                 range: range,
                 note: nil
             )
-            notice = "Resaltado guardado."
+            announceLocalChange("Resaltado guardado.")
         } catch {
             notice = "No se pudo guardar el resaltado. \(error.localizedDescription)"
         }
@@ -1424,8 +1902,7 @@ final class ReaderViewController: UIViewController {
     }
 
     private func openNoteEditor(block: ReadingBlock, paragraph: ReadingParagraph, range: NSRange) {
-        let editor = NoteEditorViewController(note: "")
-        editor.onSave = { [weak self] note in
+        presentNoteEditor(note: "", from: self) { [weak self] note in
             guard let self, let document = self.model.document else { return }
             do {
                 _ = try self.annotationsStore.addAnnotation(
@@ -1436,7 +1913,7 @@ final class ReaderViewController: UIViewController {
                     range: range,
                     note: note
                 )
-                self.notice = "Nota guardada. La encuentras en Contenidos."
+                self.announceLocalChange("Nota guardada. La encuentras en Contenidos.")
             } catch {
                 self.notice = "No se pudo guardar la nota. \(error.localizedDescription)"
             }
@@ -1444,13 +1921,18 @@ final class ReaderViewController: UIViewController {
             self.hideSelectionBar()
             self.presentNotice()
         }
+    }
+
+    private func presentNoteEditor(note: String, from presenter: UIViewController, onSave: @escaping (String) -> Void) {
+        let editor = NoteEditorViewController(note: note)
+        editor.onSave = onSave
         let navigation = UINavigationController(rootViewController: editor)
         navigation.modalPresentationStyle = .pageSheet
         if let sheet = navigation.sheetPresentationController {
             sheet.detents = [.medium(), .large()]
             sheet.prefersGrabberVisible = true
         }
-        present(navigation, animated: true)
+        presenter.present(navigation, animated: true)
     }
 
     private func share(selectedText: String) {
@@ -1504,7 +1986,7 @@ final class ReaderViewController: UIViewController {
     // MARK: - Bottom bar state
 
     private func bottomBarState() -> ReaderBottomBarState {
-        let playbackActive = speech.activeBlockID != nil || speech.isLoading
+        let playbackActive = speech.activeBlockID != nil || speech.isLoading || isFindingNarration
         let showsIndicator = displayMode == .page
         let selectedActions = pageSelectedActions()
         guard playbackActive || showsIndicator || speech.errorMessage != nil || selectedActions != nil
@@ -1514,7 +1996,7 @@ final class ReaderViewController: UIViewController {
         if let error = speech.errorMessage {
             state.speechError = ReaderBottomBarState.SpeechError(
                 message: error,
-                onRetry: lastSpeechRequest != nil ? { [weak self] in
+                onRetry: lastSpeechRequest != nil || narrationStartBlockID != nil ? { [weak self] in
                     self?.retrySpeech()
                 } : nil,
                 onClose: { [weak self] in
@@ -1528,7 +2010,7 @@ final class ReaderViewController: UIViewController {
                 speedOptions: [0.75, 1.0, 1.25, 1.5],
                 elapsed: speech.elapsed,
                 remaining: speech.remaining,
-                isLoading: speech.isLoading,
+                isLoading: speech.isLoading || isFindingNarration,
                 isPlaying: speech.isPlaying,
                 isFinished: speech.isFinished,
                 canSkipBack: speech.canSkipBack,
@@ -1538,34 +2020,48 @@ final class ReaderViewController: UIViewController {
                 onPlayPause: { [weak self] in
                     guard let self else { return }
                     if self.speech.isFinished {
-                        self.speech.replayFinished()
+                        if let origin = self.narrationOrigin {
+                            self.startNarration(from: origin.id, atOffset: origin.offset)
+                        } else {
+                            self.speech.replayFinished()
+                        }
                     } else {
                         self.speech.isPlaying ? self.speech.pause() : self.speech.resume()
                     }
                 },
                 onSkipForward: { [weak self] in self?.speech.skip(bySeconds: ParagraphSpeech.skipSeconds) },
-                onStop: { [weak self] in self?.speech.stop() }
+                onStop: { [weak self] in
+                    self?.stopSpeech()
+                },
+                supportsSeeking: speech.mode == .cloud,
+                sourceLabel: speech.mode == .cloud ? "Deepgram" : "Voz del iPhone",
+                isNarrating: narrationStartBlockID != nil
             )
         }
         if showsIndicator {
             if let contextLabel = model.sectionContextLabel {
                 state.sectionCue = (label: contextLabel, isPDF: model.format == .pdf)
             }
-            state.pageNumber = "Pág. \(visiblePageIndex + 1)"
+            if !pages.isEmpty { state.pageNumber = "Pág. \(visiblePageIndex + 1) del tramo" }
         }
         // The selected block's actions sit in the same predictable place in
         // both modes: this bottom bar row.
-        state.selectedActions = selectedActions
+        state.selectedActions = playbackActive ? nil : selectedActions
         return state
     }
 
     private func retrySpeech() {
-        guard let request = lastSpeechRequest else { return }
-        speech.errorMessage = nil
-        if request.cloud {
-            presentCloudConsent(block: request.block)
-        } else {
-            speech.playOnDevice(id: request.block.id, text: request.block.text)
+        if let narrationStartBlockID {
+            let retryOffset = narrationOrigin.flatMap { $0.id == narrationStartBlockID ? $0.offset : nil } ?? 0
+            startNarration(from: narrationStartBlockID, atOffset: retryOffset)
+        } else if let request = lastSpeechRequest {
+            if request.cloud {
+                requestCloudSpeech(block: request.block, text: request.text, highlightOffset: request.highlightOffset,
+                                   wholeParagraph: request.wholeParagraph)
+            } else {
+                playBlockOnDevice(block: request.block, text: request.text, highlightOffset: request.highlightOffset,
+                                  wholeParagraph: request.wholeParagraph)
+            }
         }
     }
 }
@@ -1594,33 +2090,36 @@ extension ReaderViewController: UITableViewDataSource {
             for: indexPath
         ) as! ReaderBlockCell
         guard let item = blockItem(at: indexPath) else { return cell }
-        let isSpeaking = speech.activeBlockID == item.block.id
+        cell.setReadingMargins(readerSettings.margins.inset)
+        let wordRange = speechMark?.range(in: item.block)
+        let isSpeaking = wordRange != nil
         let isSelected = selectedBlockID == item.block.id
-        let paragraphID = item.block.paragraphID
         let block = item.block
         cell.content.configure(
             block: block,
             kind: item.kind,
             isSelected: isSelected,
             isSpeaking: isSpeaking,
-            wordRange: isSpeaking ? speech.wordRange : nil,
+            wordRange: wordRange,
             speechState: isSpeaking ? speechState() : nil,
             annotationRanges: annotationRanges(forBlock: block),
             preferredVoice: preferredSpeechVoice,
             showsInlineActions: false,
+            showsInlineSpeechStatus: false,
             onSelect: { [weak self] in self?.selectBlock(block) },
             onListenDevice: { [weak self] in
-                self?.playBlockOnDevice(block: block, paragraphID: paragraphID)
+                self?.playBlockOnDevice(block: block)
             },
             onListenCloud: { [weak self] in
-                self?.requestCloudSpeech(block: block, paragraphID: paragraphID)
+                self?.requestCloudSpeech(block: block)
             },
             onUnderstand: { [weak self] in
                 guard let self else { return }
                 self.helpReturnButton = self.bottomBar.selectedUnderstandButton
-                self.openHelp(block: block, paragraphID: paragraphID)
+                self.openHelp(block: block)
             }
         )
+        cell.content.onSelectParagraph = { [weak self] in self?.selectParagraph(containing: block) }
         cell.content.onSelectionChanged = { [weak self] changedBlock, range in
             guard let self else { return }
             if let range {
@@ -1649,6 +2148,13 @@ extension ReaderViewController: UITableViewDelegate {
               !isApplyingReload,
               scrollView.bounds.height > 0
         else { return }
+        let previousHeight = lastScrollViewportHeight
+        lastScrollViewportHeight = scrollView.bounds.height
+        if let previousHeight, abs(previousHeight - scrollView.bounds.height) > 0.5,
+           !scrollView.isTracking && !scrollView.isDecelerating {
+            lineGuide.refresh()
+            return
+        }
         let topOffset = scrollView.contentOffset.y + tableView.adjustedContentInset.top + 1
         let distanceToEnd = tableView.contentSize.height + tableView.adjustedContentInset.bottom
             - scrollView.contentOffset.y - tableView.bounds.height
@@ -1662,6 +2168,7 @@ extension ReaderViewController: UITableViewDelegate {
             return
         }
         lastReportedTopBlock = item.id
+        if pageAnchor?.firstBlockID != item.id { pageAnchor = nil }
         model.didScroll(to: item.id)
         lineGuide.refresh()
     }
@@ -1677,6 +2184,14 @@ extension ReaderViewController: UITableViewDelegate {
             model.loadMoreAfter()
         }
     }
+
+    func scrollViewDidScrollToTop(_ scrollView: UIScrollView) {
+        guard scrollView === tableView,
+              let row = tableView.indexPathsForVisibleRows?.min(by: { $0.row < $1.row }),
+              let item = blockItem(at: row) else { return }
+        lastReportedTopBlock = item.id
+        model.didScroll(to: item.id)
+    }
 }
 
 // MARK: - Table cell
@@ -1684,6 +2199,13 @@ extension ReaderViewController: UITableViewDelegate {
 final class ReaderBlockCell: UITableViewCell {
     static let reuseIdentifier = "ReaderBlockCell"
     let content = ReaderBlockContentView()
+    private lazy var leftMargin = content.leadingAnchor.constraint(equalTo: contentView.leadingAnchor)
+    private lazy var rightMargin = content.trailingAnchor.constraint(equalTo: contentView.trailingAnchor)
+
+    func setReadingMargins(_ margin: CGFloat) {
+        leftMargin.constant = margin
+        rightMargin.constant = -margin
+    }
 
     override init(style: UITableViewCell.CellStyle, reuseIdentifier: String?) {
         super.init(style: style, reuseIdentifier: reuseIdentifier)
@@ -1698,8 +2220,8 @@ final class ReaderBlockCell: UITableViewCell {
         content.translatesAutoresizingMaskIntoConstraints = false
         NSLayoutConstraint.activate([
             content.topAnchor.constraint(equalTo: contentView.topAnchor, constant: 20),
-            content.leadingAnchor.constraint(equalTo: contentView.leadingAnchor),
-            content.trailingAnchor.constraint(equalTo: contentView.trailingAnchor),
+            leftMargin,
+            rightMargin,
             content.bottomAnchor.constraint(equalTo: contentView.bottomAnchor, constant: -2),
         ])
     }
@@ -1720,26 +2242,46 @@ final class ReaderBlockCell: UITableViewCell {
 final class PagedReaderView: UIView {
     private let scrollView = UIScrollView()
     private var pageViews: [ReaderPageContentView] = []
+    private var installedPageIndices: Set<Int> = []
+    private var isRecomposing = false
+    var paperColor: UIColor = .systemBackground {
+        didSet { scrollView.backgroundColor = paperColor }
+    }
     var onPageChange: ((Int) -> Void)?
     var onBlockTap: ((ReadingBlock, ParagraphKind) -> Void)?
+    var onSelectParagraph: ((ReadingBlock) -> Void)?
     var onSurfaceTap: ((CGPoint) -> Void)?
+    var onPageSwipe: ((Int) -> Void)?
     var onSelectionChanged: ((ReadingBlock, NSRange?) -> Void)?
     /// The page-turn animation the reader renders. Reduce Motion always
     /// forces the nonanimated flip.
-    var turnStyle: ReaderSettings.PageTurn = .slide
-    private var suppressPageCallback = false
+    var turnStyle: ReaderSettings.PageTurn = .slide {
+        didSet { scrollView.panGestureRecognizer.isEnabled = turnStyle == .slide }
+    }
+    private var transitionSurface: UIView?
+    private var pendingScrollIndex: Int?
 
     override init(frame: CGRect) {
         super.init(frame: frame)
         scrollView.isPagingEnabled = true
+        scrollView.backgroundColor = paperColor
         scrollView.showsHorizontalScrollIndicator = false
+        scrollView.clipsToBounds = true
         scrollView.alwaysBounceHorizontal = false
         scrollView.delegate = self
         scrollView.translatesAutoresizingMaskIntoConstraints = false
         addSubview(scrollView)
 
         let tap = UITapGestureRecognizer(target: self, action: #selector(tapped(_:)))
+        tap.cancelsTouchesInView = false
         scrollView.addGestureRecognizer(tap)
+        let directions: [UISwipeGestureRecognizer.Direction] = [.left, .right]
+        for direction in directions {
+            let swipe = UISwipeGestureRecognizer(target: self, action: #selector(swiped(_:)))
+            swipe.direction = direction
+            swipe.cancelsTouchesInView = false
+            scrollView.addGestureRecognizer(swipe)
+        }
 
         NSLayoutConstraint.activate([
             scrollView.topAnchor.constraint(equalTo: topAnchor),
@@ -1762,13 +2304,18 @@ final class PagedReaderView: UIView {
     ) {
         let width = bounds.width
         let height = bounds.height
-        guard width > 40, height > 80 else { return }
+        guard width > 40, height > 1 else { return }
 
+        isRecomposing = true
+        defer { isRecomposing = false }
+        cancelTransition()
+        installedPageIndices.removeAll()
         pageViews.forEach { $0.removeFromSuperview() }
         pageViews = pages.enumerated().map { index, page in
             let view = ReaderPageContentView(page: page, annotationsByBlock: annotationsByBlock)
             view.translatesAutoresizingMaskIntoConstraints = false
             view.onBlockTap = { [weak self] block, kind in self?.onBlockTap?(block, kind) }
+            view.onSelectParagraph = { [weak self] block in self?.onSelectParagraph?(block) }
             view.onSelectionChanged = { [weak self] block, range in
                 self?.onSelectionChanged?(block, range)
             }
@@ -1784,16 +2331,9 @@ final class PagedReaderView: UIView {
         }
         scrollView.contentSize = CGSize(width: width * CGFloat(pages.count), height: height)
 
-        suppressPageCallback = true
-        if let target = anchor {
-            setPage(target, animated: false)
-        }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.08) { [weak self] in
-            guard let self, !self.pageViews.isEmpty else { return }
-            self.suppressPageCallback = false
-            let index = min(max(0, self.visibleIndex()), self.pageViews.count - 1)
-            self.onPageChange?(index)
-        }
+        preparePages(around: anchor ?? 0)
+        scrollView.layoutIfNeeded()
+        setPage(anchor ?? 0, animated: false)
     }
 
     func setPage(_ index: Int) {
@@ -1804,34 +2344,70 @@ final class PagedReaderView: UIView {
     /// curl transition, cross-dissolve fade, or an instant flip. Reduce
     /// Motion always flips without animation.
     func setPage(_ index: Int, animated: Bool) {
+        guard pageViews.indices.contains(index) else { return }
         let width = max(bounds.width, 1)
         let target = CGPoint(x: width * CGFloat(index), y: 0)
-        let effective = animated ? turnStyle : ReaderSettings.PageTurn.none
-        switch effective {
-        case .slide where !UIAccessibility.isReduceMotionEnabled:
-            scrollView.setContentOffset(target, animated: true)
-        case .curl where !UIAccessibility.isReduceMotionEnabled:
-            let direction: UIView.AnimationOptions = target.x >= scrollView.contentOffset.x
-                ? .transitionCurlUp
-                : .transitionCurlDown
-            UIView.transition(
-                with: scrollView,
-                duration: 0.38,
-                options: [direction, .curveEaseInOut]
-            ) {
-                self.scrollView.setContentOffset(target, animated: false)
-            }
-        case .fade where !UIAccessibility.isReduceMotionEnabled:
-            UIView.transition(
-                with: scrollView,
-                duration: 0.22,
-                options: [.transitionCrossDissolve, .curveEaseInOut]
-            ) {
-                self.scrollView.setContentOffset(target, animated: false)
-            }
-        default:
+        guard animated else {
+            cancelTransition()
+            preparePages(around: index)
             scrollView.setContentOffset(target, animated: false)
+            return
         }
+        let previous = visibleIndex()
+        guard transitionSurface == nil, pendingScrollIndex == nil, previous != index else { return }
+        preparePages(around: index)
+        switch UIAccessibility.isReduceMotionEnabled ? ReaderSettings.PageTurn.none : turnStyle {
+        case .slide:
+            pendingScrollIndex = index
+            scrollView.setContentOffset(target, animated: true)
+        case .curl, .fade:
+            let effect: UIView.AnimationOptions = turnStyle == .fade ? .transitionCrossDissolve
+                : index > previous ? .transitionCurlUp : .transitionCurlDown
+            turnPaper(to: target, index: index, style: effect)
+        case .none:
+            scrollView.setContentOffset(target, animated: false)
+            onPageChange?(index)
+        }
+    }
+
+    /// UIKit transitions between two paper surfaces. The outgoing paper
+    /// covers the live view while the incoming page is placed and drawn.
+    /// The reader commits progress only once the new paper is visible.
+    private func turnPaper(to target: CGPoint, index: Int, style: UIView.AnimationOptions) {
+        let outgoing = scrollView.snapshotView(afterScreenUpdates: false)
+        let surface = UIView(frame: bounds)
+        surface.backgroundColor = paperColor
+        surface.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        surface.accessibilityElementsHidden = true
+        if let outgoing {
+            outgoing.frame = surface.bounds
+            surface.addSubview(outgoing)
+            addSubview(surface)
+        }
+        scrollView.setContentOffset(target, animated: false)
+        scrollView.layoutIfNeeded()
+        guard let outgoing, let incoming = scrollView.snapshotView(afterScreenUpdates: true) else {
+            surface.removeFromSuperview()
+            onPageChange?(index)
+            return
+        }
+        incoming.frame = surface.bounds
+        transitionSurface = surface
+        UIView.transition(
+            from: outgoing, to: incoming,
+            duration: style == .transitionCrossDissolve ? 0.22 : 0.38,
+            options: [style, .curveEaseInOut]
+        ) { [weak self, weak surface] _ in
+            guard let self, let surface, self.transitionSurface === surface else { return }
+            self.cancelTransition()
+            self.onPageChange?(index)
+        }
+    }
+
+    private func cancelTransition() {
+        pendingScrollIndex = nil
+        transitionSurface?.removeFromSuperview()
+        transitionSurface = nil
     }
 
     private func visibleIndex() -> Int {
@@ -1839,10 +2415,20 @@ final class PagedReaderView: UIView {
         return Int(round(scrollView.contentOffset.x / bounds.width))
     }
 
-    func updateSpeech(activeBlockID: ReadingBlockID?, wordRange: NSRange?, state: (label: String, symbol: String)?) {
-        for (index, view) in pageViews.enumerated() {
-            guard abs(index - visibleIndex()) <= 1 else { continue }
-            view.updateSpeech(activeBlockID: activeBlockID, wordRange: wordRange, state: state)
+    private func preparePages(around index: Int) {
+        let first = max(index - 2, 0)
+        let last = min(index + 2, pageViews.count - 1)
+        guard first <= last else { return }
+        let wanted = Set(first...last)
+        guard installedPageIndices != wanted else { return }
+        for old in installedPageIndices.subtracting(wanted) { pageViews[old].unmountReadingContent() }
+        for new in wanted.subtracting(installedPageIndices).sorted() { pageViews[new].mountReadingContent() }
+        installedPageIndices = wanted
+    }
+
+    func updateSpeech(mark: ReaderSpeechMark?, state: (label: String, symbol: String)?) {
+        for index in installedPageIndices {
+            pageViews[index].updateSpeech(mark: mark, state: state)
         }
     }
 
@@ -1854,19 +2440,34 @@ final class PagedReaderView: UIView {
         }
         onSurfaceTap?(location)
     }
+
+    @objc private func swiped(_ gesture: UISwipeGestureRecognizer) {
+        guard turnStyle != .slide else { return }
+        onPageSwipe?(gesture.direction == .left ? 1 : -1)
+    }
 }
 
 extension PagedReaderView: UIScrollViewDelegate {
+    func scrollViewDidScroll(_ scrollView: UIScrollView) {
+        guard !isRecomposing, scrollView.isTracking || scrollView.isDecelerating else { return }
+        preparePages(around: visibleIndex())
+    }
+
+    func scrollViewWillBeginDragging(_ scrollView: UIScrollView) {
+        pendingScrollIndex = nil
+    }
+
     func scrollViewDidEndDecelerating(_ scrollView: UIScrollView) {
-        emitPageChange()
+        onPageChange?(visibleIndex())
+    }
+
+    func scrollViewDidEndDragging(_ scrollView: UIScrollView, willDecelerate decelerate: Bool) {
+        if !decelerate { onPageChange?(visibleIndex()) }
     }
 
     func scrollViewDidEndScrollingAnimation(_ scrollView: UIScrollView) {
-        emitPageChange()
-    }
-
-    private func emitPageChange() {
-        guard !suppressPageCallback else { return }
+        guard pendingScrollIndex != nil else { return }
+        pendingScrollIndex = nil
         onPageChange?(visibleIndex())
     }
 }
@@ -1883,28 +2484,58 @@ extension UIView {
         return nil
     }
 }
-/// One composed page: whole display blocks with their leading gaps, never a
-/// half-drawn text wall.
+/// One composed page with its display slices and measured leading gaps.
 final class ReaderPageContentView: UIView {
     var onBlockTap: ((ReadingBlock, ParagraphKind) -> Void)?
+    var onSelectParagraph: ((ReadingBlock) -> Void)?
     var onSelectionChanged: ((ReadingBlock, NSRange?) -> Void)?
-    private var contentViews: [(view: ReaderBlockContentView, id: ReadingBlockID)] = []
+    private var contentViews: [(view: ReaderBlockContentView, item: ReaderPageItem)] = []
+    private var overflowView: UIScrollView?
+    private let page: ReaderPage
+    private let annotationsByBlock: [ReadingBlockID: [NSRange]]
 
     init(
         page: ReaderPage,
         annotationsByBlock: [ReadingBlockID: [NSRange]] = [:]
     ) {
+        self.page = page
+        self.annotationsByBlock = annotationsByBlock
         super.init(frame: .zero)
+    }
+
+    func mountReadingContent() {
+        guard overflowView == nil else { return }
+        let overflow = UIScrollView()
+        overflowView = overflow
+        overflow.translatesAutoresizingMaskIntoConstraints = false
+        overflow.showsVerticalScrollIndicator = false
+        overflow.isDirectionalLockEnabled = true
+        overflow.scrollsToTop = false
+        let paper = UIView()
+        paper.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(overflow)
+        overflow.addSubview(paper)
+        NSLayoutConstraint.activate([
+            overflow.topAnchor.constraint(equalTo: topAnchor),
+            overflow.bottomAnchor.constraint(equalTo: bottomAnchor),
+            overflow.leadingAnchor.constraint(equalTo: leadingAnchor),
+            overflow.trailingAnchor.constraint(equalTo: trailingAnchor),
+            paper.topAnchor.constraint(equalTo: overflow.contentLayoutGuide.topAnchor),
+            paper.bottomAnchor.constraint(equalTo: overflow.contentLayoutGuide.bottomAnchor),
+            paper.leadingAnchor.constraint(equalTo: overflow.contentLayoutGuide.leadingAnchor),
+            paper.trailingAnchor.constraint(equalTo: overflow.contentLayoutGuide.trailingAnchor),
+            paper.widthAnchor.constraint(equalTo: overflow.frameLayoutGuide.widthAnchor),
+        ])
         var lastView: UIView?
         for item in page.items {
             let content = ReaderBlockContentView()
             content.translatesAutoresizingMaskIntoConstraints = false
-            addSubview(content)
-            contentViews.append((content, item.block.id))
+            paper.addSubview(content)
+            contentViews.append((content, item))
 
             if item.kind == .image {
                 content.configure(
-                    block: item.block,
+                    block: item.renderedBlock,
                     kind: item.kind,
                     isSelected: false,
                     isSpeaking: false,
@@ -1918,13 +2549,13 @@ final class ReaderPageContentView: UIView {
                 )
             } else {
                 content.configure(
-                    block: item.block,
+                    block: item.renderedBlock,
                     kind: item.kind,
                     isSelected: false,
                     isSpeaking: false,
                     wordRange: nil,
                     speechState: nil,
-                    annotationRanges: annotationsByBlock[item.block.id] ?? [],
+                    annotationRanges: (annotationsByBlock[item.id] ?? []).compactMap(item.renderedRange(forBlockRange:)),
                     showsInlineActions: false,
                     onSelect: { [weak self] in self?.onBlockTap?(item.block, item.kind) },
                     onListenDevice: {},
@@ -1935,6 +2566,7 @@ final class ReaderPageContentView: UIView {
             content.onSelectionChanged = { [weak self] block, range in
                 self?.onSelectionChanged?(block, range)
             }
+            content.onSelectParagraph = { [weak self] in self?.onSelectParagraph?(item.block) }
 
             let topConstraint: NSLayoutConstraint
             if let lastView {
@@ -1944,14 +2576,14 @@ final class ReaderPageContentView: UIView {
                 )
             } else {
                 topConstraint = content.topAnchor.constraint(
-                    equalTo: topAnchor,
+                    equalTo: paper.topAnchor,
                     constant: ReaderPageLayout.topInset
                 )
             }
             NSLayoutConstraint.activate([
                 topConstraint,
-                content.leadingAnchor.constraint(equalTo: leadingAnchor, constant: ReaderPageLayout.contentInset),
-                content.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -ReaderPageLayout.contentInset),
+                content.leadingAnchor.constraint(equalTo: paper.leadingAnchor, constant: page.marginInset),
+                content.trailingAnchor.constraint(equalTo: paper.trailingAnchor, constant: -page.marginInset),
             ])
             if item.kind == .image {
                 // A figure never outgrows the estimated budget the page was
@@ -1965,29 +2597,26 @@ final class ReaderPageContentView: UIView {
             lastView = content
         }
         if let lastView {
-            let bottom = lastView.bottomAnchor.constraint(
-                lessThanOrEqualTo: bottomAnchor,
-                constant: -ReaderPageLayout.bottomInset
-            )
-            // A single exceptionally tall block retains its text height.
-            bottom.priority = .defaultHigh
-            bottom.isActive = true
+            paper.bottomAnchor.constraint(equalTo: lastView.bottomAnchor, constant: ReaderPageLayout.bottomInset).isActive = true
         }
+    }
+
+    func unmountReadingContent() {
+        overflowView?.removeFromSuperview()
+        overflowView = nil
+        contentViews.removeAll(keepingCapacity: true)
     }
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("Programmatic UI only") }
 
-    func updateSpeech(
-        activeBlockID: ReadingBlockID?,
-        wordRange: NSRange?,
-        state: (label: String, symbol: String)?
-    ) {
-        for (view, id) in contentViews {
-            let speaking = id == activeBlockID
+    func updateSpeech(mark: ReaderSpeechMark?, state: (label: String, symbol: String)?) {
+        for (view, item) in contentViews {
+            let visibleWord = mark.flatMap { $0.range(in: item.block) }.flatMap(item.renderedRange(forBlockRange:))
+            let speaking = visibleWord != nil
             if speaking || view.isShowingSpeech {
                 view.updateSpeech(
-                    wordRange: speaking ? wordRange : nil,
+                    wordRange: speaking ? visibleWord : nil,
                     speechState: speaking ? state : nil,
                     showsInlineStatus: false
                 )
@@ -2024,7 +2653,7 @@ final class ReaderFooterView: UIView {
     override init(frame: CGRect) {
         super.init(frame: frame)
 
-        emptyLabel.font = MargenTheme.sans(.subheadline)
+        emptyLabel.font = MargenTheme.TabContent.font(.subheadline)
         emptyLabel.textColor = .secondaryLabel
         emptyLabel.numberOfLines = 0
         emptyLabel.adjustsFontForContentSizeCategory = true
@@ -2032,7 +2661,7 @@ final class ReaderFooterView: UIView {
 
         scannedNoticeIcon.contentMode = .center
         scannedNoticeIcon.tintColor = .secondaryLabel
-        scannedNoticeLabel.font = MargenTheme.sans(.subheadline)
+        scannedNoticeLabel.font = MargenTheme.TabContent.font(.subheadline)
         scannedNoticeLabel.textColor = .secondaryLabel
         scannedNoticeLabel.numberOfLines = 0
         scannedNoticeLabel.adjustsFontForContentSizeCategory = true
@@ -2042,48 +2671,52 @@ final class ReaderFooterView: UIView {
         scannedHeader.addArrangedSubview(scannedNoticeIcon)
         scannedHeader.addArrangedSubview(scannedNoticeLabel)
 
-        importErrorLabel.font = MargenTheme.sans(.footnote)
+        importErrorLabel.font = MargenTheme.TabContent.font(.footnote)
         importErrorLabel.textColor = .secondaryLabel
         importErrorLabel.numberOfLines = 0
         importErrorLabel.adjustsFontForContentSizeCategory = true
 
-        importProgressLabel.font = MargenTheme.sans(.footnote)
+        importProgressLabel.font = MargenTheme.TabContent.font(.footnote)
         importProgressLabel.textColor = .secondaryLabel
         importProgressLabel.numberOfLines = 0
         importProgressLabel.adjustsFontForContentSizeCategory = true
 
         cancelImportButton.setTitle("Cancelar importación", for: .normal)
         cancelImportButton.setTitleColor(.systemRed, for: .normal)
-        cancelImportButton.titleLabel?.font = MargenTheme.sans(.footnote)
+        cancelImportButton.titleLabel?.font = MargenTheme.TabContent.font(.footnote)
         cancelImportButton.contentHorizontalAlignment = .left
 
         continueImportButton.setTitle("Continuar importación", for: .normal)
-        continueImportButton.setTitleColor(MargenTheme.accent, for: .normal)
-        continueImportButton.titleLabel?.font = MargenTheme.sans(.footnote, weight: .semibold)
+        continueImportButton.setTitleColor(MargenTheme.TabContent.accentText, for: .normal)
+        continueImportButton.titleLabel?.font = MargenTheme.TabContent.font(.footnote, weight: .semibold)
         continueImportButton.contentHorizontalAlignment = .left
 
-        ocrBox.backgroundColor = .tertiarySystemFill
-        ocrBox.layer.cornerRadius = MargenTheme.cardRadius
-        ocrBox.layer.cornerCurve = .continuous
+        MargenTheme.Interface.card(ocrBox, fill: MargenTheme.Interface.warning)
 
         ocrTitleRow.axis = .horizontal
         ocrTitleRow.spacing = 8
         ocrTitleRow.alignment = .center
         let ocrTitle = UILabel()
         ocrTitle.text = "Páginas sin texto reconocido"
-        ocrTitle.font = MargenTheme.sans(.subheadline, weight: .semibold)
+        ocrTitle.font = MargenTheme.TabContent.font(.subheadline, weight: .semibold)
         ocrTitle.adjustsFontForContentSizeCategory = true
-        ocrTitleRow.addArrangedSubview(UIImageView(image: UIImage(systemName: "text.viewfinder")))
+        ocrTitle.numberOfLines = 0
+        let ocrIcon = UIImageView(image: UIImage(systemName: "text.viewfinder"))
+        ocrIcon.tintColor = MargenTheme.TabContent.accentText
+        ocrIcon.setContentCompressionResistancePriority(.required, for: .horizontal)
+        ocrTitleRow.addArrangedSubview(ocrIcon)
         ocrTitleRow.addArrangedSubview(ocrTitle)
 
-        ocrDetailLabel.font = MargenTheme.sans(.footnote)
+        ocrDetailLabel.font = MargenTheme.TabContent.font(.footnote)
         ocrDetailLabel.textColor = .secondaryLabel
         ocrDetailLabel.numberOfLines = 0
         ocrDetailLabel.adjustsFontForContentSizeCategory = true
 
         ocrButton.setTitle("Reconocer hasta \(ScannedPageOCR.maxPagesPerBatch) páginas", for: .normal)
-        ocrButton.setTitleColor(MargenTheme.accent, for: .normal)
-        ocrButton.titleLabel?.font = MargenTheme.sans(.footnote)
+        ocrButton.setTitleColor(MargenTheme.TabContent.accentText, for: .normal)
+        ocrButton.titleLabel?.font = MargenTheme.TabContent.font(.footnote, weight: .semibold)
+        ocrButton.titleLabel?.numberOfLines = 0
+        ocrButton.titleLabel?.adjustsFontForContentSizeCategory = true
         ocrButton.contentHorizontalAlignment = .left
 
         statusStack.axis = .vertical
@@ -2120,13 +2753,14 @@ final class ReaderFooterView: UIView {
             statusStack.bottomAnchor.constraint(equalTo: bottomAnchor),
 
             ocrContent.topAnchor.constraint(equalTo: ocrBox.topAnchor),
-            ocrContent.bottomAnchor.constraint(equalTo: ocrBox.bottomAnchor),
+            ocrContent.bottomAnchor.constraint(equalTo: ocrBox.bottomAnchor).withFallbackPriority(),
             ocrContent.leadingAnchor.constraint(equalTo: ocrBox.leadingAnchor),
-            ocrContent.trailingAnchor.constraint(lessThanOrEqualTo: ocrBox.trailingAnchor),
+            ocrContent.trailingAnchor.constraint(equalTo: ocrBox.trailingAnchor),
+            ocrBox.trailingAnchor.constraint(equalTo: statusStack.layoutMarginsGuide.trailingAnchor),
 
             ocrButton.heightAnchor.constraint(greaterThanOrEqualToConstant: 44),
-            cancelImportButton.heightAnchor.constraint(greaterThanOrEqualToConstant: 44),
-            continueImportButton.heightAnchor.constraint(greaterThanOrEqualToConstant: 44),
+            cancelImportButton.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).withFallbackPriority(),
+            continueImportButton.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).withFallbackPriority(),
         ])
 
         cancelImportButton.addAction(UIAction { [weak self] _ in self?.cancelAction?() }, for: .primaryActionTriggered)
@@ -2251,6 +2885,9 @@ struct ReaderBottomBarState {
         let onPlayPause: () -> Void
         let onSkipForward: () -> Void
         let onStop: () -> Void
+        var supportsSeeking = true
+        var sourceLabel: String? = nil
+        var isNarrating = false
     }
 
     struct SpeechError {
@@ -2272,29 +2909,22 @@ struct ReaderBottomBarState {
 }
 
 /// Preparing, speaking, paused and stopped each read at a glance; a failed
-/// request moves to the error row with retry. The layout mirrors the Apple
-/// Books player: speed and elapsed time on the left, the transport controls
-/// in the middle, the remaining time on the right. Controls stay at or above
-/// 44 pt for larger text and one-hand reach.
+/// request moves to the error row with retry. Playback controls keep at
+/// least 44 pt of touch area.
 final class ReaderBottomBarView: UIView {
-    private let blurView: UIVisualEffectView
     private let contentStack = UIStackView()
     private let errorRow = ReaderSpeechErrorRow()
     private let playerRow = ReaderPlayerBarView()
     private let selectedActionsRow = ReaderSelectedActionsRow()
     private let indicatorRow = ReaderPageIndicatorView()
-    private let divider = UIView()
 
+    var indicatorHeight: CGFloat { indicatorRow.isHidden ? 0 : indicatorRow.bounds.height }
     override init(frame: CGRect) {
-        blurView = UIVisualEffectView(effect: UIBlurEffect(style: .systemChromeMaterial))
         super.init(frame: frame)
         translatesAutoresizingMaskIntoConstraints = false
 
-        blurView.translatesAutoresizingMaskIntoConstraints = false
-        addSubview(blurView)
-
         contentStack.axis = .vertical
-        contentStack.spacing = 0
+        contentStack.spacing = 4
         contentStack.translatesAutoresizingMaskIntoConstraints = false
         addSubview(contentStack)
         contentStack.addArrangedSubview(errorRow)
@@ -2302,25 +2932,12 @@ final class ReaderBottomBarView: UIView {
         contentStack.addArrangedSubview(selectedActionsRow)
         contentStack.addArrangedSubview(indicatorRow)
 
-        divider.backgroundColor = .separator
-        divider.translatesAutoresizingMaskIntoConstraints = false
-        addSubview(divider)
-
         NSLayoutConstraint.activate([
-            blurView.topAnchor.constraint(equalTo: topAnchor),
-            blurView.leadingAnchor.constraint(equalTo: leadingAnchor),
-            blurView.trailingAnchor.constraint(equalTo: trailingAnchor),
-            blurView.bottomAnchor.constraint(equalTo: bottomAnchor),
-
             contentStack.topAnchor.constraint(equalTo: topAnchor),
             contentStack.leadingAnchor.constraint(equalTo: leadingAnchor),
             contentStack.trailingAnchor.constraint(equalTo: trailingAnchor),
             contentStack.bottomAnchor.constraint(equalTo: bottomAnchor),
 
-            divider.topAnchor.constraint(equalTo: topAnchor),
-            divider.leadingAnchor.constraint(equalTo: leadingAnchor),
-            divider.trailingAnchor.constraint(equalTo: trailingAnchor),
-            divider.heightAnchor.constraint(equalToConstant: 0.5),
         ])
     }
 
@@ -2347,8 +2964,9 @@ final class ReaderBottomBarView: UIView {
     }
 
     /// Cheap in-place refresh while a chunk plays: only the time readouts.
-    func updatePlayback() {
-        playerRow.updatePlayback()
+    func updatePlayback(elapsed: TimeInterval, remaining: TimeInterval?) {
+        guard !playerRow.isHidden else { return }
+        playerRow.updatePlayback(elapsed: elapsed, remaining: remaining)
     }
 
     /// Where VoiceOver returns after a sheet closes: the bar's Entender
@@ -2371,15 +2989,19 @@ final class ReaderSpeechErrorRow: UIView {
     private let titleLabel: UILabel = {
         let label = UILabel()
         label.text = "No se pudo reproducir el audio"
-        label.font = MargenTheme.sans(.footnote, weight: .semibold)
+        label.textColor = MargenTheme.Companion.destructiveText
+        label.accessibilityIdentifier = "reader.audio.error.title"
+        label.numberOfLines = 0
+        label.font = MargenTheme.TabContent.font(.footnote, weight: .semibold)
         label.adjustsFontForContentSizeCategory = true
         return label
     }()
 
     private let messageLabel: UILabel = {
         let label = UILabel()
-        label.font = MargenTheme.sans(.caption1)
-        label.textColor = .secondaryLabel
+        label.font = MargenTheme.TabContent.font(.caption1)
+        label.textColor = MargenTheme.Companion.text
+        label.accessibilityIdentifier = "reader.audio.error.message"
         label.numberOfLines = 0
         label.adjustsFontForContentSizeCategory = true
         return label
@@ -2387,6 +3009,7 @@ final class ReaderSpeechErrorRow: UIView {
 
     private let retryButton = UIButton(type: .system)
     private let closeButton = UIButton(type: .system)
+    private let actionsRow = UIStackView()
 
     private static let retryActionID = UIAction.Identifier("ReaderSpeechErrorRow.retry")
     private static let closeActionID = UIAction.Identifier("ReaderSpeechErrorRow.close")
@@ -2395,7 +3018,7 @@ final class ReaderSpeechErrorRow: UIView {
         super.init(frame: frame)
 
         let icon = UIImageView(image: UIImage(systemName: "exclamationmark.triangle"))
-        icon.tintColor = .label
+        icon.tintColor = MargenTheme.Companion.destructiveText
         icon.contentMode = .center
         icon.accessibilityElementsHidden = true
         let titleRow = UIStackView(arrangedSubviews: [icon, titleLabel])
@@ -2404,39 +3027,51 @@ final class ReaderSpeechErrorRow: UIView {
         titleRow.alignment = .center
 
         retryButton.setTitle("Reintentar", for: .normal)
-        retryButton.titleLabel?.font = MargenTheme.sans(.footnote, weight: .semibold)
-        retryButton.contentHorizontalAlignment = .left
+        retryButton.tintColor = MargenTheme.Companion.destructiveText
+        retryButton.titleLabel?.font = MargenTheme.TabContent.font(.footnote, weight: .semibold)
+        retryButton.titleLabel?.adjustsFontForContentSizeCategory = true
+        retryButton.contentHorizontalAlignment = .leading
         closeButton.setTitle("Cerrar", for: .normal)
-        closeButton.titleLabel?.font = MargenTheme.sans(.footnote)
-        closeButton.contentHorizontalAlignment = .left
-
-        let actionsRow = UIStackView(arrangedSubviews: [retryButton, closeButton])
-        actionsRow.axis = .horizontal
-        actionsRow.spacing = MargenTheme.Spacing.l
-        actionsRow.alignment = .fill
-
+        closeButton.tintColor = MargenTheme.Companion.text
+        closeButton.titleLabel?.font = MargenTheme.TabContent.font(.footnote)
+        closeButton.titleLabel?.adjustsFontForContentSizeCategory = true
+        closeButton.contentHorizontalAlignment = .leading
+        actionsRow.addArrangedSubview(retryButton)
+        actionsRow.addArrangedSubview(closeButton)
         let stack = UIStackView(arrangedSubviews: [titleRow, messageLabel, actionsRow])
         stack.axis = .vertical
-        stack.alignment = .leading
         stack.spacing = 6
         stack.translatesAutoresizingMaskIntoConstraints = false
         stack.isLayoutMarginsRelativeArrangement = true
         stack.layoutMargins = UIEdgeInsets(top: 8, left: 16, bottom: 8, right: 16)
+        MargenTheme.Interface.card(stack, fill: MargenTheme.Companion.errorFill)
         addSubview(stack)
+        updateActionsLayout()
+        registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (row: ReaderSpeechErrorRow, _) in
+            row.updateActionsLayout()
+        }
 
         NSLayoutConstraint.activate([
             stack.topAnchor.constraint(equalTo: topAnchor),
-            stack.bottomAnchor.constraint(equalTo: bottomAnchor),
-            stack.leadingAnchor.constraint(equalTo: leadingAnchor),
-            stack.trailingAnchor.constraint(equalTo: trailingAnchor),
+            stack.bottomAnchor.constraint(equalTo: bottomAnchor).withFallbackPriority(),
+            stack.leadingAnchor.constraint(equalTo: safeAreaLayoutGuide.leadingAnchor, constant: 16),
+            stack.trailingAnchor.constraint(equalTo: safeAreaLayoutGuide.trailingAnchor, constant: -16),
+            icon.widthAnchor.constraint(equalToConstant: 16),
             icon.heightAnchor.constraint(equalToConstant: 16),
-            retryButton.heightAnchor.constraint(greaterThanOrEqualToConstant: 44),
+            retryButton.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).withFallbackPriority(),
             closeButton.heightAnchor.constraint(greaterThanOrEqualToConstant: 44),
         ])
     }
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("Programmatic UI only") }
+
+    private func updateActionsLayout() {
+        let accessible = traitCollection.preferredContentSizeCategory.isAccessibilityCategory
+        actionsRow.axis = accessible ? .vertical : .horizontal
+        actionsRow.distribution = accessible ? .fill : .fillEqually
+        actionsRow.spacing = accessible ? 2 : MargenTheme.Spacing.l
+    }
 
     func configure(_ error: ReaderBottomBarState.SpeechError) {
         messageLabel.text = error.message
@@ -2462,10 +3097,9 @@ final class ReaderPlayerBarView: UIView {
     private let speedButton = UIButton(type: .system)
     private let elapsedLabel: UILabel = {
         let label = UILabel()
-        label.font = MargenTheme.sans(.caption1, weight: .regular)
-        label.textColor = .secondaryLabel
+        label.font = MargenTheme.TabContent.font(.caption1, weight: .regular)
+        label.textColor = MargenTheme.Companion.transportDetail
         label.adjustsFontForContentSizeCategory = true
-        label.setContentHuggingPriority(.required, for: .horizontal)
         return label
     }()
     private let skipBackButton = UIButton(type: .system)
@@ -2473,35 +3107,51 @@ final class ReaderPlayerBarView: UIView {
     private let skipForwardButton = UIButton(type: .system)
     private let remainingLabel: UILabel = {
         let label = UILabel()
-        label.font = MargenTheme.sans(.caption1, weight: .regular)
-        label.textColor = .secondaryLabel
+        label.font = MargenTheme.TabContent.font(.caption1, weight: .regular)
+        label.textColor = MargenTheme.Companion.transportDetail
         label.adjustsFontForContentSizeCategory = true
-        label.setContentHuggingPriority(.required, for: .horizontal)
         return label
     }()
     private let stopButton = UIButton(type: .system)
+    private let statusLabel = UILabel()
+    private let timeline = UIStackView()
+    private let metadata = UIStackView()
+    private let details = UIStackView()
+    private let transport = UIStackView()
+    private let speedRow = UIStackView()
+    private let stack = UIStackView()
+    private lazy var elapsedWidth = elapsedLabel.widthAnchor.constraint(equalToConstant: 0)
+    private lazy var remainingWidth = remainingLabel.widthAnchor.constraint(equalToConstant: 0)
+    private lazy var speedWidth = speedButton.widthAnchor.constraint(equalToConstant: 44)
+    private var cardLeading: NSLayoutConstraint!
+    private var cardTrailing: NSLayoutConstraint!
 
     private var state: ReaderBottomBarState.PlayerState?
 
     override init(frame: CGRect) {
         super.init(frame: frame)
 
-        speedButton.titleLabel?.font = MargenTheme.sans(.subheadline, weight: .semibold)
+        speedButton.titleLabel?.font = MargenTheme.TabContent.font(.subheadline, weight: .semibold)
+        speedButton.titleLabel?.adjustsFontForContentSizeCategory = true
         speedButton.showsMenuAsPrimaryAction = true
         speedButton.accessibilityLabel = "Velocidad de reproducción"
         speedButton.translatesAutoresizingMaskIntoConstraints = false
         speedButton.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
+        speedWidth.isActive = true
 
-        elapsedLabel.adjustsFontSizeToFitWidth = true
-        remainingLabel.adjustsFontSizeToFitWidth = true
+        elapsedLabel.accessibilityIdentifier = "reader.audio.elapsed"
+        remainingLabel.accessibilityIdentifier = "reader.audio.remaining"
+        for label in [elapsedLabel, remainingLabel] { label.translatesAutoresizingMaskIntoConstraints = false }
+        elapsedWidth.isActive = true
+        remainingLabel.isHidden = true
 
         skipBackButton.setImage(UIImage(systemName: "gobackward.15"), for: .normal)
         skipBackButton.accessibilityLabel = "Retroceder 15 segundos"
         skipBackButton.translatesAutoresizingMaskIntoConstraints = false
-        skipBackButton.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
-        skipBackButton.widthAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
+        skipBackButton.heightAnchor.constraint(equalToConstant: 44).isActive = true
+        skipBackButton.widthAnchor.constraint(equalToConstant: 44).isActive = true
 
-        playPauseButton.tintColor = .white
+        playPauseButton.tintColor = MargenTheme.Companion.ink
         playPauseButton.accessibilityLabel = "Pausar"
         playPauseButton.translatesAutoresizingMaskIntoConstraints = false
         playPauseButton.widthAnchor.constraint(equalToConstant: 48).isActive = true
@@ -2510,38 +3160,79 @@ final class ReaderPlayerBarView: UIView {
         skipForwardButton.setImage(UIImage(systemName: "goforward.15"), for: .normal)
         skipForwardButton.accessibilityLabel = "Avanzar 15 segundos"
         skipForwardButton.translatesAutoresizingMaskIntoConstraints = false
-        skipForwardButton.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
-        skipForwardButton.widthAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
+        skipForwardButton.heightAnchor.constraint(equalToConstant: 44).isActive = true
+        skipForwardButton.widthAnchor.constraint(equalToConstant: 44).isActive = true
 
         stopButton.setImage(UIImage(systemName: "xmark"), for: .normal)
         stopButton.accessibilityLabel = "Detener"
         stopButton.translatesAutoresizingMaskIntoConstraints = false
-        stopButton.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
-        stopButton.widthAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
+        stopButton.heightAnchor.constraint(equalToConstant: 44).isActive = true
+        stopButton.widthAnchor.constraint(equalToConstant: 44).isActive = true
 
-        let stack = UIStackView(arrangedSubviews: [
-            speedButton, elapsedLabel,
-            skipBackButton, playPauseButton, skipForwardButton,
-            remainingLabel, stopButton,
+        for button in [skipBackButton, skipForwardButton, stopButton] {
+            button.tintColor = MargenTheme.Companion.transportDetail
+        }
+        MargenTheme.TabContent.style(statusLabel, as: .caption1, weight: .bold)
+        statusLabel.textColor = MargenTheme.Companion.transportText
+        statusLabel.accessibilityIdentifier = "reader.audio.status"
+        statusLabel.lineBreakMode = .byWordWrapping
+        statusLabel.setContentHuggingPriority(.defaultLow, for: .horizontal)
+        for view in [elapsedLabel, remainingLabel] {
+            timeline.addArrangedSubview(view)
+        }
+        let timelineRow = UIView()
+        timeline.translatesAutoresizingMaskIntoConstraints = false
+        timeline.translatesAutoresizingMaskIntoConstraints = false
+        timelineRow.addSubview(timeline)
+        NSLayoutConstraint.activate([
+            timeline.leadingAnchor.constraint(equalTo: timelineRow.leadingAnchor),
+            timeline.trailingAnchor.constraint(lessThanOrEqualTo: timelineRow.trailingAnchor),
+            timeline.topAnchor.constraint(equalTo: timelineRow.topAnchor),
+            timeline.bottomAnchor.constraint(equalTo: timelineRow.bottomAnchor),
         ])
-        stack.axis = .horizontal
-        stack.alignment = .center
-        stack.spacing = 10
+        timeline.alignment = .center
+        timeline.spacing = 8
+        metadata.addArrangedSubview(timelineRow)
+        metadata.axis = .vertical
+        metadata.spacing = 2
+        for button in [skipBackButton, playPauseButton, skipForwardButton, stopButton] {
+            transport.addArrangedSubview(button)
+        }
+        transport.alignment = .center
+        transport.distribution = .equalSpacing
+        transport.spacing = 4
+        details.addArrangedSubview(metadata)
+        details.addArrangedSubview(speedButton)
+        details.alignment = .center
+        details.spacing = 8
+        speedRow.alignment = .center
+        speedRow.addArrangedSubview(UIView())
+        speedRow.isHidden = true
+
+        stack.addArrangedSubview(details)
+        stack.addArrangedSubview(speedRow)
+        stack.addArrangedSubview(transport)
+        stack.axis = .vertical
         stack.translatesAutoresizingMaskIntoConstraints = false
         stack.isLayoutMarginsRelativeArrangement = true
-        stack.layoutMargins = UIEdgeInsets(top: 6, left: 12, bottom: 6, right: 12)
+        stack.directionalLayoutMargins = NSDirectionalEdgeInsets(top: 3, leading: 14, bottom: 8, trailing: 14)
+        MargenTheme.Interface.card(stack, fill: MargenTheme.Companion.transport, radius: 20)
         addSubview(stack)
+
+        metadata.insertArrangedSubview(statusLabel, at: 0)
+        registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (player: ReaderPlayerBarView, _) in
+            player.setNeedsLayout()
+        }
 
         playPauseButton.layer.cornerRadius = 24
         playPauseButton.layer.masksToBounds = true
 
+        cardLeading = stack.leadingAnchor.constraint(equalTo: safeAreaLayoutGuide.leadingAnchor, constant: 16)
+        cardTrailing = stack.trailingAnchor.constraint(equalTo: safeAreaLayoutGuide.trailingAnchor, constant: -16)
         NSLayoutConstraint.activate([
-            stack.topAnchor.constraint(equalTo: topAnchor),
-            stack.bottomAnchor.constraint(equalTo: bottomAnchor),
-            stack.leadingAnchor.constraint(equalTo: leadingAnchor),
-            stack.trailingAnchor.constraint(equalTo: trailingAnchor),
-            elapsedLabel.widthAnchor.constraint(greaterThanOrEqualToConstant: 36),
-            remainingLabel.widthAnchor.constraint(greaterThanOrEqualToConstant: 40),
+            stack.topAnchor.constraint(equalTo: topAnchor, constant: 6),
+            stack.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -2).withFallbackPriority(),
+            cardLeading, cardTrailing,
         ])
 
         skipBackButton.addAction(UIAction { [weak self] _ in self?.state?.onSkipBack() }, for: .primaryActionTriggered)
@@ -2553,12 +3244,98 @@ final class ReaderPlayerBarView: UIView {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("Programmatic UI only") }
 
+    override func layoutSubviews() {
+        let width = safeAreaLayoutGuide.layoutFrame.width
+        if width > 0 { updateMetadataLayout(width: width) }
+        super.layoutSubviews()
+    }
+
+    private func updateMetadataLayout(width: CGFloat) {
+        let accessible = traitCollection.preferredContentSizeCategory.isAccessibilityCategory
+        let outer: CGFloat = accessible ? 6 : 16
+        let inner: CGFloat = accessible ? 4 : 14
+        if cardLeading.constant != outer {
+            cardLeading.constant = outer
+            cardTrailing.constant = -outer
+            stack.directionalLayoutMargins = NSDirectionalEdgeInsets(top: 3, leading: inner, bottom: 8, trailing: inner)
+        }
+        let available = max(0, width - 2 * (outer + inner))
+        let speed = max(44, ceil(speedButton.intrinsicContentSize.width))
+        let elapsed = timeWidth(elapsedLabel)
+        let remaining = timeWidth(remainingLabel)
+        let showsRemaining = remaining > 0
+        if elapsedWidth.constant != elapsed { elapsedWidth.constant = elapsed }
+        if remainingWidth.constant != remaining { remainingWidth.constant = remaining }
+        if remainingWidth.isActive != showsRemaining { remainingWidth.isActive = showsRemaining }
+        if speedWidth.constant != speed { speedWidth.constant = speed }
+
+        let clocks = elapsed + (remaining > 0 ? timeline.spacing + remaining : 0)
+        let transportWidths: CGFloat = (state?.supportsSeeking == false ? 0 : 88) + 48 + 44
+        // Fixed, adjacent touch targets allow the transport to use the whole
+        // row at accessibility sizes. At regular sizes keep the visible gap.
+        let controlsGap: CGFloat = accessible ? 0 : 4
+        if transport.spacing != controlsGap { transport.spacing = controlsGap }
+        let stopWidth: CGFloat = 44
+
+        // Keep the speed button at its measured width. If the clocks need the
+        // whole row, move speed beside transport. The stop button can share
+        // the time row so the largest text still leaves room for reading.
+        let speedStack: UIStackView
+        var stopByClocks = false
+        var stackClocks = false
+        if clocks + details.spacing + speed <= available {
+            speedStack = details
+        } else if clocks <= available && transportWidths + 4 * controlsGap + speed <= available {
+            speedStack = transport
+        } else if clocks + timeline.spacing + stopWidth <= available
+                    && transportWidths - stopWidth + 3 * controlsGap + speed <= available {
+            speedStack = transport
+            stopByClocks = true
+        } else if clocks > available && max(elapsed, remaining) + details.spacing + speed <= available {
+            speedStack = details
+            stackClocks = true
+        } else {
+            speedStack = speedRow
+            stackClocks = clocks > available
+        }
+
+        let metadataWidth = speedStack === details ? available - details.spacing - speed : available
+        let statusWidth = statusLabel.sizeThatFits(CGSize(
+            width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude
+        )).width
+        let statusStack = accessible || statusWidth > metadataWidth ? stack : metadata
+        arrange(statusLabel, in: statusStack, at: 0)
+        arrange(stopButton, in: stopByClocks ? timeline : transport, at: stopByClocks ? 2 : 3)
+        if speedButton.superview !== speedStack {
+            speedButton.removeFromSuperview()
+            speedStack.addArrangedSubview(speedButton)
+        }
+        let hideExtraSpeedRow = speedStack !== speedRow
+        if speedRow.isHidden != hideExtraSpeedRow { speedRow.isHidden = hideExtraSpeedRow }
+        let axis: NSLayoutConstraint.Axis = stackClocks ? .vertical : .horizontal
+        if timeline.axis != axis {
+            timeline.axis = axis
+            timeline.alignment = stackClocks ? .leading : .center
+        }
+    }
+
+    private func timeWidth(_ label: UILabel) -> CGFloat {
+        guard let text = label.text, let font = label.font else { return 0 }
+        return ceil((text as NSString).size(withAttributes: [.font: font]).width)
+    }
+
+    private func arrange(_ view: UIView, in destination: UIStackView, at index: Int) {
+        guard view.superview !== destination else { return }
+        view.removeFromSuperview()
+        destination.insertArrangedSubview(view, at: index)
+    }
+
     func configure(_ state: ReaderBottomBarState.PlayerState) {
         self.state = state
 
         speedButton.removeTarget(nil, action: nil, for: .primaryActionTriggered)
-        speedButton.setTitle(" \(speedLabel(state.speed))", for: .normal)
-        speedButton.setTitleColor(MargenTheme.accent, for: .normal)
+        speedButton.setTitle(speedLabel(state.speed), for: .normal)
+        speedButton.setTitleColor(MargenTheme.Companion.marker, for: .normal)
         let children = state.speedOptions.map { value -> UIAction in
             UIAction(title: speedLabel(value), state: value == state.speed ? .on : .off) { [weak self] _ in
                 self?.state?.onSpeed(value)
@@ -2566,29 +3343,49 @@ final class ReaderPlayerBarView: UIView {
         }
         speedButton.menu = UIMenu(children: children)
 
-        elapsedLabel.text = timeLabel(state.elapsed)
-        remainingLabel.text = state.remaining.map { "-" + timeLabel($0) } ?? " "
-
+        let status = if state.isLoading {
+            "Preparando audio…"
+        } else if state.isFinished {
+            state.isNarrating ? "Narración terminada" : "Fragmento terminado"
+        } else {
+            state.isNarrating
+                ? (state.isPlaying ? "Narrando desde aquí" : "Narración en pausa")
+                : (state.isPlaying ? "Reproduciendo fragmento" : "Fragmento en pausa")
+        }
+        let changed = statusLabel.text != nil && statusLabel.text != status
+        statusLabel.text = status
+        statusLabel.accessibilityLabel = [status, state.sourceLabel].compactMap { $0 }.joined(separator: ". ")
+        if changed, statusLabel.window != nil, !UIAccessibility.isReduceMotionEnabled {
+            statusLabel.alpha = 0.62
+            UIView.animate(withDuration: 0.14, delay: 0, options: [.allowUserInteraction, .beginFromCurrentState]) {
+                self.statusLabel.alpha = 1
+            }
+        }
         skipBackButton.isEnabled = state.canSkipBack && !state.isFinished
         skipForwardButton.isEnabled = state.canSkipForward && !state.isFinished
+        skipBackButton.isHidden = !state.supportsSeeking
+        skipForwardButton.isHidden = !state.supportsSeeking
         playPauseButton.isEnabled = !state.isLoading
-        playPauseButton.backgroundColor = state.isLoading ? MargenTheme.accent.withAlphaComponent(0.5) : MargenTheme.accent
+        playPauseButton.backgroundColor = state.isLoading
+            ? MargenTheme.Companion.marker.withAlphaComponent(0.5) : MargenTheme.Companion.marker
+        updatePlayback(elapsed: state.elapsed, remaining: state.remaining)
         let symbol = state.isFinished ? "arrow.counterclockwise" : (state.isPlaying ? "pause.fill" : "play.fill")
         playPauseButton.setImage(UIImage(systemName: symbol), for: .normal)
         playPauseButton.accessibilityLabel = state.isFinished
             ? "Repetir"
             : (state.isPlaying ? "Pausar" : "Reanudar")
+        setNeedsLayout()
     }
 
-    func updatePlayback() {
-        guard let state else { return }
-        elapsedLabel.text = timeLabel(state.elapsed)
-        remainingLabel.text = state.remaining.map { "-" + timeLabel($0) } ?? " "
-        let symbol = state.isFinished ? "arrow.counterclockwise" : (state.isPlaying ? "pause.fill" : "play.fill")
-        playPauseButton.setImage(UIImage(systemName: symbol), for: .normal)
-        playPauseButton.accessibilityLabel = state.isFinished
-            ? "Repetir"
-            : (state.isPlaying ? "Pausar" : "Reanudar")
+    func updatePlayback(elapsed: TimeInterval, remaining: TimeInterval?) {
+        let elapsedText = timeLabel(elapsed)
+        let remainingText = remaining.map { "-" + timeLabel($0) }
+        guard elapsedLabel.text != elapsedText || remainingLabel.text != remainingText else { return }
+        elapsedLabel.text = elapsedText
+        remainingLabel.text = remainingText
+        if remaining == nil { remainingWidth.isActive = false }
+        remainingLabel.isHidden = remaining == nil
+        setNeedsLayout()
     }
 
     private func speedLabel(_ value: Double) -> String {
@@ -2611,7 +3408,7 @@ final class ReaderPlayerBarView: UIView {
 final class ReaderSelectedActionsRow: UIView {
     private let snippetLabel: UILabel = {
         let label = UILabel()
-        label.font = MargenTheme.sans(.caption1)
+        label.font = MargenTheme.TabContent.font(.caption1)
         label.textColor = .secondaryLabel
         label.numberOfLines = 1
         label.adjustsFontForContentSizeCategory = true
@@ -2624,29 +3421,27 @@ final class ReaderSelectedActionsRow: UIView {
     override init(frame: CGRect) {
         super.init(frame: frame)
 
-        listenButton.setTitle("Escuchar", for: .normal)
-        listenButton.setImage(UIImage(systemName: "speaker.wave.2"), for: .normal)
-        listenButton.tintColor = MargenTheme.accent
-        listenButton.titleLabel?.font = MargenTheme.sans(.callout)
-        listenButton.translatesAutoresizingMaskIntoConstraints = false
-        listenButton.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
+        listenButton.configuration = MargenTheme.Interface.action(
+            "Escuchar", symbol: "speaker.wave.2", fill: MargenTheme.Companion.inset, foreground: MargenTheme.Companion.text
+        )
         listenButton.accessibilityLabel = "Escuchar este fragmento"
         listenButton.accessibilityHint = "Elige la voz del iPhone o Deepgram"
-        listenButton.setContentCompressionResistancePriority(.required, for: .horizontal)
-
-        understandButton.setTitle("Entender", for: .normal)
-        understandButton.setImage(UIImage(systemName: "text.bubble"), for: .normal)
-        understandButton.tintColor = MargenTheme.accent
-        understandButton.titleLabel?.font = MargenTheme.sans(.callout)
-        understandButton.translatesAutoresizingMaskIntoConstraints = false
-        understandButton.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
+        understandButton.configuration = MargenTheme.Interface.action(
+            "Entender", symbol: "text.bubble", fill: MargenTheme.Companion.selection, foreground: MargenTheme.Companion.text
+        )
         understandButton.accessibilityLabel = "Entender este fragmento"
-        understandButton.setContentCompressionResistancePriority(.required, for: .horizontal)
-
-        let stack = UIStackView(arrangedSubviews: [snippetLabel, listenButton, understandButton])
-        stack.axis = .horizontal
-        stack.alignment = .center
-        stack.spacing = 10
+        understandButton.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
+        let buttons = UIStackView(arrangedSubviews: [listenButton, understandButton])
+        buttons.distribution = .fillEqually
+        buttons.spacing = 8
+        registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (row: ReaderSelectedActionsRow, _) in
+            let stacked = row.traitCollection.preferredContentSizeCategory.isAccessibilityCategory
+            buttons.axis = stacked ? .vertical : .horizontal
+            buttons.distribution = stacked ? .fill : .fillEqually
+        }
+        let stack = UIStackView(arrangedSubviews: [snippetLabel, buttons])
+        stack.axis = .vertical
+        stack.spacing = 6
         stack.translatesAutoresizingMaskIntoConstraints = false
         stack.isLayoutMarginsRelativeArrangement = true
         stack.layoutMargins = UIEdgeInsets(top: 6, left: 16, bottom: 6, right: 16)
@@ -2665,10 +3460,10 @@ final class ReaderSelectedActionsRow: UIView {
 
         NSLayoutConstraint.activate([
             stack.topAnchor.constraint(equalTo: topAnchor),
-            stack.bottomAnchor.constraint(equalTo: bottomAnchor),
+            stack.bottomAnchor.constraint(equalTo: bottomAnchor).withFallbackPriority(),
             stack.leadingAnchor.constraint(equalTo: leadingAnchor),
             stack.trailingAnchor.constraint(equalTo: trailingAnchor),
-            snippetLabel.widthAnchor.constraint(lessThanOrEqualToConstant: 160),
+            listenButton.heightAnchor.constraint(greaterThanOrEqualToConstant: 44),
         ])
         snippetLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         snippetLabel.setContentHuggingPriority(.defaultLow, for: .horizontal)
@@ -2704,19 +3499,21 @@ final class ReaderSelectedActionsRow: UIView {
 /// Section cue and page position for the paginated mode.
 final class ReaderPageIndicatorView: UIView {
     private let cueIcon = UIImageView()
+    private let stack = UIStackView()
+    private let cueRow = UIStackView()
     private let cueLabel: UILabel = {
         let label = UILabel()
-        label.numberOfLines = 1
-        label.font = MargenTheme.sans(.caption1)
-        label.textColor = .secondaryLabel
+        label.numberOfLines = 2
+        label.font = MargenTheme.TabContent.font(.caption1)
+        label.textColor = UIColor.secondaryLabel
         label.adjustsFontForContentSizeCategory = true
         return label
     }()
     private let pageLabel: UILabel = {
         let label = UILabel()
-        label.numberOfLines = 1
-        label.font = MargenTheme.sans(.caption1)
-        label.textColor = .secondaryLabel
+        label.numberOfLines = 0
+        label.font = MargenTheme.TabContent.font(.caption1, weight: .semibold)
+        label.textColor = UIColor.label
         label.adjustsFontForContentSizeCategory = true
         return label
     }()
@@ -2725,9 +3522,16 @@ final class ReaderPageIndicatorView: UIView {
         super.init(frame: frame)
 
         cueIcon.contentMode = .center
+        cueIcon.tintColor = UIColor.secondaryLabel
         cueIcon.accessibilityElementsHidden = true
 
-        let stack = UIStackView(arrangedSubviews: [cueIcon, cueLabel, pageLabel])
+        cueRow.addArrangedSubview(cueIcon)
+        cueRow.addArrangedSubview(cueLabel)
+        cueRow.alignment = .center
+        cueRow.spacing = 8
+        stack.addArrangedSubview(cueRow)
+        stack.addArrangedSubview(pageLabel)
+        pageLabel.textAlignment = .natural
         stack.axis = .horizontal
         stack.alignment = .center
         stack.spacing = 8
@@ -2737,29 +3541,44 @@ final class ReaderPageIndicatorView: UIView {
         addSubview(stack)
 
         pageLabel.setContentHuggingPriority(.required, for: .horizontal)
+        pageLabel.setContentCompressionResistancePriority(.required, for: .horizontal)
+        cueLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
 
         NSLayoutConstraint.activate([
             stack.topAnchor.constraint(equalTo: topAnchor),
-            stack.bottomAnchor.constraint(equalTo: bottomAnchor),
+            stack.bottomAnchor.constraint(equalTo: bottomAnchor).withFallbackPriority(),
             stack.leadingAnchor.constraint(equalTo: leadingAnchor),
             stack.trailingAnchor.constraint(equalTo: trailingAnchor),
-            cueIcon.widthAnchor.constraint(equalToConstant: 18),
+            cueIcon.widthAnchor.constraint(equalToConstant: 18).withFallbackPriority(),
         ])
+        updateArrangement()
     }
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("Programmatic UI only") }
 
+    override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
+        super.traitCollectionDidChange(previousTraitCollection)
+        updateArrangement()
+    }
+
+    private func updateArrangement() {
+        let accessibilitySize = traitCollection.preferredContentSizeCategory.isAccessibilityCategory
+        stack.axis = accessibilitySize ? .vertical : .horizontal
+        stack.alignment = accessibilitySize ? .fill : .center
+        pageLabel.setContentHuggingPriority(accessibilitySize ? .defaultHigh : .required, for: .horizontal)
+        pageLabel.setContentCompressionResistancePriority(accessibilitySize ? .defaultHigh : .required, for: .horizontal)
+    }
+
     func configure(cue: (label: String, isPDF: Bool)?, pageNumber: String?) {
-        cueIcon.isHidden = cue == nil
-        cueLabel.isHidden = cue == nil
+        cueRow.isHidden = cue == nil
         if let cue {
             cueIcon.image = UIImage(systemName: cue.isPDF ? "doc.text" : "text.book.closed")
             cueLabel.text = cue.label
         }
         pageLabel.text = pageNumber
-        isAccessibilityElement = pageNumber != nil
-        accessibilityValue = pageNumber.map { $0 }
+        pageLabel.isHidden = pageNumber == nil
+        isAccessibilityElement = cue != nil || pageNumber != nil
         accessibilityLabel = [cue?.label, pageNumber].compactMap { $0 }.joined(separator: ". ")
     }
 }

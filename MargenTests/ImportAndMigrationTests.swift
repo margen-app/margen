@@ -161,10 +161,34 @@ final class ImportAndMigrationTests: XCTestCase {
 
         let paragraphs = document.orderedParagraphs
         XCTAssertEqual(paragraphs.map { Int($0.sectionIndex) }, [0, 0, 0, 1, 1, 1])
+        XCTAssertEqual(paragraphs.map(\.kind), [.heading, .body, .body, .heading, .body, .quote])
         XCTAssertTrue(paragraphs.map(\.text).contains { $0.contains("La lectura atenta") })
         XCTAssertTrue(paragraphs.map(\.text).contains { $0.contains("Un repaso sobre una sección") })
         XCTAssertTrue(paragraphs.map(\.text).contains("La cita debe pertenecer al párrafo seleccionado."))
         XCTAssertEqual(document.originalText, "")
+    }
+
+    func testEPUBStructureUsesElementTagsAndAnchorsForTextRoles() {
+        let xhtml = """
+            <html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops">
+              <body>
+                <h3 id="pgepubid00003">Capítulo III</h3>
+                <p id="h1-example" class="h2">Un párrafo.</p>
+                <blockquote id="quote"><p id="quote.inner">Una cita.</p></blockquote>
+                <aside id="note" epub:type="footnote"><p id="note-inner">Una nota.</p></aside>
+              </body>
+            </html>
+            """
+        let structure = EPUBTextStructure(xhtml: Data(xhtml.utf8))
+
+        XCTAssertEqual(structure.kind(forSelector: "#pgepubid00003"), .heading)
+        XCTAssertEqual(structure.kind(forSelector: "html > body > h6:nth-child(3)"), .heading)
+        XCTAssertEqual(structure.kind(forSelector: "#h1-example"), .body)
+        XCTAssertEqual(structure.kind(forSelector: "html > body > p.h2"), .body)
+        XCTAssertEqual(structure.kind(forSelector: "#quote > p"), .quote)
+        XCTAssertEqual(structure.kind(forSelector: "#quote\\.inner"), .quote)
+        XCTAssertEqual(structure.kind(forSelector: "#note-inner"), .footnote)
+        XCTAssertEqual(EPUBTextStructure(xhtml: Data("<broken>".utf8)).kind(forSelector: "body > blockquote > p"), .quote)
     }
 
     func testStableIdentifierIsDeterministicPerDocumentAndKey() {

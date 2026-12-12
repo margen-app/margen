@@ -42,6 +42,19 @@ struct ReadingBlock: Identifiable, Hashable, Sendable {
         else { return nil }
         return NSRange(location: startUTF16 + local.location, length: local.length)
     }
+
+    /// Splits a rendered block at a character boundary while keeping its
+    /// logical identity and both ranges in the original paragraph.
+    func split(at characterIndex: String.Index) -> (prefix: ReadingBlock, suffix: ReadingBlock) {
+        let prefix = String(text[..<characterIndex])
+        let splitUTF16 = startUTF16 + prefix.utf16.count
+        return (
+            ReadingBlock(paragraphID: paragraphID, index: index, startUTF16: startUTF16,
+                         endUTF16: splitUTF16, text: prefix),
+            ReadingBlock(paragraphID: paragraphID, index: index, startUTF16: splitUTF16,
+                         endUTF16: endUTF16, text: String(text[characterIndex...]))
+        )
+    }
 }
 
 /// Splits a long paragraph into readable display pieces without changing a

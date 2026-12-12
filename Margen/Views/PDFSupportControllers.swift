@@ -2,6 +2,8 @@ import CoreData
 import PDFKit
 import UIKit
 
+private typealias PageToolStyle = MargenTheme.Companion
+
 /// Bounded, optional, on-device recognition for a small group of already
 /// imported scanned PDF pages: preview, then keep or discard. No camera, no
 /// server, and a cancel path at every stage.
@@ -33,6 +35,7 @@ final class ScannedPagesViewController: UIViewController {
     private let workingLabel = UILabel()
     private let previewStack = UIStackView()
     private let failedLabel = UILabel()
+    private var phaseWidthConstraints: [NSLayoutConstraint] = []
 
     init(documentID: UUID, pdfURL: URL, pages: [Int], context: NSManagedObjectContext) {
         self.documentID = documentID
@@ -57,6 +60,7 @@ final class ScannedPagesViewController: UIViewController {
             self.task?.cancel()
             self.dismiss(animated: true)
         })
+        PageToolStyle.styleNavigation(navigationItem)
         buildLayout()
         render()
     }
@@ -69,14 +73,20 @@ final class ScannedPagesViewController: UIViewController {
     }
 
     private func buildLayout() {
-        view.backgroundColor = .systemBackground
+        view.backgroundColor = PageToolStyle.canvas
+        workingProgress.progressTintColor = PageToolStyle.olive
+        workingProgress.trackTintColor = PageToolStyle.inset
+        workingLabel.textColor = PageToolStyle.text
+        MargenTheme.TabContent.style(workingLabel, as: .subheadline, weight: .semibold)
+        MargenTheme.TabContent.style(failedLabel, as: .subheadline)
+        failedLabel.textColor = PageToolStyle.destructiveText
 
         scrollView.alwaysBounceVertical = true
         scrollView.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(scrollView)
 
         contentStack.axis = .vertical
-        contentStack.alignment = .leading
+        contentStack.alignment = .fill
         contentStack.spacing = 16
         contentStack.translatesAutoresizingMaskIntoConstraints = false
         scrollView.addSubview(contentStack)
@@ -101,12 +111,13 @@ final class ScannedPagesViewController: UIViewController {
             contentStack.bottomAnchor.constraint(equalTo: scrollView.contentLayoutGuide.bottomAnchor, constant: -22),
             contentStack.centerXAnchor.constraint(equalTo: scrollView.frameLayoutGuide.centerXAnchor),
             contentStack.widthAnchor.constraint(lessThanOrEqualToConstant: 620),
-            failedLabel.widthAnchor.constraint(lessThanOrEqualTo: contentStack.widthAnchor, constant: -22),
             preferredWidth,
         ])
     }
 
     private func render() {
+        NSLayoutConstraint.deactivate(phaseWidthConstraints)
+        phaseWidthConstraints.removeAll()
         contentStack.arrangedSubviews.forEach {
             contentStack.removeArrangedSubview($0)
             $0.removeFromSuperview()
@@ -130,6 +141,9 @@ final class ScannedPagesViewController: UIViewController {
         case let .failed(message):
             contentStack.addArrangedSubview(failedContent(message))
         }
+
+        // Phase content must share an ancestor with contentStack before activating widths.
+        NSLayoutConstraint.activate(phaseWidthConstraints)
     }
 
     // MARK: - Phases
@@ -137,16 +151,40 @@ final class ScannedPagesViewController: UIViewController {
     private func readyContent() -> UIView {
         let stack = UIStackView()
         stack.axis = .vertical
-        stack.alignment = .leading
+        stack.alignment = .fill
         stack.spacing = 14
 
-        stack.addArrangedSubview(headline("Reconocimiento en el dispositivo", symbol: "text.viewfinder"))
+        let illustration = UIImageView(image: UIImage(named: "ImportPapers"))
+        illustration.contentMode = .scaleAspectFit
+        illustration.accessibilityElementsHidden = true
+        illustration.heightAnchor.constraint(equalToConstant: 66).isActive = true
+        illustration.widthAnchor.constraint(equalToConstant: 116).isActive = true
+
+        let heading = headline("Reconocimiento en el dispositivo", symbol: "text.viewfinder", horizontalPadding: 24)
         let list = pages.map { String($0 + 1) }.joined(separator: ", ")
+        let pending = UILabel()
+        MargenTheme.TabContent.style(pending, as: .footnote, weight: .semibold)
+        pending.textAlignment = .center
+        pending.textColor = PageToolStyle.muted
+        pending.text = pages.count == 1 ? "Página pendiente: \(list)" : "Páginas pendientes: \(list)"
+        let hero = UIStackView(arrangedSubviews: [heading, pending, illustration])
+        hero.axis = .vertical
+        hero.alignment = .center
+        hero.spacing = 10
+        hero.isLayoutMarginsRelativeArrangement = true
+        hero.directionalLayoutMargins = NSDirectionalEdgeInsets(top: 14, leading: 12, bottom: 16, trailing: 12)
+        MargenTheme.Interface.card(hero, fill: PageToolStyle.journal)
+        phaseWidthConstraints.append(pending.widthAnchor.constraint(lessThanOrEqualTo: contentStack.widthAnchor, constant: -24))
+        stack.addArrangedSubview(hero)
+
         stack.addArrangedSubview(noteLabel(
-            "Se procesarán \(pages.count) página(s): \(list). El OCR usa Vision sin conexión y no envía imágenes a un servidor. Puedes cancelar o detenerte después de este grupo."
+            "El iPhone reconoce el texto sin conexión. Las imágenes se quedan en el dispositivo."
         ))
-        stack.addArrangedSubview(prominentButton("Reconocer texto") { [weak self] in self?.recognize() })
-        stack.addArrangedSubview(noteLabel("El texto reconocido puede tener errores. Revísalo antes de guardarlo.", style: .caption1))
+        let recognize = prominentButton("Reconocer texto") { [weak self] in self?.recognize() }
+        recognize.configuration?.image = UIImage(systemName: "text.viewfinder")
+        recognize.heightAnchor.constraint(greaterThanOrEqualToConstant: 50).isActive = true
+        stack.addArrangedSubview(recognize)
+        stack.addArrangedSubview(warning("El reconocimiento puede contener errores. Revisa el resultado antes de guardar."))
         return stack
     }
 
@@ -158,9 +196,11 @@ final class ScannedPagesViewController: UIViewController {
 
         workingProgress.setProgress(
             total > 0 ? Float(done) / Float(max(total, 1)) : 0,
-            animated: true
+            animated: !UIAccessibility.isReduceMotionEnabled
         )
-        workingLabel.text = "Página \(min(done + 1, total)) de \(total)…"
+        workingLabel.text = total == 1 ? "Reconociendo la página…"
+            : "Página \(min(done + 1, total)) de \(total)…"
+        phaseWidthConstraints.append(workingProgress.widthAnchor.constraint(equalTo: contentStack.widthAnchor))
         stack.addArrangedSubview(workingProgress)
         stack.addArrangedSubview(workingLabel)
         stack.addArrangedSubview(borderButton("Cancelar", destructive: true) { [weak self] in
@@ -188,8 +228,9 @@ final class ScannedPagesViewController: UIViewController {
 
             let title = UILabel()
             title.text = "Página \(page + 1)"
-            title.font = MargenTheme.sans(.caption1, weight: .semibold)
-            title.textColor = .secondaryLabel
+            title.font = MargenTheme.TabContent.font(.caption1, weight: .semibold)
+            title.textColor = PageToolStyle.olive
+            title.accessibilityTraits = .header
             title.adjustsFontForContentSizeCategory = true
             column.addArrangedSubview(title)
 
@@ -202,11 +243,13 @@ final class ScannedPagesViewController: UIViewController {
         let silentPages = pages.filter { (results[$0] ?? []).isEmpty }
         if !silentPages.isEmpty {
             let list = silentPages.map { String($0 + 1) }.joined(separator: ", ")
-            stack.addArrangedSubview(noteLabel("Páginas sin texto reconocido: \(list)"))
+            stack.addArrangedSubview(noteLabel(silentPages.count == 1
+                ? "Página sin texto reconocido: \(list)" : "Páginas sin texto reconocido: \(list)"))
         }
 
+        stack.addArrangedSubview(warning("Revisa el texto antes de añadirlo al documento."))
         let actions = UIStackView()
-        actions.axis = .horizontal
+        actions.axis = .vertical
         actions.spacing = MargenTheme.Spacing.l
         actions.addArrangedSubview(prominentButton("Guardar texto") { [weak self] in
             self?.save(results)
@@ -226,11 +269,14 @@ final class ScannedPagesViewController: UIViewController {
         stack.spacing = 12
 
         failedLabel.text = message
-        let row = UIStackView(arrangedSubviews: [icon("exclamationmark.circle", 14, .systemRed), failedLabel])
+        let row = UIStackView(arrangedSubviews: [icon("exclamationmark.circle", 14, PageToolStyle.destructiveText), failedLabel])
         row.axis = .horizontal
         row.alignment = .top
         row.spacing = 6
         stack.addArrangedSubview(row)
+        phaseWidthConstraints.append(failedLabel.widthAnchor.constraint(
+            lessThanOrEqualTo: contentStack.widthAnchor, constant: -22
+        ))
         stack.addArrangedSubview(borderButton("Reintentar", destructive: false) { [weak self] in self?.recognize() })
         stack.addArrangedSubview(borderButton("Cerrar", destructive: false) { [weak self] in
             self?.dismiss(animated: true)
@@ -307,14 +353,35 @@ final class ScannedPagesViewController: UIViewController {
 
     // MARK: - Builders
 
-    private func headline(_ text: String, symbol: String) -> UIView {
+    private func warning(_ message: String) -> UIView {
+        let label = UILabel()
+        MargenTheme.TabContent.style(label, as: .footnote)
+        label.text = message
+        label.textColor = PageToolStyle.warningText
+        let row = UIStackView(arrangedSubviews: [
+            icon("exclamationmark.triangle", 14, PageToolStyle.warningText), label,
+        ])
+        row.alignment = .top
+        row.spacing = 8
+        row.isLayoutMarginsRelativeArrangement = true
+        row.directionalLayoutMargins = NSDirectionalEdgeInsets(top: 11, leading: 12, bottom: 11, trailing: 12)
+        MargenTheme.Interface.card(row, fill: PageToolStyle.warningFill, radius: 14)
+        phaseWidthConstraints.append(row.widthAnchor.constraint(equalTo: contentStack.widthAnchor))
+        return row
+    }
+
+    private func headline(_ text: String, symbol: String, horizontalPadding: CGFloat = 0) -> UIView {
         let label = UILabel()
         label.text = text
-        label.font = MargenTheme.sans(.headline)
+        label.textColor = PageToolStyle.text
+        label.accessibilityTraits = .header
+        label.font = MargenTheme.TabContent.font(.headline, weight: .bold)
         label.numberOfLines = 0
         label.adjustsFontForContentSizeCategory = true
-        label.widthAnchor.constraint(lessThanOrEqualTo: contentStack.widthAnchor, constant: -22).isActive = true
-        let row = UIStackView(arrangedSubviews: [icon(symbol, 14, .label), label])
+        phaseWidthConstraints.append(label.widthAnchor.constraint(
+            lessThanOrEqualTo: contentStack.widthAnchor, constant: -22 - horizontalPadding
+        ))
+        let row = UIStackView(arrangedSubviews: [icon(symbol, 14, PageToolStyle.marginal), label])
         row.axis = .horizontal
         row.alignment = .center
         row.spacing = 8
@@ -324,13 +391,13 @@ final class ScannedPagesViewController: UIViewController {
     private func noteLabel(_ text: String, style: UIFont.TextStyle = .footnote) -> UILabel {
         let label = UILabel()
         label.text = text
-        label.font = MargenTheme.sans(style)
-        label.textColor = .secondaryLabel
+        label.font = MargenTheme.TabContent.font(style)
+        label.textColor = PageToolStyle.muted
         label.numberOfLines = 0
         label.adjustsFontForContentSizeCategory = true
         // The outer stack aligns to the leading edge, so a long note needs an
         // explicit width cap to wrap instead of running off the screen.
-        label.widthAnchor.constraint(lessThanOrEqualTo: contentStack.widthAnchor).isActive = true
+        phaseWidthConstraints.append(label.widthAnchor.constraint(lessThanOrEqualTo: contentStack.widthAnchor))
         return label
     }
 
@@ -349,7 +416,7 @@ final class ScannedPagesViewController: UIViewController {
             ]
         )
         view.translatesAutoresizingMaskIntoConstraints = false
-        view.widthAnchor.constraint(equalTo: contentStack.widthAnchor).isActive = true
+        phaseWidthConstraints.append(view.widthAnchor.constraint(equalTo: contentStack.widthAnchor))
         return view
     }
 
@@ -366,8 +433,10 @@ final class ScannedPagesViewController: UIViewController {
 
     private func prominentButton(_ title: String, action: @escaping () -> Void) -> UIButton {
         let button = UIButton(type: .system)
-        button.configuration = .borderedProminent()
-        button.configuration?.title = title
+        button.configuration = MargenTheme.Interface.action(
+            title, fill: PageToolStyle.marker, foreground: PageToolStyle.ink
+        )
+        phaseWidthConstraints.append(button.widthAnchor.constraint(lessThanOrEqualTo: contentStack.widthAnchor))
         button.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
         button.addAction(UIAction { _ in action() }, for: .primaryActionTriggered)
         return button
@@ -375,11 +444,11 @@ final class ScannedPagesViewController: UIViewController {
 
     private func borderButton(_ title: String, destructive: Bool, action: @escaping () -> Void) -> UIButton {
         let button = UIButton(type: .system)
-        button.configuration = .bordered()
-        button.configuration?.title = title
-        if destructive {
-            button.configuration?.baseForegroundColor = .systemRed
-        }
+        button.configuration = MargenTheme.Interface.action(
+            title, fill: PageToolStyle.inset,
+            foreground: destructive ? PageToolStyle.destructiveText : PageToolStyle.text
+        )
+        phaseWidthConstraints.append(button.widthAnchor.constraint(lessThanOrEqualTo: contentStack.widthAnchor))
         button.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
         button.addAction(UIAction { _ in action() }, for: .primaryActionTriggered)
         return button
@@ -394,7 +463,7 @@ final class PDFPageImageViewController: UIViewController, UIScrollViewDelegate {
     private let scrollView = UIScrollView()
     private let imageView = UIImageView()
     private let spinner = UIActivityIndicatorView(style: .medium)
-    private var image: UIImage?
+    private var lastViewport: CGSize = .zero
 
     init(url: URL, pageIndex: Int) {
         self.url = url
@@ -408,7 +477,8 @@ final class PDFPageImageViewController: UIViewController, UIScrollViewDelegate {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = .systemBackground
+        view.backgroundColor = PageToolStyle.inset
+        PageToolStyle.styleNavigation(navigationItem)
         let close = UIBarButtonItem(title: "Cerrar", primaryAction: UIAction { [weak self] _ in
             self?.dismiss(animated: true)
         })
@@ -418,14 +488,15 @@ final class PDFPageImageViewController: UIViewController, UIScrollViewDelegate {
         scrollView.minimumZoomScale = 1
         scrollView.maximumZoomScale = 5
         scrollView.delegate = self
-        scrollView.alwaysBounceVertical = true
+        scrollView.contentInsetAdjustmentBehavior = .never
+        scrollView.accessibilityIdentifier = "pdf.preview.viewport"
         scrollView.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(scrollView)
 
         imageView.contentMode = .scaleAspectFit
         imageView.isAccessibilityElement = true
         imageView.accessibilityLabel = "Página \(pageIndex + 1) del PDF"
-        imageView.translatesAutoresizingMaskIntoConstraints = false
+        imageView.accessibilityIdentifier = "pdf.preview.page"
         scrollView.addSubview(imageView)
 
         spinner.startAnimating()
@@ -433,14 +504,10 @@ final class PDFPageImageViewController: UIViewController, UIScrollViewDelegate {
         view.addSubview(spinner)
 
         NSLayoutConstraint.activate([
-            scrollView.topAnchor.constraint(equalTo: view.topAnchor),
-            scrollView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
-            scrollView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-            scrollView.bottomAnchor.constraint(equalTo: view.bottomAnchor),
-            imageView.centerXAnchor.constraint(equalTo: scrollView.contentLayoutGuide.centerXAnchor),
-            imageView.centerYAnchor.constraint(equalTo: scrollView.contentLayoutGuide.centerYAnchor),
-            imageView.widthAnchor.constraint(equalTo: scrollView.frameLayoutGuide.widthAnchor),
-            imageView.heightAnchor.constraint(equalTo: scrollView.frameLayoutGuide.heightAnchor),
+            scrollView.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
+            scrollView.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor),
+            scrollView.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor),
+            scrollView.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor),
             spinner.centerXAnchor.constraint(equalTo: view.centerXAnchor),
             spinner.centerYAnchor.constraint(equalTo: view.centerYAnchor),
         ])
@@ -457,15 +524,22 @@ final class PDFPageImageViewController: UIViewController, UIScrollViewDelegate {
                       !pdf.isLocked,
                       let page = pdf.page(at: index)
                 else { return nil }
-                return page.thumbnail(of: CGSize(width: 1_400, height: 1_800), for: .cropBox)
+                let crop = page.bounds(for: .cropBox).size
+                let rotated = page.rotation % 180 != 0
+                let width = rotated ? crop.height : crop.width
+                let height = rotated ? crop.width : crop.height
+                guard width.isFinite, height.isFinite, width > 0, height > 0 else { return nil }
+                let scale = min(1_400 / width, 1_800 / height)
+                let size = CGSize(width: max(1, (width * scale).rounded()), height: max(1, (height * scale).rounded()))
+                return page.thumbnail(of: size, for: .cropBox)
             }()
             DispatchQueue.main.async {
                 guard let self else { return }
                 self.spinner.stopAnimating()
                 self.spinner.isHidden = true
                 if let rendered {
-                    self.image = rendered
                     self.imageView.image = rendered
+                    self.fitPageIfNeeded()
                 } else {
                     self.presentUnavailable("La página no está disponible o el PDF está protegido.")
                 }
@@ -473,29 +547,48 @@ final class PDFPageImageViewController: UIViewController, UIScrollViewDelegate {
         }
     }
 
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        fitPageIfNeeded()
+    }
+
+    private func fitPageIfNeeded() {
+        let viewport = scrollView.bounds.size
+        guard let image = imageView.image,
+              image.size.width > 0, image.size.height > 0,
+              viewport.width > 28, viewport.height > 28,
+              viewport != lastViewport else { return }
+        lastViewport = viewport
+        let fit = min((viewport.width - 28) / image.size.width, (viewport.height - 28) / image.size.height)
+        scrollView.setZoomScale(1, animated: false)
+        let size = CGSize(width: image.size.width * fit, height: image.size.height * fit)
+        imageView.frame = CGRect(origin: .zero, size: size)
+        scrollView.contentSize = size
+        centerPage()
+        scrollView.contentOffset = CGPoint(x: -scrollView.contentInset.left, y: -scrollView.contentInset.top)
+    }
+
+    func scrollViewDidZoom(_ scrollView: UIScrollView) {
+        centerPage()
+    }
+
+    private func centerPage() {
+        let viewport = scrollView.bounds.size
+        let size = imageView.frame.size
+        let horizontal = max(0, (viewport.width - size.width) / 2)
+        let vertical = max(0, (viewport.height - size.height) / 2)
+        scrollView.contentInset = UIEdgeInsets(top: vertical, left: horizontal, bottom: vertical, right: horizontal)
+    }
+
     private func presentUnavailable(_ message: String) {
-        let icon = UIImageView(image: UIImage(systemName: "doc.questionmark"))
-        icon.tintColor = .secondaryLabel
-        icon.contentMode = .center
-        let label = UILabel()
-        label.text = message
-        label.font = MargenTheme.sans(.subheadline)
-        label.textColor = .secondaryLabel
-        label.textAlignment = .center
-        label.numberOfLines = 0
-        label.adjustsFontForContentSizeCategory = true
-        let stack = UIStackView(arrangedSubviews: [icon, label])
-        stack.axis = .vertical
-        stack.alignment = .center
-        stack.spacing = MargenTheme.Spacing.m
-        stack.translatesAutoresizingMaskIntoConstraints = false
-        view.addSubview(stack)
+        let state = MargenTheme.Interface.emptyState(title: "Página no disponible", detail: message, symbol: "doc.questionmark")
+        state.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(state)
         NSLayoutConstraint.activate([
-            icon.heightAnchor.constraint(equalToConstant: 44),
-            stack.centerXAnchor.constraint(equalTo: view.centerXAnchor),
-            stack.centerYAnchor.constraint(equalTo: view.centerYAnchor),
-            stack.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: MargenTheme.Spacing.xl),
-            stack.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -MargenTheme.Spacing.xl),
+            state.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
+            state.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor),
+            state.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor),
+            state.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor),
         ])
         scrollView.isHidden = true
     }

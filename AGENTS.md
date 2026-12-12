@@ -63,6 +63,21 @@ These constraints apply to implementation, documentation, tests, and examples.
 
 Use these steps to keep repository changes reviewable and user data safe.
 
+- Develop Sebastian's changes directly on local `main`. Create a branch only
+  with explicit authorization.
+- Fetch `origin` and synchronize local `main` with `origin/main` before
+  implementing changes. Review collaborators' commits first. Fast-forward
+  when possible. If the histories diverge, preserve both and document any
+  conflict resolutions.
+- Make small, descriptive, reversible commits. Preserve existing tests and
+  functional contracts. Identify future versions by commit SHA, documentation,
+  and Git tags where appropriate.
+- Follow the repository's branch protections. Never force-push, rewrite shared
+  history, or change protection rules. Publish only with authorization. When
+  validation or a pull request requires a branch, use the existing branch
+  designated for that integration.
+- Specialized agents may investigate in parallel. They must not create
+  branches or edit the same files concurrently.
 - Inspect `git status` before editing. Preserve existing user changes and
   untracked files; do not overwrite or stage them as collateral.
 - Keep changes within the requested scope. Do not modify secrets, global

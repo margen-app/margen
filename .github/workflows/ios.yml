@@ -4,6 +4,18 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      mode:
+        description: Full suite, visual, OCR, reader geometry, V8 reading experience, or inspect an earlier result
+        type: choice
+        options: [full, visual, ocr, inspect, reader-regressions, reader-experience]
+        default: full
+      source_run:
+        description: Previous Margen CI run ID for inspect mode
+        type: string
+
+permissions:
+  contents: read
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -12,28 +24,90 @@ concurrency:
 jobs:
   backend:
     name: Node REST tests
+    if: github.event_name != 'workflow_dispatch' || inputs.mode == 'full'
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: margen_test
+          POSTGRES_USER: margen_test
+          POSTGRES_PASSWORD: local-ci-fixture
+        ports:
+          - 5432/tcp
+        options: >-
+          --health-cmd "pg_isready -U margen_test -d margen_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Run deterministic provider tests
+      - name: Install backend test dependencies
+        run: npm install --prefix backend --no-audit --no-fund --no-package-lock
+      - name: Run provider and PostgreSQL tests
+        env:
+          MARGEN_TEST_DATABASE_URL: postgresql://margen_test:local-ci-fixture@127.0.0.1:${{ job.services.postgres.ports['5432'] }}/margen_test
         run: node --test backend/test/*.test.mjs
 
   ios:
     name: iOS simulator build and XCTest
     runs-on: macos-15
+    permissions:
+      contents: read
+      actions: read
+    env:
+      MARGEN_CI_MODE: ${{ inputs.mode || 'full' }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
-      - name: Show Xcode version
-        run: xcodebuild -version
+      - name: Record the checked-out commit and build number
+        if: inputs.mode != 'inspect'
+        run: |
+          build_number="$GITHUB_RUN_NUMBER.$GITHUB_RUN_ATTEMPT"
+          echo "MARGEN_BUILD_NUMBER=$build_number" >> "$GITHUB_ENV"
+          python3 - "$build_number" <<'PY'
+          import json
+          import os
+          import subprocess
+          import sys
+          from pathlib import Path
+
+          info = {
+              "build_number": sys.argv[1],
+              "commit": subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip(),
+              "ref": os.environ["GITHUB_REF"],
+              "run_url": f'{os.environ["GITHUB_SERVER_URL"]}/{os.environ["GITHUB_REPOSITORY"]}/actions/runs/{os.environ["GITHUB_RUN_ID"]}/attempts/{os.environ["GITHUB_RUN_ATTEMPT"]}',
+              "configuration": "Debug / iOS Simulator / arm64 / offline",
+          }
+          Path("BUILD-INFO.json").write_text(json.dumps(info, indent=2) + "\n")
+          PY
+
+      - name: Verify Apple Silicon runner and show Xcode version
+        run: |
+          if [ "$(uname -m)" != arm64 ]; then
+            echo "The iOS job requires an arm64 macOS runner." >&2
+            exit 1
+          fi
+          xcodebuild -version
 
       - name: Resolve Swift packages
-        run: xcodebuild -resolvePackageDependencies -project Margen.xcodeproj -scheme Margen
+        if: inputs.mode != 'inspect'
+        id: packages
+        run: |
+          xcodebuild -resolvePackageDependencies \
+            -project Margen.xcodeproj \
+            -scheme Margen \
+            -derivedDataPath "$RUNNER_TEMP/MargenDerivedData"
 
       - name: Pick an available iPhone simulator
+        if: inputs.mode != 'inspect'
         id: simulator
         run: |
           UDID=$(python3 - <<'PY'
@@ -49,20 +123,191 @@ jobs:
           echo "udid=$UDID" >> "$GITHUB_OUTPUT"
 
       - name: Build and test on iOS simulator
+        if: inputs.mode != 'inspect'
+        id: xctest
+        shell: bash
         run: |
-          xcodebuild test \
+          case "$MARGEN_CI_MODE" in
+            visual) set -- -parallel-testing-enabled NO -only-testing:MargenTests/IntegratedOfflineCaptureTests ;;
+            ocr) set -- -parallel-testing-enabled NO \
+              -only-testing:MargenTests/IntegratedOfflineCaptureTests/testCaptureOCR \
+              -only-testing:MargenTests/TabGeometryTests/testScannedPagesReadyScreenLoadsAndFits ;;
+            reader-regressions) set -- -parallel-testing-enabled NO \
+              -only-testing:MargenTests/TabGeometryTests/testSpeechPlayerKeepsStatusTimesAndControlsReadable \
+              -only-testing:MargenTests/ReaderExperienceCorrectionsTests/testLineGuideSnapsToRenderedRowsAcrossGapsScrollAndResize ;;
+            reader-experience) set -- -parallel-testing-enabled NO \
+              -only-testing:MargenTests/ReaderInitialLayoutTests \
+              -only-testing:MargenTests/ReaderNavigationTests \
+              -only-testing:MargenTests/ReaderPageLayoutTests \
+              -only-testing:MargenTests/ReadingToolsTests \
+              -only-testing:MargenTests/SpeechAudioCacheTests \
+              -only-testing:MargenTests/LibraryDeletionTests \
+              -only-testing:MargenTests/TabGeometryTests \
+              -only-testing:MargenTests/RepasoViewTests \
+              -only-testing:MargenTests/IntegratedOfflineCaptureTests/testCaptureContinuousNarrationWithControlledSpeechEvents ;;
+            full) set -- ;;
+          esac
+          xcodebuild test "$@" \
             -project Margen.xcodeproj \
             -scheme Margen \
+            -configuration Debug \
             -destination "platform=iOS Simulator,id=${{ steps.simulator.outputs.udid }}" \
+            -derivedDataPath "$RUNNER_TEMP/MargenDerivedData" \
             -resultBundlePath TestResults.xcresult \
             ARCHS="$(uname -m)" \
             ONLY_ACTIVE_ARCH=YES \
-            CODE_SIGNING_ALLOWED=NO
+            CODE_SIGNING_ALLOWED=NO \
+            CURRENT_PROJECT_VERSION="$MARGEN_BUILD_NUMBER" \
+            MARGEN_API_BASE_URL= \
+            MARGEN_API_TOKEN= \
+            MARGEN_SUPABASE_URL= \
+            MARGEN_SUPABASE_ANON_KEY=
 
       - name: Upload XCTest result bundle
-        if: always()
+        if: ${{ !cancelled() && inputs.mode != 'inspect' && hashFiles('TestResults.xcresult/Info.plist') != '' }}
         uses: actions/upload-artifact@v4
         with:
           name: Margen-XCTest-${{ github.sha }}
-          path: TestResults.xcresult
+          path: |
+            TestResults.xcresult
+            BUILD-INFO.json
           if-no-files-found: warn
+          retention-days: 3
+
+      - name: Download an earlier XCTest result
+        if: inputs.mode == 'inspect'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_RUN: ${{ inputs.source_run }}
+        run: |
+          if [[ ! "$SOURCE_RUN" =~ ^[0-9]+$ ]]; then
+            echo "Inspect mode requires a numeric Margen CI run ID." >&2
+            exit 1
+          fi
+          sha=$(gh run view "$SOURCE_RUN" --repo "$GITHUB_REPOSITORY" --json headSha --jq .headSha)
+          download="$RUNNER_TEMP/MargenHistorical"
+          gh run download "$SOURCE_RUN" --repo "$GITHUB_REPOSITORY" \
+            --name "Margen-XCTest-$sha" --dir "$download"
+          test -s "$download/TestResults.xcresult/Info.plist"
+          mv "$download/TestResults.xcresult" .
+          mv "$download/BUILD-INFO.json" .
+
+      - name: Extract available UIKit evidence and XCTest diagnostics
+        if: >-
+          ${{ !cancelled() && hashFiles('TestResults.xcresult/Info.plist') != '' &&
+          (github.event_name == 'workflow_dispatch' || steps.xctest.outcome == 'failure') }}
+        env:
+          XCTEST_OUTCOME: ${{ steps.xctest.outcome }}
+        run: |
+          if [ "$MARGEN_CI_MODE" = inspect ]; then
+            XCTEST_OUTCOME=historical
+          fi
+          python3 .github/scripts/visual_evidence.py TestResults.xcresult \
+            MargenVisual BUILD-INFO.json "$MARGEN_CI_MODE" "$XCTEST_OUTCOME"
+
+      - name: Upload UIKit evidence or focused reader diagnostics
+        if: ${{ !cancelled() && hashFiles('MargenVisual/MANIFEST.json') != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ inputs.mode == 'reader-regressions' && 'Margen-Reader-Regressions' || inputs.mode == 'reader-experience' && 'Margen-Reader-Experience' || 'Margen-Visual' }}
+          path: MargenVisual/
+          if-no-files-found: error
+          retention-days: 3
+
+      - name: Build and package the iOS Simulator app for Appetize
+        id: appetize
+        if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' && inputs.mode == 'full' && steps.packages.outcome == 'success' }}
+        shell: bash
+        run: |
+          derived_data="$RUNNER_TEMP/MargenDerivedData"
+          xcodebuild build \
+            -project Margen.xcodeproj \
+            -scheme Margen \
+            -configuration Debug \
+            -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath "$derived_data" \
+            ARCHS=arm64 \
+            ONLY_ACTIVE_ARCH=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            CURRENT_PROJECT_VERSION="$MARGEN_BUILD_NUMBER" \
+            MARGEN_API_BASE_URL= \
+            MARGEN_API_TOKEN= \
+            MARGEN_SUPABASE_URL= \
+            MARGEN_SUPABASE_ANON_KEY=
+
+          app="$derived_data/Build/Products/Debug-iphonesimulator/Margen.app"
+          if [ ! -d "$app" ]; then
+            echo "The simulator build did not produce Margen.app." >&2
+            exit 1
+          fi
+
+          plist="$app/Info.plist"
+          python3 - "$app" "$MARGEN_BUILD_NUMBER" <<'PY'
+          import plistlib
+          import re
+          import sys
+          from pathlib import Path
+
+          app = Path(sys.argv[1])
+          plist = app / "Info.plist"
+          info = plistlib.loads(plist.read_bytes())
+          for key in ("MargenAPIBaseURL", "MargenAPIToken", "MargenSupabaseURL", "MargenSupabaseAnonKey"):
+              if info.get(key) not in (None, ""):
+                  raise SystemExit(f"Refusing to package an app with {key} configured.")
+          if info.get("CFBundleVersion") != sys.argv[2]:
+              raise SystemExit("The app bundle does not contain the expected CI build number.")
+
+          # Keep Apple's default ATS policy in the public offline export.
+          if info.pop("NSAppTransportSecurity", None) is not None:
+              plist.write_bytes(plistlib.dumps(info, fmt=plistlib.FMT_BINARY))
+
+          project = Path("Margen.xcodeproj/project.pbxproj").read_text()
+          service_setting = r"^\s*MARGEN_(?:API_(?:BASE_URL|TOKEN)|SUPABASE_(?:URL|ANON_KEY))\s*=\s*([^;\r\n]*);"
+          configured_values = {
+              value.strip().strip('"').encode()
+              for value in re.findall(service_setting, project, re.MULTILINE)
+              if value.strip().strip('"')
+          }
+          for member in app.rglob("*"):
+              if configured_values and member.is_file() and not member.is_symlink():
+                  data = member.read_bytes()
+                  if any(value in data for value in configured_values):
+                      raise SystemExit("Refusing to package a bundle with a project service value embedded.")
+          PY
+
+          for source in Margen/Resources/DefaultLibrary/*; do
+            cmp "$source" "$app/${source##*/}"
+          done
+
+          executable="$app/$(plutil -extract CFBundleExecutable raw -o - "$plist")"
+          archs="$(xcrun lipo -archs "$executable")"
+          echo "Executable architectures: $archs"
+          if [ "$archs" != arm64 ]; then
+            echo "Expected an arm64 simulator executable." >&2
+            exit 1
+          fi
+          build_info="$(xcrun vtool -show-build "$executable")"
+          printf '%s\n' "$build_info"
+          if ! printf '%s\n' "$build_info" | grep -Eq '^[[:space:]]*platform[[:space:]]+IOSSIMULATOR[[:space:]]*$'; then
+            echo "Expected the Mach-O platform to be IOSSIMULATOR." >&2
+            exit 1
+          fi
+
+          archive="$RUNNER_TEMP/Margen-Appetize.zip"
+          ditto -c -k --keepParent "$app" "$archive"
+          unzip -tq "$archive"
+          cp BUILD-INFO.json "$RUNNER_TEMP/BUILD-INFO.json"
+
+      - name: Upload Margen for Appetize
+        if: ${{ !cancelled() && steps.appetize.outcome == 'success' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: Margen-Appetize
+          path: |
+            ${{ runner.temp }}/Margen-Appetize.zip
+            ${{ runner.temp }}/BUILD-INFO.json
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 3

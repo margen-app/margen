@@ -15,11 +15,20 @@ final class ReaderViewModel: ObservableObject {
         }
     }
 
+    private struct NarrationLookahead {
+        let paragraphID: UUID
+        let position: Int64
+        let blocks: [ReadingBlock]
+        let reachesParagraphEnd: Bool
+    }
+
     static let windowSize = 40
     static let maxResident = 240
 
     @Published private(set) var document: ReadingDocument?
-    @Published private(set) var paragraphs: [ReadingParagraph] = []
+    @Published private(set) var paragraphs: [ReadingParagraph] = [] {
+        didSet { residentDisplayItems = nil }
+    }
     @Published private(set) var sections: [DocumentSection] = []
     /// Parent paragraph anchor: the saved position, section context, Repaso, and
     /// citations keep using it. It is updated by scroll and by block paging.
@@ -39,6 +48,8 @@ final class ReaderViewModel: ObservableObject {
     private var hasStarted = false
     private var knownMissingPages: Set<Int> = []
     private var blocksByParagraph: [UUID: [ReadingBlock]] = [:]
+    private var residentDisplayItems: [ReaderDisplayItem]?
+    private var narrationLookahead: NarrationLookahead?
 
     func start(
         context: NSManagedObjectContext,
@@ -61,9 +72,7 @@ final class ReaderViewModel: ObservableObject {
         sections = document.sections
         knownMissingPages = Set(document.missingPages)
 
-        let target = initialParagraphID
-            ?? document.resumableParagraphID
-            ?? firstParagraph(in: context, document: document)?.id
+        let target = initialParagraphID ?? document.resumableParagraphID
         if let target, let paragraph = fetchParagraph(context: context, id: target, document: document) {
             currentParagraphID = target
             loadWindow(around: paragraph, context: context, document: document)
@@ -83,33 +92,44 @@ final class ReaderViewModel: ObservableObject {
     /// unsegmented block.
     func displayBlocks(for paragraph: ReadingParagraph) -> [ReadingBlock] {
         if let cached = blocksByParagraph[paragraph.id] { return cached }
-        let blocks: [ReadingBlock]
+        let blocks = makeDisplayBlocks(for: paragraph)
+        blocksByParagraph[paragraph.id] = blocks
+        return blocks
+    }
+
+    private func makeDisplayBlocks(for paragraph: ReadingParagraph) -> [ReadingBlock] {
         if paragraph.kind == .image {
-            blocks = [ReadingBlock(
+            return [ReadingBlock(
                 paragraphID: paragraph.id,
                 index: 0,
                 startUTF16: 0,
                 endUTF16: paragraph.text.utf16.count,
                 text: paragraph.text
             )]
-        } else {
-            blocks = ReadingBlockSegmenter.blocks(
-                for: paragraph.text,
-                paragraphID: paragraph.id
-            )
         }
-        blocksByParagraph[paragraph.id] = blocks
-        return blocks
+        return ReadingBlockSegmenter.blocks(for: paragraph.text, paragraphID: paragraph.id)
     }
 
     /// One resident block together with its paragraph kind, in reading order.
     /// The page layout consumes this flat list.
     func displayItems() -> [ReaderDisplayItem] {
-        paragraphs.flatMap { paragraph in
-            displayBlocks(for: paragraph).map {
-                ReaderDisplayItem(block: $0, kind: paragraph.kind)
-            }
+        if let residentDisplayItems { return residentDisplayItems }
+        let items = paragraphs.flatMap { paragraph in
+            let kind = paragraph.kind
+            return displayBlocks(for: paragraph).map { ReaderDisplayItem(block: $0, kind: kind) }
         }
+        residentDisplayItems = items
+        return items
+    }
+
+    /// Audio follows the document order independently of the visible and saved position.
+    func firstNarratableBlock(atOrAfter id: ReadingBlockID) async throws -> ReadingBlock? {
+        narrationLookahead = nil
+        return try await narratableBlock(relativeTo: id, includingAnchor: true)
+    }
+
+    func nextNarratableBlock(after id: ReadingBlockID) async throws -> ReadingBlock? {
+        try await narratableBlock(relativeTo: id, includingAnchor: false)
     }
 
     /// Re-anchors the visible scroll on the current block, for example after
@@ -127,8 +147,8 @@ final class ReaderViewModel: ObservableObject {
     func didScroll(to blockID: ReadingBlockID) {
         guard let paragraph = paragraphs.first(where: { $0.id == blockID.paragraphID }),
               displayBlocks(for: paragraph).indices.contains(blockID.index) else { return }
-        currentBlockID = blockID
-        currentParagraphID = blockID.paragraphID
+        if currentBlockID != blockID { currentBlockID = blockID }
+        if currentParagraphID != blockID.paragraphID { currentParagraphID = blockID.paragraphID }
         saveCurrentPosition()
     }
 
@@ -255,6 +275,19 @@ final class ReaderViewModel: ObservableObject {
         focusParagraph(paragraph, context: context, document: document, blockIndex: blockIndex)
     }
 
+    /// Resolves a stored range in the original paragraph after an explicit jump.
+    func jump(to paragraphID: UUID, utf16Offset: Int) {
+        guard let context, let document else { return }
+        guard let paragraph = fetchParagraph(context: context, id: paragraphID, document: document) else {
+            errorMessage = "No se encontró el párrafo."
+            return
+        }
+        let block = displayBlocks(for: paragraph).first {
+            $0.startUTF16 <= utf16Offset && utf16Offset < $0.endUTF16
+        }
+        focusParagraph(paragraph, context: context, document: document, blockIndex: block?.index ?? 0)
+    }
+
     func reloadDocument() {
         guard let context, let documentID else { return }
         guard let document = fetchDocument(context: context, id: documentID) else { return }
@@ -286,6 +319,8 @@ final class ReaderViewModel: ObservableObject {
         }
         tailVersion += 1
         blocksByParagraph.removeAll()
+        residentDisplayItems = nil
+        narrationLookahead = nil
         syncBlockCursor()
         if recognizedPages { requestScrollToCurrentBlock() }
     }
@@ -337,6 +372,90 @@ final class ReaderViewModel: ObservableObject {
 
     // MARK: - Private
 
+    private func narratableBlock(relativeTo id: ReadingBlockID, includingAnchor: Bool) async throws -> ReadingBlock? {
+        try Task.checkCancellation()
+        guard id.index >= 0, let context, let document else { return nil }
+        let startIndex = includingAnchor || id.index == Int.max ? id.index : id.index + 1
+        var position: Int64
+
+        if let anchorIndex = paragraphs.firstIndex(where: { $0.id == id.paragraphID }) {
+            for paragraph in paragraphs[anchorIndex...] {
+                let start = paragraph.id == id.paragraphID ? startIndex : 0
+                if let block = firstNarratableBlock(in: paragraph, startingAt: start, resident: true) {
+                    return block
+                }
+            }
+            guard hasMoreAfter, let last = paragraphs.last else { return nil }
+            position = last.position
+        } else {
+            if let snapshot = narrationLookahead, snapshot.paragraphID == id.paragraphID,
+               let first = snapshot.blocks.first, startIndex >= first.index {
+                if let block = snapshot.blocks.first(where: { $0.index >= startIndex && Self.isNarratable($0) }) {
+                    return block
+                }
+                if snapshot.reachesParagraphEnd {
+                    return try await narratableBlock(after: snapshot.position, in: document, context: context)
+                }
+            }
+            guard let anchor = fetchParagraph(context: context, id: id.paragraphID, document: document) else { return nil }
+            if let block = firstNarratableBlock(in: anchor, startingAt: startIndex, resident: false) { return block }
+            position = anchor.position
+        }
+        return try await narratableBlock(after: position, in: document, context: context)
+    }
+
+    private func narratableBlock(
+        after initialPosition: Int64,
+        in document: ReadingDocument,
+        context: NSManagedObjectContext
+    ) async throws -> ReadingBlock? {
+        var position = initialPosition
+        let request = paragraphRequest(document: document, ascending: true)
+        request.fetchLimit = Self.windowSize
+        while document.managedObjectContext === context, !document.isDeleted {
+            try Task.checkCancellation()
+            request.predicate = NSPredicate(
+                format: "document == %@ AND position > %lld AND (kindRaw == nil OR kindRaw != %@)",
+                document,
+                position,
+                ParagraphKind.image.rawValue
+            )
+            // Look ahead without extending the display window.
+            let batch = try context.fetch(request)
+            for paragraph in batch {
+                if let block = firstNarratableBlock(in: paragraph, startingAt: 0, resident: false) {
+                    return block
+                }
+            }
+            guard batch.count == Self.windowSize, let last = batch.last else { return nil }
+            position = last.position
+            await Task.yield()
+        }
+        return nil
+    }
+
+    private func firstNarratableBlock(in paragraph: ReadingParagraph, startingAt index: Int, resident: Bool) -> ReadingBlock? {
+        guard paragraph.kind != .image else { return nil }
+        let blocks = resident ? displayBlocks(for: paragraph) : makeDisplayBlocks(for: paragraph)
+        guard blocks.indices.contains(index),
+              let block = blocks[index...].first(where: Self.isNarratable) else { return nil }
+        if !resident {
+            // Retain only the next few blocks, not the paragraph's full segmentation.
+            let upper = min(block.index + Self.windowSize, blocks.endIndex)
+            narrationLookahead = NarrationLookahead(
+                paragraphID: paragraph.id,
+                position: paragraph.position,
+                blocks: Array(blocks[block.index..<upper]),
+                reachesParagraphEnd: upper == blocks.endIndex
+            )
+        }
+        return block
+    }
+
+    private static func isNarratable(_ block: ReadingBlock) -> Bool {
+        block.text.contains { !$0.isWhitespace }
+    }
+
     private func loadWindow(
         around target: ReadingParagraph,
         context: NSManagedObjectContext,
@@ -381,12 +500,6 @@ final class ReaderViewModel: ObservableObject {
     private func fetchDocument(context: NSManagedObjectContext, id: UUID) -> ReadingDocument? {
         let request = NSFetchRequest<ReadingDocument>(entityName: "ReadingDocument")
         request.predicate = NSPredicate(format: "id == %@", id as CVarArg)
-        request.fetchLimit = 1
-        return try? context.fetch(request).first
-    }
-
-    private func firstParagraph(in context: NSManagedObjectContext, document: ReadingDocument) -> ReadingParagraph? {
-        let request = paragraphRequest(document: document, ascending: true)
         request.fetchLimit = 1
         return try? context.fetch(request).first
     }

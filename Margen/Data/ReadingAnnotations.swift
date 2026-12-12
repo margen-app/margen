@@ -107,7 +107,12 @@ final class AnnotationsStore: ObservableObject {
         )
         guard let bookmark = try? context.fetch(request).first else { return false }
         context.delete(bookmark)
-        try? context.save()
+        do {
+            try context.save()
+        } catch {
+            context.refresh(bookmark, mergeChanges: false)
+            return false
+        }
         refresh()
         return true
     }
@@ -183,19 +188,34 @@ final class AnnotationsStore: ObservableObject {
         refresh()
     }
 
-    func remove(_ annotation: ReaderAnnotation) {
-        guard let context else { return }
+    func remove(_ annotation: ReaderAnnotation) throws {
+        guard let context, annotation.managedObjectContext === context, !annotation.isDeleted
+        else { throw CocoaError(.managedObjectReferentialIntegrity) }
         context.delete(annotation)
-        try? context.save()
+        do {
+            try context.save()
+        } catch {
+            context.refresh(annotation, mergeChanges: false)
+            throw error
+        }
         refresh()
     }
 
-    func updateNote(_ annotation: ReaderAnnotation, note: String?) {
-        guard let context else { return }
-        let trimmed = note?.trimmingCharacters(in: .whitespacesAndNewlines)
-        annotation.noteText = (trimmed?.isEmpty == true) ? nil : trimmed
+    func updateNote(_ annotation: ReaderAnnotation, note: String) throws {
+        guard let context, annotation.managedObjectContext === context, !annotation.isDeleted
+        else { throw CocoaError(.managedObjectReferentialIntegrity) }
+        let previousText = annotation.noteText
+        let previousDate = annotation.updatedAt
+        let trimmed = note.trimmingCharacters(in: .whitespacesAndNewlines)
+        annotation.noteText = trimmed.isEmpty ? nil : trimmed
         annotation.updatedAt = .now
-        try? context.save()
+        do {
+            try context.save()
+        } catch {
+            annotation.noteText = previousText
+            annotation.updatedAt = previousDate
+            throw error
+        }
         refresh()
     }
 

@@ -3,9 +3,9 @@ import UIKit
 
 /// Native UIKit root of the **Repaso** tab. It picks a real document and saved
 /// attempts; generation, consent, and scoring stay in `RepasoViewController`.
-/// The next step sits in one prominent card above the quieter chooser and
-/// history.
+/// The next step sits above a chooser and a journal of saved attempts.
 final class RepasoHomeViewController: UIViewController {
+    private typealias Style = MargenTheme.Companion
     private let context: NSManagedObjectContext
     private let onOpenLibrary: () -> Void
     private let onOpenRepaso: (RepasoRoute) -> Void
@@ -46,30 +46,38 @@ final class RepasoHomeViewController: UIViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
         title = "Repaso"
-        view.backgroundColor = .systemBackground
-        view.tintColor = MargenTheme.accent
+        navigationItem.largeTitleDisplayMode = .never
+        MargenTheme.Interface.styleNavigation(navigationItem, background: Style.canvas, foreground: Style.text)
+        view.backgroundColor = Style.canvas
+        view.tintColor = Style.text
+        contentStack.accessibilityIdentifier = "Repaso.Contenido"
+        registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (controller: RepasoHomeViewController, _) in
+            controller.rebuildContent()
+        }
 
         scrollView.alwaysBounceVertical = true
+        scrollView.contentInsetAdjustmentBehavior = .never
+        scrollView.accessibilityIdentifier = "Repaso.Desplazamiento"
         scrollView.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(scrollView)
 
         contentStack.axis = .vertical
         contentStack.alignment = .fill
-        contentStack.spacing = MargenTheme.Spacing.xl
+        contentStack.spacing = 18
         contentStack.translatesAutoresizingMaskIntoConstraints = false
         scrollView.addSubview(contentStack)
 
-        // The former layout centered a 620 pt column with a 16 pt margin.
+        let safe = view.safeAreaLayoutGuide
         let fillWidth = contentStack.widthAnchor.constraint(
             equalTo: scrollView.frameLayoutGuide.widthAnchor,
             constant: -2 * MargenTheme.contentMargin
         )
         fillWidth.priority = .defaultHigh
         NSLayoutConstraint.activate([
-            scrollView.topAnchor.constraint(equalTo: view.topAnchor),
-            scrollView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
-            scrollView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-            scrollView.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+            scrollView.topAnchor.constraint(equalTo: safe.topAnchor),
+            scrollView.leadingAnchor.constraint(equalTo: safe.leadingAnchor),
+            scrollView.trailingAnchor.constraint(equalTo: safe.trailingAnchor),
+            scrollView.bottomAnchor.constraint(equalTo: safe.bottomAnchor),
             scrollView.contentLayoutGuide.widthAnchor.constraint(equalTo: scrollView.frameLayoutGuide.widthAnchor),
             contentStack.topAnchor.constraint(
                 equalTo: scrollView.contentLayoutGuide.topAnchor,
@@ -151,6 +159,28 @@ final class RepasoHomeViewController: UIViewController {
             view.removeFromSuperview()
         }
 
+        let mark = UIImageView()
+        MargenTheme.TabContent.styleMark(mark)
+        let brand = makeHeader("Margen")
+        MargenTheme.TabContent.style(brand, as: .footnote, weight: .bold)
+        brand.accessibilityTraits = .staticText
+        brand.textColor = Style.text
+        let identity = UIStackView(arrangedSubviews: [mark, brand])
+        identity.alignment = .center
+        identity.spacing = 9
+        mark.widthAnchor.constraint(equalToConstant: 32).isActive = true
+        mark.heightAnchor.constraint(equalToConstant: 32).isActive = true
+
+        let heading = makeHeader("Mi repaso")
+        Style.Typography.style(heading, as: .largeTitle, weight: .bold, pointSize: 42)
+        heading.accessibilityIdentifier = "Repaso.Título"
+        let subtitle = note("Vuelve a tus lecturas y revisa lo que recuerdas.")
+        let header = UIStackView(arrangedSubviews: [identity, heading, subtitle])
+        header.axis = .vertical
+        header.spacing = 10
+        header.setCustomSpacing(3, after: heading)
+        contentStack.addArrangedSubview(header)
+
         if documents.isEmpty {
             contentStack.addArrangedSubview(makeEmptyLibraryView())
         } else {
@@ -166,7 +196,7 @@ final class RepasoHomeViewController: UIViewController {
 
     private var mostRecentlyRead: ReadingDocument? {
         documents
-            .filter { $0.lastOpenedAt != nil || $0.resumableParagraphID != nil }
+            .filter { $0.resumableParagraphID != nil }
             .max { left, right in
                 (left.lastOpenedAt ?? .distantPast) < (right.lastOpenedAt ?? .distantPast)
             }
@@ -182,14 +212,19 @@ final class RepasoHomeViewController: UIViewController {
 
     private func subtitle(_ document: ReadingDocument) -> String {
         var parts = [document.format.displayName]
-        if document.resumableParagraphID != nil {
+        let hasSavedPosition = document.resumableParagraphID != nil
+        if hasSavedPosition {
             parts.append("Guardado")
         }
         if document.importState == .importing {
-            parts.append("Importando \(document.importCursor) de \(document.importTotal)")
+            if document.importTotal > 0 {
+                parts.append("Importando \(document.importCursor) de \(document.importTotal)")
+            } else {
+                parts.append("Importando")
+            }
         } else if document.importState == .partial {
             parts.append("Importación incompleta")
-        } else if document.lastOpenedAt == nil {
+        } else if !hasSavedPosition, document.lastOpenedAt == nil {
             parts.append("Sin empezar")
         }
         return parts.joined(separator: " · ")
@@ -206,110 +241,92 @@ final class RepasoHomeViewController: UIViewController {
     // MARK: - Sections
 
     private func makeEmptyLibraryView() -> UIView {
-        let icon = UIImageView(image: UIImage(systemName: "text.book.closed"))
-        icon.tintColor = .secondaryLabel
-        icon.preferredSymbolConfiguration = UIImage.SymbolConfiguration(pointSize: 42)
-        icon.contentMode = .center
-
-        let titleLabel = UILabel()
-        titleLabel.text = "Primero, una lectura"
-        titleLabel.font = scaledFont(.title3, weight: .semibold)
-        titleLabel.textAlignment = .center
-        titleLabel.numberOfLines = 0
-
-        let descriptionLabel = UILabel()
-        descriptionLabel.text = "El repaso usa la sección de un texto que ya leíste. Importa un archivo en Biblioteca para empezar."
-        descriptionLabel.font = scaledFont(.footnote)
-        descriptionLabel.textColor = .secondaryLabel
-        descriptionLabel.textAlignment = .center
-        descriptionLabel.numberOfLines = 0
-
-        let stack = UIStackView(arrangedSubviews: [icon, titleLabel, descriptionLabel, prominentButton(title: "Ir a Biblioteca") { [weak self] in
-            self?.onOpenLibrary()
-        }])
+        let artwork = Style.margi()
+        artwork.heightAnchor.constraint(equalToConstant: 103).isActive = true
+        artwork.accessibilityIdentifier = "Repaso.Margi"
+        let stack = UIStackView(arrangedSubviews: [
+            artwork,
+            makeHeader("Primero, una lectura"),
+            note("Abre un texto y vuelve a repasar cuando hayas leído una sección."),
+            prominentButton(title: "Ir a Biblioteca") { [weak self] in self?.onOpenLibrary() },
+        ])
         stack.axis = .vertical
-        stack.alignment = .center
-        stack.spacing = MargenTheme.Spacing.m
-        stack.isLayoutMarginsRelativeArrangement = true
-        stack.directionalLayoutMargins = NSDirectionalEdgeInsets(
-            top: MargenTheme.Spacing.xxl,
-            leading: MargenTheme.contentMargin,
-            bottom: MargenTheme.Spacing.xxl,
-            trailing: MargenTheme.contentMargin
-        )
+        stack.spacing = 11
+        stack.accessibilityIdentifier = "Repaso.SinDocumentos"
         return stack
     }
 
-    /// The next step, visually apart from the history below.
     private func makeNextStepCard(_ document: ReadingDocument) -> UIView {
-        let (card, stack) = makeCard()
-
-        stack.addArrangedSubview(iconLabel(
-            "checkmark.circle",
-            "Siguiente repaso",
-            font: scaledFont(.footnote, weight: .semibold),
-            color: .secondaryLabel
-        ))
-
-        let titleLabel = UILabel()
-        titleLabel.text = document.title
-        titleLabel.font = scaledFont(.title3, weight: .semibold, design: .serif)
-        titleLabel.numberOfLines = 0
-        stack.addArrangedSubview(titleLabel)
-
-        let subtitleLabel = UILabel()
-        subtitleLabel.text = subtitle(document)
-        subtitleLabel.font = scaledFont(.subheadline)
-        subtitleLabel.textColor = .secondaryLabel
-        subtitleLabel.numberOfLines = 0
-        stack.addArrangedSubview(subtitleLabel)
-
-        let buttons = UIStackView(arrangedSubviews: [
-            prominentButton(title: "Repasar una sección", systemImage: "checkmark.circle") { [weak self] in
-                self?.openRepaso(document, session: nil)
-            },
-            borderedButton(title: "Continuar lectura", systemImage: "book") { [weak self] in
-                self?.onOpenReader(document.id, document.resumableParagraphID)
-            },
-        ])
-        buttons.axis = .vertical
-        buttons.spacing = MargenTheme.Spacing.s
-        stack.addArrangedSubview(buttons)
-
+        let (card, stack) = makeCard(fill: Style.journal)
+        card.accessibilityIdentifier = "Repaso.Avance"
+        let prompt = note("Desde tu lectura")
+        Style.Typography.style(prompt, as: .caption1, weight: .bold)
+        prompt.textColor = Style.olive
+        let section = savedSectionTitle(for: document)
+        let heading = makeHeader(document.title)
+        Style.Typography.style(heading, as: .title2, weight: .bold)
+        let ruledCopy = UIStackView(arrangedSubviews: [prompt, heading, note(subtitle(document))])
+        ruledCopy.axis = .vertical
+        ruledCopy.spacing = 5
+        if let section {
+            let position = note(Style.displaySectionTitle(section))
+            Style.Typography.style(position, as: .caption1)
+            position.accessibilityLabel = section
+            if !traitCollection.preferredContentSizeCategory.isAccessibilityCategory {
+                position.numberOfLines = 1
+                position.lineBreakMode = .byTruncatingTail
+            }
+            ruledCopy.addArrangedSubview(position)
+        }
+        let accent = UIView()
+        accent.backgroundColor = Style.olive
+        accent.layer.cornerRadius = 2
+        accent.widthAnchor.constraint(equalToConstant: 3).isActive = true
+        let entry = UIStackView(arrangedSubviews: [accent, ruledCopy])
+        entry.spacing = 10
+        stack.addArrangedSubview(entry)
+        stack.addArrangedSubview(prominentButton(title: "Elegir sección para repasar") { [weak self] in
+            self?.openRepaso(document, session: nil)
+        })
+        stack.addArrangedSubview(borderedButton(title: "Continuar lectura", systemImage: "book") { [weak self] in
+            self?.onOpenReader(document.id, document.resumableParagraphID)
+        })
         return card
     }
 
     private func makeNoReadCard() -> UIView {
-        let (card, stack) = makeCard()
-
-        stack.addArrangedSubview(iconLabel(
-            "text.book.closed",
-            "Aún no hay una sección leída",
-            font: scaledFont(.headline),
-            color: .label
-        ))
-
-        let detailLabel = UILabel()
-        detailLabel.text = "Abre un texto y lee un tramo. Después podrás repasar solo esa parte."
-        detailLabel.font = scaledFont(.footnote)
-        detailLabel.textColor = .secondaryLabel
-        detailLabel.numberOfLines = 0
-        stack.addArrangedSubview(detailLabel)
-
-        let buttons = UIStackView()
-        buttons.axis = .vertical
-        buttons.spacing = MargenTheme.Spacing.s
+        let (card, stack) = makeCard(fill: Style.journal)
+        card.accessibilityIdentifier = "Repaso.SinAvance"
+        stack.addArrangedSubview(makeHeader("Aún no hay una sección leída"))
+        stack.addArrangedSubview(note("Abre un texto para guardar tu avance. Luego podrás elegir qué repasar."))
         if let first = documents.first {
-            buttons.addArrangedSubview(prominentButton(title: "Abrir \(first.title)") { [weak self] in
+            stack.addArrangedSubview(prominentButton(title: "Abrir \(first.title)") { [weak self] in
                 self?.onOpenReader(first.id, nil)
             })
         }
-        buttons.addArrangedSubview(borderedButton(title: "Ir a Biblioteca", systemImage: "books.vertical") { [weak self] in
+        stack.addArrangedSubview(borderedButton(title: "Ir a Biblioteca", systemImage: "books.vertical") { [weak self] in
             self?.onOpenLibrary()
         })
-        stack.addArrangedSubview(buttons)
-
         return card
+    }
+
+    private func savedSectionTitle(for document: ReadingDocument) -> String? {
+        guard let id = document.resumableParagraphID else { return nil }
+        let request = NSFetchRequest<ReadingParagraph>(entityName: "ReadingParagraph")
+        request.predicate = NSPredicate(format: "document == %@ AND id == %@", document, id as CVarArg)
+        request.fetchLimit = 1
+        guard let paragraph = try? context.fetch(request).first else { return nil }
+        let title = document.sections.first { $0.index == Int(paragraph.sectionIndex) }?.title ?? paragraph.sectionTitle
+        guard let title, !title.isEmpty, title != document.title else { return nil }
+        return title
+    }
+
+    private func note(_ text: String) -> UILabel {
+        let label = UILabel()
+        label.text = text
+        Style.Typography.style(label, as: .footnote)
+        label.textColor = Style.muted
+        return label
     }
 
     private func makeDocumentList() -> UIView {
@@ -317,16 +334,23 @@ final class RepasoHomeViewController: UIViewController {
         container.axis = .vertical
         container.spacing = MargenTheme.Spacing.s
 
-        container.addArrangedSubview(makeHeader("Elegir un texto"))
+        let choose = makeHeader("Elegir un texto")
+        MargenTheme.TabContent.style(choose, as: .title3, weight: .bold)
+        container.accessibilityIdentifier = "Repaso.Documentos"
+        container.addArrangedSubview(choose)
 
         let list = UIStackView()
         list.axis = .vertical
-        list.spacing = 0
+        list.spacing = 8
         for document in documents {
             let row = UIStackView()
-            row.axis = .horizontal
-            row.alignment = .center
-            row.spacing = MargenTheme.Spacing.m
+            let usesStackedActions = traitCollection.preferredContentSizeCategory.isAccessibilityCategory
+            row.axis = usesStackedActions ? .vertical : .horizontal
+            row.alignment = usesStackedActions ? .fill : .center
+            row.spacing = 8
+            row.isLayoutMarginsRelativeArrangement = true
+            row.directionalLayoutMargins = NSDirectionalEdgeInsets(top: 4, leading: 12, bottom: 4, trailing: 8)
+            list.addArrangedSubview(Style.divider())
 
             let main = rowButton(
                 title: document.title,
@@ -348,124 +372,71 @@ final class RepasoHomeViewController: UIViewController {
             })
 
             list.addArrangedSubview(row)
-            if document.objectID != documents.last?.objectID {
-                list.addArrangedSubview(makeDivider())
-            }
         }
         container.addArrangedSubview(list)
         return container
     }
 
     private func makeSavedAttempts() -> UIView {
-        let container = UIStackView()
-        container.axis = .vertical
+        let (journal, container) = makeCard(fill: Style.lilac)
         container.spacing = MargenTheme.Spacing.s
 
-        container.addArrangedSubview(makeHeader("Repasos guardados"))
+        let heading = makeHeader("Repasos guardados")
+        MargenTheme.TabContent.style(heading, as: .title3, weight: .bold)
+        journal.accessibilityIdentifier = "Repaso.Guardados"
+        container.addArrangedSubview(heading)
 
         let savedSessions = sessions.filter { $0.document != nil }
         if savedSessions.isEmpty {
-            let emptyLabel = UILabel()
-            emptyLabel.text = "Todavía no hay repasos guardados. Completa uno y podrás abrirlo sin conexión."
-            emptyLabel.font = scaledFont(.footnote)
-            emptyLabel.textColor = .secondaryLabel
-            emptyLabel.numberOfLines = 0
-            container.addArrangedSubview(emptyLabel)
+            container.addArrangedSubview(note("Cuando completes un repaso, podrás volver a abrirlo sin conexión."))
         } else {
             let list = UIStackView()
             list.axis = .vertical
-            list.spacing = 0
+            list.spacing = 8
             for session in savedSessions {
                 guard let document = session.document else { continue }
+                let detail = sessionDetail(session)
                 let row = rowButton(
                     title: document.title,
-                    subtitle: "\(session.sectionTitle)\n\(sessionDetail(session))",
+                    subtitle: "\(Style.displaySectionTitle(session.sectionTitle))\n\(detail)",
                     subtitleFont: scaledFont(.caption1),
                     chevron: true,
                     action: { [weak self] in
                         self?.openRepaso(document, session: session)
                     }
                 )
+                row.accessibilityLabel = [document.title, session.sectionTitle, detail].joined(separator: ". ")
+                row.accessibilityIdentifier = "Repaso.IntentoGuardado"
+                list.addArrangedSubview(Style.divider())
                 list.addArrangedSubview(row)
-                if session.objectID != savedSessions.last?.objectID {
-                    list.addArrangedSubview(makeDivider())
-                }
             }
             container.addArrangedSubview(list)
         }
-        return container
+        return journal
     }
 }
 
 // MARK: - Shared UIKit helpers (file-private)
 
-private func scaledFont(
-    _ textStyle: UIFont.TextStyle,
-    weight: UIFont.Weight = .regular,
-    design: UIFontDescriptor.SystemDesign? = nil
-) -> UIFont {
-    let base = UIFont.preferredFont(forTextStyle: textStyle)
-    var descriptor = base.fontDescriptor
-    if let design, let designed = descriptor.withDesign(design) {
-        descriptor = designed
-    }
-    if weight != .regular {
-        descriptor = descriptor.addingAttributes([
-            .traits: [UIFontDescriptor.TraitKey.weight: weight]
-        ])
-    }
-    return UIFont(descriptor: descriptor, size: base.pointSize)
+private func scaledFont(_ style: UIFont.TextStyle, weight: UIFont.Weight = .regular) -> UIFont {
+    MargenTheme.TabContent.font(style, weight: weight)
 }
 
 private func makeHeader(_ text: String) -> UILabel {
     let label = UILabel()
     label.text = text
     label.font = scaledFont(.headline)
+    label.textColor = MargenTheme.Companion.text
     label.numberOfLines = 0
+    label.adjustsFontForContentSizeCategory = true
     label.accessibilityTraits = .header
     return label
 }
 
-private func makeDivider() -> UIView {
-    let divider = UIView()
-    divider.translatesAutoresizingMaskIntoConstraints = false
-    divider.backgroundColor = .separator
-    divider.heightAnchor.constraint(equalToConstant: 0.5).isActive = true
-    return divider
-}
-
-private func iconLabel(
-    _ systemName: String,
-    _ text: String,
-    font: UIFont,
-    color: UIColor
-) -> UIView {
-    let icon = UIImageView(image: UIImage(systemName: systemName))
-    icon.tintColor = color
-    icon.preferredSymbolConfiguration = UIImage.SymbolConfiguration(
-        pointSize: font.pointSize,
-        weight: .semibold
-    )
-    icon.contentMode = .center
-
-    let label = UILabel()
-    label.text = text
-    label.font = font
-    label.textColor = color
-    label.numberOfLines = 0
-
-    let stack = UIStackView(arrangedSubviews: [icon, label])
-    stack.axis = .horizontal
-    stack.alignment = .center
-    stack.spacing = 6
-    return stack
-}
-
-private func makeCard() -> (card: UIView, content: UIStackView) {
+@MainActor
+private func makeCard(fill: UIColor = MargenTheme.TabContent.surface) -> (card: UIView, content: UIStackView) {
     let card = UIView()
-    card.backgroundColor = .quaternarySystemFill
-    card.layer.cornerRadius = MargenTheme.cardRadius
-    card.layer.cornerCurve = .continuous
+    MargenTheme.Interface.card(card, fill: fill, radius: 15)
     card.directionalLayoutMargins = NSDirectionalEdgeInsets(
         top: MargenTheme.Spacing.l,
         leading: MargenTheme.Spacing.l,
@@ -488,42 +459,27 @@ private func makeCard() -> (card: UIView, content: UIStackView) {
     return (card, stack)
 }
 
+@MainActor
 private func prominentButton(
     title: String,
     systemImage: String? = nil,
     action: @escaping () -> Void
 ) -> UIButton {
-    var configuration = UIButton.Configuration.borderedProminent()
-    configuration.title = title
-    configuration.titleLineBreakMode = .byWordWrapping
-    configuration.titleAlignment = .leading
-    configuration.contentInsets = NSDirectionalEdgeInsets(
-        top: 10, leading: 16, bottom: 10, trailing: 16
-    )
-    if let systemImage {
-        configuration.image = UIImage(systemName: systemImage)
-        configuration.imagePlacement = .leading
-        configuration.imagePadding = 6
-    }
+    let configuration = MargenTheme.Companion.primary(title, symbol: systemImage ?? "arrow.right")
     let button = UIButton(configuration: configuration, primaryAction: UIAction { _ in action() })
     button.translatesAutoresizingMaskIntoConstraints = false
     button.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
     return button
 }
 
+@MainActor
 private func borderedButton(
     title: String,
     systemImage: String? = nil,
     titleFont: UIFont? = nil,
     action: @escaping () -> Void
 ) -> UIButton {
-    var configuration = UIButton.Configuration.bordered()
-    configuration.title = title
-    configuration.titleLineBreakMode = .byWordWrapping
-    configuration.titleAlignment = .leading
-    configuration.contentInsets = NSDirectionalEdgeInsets(
-        top: 10, leading: 16, bottom: 10, trailing: 16
-    )
+    var configuration = MargenTheme.Companion.link(title, symbol: systemImage)
     if let titleFont {
         var attributes = AttributeContainer()
         attributes.font = titleFont
@@ -554,7 +510,7 @@ private func rowButton(
 ) -> UIButton {
     var configuration = UIButton.Configuration.plain()
     configuration.contentInsets = NSDirectionalEdgeInsets(
-        top: 8, leading: 0, bottom: 8, trailing: 0
+        top: 10, leading: chevron ? 12 : 0, bottom: 10, trailing: chevron ? 12 : 0
     )
     configuration.titleAlignment = .leading
     configuration.titleLineBreakMode = .byWordWrapping
@@ -562,16 +518,16 @@ private func rowButton(
     configuration.titlePadding = subtitle == nil ? 0 : 3
     if let subtitle {
         var titleAttributes = AttributeContainer()
-        titleAttributes.font = scaledFont(.body)
-        titleAttributes.foregroundColor = UIColor.label
+        titleAttributes.font = scaledFont(.body, weight: .semibold)
+        titleAttributes.foregroundColor = MargenTheme.Companion.text
         configuration.attributedTitle = AttributedString(title, attributes: titleAttributes)
         var subtitleAttributes = AttributeContainer()
         subtitleAttributes.font = subtitleFont ?? scaledFont(.caption1)
-        subtitleAttributes.foregroundColor = UIColor.secondaryLabel
+        subtitleAttributes.foregroundColor = MargenTheme.Companion.muted
         configuration.attributedSubtitle = AttributedString(subtitle, attributes: subtitleAttributes)
     } else {
         configuration.title = title
-        configuration.baseForegroundColor = .label
+        configuration.baseForegroundColor = MargenTheme.Companion.text
     }
     if chevron {
         configuration.image = UIImage(systemName: "chevron.right")

@@ -549,4 +549,145 @@ final class ReaderExperienceCorrectionsTests: XCTestCase {
         scrollSurface.isHidden = false
         XCTAssertTrue(LineGuideController.textView(under: point, in: container) === scrollText)
     }
+
+    func testLineGuideSnapsToRenderedRowsAcrossGapsScrollAndResize() throws {
+        let root = UIViewController()
+        let container = root.view!
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 393, height: 600))
+        window.rootViewController = root
+        window.makeKeyAndVisible()
+        defer {
+            window.isHidden = true
+            window.rootViewController = nil
+        }
+        let scroll = UIScrollView()
+        scroll.translatesAutoresizingMaskIntoConstraints = false
+        scroll.contentInsetAdjustmentBehavior = .never
+        scroll.clipsToBounds = true
+        container.addSubview(scroll)
+        let first = BlockTextView()
+        let second = BlockTextView()
+        let string = "Primera línea\nSegunda línea\nTercera línea"
+        scroll.addSubview(first)
+        scroll.addSubview(second)
+        let content = scroll.contentLayoutGuide
+        let contentHeight = content.heightAnchor.constraint(equalTo: scroll.frameLayoutGuide.heightAnchor, multiplier: 2)
+        let secondTop = second.topAnchor.constraint(equalTo: content.topAnchor)
+        let firstHeight = first.heightAnchor.constraint(equalToConstant: 1)
+        let secondHeight = second.heightAnchor.constraint(equalToConstant: 1)
+        NSLayoutConstraint.activate([
+            scroll.topAnchor.constraint(equalTo: container.topAnchor),
+            scroll.bottomAnchor.constraint(equalTo: container.bottomAnchor),
+            scroll.leadingAnchor.constraint(equalTo: container.leadingAnchor),
+            scroll.trailingAnchor.constraint(equalTo: container.trailingAnchor),
+            content.widthAnchor.constraint(equalTo: scroll.frameLayoutGuide.widthAnchor),
+            contentHeight,
+            first.topAnchor.constraint(equalTo: content.topAnchor, constant: 8),
+            secondTop, firstHeight, secondHeight,
+            first.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 24),
+            first.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -24),
+            second.leadingAnchor.constraint(equalTo: first.leadingAnchor),
+            second.trailingAnchor.constraint(equalTo: first.trailingAnchor),
+        ])
+        let guide = LineGuideController()
+        guide.install(in: container)
+        guide.setEnabled(true)
+        let handle = try XCTUnwrap(container.subviews.compactMap { $0 as? LineGuideHandleView }.first)
+
+        for (size, pointSize, spacing) in [
+            (CGSize(width: 393, height: 600), CGFloat(18), CGFloat(6)),
+            (CGSize(width: 700, height: 400), CGFloat(31), CGFloat(12)),
+            (CGSize(width: 320, height: 580), CGFloat(31), CGFloat(12)),
+        ] {
+            window.frame.size = size
+            window.layoutIfNeeded()
+            secondTop.constant = scroll.bounds.height / 2 + 35
+            scroll.setContentOffset(.zero, animated: false)
+            let paragraph = NSMutableParagraphStyle()
+            paragraph.lineSpacing = spacing
+            let text = NSAttributedString(string: string, attributes: [
+                .font: UIFont.systemFont(ofSize: pointSize), .paragraphStyle: paragraph,
+            ])
+            for (block, heightConstraint) in [(first, firstHeight), (second, secondHeight)] {
+                block.attributedText = text
+                let target = CGSize(width: scroll.bounds.width - 48, height: CGFloat.greatestFiniteMagnitude)
+                heightConstraint.constant = ceil(block.sizeThatFits(target).height)
+            }
+            window.layoutIfNeeded()
+            let initialFrame = second.convert(second.bounds, to: container)
+            XCTAssertEqual(initialFrame.minY, secondTop.constant, accuracy: 1)
+            XCTAssertEqual(initialFrame.width, size.width - 48, accuracy: 1)
+            let initialRows = try renderedRows(in: second, relativeTo: container)
+            guard initialRows.count == 3 else {
+                return XCTFail("Expected three independently measured TextKit rows, got \(initialRows)")
+            }
+            guide.refresh()
+            window.layoutIfNeeded()
+            XCTAssertEqual(second.convert(second.bounds, to: container), initialFrame,
+                           "Sampling and installing the guide must leave the text frame in the same coordinate space.")
+            let initialBand = try XCTUnwrap(guide.highlightedLine)
+            XCTAssertGreaterThan(first.bounds.height, pointSize)
+            XCTAssertLessThan(first.frame.maxY, container.bounds.midY, "The preferred point must land in the gap.")
+            try assertBand(initialBand, highlights: initialRows[0], in: second, relativeTo: container)
+            XCTAssertTrue(handle.accessibilityTraits.contains(.adjustable))
+            XCTAssertGreaterThanOrEqual(handle.bounds.width, 44)
+            XCTAssertGreaterThanOrEqual(handle.bounds.height, 44)
+            let pointInText = handle.convert(CGPoint(x: second.frame.maxX - 1, y: initialBand.midY), from: container)
+            XCTAssertFalse(handle.point(inside: pointInText, with: nil))
+
+            let offset = initialRows[1].midY - container.bounds.midY
+            scroll.setContentOffset(CGPoint(x: 0, y: offset), animated: false)
+            window.layoutIfNeeded()
+            let scrolledRows = try renderedRows(in: second, relativeTo: container)
+            guard scrolledRows.count == 3 else {
+                return XCTFail("Expected three rows after scrolling, got \(scrolledRows)")
+            }
+            let scrolledFrame = second.convert(second.bounds, to: container)
+            let geometry = "offset \(scroll.contentOffset), viewport \(container.bounds), block \(scrolledFrame), rows \(scrolledRows)"
+            XCTAssertEqual(scrolledFrame.minY, initialFrame.minY - scroll.contentOffset.y, accuracy: 1, geometry)
+            XCTAssertEqual(scrolledRows[1].midY, container.bounds.midY, accuracy: 1, geometry)
+            guide.refresh()
+            let scrolledBand = try XCTUnwrap(guide.highlightedLine, geometry)
+            try assertBand(scrolledBand, highlights: scrolledRows[1], in: second, relativeTo: container)
+            XCTAssertLessThan(scrolledBand.maxY, scrolledRows[2].midY)
+            XCTAssertGreaterThan(scrolledBand.minY, scrolledRows[0].midY)
+        }
+
+        scroll.setContentOffset(CGPoint(x: 0, y: scroll.contentSize.height - scroll.bounds.height), animated: false)
+        window.layoutIfNeeded()
+        XCTAssertFalse(second.convert(second.bounds, to: container).intersects(container.bounds))
+        guide.refresh()
+        XCTAssertNil(guide.highlightedLine, "Offscreen text must not veil an empty viewport.")
+        XCTAssertTrue(handle.isHidden)
+    }
+
+    private func renderedRows(in text: BlockTextView, relativeTo container: UIView) throws -> [CGRect] {
+        let manager = try XCTUnwrap(text.textLayoutManager)
+        manager.ensureLayout(for: manager.documentRange)
+        var rows: [CGRect] = []
+        manager.enumerateTextLayoutFragments(from: manager.documentRange.location, options: [.ensuresLayout]) { fragment in
+            for line in fragment.textLineFragments where line.characterRange.length > 0 {
+                let bounds = line.typographicBounds.offsetBy(
+                    dx: fragment.layoutFragmentFrame.minX + text.textContainerInset.left,
+                    dy: fragment.layoutFragmentFrame.minY + text.textContainerInset.top
+                )
+                rows.append(text.convert(bounds, to: container))
+            }
+            return true
+        }
+        return rows.sorted { $0.midY < $1.midY }
+    }
+
+    private func assertBand(
+        _ band: CGRect, highlights row: CGRect, in text: BlockTextView, relativeTo container: UIView
+    ) throws {
+        let geometry = "band \(band), TextKit row \(row), text \(text.convert(text.bounds, to: container)), viewport \(container.bounds)"
+        XCTAssertTrue(row.minY...row.maxY ~= band.midY, geometry)
+        let point = text.convert(CGPoint(x: row.midX, y: row.midY), from: container)
+        let position = try XCTUnwrap(text.closestPosition(to: point), geometry)
+        let caret = text.convert(text.caretRect(for: position), to: container)
+        XCTAssertEqual(band.midY, caret.midY, accuracy: 1, geometry)
+        XCTAssertEqual(band.height, caret.height + 4, accuracy: 1, geometry)
+    }
+
 }

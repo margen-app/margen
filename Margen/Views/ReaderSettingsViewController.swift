@@ -1,31 +1,24 @@
 import UIKit
 
-/// `Temas y ajustes`: the reader's appearance and movement options, Apple
-/// Books style. Every choice persists locally and is restored on reopen, and
-/// applying them never moves the reading anchor: the reader recomposes around
-/// the saved block.
-///
-/// Only options the reader can honestly apply are offered: the page-turn
-/// choices are the ones the paging-scroll-view renderer implements (slide,
-/// fade, none) — no curl is promised, and Reduce Motion forces no animation.
-/// Reflow controls apply to the reflowable surfaces; fixed-layout PDF pages
-/// keep their original page view from the toolbar's PDF entry.
-final class ReaderSettingsViewController: UIViewController, UITableViewDataSource, UITableViewDelegate {
+/// Presents the existing discrete reader settings and a small live sample.
+/// ReaderSettings remains the owner of the persisted choices.
+final class ReaderSettingsViewController: UIViewController, UITableViewDataSource {
     var onChange: ((ReaderSettings) -> Void)?
 
     private var settings: ReaderSettings
+    private let defaults: UserDefaults
     private let table = UITableView(frame: .zero, style: .insetGrouped)
+    private typealias Palette = MargenTheme.TabContent
+    private typealias Interface = MargenTheme.Interface
+    private typealias Style = MargenTheme.Companion
 
     private enum Section: Int, CaseIterable {
-        case text
-        case layout
-        case movement
-        case guide
-        case storage
+        case preview, layout, text, movement, guide, storage
     }
 
-    init(settings: ReaderSettings) {
+    init(settings: ReaderSettings, defaults: UserDefaults = .standard) {
         self.settings = settings
+        self.defaults = defaults
         super.init(nibName: nil, bundle: nil)
         title = "Temas y ajustes"
     }
@@ -35,230 +28,265 @@ final class ReaderSettingsViewController: UIViewController, UITableViewDataSourc
 
     override func viewDidLoad() {
         super.viewDidLoad()
+        view.backgroundColor = Style.canvas
         navigationItem.largeTitleDisplayMode = .never
-        view.backgroundColor = .systemBackground
+        Style.styleNavigation(navigationItem)
         navigationItem.rightBarButtonItem = UIBarButtonItem(title: "Listo", primaryAction: UIAction { [weak self] _ in
             self?.dismiss(animated: true)
         })
 
+        table.backgroundColor = Style.canvas
+        table.separatorStyle = .none
+        table.cellLayoutMarginsFollowReadableWidth = true
         table.dataSource = self
-        table.delegate = self
         table.rowHeight = UITableView.automaticDimension
-        table.estimatedRowHeight = 52
+        table.estimatedRowHeight = 98
+        table.accessibilityIdentifier = "reader.settings"
         table.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(table)
         NSLayoutConstraint.activate([
-            table.topAnchor.constraint(equalTo: view.topAnchor),
+            table.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
             table.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             table.trailingAnchor.constraint(equalTo: view.trailingAnchor),
             table.bottomAnchor.constraint(equalTo: view.bottomAnchor),
         ])
     }
 
-    // MARK: - Rows
-
-    private struct Row: Identifiable {
-        enum Kind {
-            case choice(title: String, options: [String], selectedIndex: Int, handler: (Int) -> Void)
-            case toggle(title: String, isOn: Bool, note: String?, handler: (Bool) -> Void)
-            case button(title: String, note: String?, destructive: Bool, handler: () -> Void)
-        }
-        let id = UUID()
-        let kind: Kind
-    }
-
-    private func rows(for section: Section) -> [Row] {
-        switch section {
-        case .text:
-            return [
-                Row(kind: .choice(
-                    title: "Tamaño del texto",
-                    options: ReaderSettings.TextSize.allCases.map(\.displayName),
-                    selectedIndex: ReaderSettings.TextSize.allCases.firstIndex(of: settings.textSize) ?? 1,
-                    handler: { [weak self] index in
-                        self?.settings.textSize = ReaderSettings.TextSize.allCases[index]
-                        self?.apply()
-                    }
-                )),
-                Row(kind: .choice(
-                    title: "Tipografía",
-                    options: ReaderSettings.FontChoice.allCases.map(\.displayName),
-                    selectedIndex: ReaderSettings.FontChoice.allCases.firstIndex(of: settings.fontChoice) ?? 0,
-                    handler: { [weak self] index in
-                        self?.settings.fontChoice = ReaderSettings.FontChoice.allCases[index]
-                        self?.apply()
-                    }
-                )),
-                Row(kind: .choice(
-                    title: "Espaciado entre líneas",
-                    options: ReaderSettings.Spacing.allCases.map(\.displayName),
-                    selectedIndex: ReaderSettings.Spacing.allCases.firstIndex(of: settings.spacing) ?? 1,
-                    handler: { [weak self] index in
-                        self?.settings.spacing = ReaderSettings.Spacing.allCases[index]
-                        self?.apply()
-                    }
-                )),
-            ]
-        case .layout:
-            return [
-                Row(kind: .choice(
-                    title: "Tema",
-                    options: ReaderSettings.Theme.allCases.map(\.displayName),
-                    selectedIndex: ReaderSettings.Theme.allCases.firstIndex(of: settings.theme) ?? 0,
-                    handler: { [weak self] index in
-                        self?.settings.theme = ReaderSettings.Theme.allCases[index]
-                        self?.apply()
-                    }
-                )),
-                Row(kind: .choice(
-                    title: "Márgenes",
-                    options: ReaderSettings.Margins.allCases.map(\.displayName),
-                    selectedIndex: ReaderSettings.Margins.allCases.firstIndex(of: settings.margins) ?? 1,
-                    handler: { [weak self] index in
-                        self?.settings.margins = ReaderSettings.Margins.allCases[index]
-                        self?.apply()
-                    }
-                )),
-            ]
-        case .movement:
-            return [
-                Row(kind: .choice(
-                    title: "Pasar página",
-                    options: ReaderSettings.PageTurn.allCases.map(\.displayName),
-                    selectedIndex: ReaderSettings.PageTurn.allCases.firstIndex(of: settings.pageTurn) ?? 0,
-                    handler: { [weak self] index in
-                        self?.settings.pageTurn = ReaderSettings.PageTurn.allCases[index]
-                        self?.apply()
-                    }
-                )),
-            ]
-        case .guide:
-            return [
-                Row(kind: .toggle(
-                    title: "Guía de línea",
-                    isOn: settings.lineGuideEnabled,
-                    note: "Resalta la línea que lees y atenúa el resto de la página. Ajustable con VoiceOver.",
-                    handler: { [weak self] enabled in
-                        self?.settings.lineGuideEnabled = enabled
-                        self?.apply()
-                    }
-                )),
-            ]
-        case .storage:
-            return [
-                Row(kind: .button(
-                    title: "Borrar audio en caché",
-                    note: "Elimina de este iPhone el audio de fragmentos guardado en caché. Los libros con audio preparado quedan pendientes otra vez y podrás continuarlos.",
-                    destructive: true,
-                    handler: { [weak self] in self?.confirmClearAudioCache() }
-                )),
-            ]
+    override func traitCollectionDidChange(_ previous: UITraitCollection?) {
+        super.traitCollectionDidChange(previous)
+        guard isViewLoaded, let previous else { return }
+        if previous.preferredContentSizeCategory != traitCollection.preferredContentSizeCategory
+            || previous.userInterfaceStyle != traitCollection.userInterfaceStyle {
+            table.reloadData()
         }
     }
 
-    private func apply() {
-        settings.save()
-        onChange?(settings)
-        table.reloadData()
-    }
-
-    // MARK: - Table
-
-    func numberOfSections(in tableView: UITableView) -> Int {
-        Section.allCases.count
-    }
-
-    func tableView(_ tableView: UITableView, titleForHeaderInSection section: Int) -> String? {
-        switch Section(rawValue: section) {
-        case .text: "Texto"
-        case .layout: "Página"
-        case .movement: "Movimiento"
-        case .guide: "Lectura guiada"
-        case .storage: "Almacenamiento"
-        case .none: nil
-        }
-    }
+    func numberOfSections(in tableView: UITableView) -> Int { Section.allCases.count }
 
     func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int {
-        guard let section = Section(rawValue: section) else { return 0 }
-        return rows(for: section).count
+        switch Section(rawValue: section) {
+        case .text: 3
+        case .layout: 2
+        case .preview, .movement, .guide, .storage: 1
+        case .none: 0
+        }
     }
 
     func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
-        guard let section = Section(rawValue: indexPath.section) else {
+        switch Section(rawValue: indexPath.section) {
+        case .preview:
+            return previewCell()
+        case .text:
+            switch indexPath.row {
+            case 0:
+                return choices("Tipografía", id: "font", field: \.fontChoice,
+                               values: ReaderSettings.FontChoice.allCases, name: { $0.displayName },
+                               sample: { self.fontSample($0) })
+            case 1:
+                return choices("Tamaño del texto", id: "size", field: \.textSize,
+                               values: ReaderSettings.TextSize.allCases, name: { $0.displayName })
+            default:
+                return choices("Interlineado", id: "spacing", field: \.spacing,
+                               values: ReaderSettings.Spacing.allCases, name: { $0.displayName })
+            }
+        case .layout:
+            if indexPath.row == 0 {
+                return choices("Tema", id: "theme", field: \.theme,
+                               values: ReaderSettings.Theme.allCases, name: { $0.displayName },
+                               sample: { self.themeSample($0) })
+            }
+            return choices("Márgenes", id: "margins", field: \.margins,
+                           values: ReaderSettings.Margins.allCases, name: { $0.displayName })
+        case .movement:
+            return choices("Pasar página", id: "movement", field: \.pageTurn,
+                           values: ReaderSettings.PageTurn.allCases, name: { $0.displayName })
+        case .guide:
+            let toggle = UISwitch()
+            toggle.accessibilityLabel = "Guía de línea"
+            toggle.onTintColor = Style.olive
+            toggle.isOn = settings.lineGuideEnabled
+            toggle.addAction(UIAction { [weak self, weak toggle] _ in
+                guard let self, let toggle else { return }
+                settings.lineGuideEnabled = toggle.isOn
+                apply()
+            }, for: .valueChanged)
+            let title = label("Guía de línea")
+            title.isAccessibilityElement = false
+            let header = UIStackView(arrangedSubviews: [title, toggle])
+            header.alignment = .center
+            header.spacing = 10
+            return cell([header, label(
+                "Resalta la línea que lees y atenúa el resto de la página. Ajustable con VoiceOver.", secondary: true
+            )])
+        case .storage:
+            let button = UIButton(type: .system)
+            button.configuration = Interface.action(
+                "Borrar audio en caché", symbol: "trash", fill: Style.inset, foreground: Style.destructiveText
+            )
+            button.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
+            button.addAction(UIAction { [weak self, weak button] _ in self?.confirmClearAudioCache(from: button) },
+                             for: .primaryActionTriggered)
+            return cell([label("Almacenamiento"), label(
+                "Elimina el audio guardado en este iPhone. Puedes volver a preparar los fragmentos del libro.", secondary: true
+            ), button])
+        case nil:
             return UITableViewCell()
         }
-        let row = rows(for: section)[indexPath.row]
-        let cell = UITableViewCell(style: .default, reuseIdentifier: "SettingsCell")
-        var configuration = UIListContentConfiguration.valueCell()
-        configuration.textProperties.numberOfLines = 0
-        configuration.secondaryTextProperties.numberOfLines = 0
-        configuration.textProperties.font = MargenTheme.sans(.body)
+    }
 
-        switch row.kind {
-        case let .choice(title, options, selectedIndex, _):
-            configuration.text = title
-            configuration.secondaryText = options[selectedIndex]
-            cell.contentConfiguration = configuration
-            cell.accessoryView = nil
-        case let .toggle(title, isOn, note, _):
-            configuration.text = title
-            if let note {
-                configuration.secondaryText = note
-                configuration.secondaryTextProperties.color = .secondaryLabel
-            }
-            cell.contentConfiguration = configuration
-            let toggle = UISwitch()
-            toggle.isOn = isOn
-            toggle.addAction(UIAction { [weak self, weak toggle] _ in
-                guard let self, let row = self.row(at: indexPath), case let .toggle(_, _, _, handler) = row.kind else { return }
-                handler(toggle?.isOn ?? false)
-            }, for: .valueChanged)
-            toggle.accessibilityLabel = title
-            cell.accessoryView = toggle
-        case let .button(title, note, destructive, _):
-            configuration.text = title
-            if let note {
-                configuration.secondaryText = note
-                configuration.secondaryTextProperties.color = .secondaryLabel
-            }
-            if destructive {
-                configuration.textProperties.color = .systemRed
-                configuration.textProperties.font = MargenTheme.sans(.body, weight: .semibold)
-            }
-            cell.contentConfiguration = configuration
-            cell.accessoryView = nil
+    private func apply(animatePreview: Bool = false) {
+        settings.save(defaults: defaults)
+        onChange?(settings)
+        if animatePreview, table.window != nil, !UIAccessibility.isReduceMotionEnabled {
+            UIView.transition(
+                with: table, duration: 0.15, options: [.transitionCrossDissolve, .allowUserInteraction]
+            ) { self.table.reloadData() }
+        } else {
+            table.reloadData()
         }
-        switch row.kind {
-        case .choice, .button:
-            // Cycling a choice row announces the new value through the cell;
-            // a button row reads as a press target.
-            cell.accessibilityTraits = .button
-        case .toggle:
-            break
+    }
+
+    private struct Sample {
+        let font: UIFont
+        let paper: UIColor
+        let ink: UIColor
+    }
+
+    private func colors(for theme: ReaderSettings.Theme) -> (UIColor, UIColor) {
+        var preview = settings
+        preview.theme = theme
+        let traits = preview.interfaceStyle == .unspecified
+            ? traitCollection : UITraitCollection(userInterfaceStyle: preview.interfaceStyle)
+        return (
+            preview.backgroundOverride ?? UIColor.systemBackground.resolvedColor(with: traits),
+            UIColor.label.resolvedColor(with: traits)
+        )
+    }
+
+    private func readingFont(_ choice: ReaderSettings.FontChoice, style: UIFont.TextStyle, scale: CGFloat = 1) -> UIFont {
+        let base = UIFont.preferredFont(forTextStyle: style, compatibleWith: traitCollection)
+        let descriptor = choice == .serif ? base.fontDescriptor.withDesign(.serif) : base.fontDescriptor
+        return UIFont(descriptor: descriptor ?? base.fontDescriptor, size: base.pointSize * scale)
+    }
+
+    private func themeSample(_ theme: ReaderSettings.Theme) -> Sample {
+        let (paper, ink) = colors(for: theme)
+        return Sample(font: readingFont(settings.fontChoice, style: .title2), paper: paper, ink: ink)
+    }
+
+    private func fontSample(_ choice: ReaderSettings.FontChoice) -> Sample {
+        Sample(font: readingFont(choice, style: .title2), paper: colors(for: settings.theme).0, ink: colors(for: settings.theme).1)
+    }
+
+    private func previewCell() -> UITableViewCell {
+        let (paper, ink) = colors(for: settings.theme)
+        let paragraph = NSMutableParagraphStyle()
+        paragraph.lineSpacing = settings.spacing.lineSpacing
+        let sample = UILabel()
+        sample.numberOfLines = 0
+        sample.attributedText = NSAttributedString(
+            string: "Cada página deja espacio para una idea nueva.",
+            attributes: [
+                .foregroundColor: ink,
+                .font: readingFont(settings.fontChoice, style: .body, scale: settings.textSize.scale),
+                .paragraphStyle: paragraph,
+            ]
+        )
+        sample.accessibilityIdentifier = "reader.settings.preview"
+        let preview = UIStackView(arrangedSubviews: [sample])
+        preview.axis = .vertical
+        preview.isLayoutMarginsRelativeArrangement = true
+        let margin = settings.margins.inset
+        preview.directionalLayoutMargins = NSDirectionalEdgeInsets(top: 16, leading: margin, bottom: 16, trailing: margin)
+        Interface.card(preview, fill: paper, radius: 14)
+        return cell([label("Vista previa"), preview])
+    }
+
+    private func choices<Value: Equatable>(
+        _ title: String,
+        id: String,
+        field: WritableKeyPath<ReaderSettings, Value>,
+        values: [Value],
+        name: (Value) -> String,
+        sample: ((Value) -> Sample)? = nil
+    ) -> UITableViewCell {
+        // Keep margins on full-width rows. In particular, a selection icon
+        // must not steal the space needed for «Normales» on compact phones.
+        let singleColumn = id == "margins" || traitCollection.preferredContentSizeCategory.isAccessibilityCategory
+        let columns = singleColumn ? 1 : 2
+        let rows = stride(from: 0, to: values.count, by: columns).map { start in
+            let buttons = values[start..<min(start + columns, values.count)].enumerated().map { offset, value in
+                let selected = value == settings[keyPath: field]
+                let title = name(value)
+                let visual = sample?(value)
+                var config = Interface.action(
+                    title,
+                    symbol: selected && visual == nil ? "checkmark" : nil,
+                    fill: visual?.paper ?? (selected ? Style.selection : Style.inset),
+                    foreground: visual?.ink ?? Style.text
+                )
+                config.cornerStyle = visual == nil ? .capsule : .fixed
+                config.background.cornerRadius = 12
+                config.background.strokeColor = selected ? Style.marginal : Style.rule
+                config.background.strokeWidth = selected ? 2 : 1
+                config.contentInsets = NSDirectionalEdgeInsets(top: 8, leading: 6, bottom: 8, trailing: 6)
+                config.titleAlignment = .center
+                config.imagePadding = 5
+                if visual == nil, id != "margins" { config.imagePlacement = .top }
+                if let visual {
+                    var attrs = AttributeContainer()
+                    attrs.font = visual.font
+                    config.titleTextAttributesTransformer = nil
+                    config.attributedTitle = AttributedString("Aa", attributes: attrs)
+                    config.subtitle = selected ? "✓ " + title : title
+                    config.subtitleLineBreakMode = .byWordWrapping
+                }
+                let button = UIButton(configuration: config, primaryAction: UIAction { [weak self] _ in
+                    guard let self, self.settings[keyPath: field] != value else { return }
+                    self.settings[keyPath: field] = value
+                    self.apply(animatePreview: id == "theme")
+                })
+                button.accessibilityLabel = title
+                button.accessibilityIdentifier = "reader.settings.\(id).\(start + offset)"
+                button.accessibilityTraits = selected ? [.button, .selected] : .button
+                button.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
+                return button
+            }
+            let row = UIStackView(arrangedSubviews: buttons)
+            row.distribution = .fillEqually
+            row.spacing = 6
+            return row
         }
+        var content: [UIView] = [label(title)]
+        content.append(contentsOf: rows)
+        return cell(content)
+    }
+
+    private func label(_ text: String, secondary: Bool = false) -> UILabel {
+        let label = UILabel()
+        Palette.style(label, as: secondary ? .footnote : .headline, weight: secondary ? .regular : .bold)
+        label.text = text
+        label.textColor = secondary ? Style.muted : Style.text
+        if !secondary { label.accessibilityTraits = .header }
+        return label
+    }
+
+    private func cell(_ views: [UIView]) -> UITableViewCell {
+        let cell = UITableViewCell()
+        cell.selectionStyle = .none
+        cell.backgroundColor = .clear
+        let stack = UIStackView(arrangedSubviews: views + [Style.divider()])
+        stack.axis = .vertical
+        stack.spacing = 8
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        cell.contentView.addSubview(stack)
+        NSLayoutConstraint.activate([
+            stack.leadingAnchor.constraint(equalTo: cell.contentView.leadingAnchor, constant: 14),
+            stack.trailingAnchor.constraint(equalTo: cell.contentView.trailingAnchor, constant: -14),
+            stack.topAnchor.constraint(equalTo: cell.contentView.topAnchor, constant: 12),
+            stack.bottomAnchor.constraint(equalTo: cell.contentView.bottomAnchor, constant: -12),
+        ])
         return cell
-    }
-
-    private func row(at indexPath: IndexPath) -> Row? {
-        guard let section = Section(rawValue: indexPath.section) else { return nil }
-        let sectionRows = rows(for: section)
-        guard indexPath.row < sectionRows.count else { return nil }
-        return sectionRows[indexPath.row]
-    }
-
-    func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) {
-        tableView.deselectRow(at: indexPath, animated: true)
-        guard let row = row(at: indexPath) else { return }
-        switch row.kind {
-        case let .choice(_, options, selectedIndex, handler):
-            let next = (selectedIndex + 1) % options.count
-            handler(next)
-        case .toggle:
-            break
-        case let .button(_, _, _, handler):
-            handler()
-        }
     }
 
     // MARK: - Cached audio
@@ -268,7 +296,7 @@ final class ReaderSettingsViewController: UIViewController, UITableViewDataSourc
     /// manifests are reconciled so no record keeps claiming audio that is
     /// no longer on the device; that audio is requested again only through
     /// each document's already-consented queue or a per-passage consent.
-    private func confirmClearAudioCache() {
+    private func confirmClearAudioCache(from button: UIButton?) {
         let alert = UIAlertController(
             title: "¿Borrar el audio en caché?",
             message: "Se eliminará de este iPhone el audio de fragmentos guardado en caché. Volver a escuchar un pasaje puede pedir tu permiso otra vez.",
@@ -278,6 +306,10 @@ final class ReaderSettingsViewController: UIViewController, UITableViewDataSourc
             self?.clearAudioCache()
         })
         alert.addAction(UIAlertAction(title: "Cancelar", style: .cancel))
+        if let popover = alert.popoverPresentationController, let button {
+            popover.sourceView = button
+            popover.sourceRect = button.bounds
+        }
         present(alert, animated: true)
     }
 

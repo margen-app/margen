@@ -292,8 +292,9 @@ final class CacheCapacityTests: XCTestCase {
         try SpeechAudioCache.store(Data([3]), digest: uniqueADigest, retention: .prepared)
         try SpeechAudioCache.store(Data([4]), digest: uniqueADigest)
         try SpeechAudioCache.store(Data([5]), digest: uniqueBDigest, retention: .prepared)
-        let recordsA = try makeManifest(for: documentA, plan: planA, state: .ready, in: context)
-        var recordsB = try makeManifest(for: documentB, plan: planB, state: .ready, in: context)
+        _ = try makeManifest(for: documentA, plan: planA, state: .ready, in: context)
+        _ = try makeManifest(for: documentB, plan: planB, state: .ready, in: context)
+        let documentAID = documentA.id
         try context.save()
 
         // Deleting document A, mirroring performDeletion: the manifest
@@ -303,10 +304,9 @@ final class CacheCapacityTests: XCTestCase {
         XCTAssertTrue(digestsA.contains(sharedDigest))
         XCTAssertTrue(digestsA.contains(uniqueADigest))
         XCTAssertFalse(digestsA.contains(uniqueBDigest), "Deletion must not touch the other book's own chunks.")
-        for record in recordsA { context.delete(record) }
-        try context.save()
-        SpeechAudioCache.remove(digests: digestsA)
-        BookAudioPreparation.reconcileMissingCachedAudio(context: context)
+        let outcome = await DocumentRemoval.perform(documentA.objectID, in: context)
+        XCTAssertEqual(outcome, .deleted)
+        XCTAssertTrue(try manifestRecords(for: documentAID, in: context).isEmpty)
 
         // Both tiers of A's digests are gone.
         XCTAssertNil(SpeechAudioCache.audio(forDigest: sharedDigest))
@@ -319,7 +319,7 @@ final class CacheCapacityTests: XCTestCase {
         // B's manifest tells the truth: the shared chunk lost its prepared
         // file and returns to pending (re-requested only through B's own
         // consented queue), while B's own chunk stays ready.
-        recordsB = try manifestRecords(for: documentB.id, in: context)
+        let recordsB = try manifestRecords(for: documentB.id, in: context)
         XCTAssertEqual(recordsB[0].digestHex, sharedDigest)
         XCTAssertEqual(recordsB[0].state, .pending, "The shared entry's loss must demote B's shared record.")
         XCTAssertEqual(recordsB[0].byteCount, 0)

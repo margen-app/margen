@@ -1,6 +1,7 @@
 import Combine
 import CoreData
 import UIKit
+import os
 
 /// UIKit app lifecycle entry point. The scene owns the single window; the
 /// shared persistence, importer, and API client live for the whole session
@@ -66,8 +67,7 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     }
 }
 
-/// Owns the tab root once the store is open, the launch transition, and the
-/// merge of background-context saves into the view context.
+/// Owns the tab root once the store is open and the launch transition.
 final class RootContainerViewController: UIViewController {
     private let persistence: Persistence
     private let importer: ImportCoordinator
@@ -76,6 +76,8 @@ final class RootContainerViewController: UIViewController {
     private let auth: SupabaseAuthController
     private let analytics: AnalyticsService
 
+    private static let launchTiming = OSLog(subsystem: "Margen", category: .pointsOfInterest)
+    private var launchTrace: OSSignpostID?
     private var tabController: MargenTabBarController?
     private var launchOverlay: LaunchOverlayView?
     private var cancellables: Set<AnyCancellable> = []
@@ -103,6 +105,9 @@ final class RootContainerViewController: UIViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = .systemBackground
+        let trace = OSSignpostID(log: Self.launchTiming)
+        launchTrace = trace
+        os_signpost(.begin, log: Self.launchTiming, name: "Root to tabs ready", signpostID: trace)
 
         persistence.$context
             .receive(on: DispatchQueue.main)
@@ -120,7 +125,10 @@ final class RootContainerViewController: UIViewController {
                     // the host app's own store.
                     if DefaultLibraryImporter.shouldRunAutomatically {
                         Task { [defaultLibrary] in
+                            let trace = OSSignpostID(log: Self.launchTiming)
+                            os_signpost(.begin, log: Self.launchTiming, name: "Bundled library import", signpostID: trace)
                             await defaultLibrary.importPendingSeeds(context: context)
+                            os_signpost(.end, log: Self.launchTiming, name: "Bundled library import", signpostID: trace)
                         }
                     }
                 }
@@ -132,19 +140,6 @@ final class RootContainerViewController: UIViewController {
             .sink { [weak self] error in
                 guard let self, let error else { return }
                 self.showUnavailable(message: error.localizedDescription)
-            }
-            .store(in: &cancellables)
-
-        NotificationCenter.default
-            .publisher(for: .NSManagedObjectContextDidSave)
-            .receive(on: DispatchQueue.main)
-            .sink { [weak self] notification in
-                guard let self,
-                      let saved = notification.object as? NSManagedObjectContext,
-                      let context = self.persistence.context,
-                      saved !== context
-                else { return }
-                context.mergeChanges(fromContextDidSave: notification)
             }
             .store(in: &cancellables)
 
@@ -167,8 +162,7 @@ final class RootContainerViewController: UIViewController {
             }
             .store(in: &cancellables)
 
-        showOpening()
-        scheduleLaunchDismiss()
+        presentLaunchOverlay()
     }
 
     /// Documents whose opted-in import already started audio preparation.
@@ -176,28 +170,11 @@ final class RootContainerViewController: UIViewController {
 
     // MARK: - States
 
-    private func showOpening() {
-        let spinner = UIActivityIndicatorView(style: .medium)
-        spinner.startAnimating()
-        let label = UILabel()
-        label.text = "Abriendo biblioteca…"
-        label.font = MargenTheme.sans(.subheadline)
-        label.textColor = .secondaryLabel
-        label.adjustsFontForContentSizeCategory = true
-
-        let stack = UIStackView(arrangedSubviews: [spinner, label])
-        stack.axis = .horizontal
-        stack.spacing = MargenTheme.Spacing.s
-        stack.translatesAutoresizingMaskIntoConstraints = false
-        view.addSubview(stack)
-        NSLayoutConstraint.activate([
-            stack.centerXAnchor.constraint(equalTo: view.centerXAnchor),
-            stack.centerYAnchor.constraint(equalTo: view.centerYAnchor),
-        ])
-    }
-
     private func showUnavailable(message: String) {
         guard tabController == nil else { return }
+        finishLaunchTrace()
+        launchOverlay?.removeFromSuperview()
+        launchOverlay = nil
         view.subviews.forEach { $0.removeFromSuperview() }
 
         let icon = UIImageView(image: UIImage(systemName: "externaldrive.badge.exclamationmark"))
@@ -232,28 +209,46 @@ final class RootContainerViewController: UIViewController {
     }
 
     private func installTabs(context: NSManagedObjectContext) {
-        view.subviews.forEach { $0.removeFromSuperview() }
         AppServices.context = context
         AppServices.importer = importer
 
-        let home = UINavigationController(rootViewController: HomeViewController(
-            context: context,
-            importer: importer,
-            streak: ReadingStreak.shared,
-            onOpenLibrary: { [weak self] in self?.selectTab(.biblioteca) },
-            onOpenReader: { [weak self] documentID in
-                self?.openReader(documentID, on: .inicio)
-            },
-            onOpenAccount: { [weak self] in self?.presentAccount() }
-        ))
-        let library = UINavigationController(rootViewController: LibraryViewController(
-            context: context,
-            importer: importer,
-            client: client,
-            onOpenReader: { [weak self] documentID in
-                self?.openReader(documentID, on: .biblioteca)
-            }
-        ))
+        let homeController = UIStoryboard(name: "Inicio", bundle: nil).instantiateViewController(
+            identifier: "HomeViewController"
+        ) { coder in
+            HomeViewController(
+                coder: coder,
+                context: context,
+                importer: self.importer,
+                streak: ReadingStreak.shared,
+                onOpenLibrary: { [weak self] in self?.selectTab(.biblioteca) },
+                onOpenReader: { [weak self] id in self?.openReader(id, on: .inicio) },
+                onOpenRepaso: { [weak self] in self?.selectTab(.repaso) },
+                onOpenAccount: { [weak self] in self?.presentAccount() },
+                onImport: { [weak self] in
+                    guard let self else { return }
+                    self.selectTab(.biblioteca)
+                    let navigation = self.tabController?.selectedViewController as? UINavigationController
+                    (navigation?.topViewController as? LibraryViewController)?.chooseFile()
+                }
+            )
+        }
+        let libraryController = UIStoryboard(name: "Biblioteca", bundle: nil).instantiateViewController(
+            identifier: "LibraryViewController"
+        ) { coder in
+            LibraryViewController(
+                coder: coder,
+                context: context,
+                importer: self.importer,
+                client: self.client,
+                onOpenReader: { [weak self] id in self?.openReader(id, on: .biblioteca) }
+            )
+        }
+        let home = UINavigationController(rootViewController: homeController)
+        let library = UINavigationController(rootViewController: libraryController)
+        for navigation in [home, library] {
+            navigation.delegate = self
+            navigation.setNavigationBarHidden(true, animated: false)
+        }
         let repaso = UINavigationController(rootViewController: RepasoHomeViewController(
             context: context,
             onOpenLibrary: { [weak self] in self?.selectTab(.biblioteca) },
@@ -267,9 +262,8 @@ final class RootContainerViewController: UIViewController {
         tabController.viewControllers = [home, library, repaso]
         tabController.selectedIndex = AppTab.inicio.index
         for (index, tab) in AppTab.allCases.enumerated() {
-            let item = UITabBarItem(title: tab.title, image: UIImage(systemName: tab.systemImage), tag: index)
             let controller = tabController.viewControllers?[index]
-            controller?.tabBarItem = item
+            controller?.tabBarItem = tab.makeTabBarItem()
         }
         addChild(tabController)
         view.addSubview(tabController.view)
@@ -277,8 +271,8 @@ final class RootContainerViewController: UIViewController {
         tabController.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         tabController.didMove(toParent: self)
         self.tabController = tabController
-
-        presentLaunchOverlay()
+        finishLaunchTrace()
+        dismissLaunch()
     }
 
     // MARK: - Cross-tab navigation
@@ -287,17 +281,18 @@ final class RootContainerViewController: UIViewController {
         tabController?.selectedIndex = tab.index
     }
 
-    /// Opening Biblioteca from Inicio switches tabs; a reader is always
-    /// pushed on the Biblioteca stack, so Back returns to the list.
+    /// Push on the originating tab so UIKit Back restores that same stack.
     private func openReader(_ documentID: UUID, on tab: AppTab) {
+        guard AppServices.importer?.isRemovingDocument(documentID) != true else { return }
         selectTab(tab)
         guard let navigation = tabController?.viewControllers?[tab.index] as? UINavigationController else { return }
         let reader = ReaderViewController(documentID: documentID, client: client, analytics: analytics)
         reader.hidesBottomBarWhenPushed = true
-        navigation.pushViewController(reader, animated: true)
+        navigation.pushViewController(reader, animated: !UIAccessibility.isReduceMotionEnabled)
     }
 
     private func openReaderFromRepaso(documentID: UUID, paragraphID: UUID?) {
+        guard AppServices.importer?.isRemovingDocument(documentID) != true else { return }
         selectTab(.repaso)
         guard let navigation = tabController?.viewControllers?[AppTab.repaso.index] as? UINavigationController else { return }
         let reader = ReaderViewController(
@@ -308,7 +303,7 @@ final class RootContainerViewController: UIViewController {
             analytics: analytics
         )
         reader.hidesBottomBarWhenPushed = true
-        navigation.pushViewController(reader, animated: true)
+        navigation.pushViewController(reader, animated: !UIAccessibility.isReduceMotionEnabled)
     }
 
     private func presentAccount() {
@@ -334,6 +329,7 @@ final class RootContainerViewController: UIViewController {
                 currentParagraphID: currentParagraphID,
                 initialSessionID: initialSessionID,
                 showsCloseButton: false,
+                usesCompanionResults: true,
                 analytics: analytics,
                 onOpenCitation: { [weak self] paragraphID in
                     self?.pushRepasoRoute(RepasoRouting.citationRoute(
@@ -350,39 +346,243 @@ final class RootContainerViewController: UIViewController {
 
     // MARK: - Launch transition
 
+    private func finishLaunchTrace() {
+        guard let trace = launchTrace else { return }
+        launchTrace = nil
+        os_signpost(.end, log: Self.launchTiming, name: "Root to tabs ready", signpostID: trace)
+    }
+
     private func presentLaunchOverlay() {
         let overlay = LaunchOverlayView(frame: view.bounds)
         overlay.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-        let tap = UITapGestureRecognizer(target: self, action: #selector(dismissLaunch))
-        overlay.addGestureRecognizer(tap)
         view.addSubview(overlay)
         launchOverlay = overlay
     }
 
-    private func scheduleLaunchDismiss() {
-        let reduceMotion = UIAccessibility.isReduceMotionEnabled
-        DispatchQueue.main.asyncAfter(deadline: .now() + (reduceMotion ? 0.45 : 1.15)) { [weak self] in
-            guard let overlay = self?.launchOverlay, overlay.superview != nil else { return }
-            if reduceMotion {
-                self?.dismissLaunch()
-            } else {
-                UIView.transition(
-                    with: overlay,
-                    duration: 0.3,
-                    options: [.transitionCrossDissolve, .curveEaseOut]
-                ) {} completion: { _ in self?.dismissLaunch() }
-            }
-        }
-    }
-
-    @objc private func dismissLaunch() {
-        launchOverlay?.removeFromSuperview()
+    private func dismissLaunch() {
+        guard let overlay = launchOverlay else { return }
         launchOverlay = nil
+        view.bringSubviewToFront(overlay)
+        overlay.accessibilityElementsHidden = true
+        if UIAccessibility.isReduceMotionEnabled {
+            overlay.removeFromSuperview()
+        } else {
+            UIView.animate(withDuration: 0.18, delay: 0, options: [.allowUserInteraction]) {
+                overlay.alpha = 0
+            } completion: { _ in overlay.removeFromSuperview() }
+        }
     }
 }
 
-final class MargenTabBarController: UITabBarController {}
+extension RootContainerViewController: UINavigationControllerDelegate {
+    func navigationController(
+        _ navigationController: UINavigationController,
+        willShow viewController: UIViewController,
+        animated: Bool
+    ) {
+        let isRoot = viewController === navigationController.viewControllers.first
+        navigationController.setNavigationBarHidden(isRoot, animated: animated)
+    }
+}
+
+final class MargenTabBarController: UITabBarController, UITabBarControllerDelegate {
+    private typealias Theme = MargenTheme.TabContent
+    private let capsule = UIVisualEffectView(effect: nil)
+    private let selection = UIView()
+    private lazy var transparentSelectionIndicator = UIGraphicsImageRenderer(
+        size: CGSize(width: 1, height: 1)
+    ).image { _ in }.withRenderingMode(.alwaysOriginal)
+    private var itemCenterSpacing: CGFloat = 0
+    private var reservedOverlap: CGFloat = 0
+
+    private var usesCompatibilityCapsule: Bool {
+        if #available(iOS 26.0, *) { return false }
+        return true
+    }
+
+    // Used by the geometry tests and by the system reduce-transparency change.
+    func updateCapsuleMaterial(reduceTransparency: Bool? = nil) {
+        guard usesCompatibilityCapsule else { return }
+        let opaque = reduceTransparency ?? UIAccessibility.isReduceTransparencyEnabled
+        capsule.effect = opaque ? nil : UIBlurEffect(style: .systemChromeMaterial)
+        capsule.contentView.backgroundColor = MargenTheme.Companion.tabMaterial.withAlphaComponent(opaque ? 1 : 0.88)
+        capsule.layer.borderColor = MargenTheme.Companion.rule.resolvedColor(with: traitCollection).cgColor
+    }
+
+    override var selectedIndex: Int {
+        didSet {
+            if isViewLoaded { layoutCapsule() }
+        }
+    }
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        delegate = self
+        guard usesCompatibilityCapsule else {
+            // UIKit supplies the material, selection and safe area together on iOS 26.
+            tabBar.tintColor = MargenTheme.Companion.text
+            tabBar.unselectedItemTintColor = MargenTheme.Companion.muted
+            return
+        }
+        tabBar.clipsToBounds = false
+
+        capsule.accessibilityIdentifier = "Margen.TabCapsule"
+        capsule.isUserInteractionEnabled = false
+        capsule.accessibilityElementsHidden = true
+        capsule.layer.cornerCurve = .continuous
+        capsule.layer.borderWidth = 1 / max(traitCollection.displayScale, 1)
+        capsule.clipsToBounds = true
+        selection.backgroundColor = MargenTheme.Companion.tabSelection
+        selection.accessibilityIdentifier = "Margen.TabSelection"
+        selection.layer.cornerCurve = .continuous
+        capsule.contentView.addSubview(selection)
+        // Decoration travels with the native tab bar. All hits and navigation
+        // are handled by UIKit's original three UITabBarItems.
+        tabBar.insertSubview(capsule, at: 0)
+
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(transparencyChanged),
+            name: UIAccessibility.reduceTransparencyStatusDidChangeNotification, object: nil
+        )
+        updateCapsuleMaterial()
+        configureAppearance()
+    }
+
+    @objc private func transparencyChanged() {
+        updateCapsuleMaterial()
+    }
+
+    override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
+        super.traitCollectionDidChange(previousTraitCollection)
+        guard isViewLoaded, usesCompatibilityCapsule else { return }
+        if previousTraitCollection?.userInterfaceStyle != traitCollection.userInterfaceStyle
+            || previousTraitCollection?.accessibilityContrast != traitCollection.accessibilityContrast {
+            updateCapsuleMaterial()
+        }
+        if previousTraitCollection?.preferredContentSizeCategory != traitCollection.preferredContentSizeCategory {
+            configureAppearance()
+        }
+    }
+
+    private func configureAppearance() {
+        let appearance = UITabBarAppearance()
+        appearance.configureWithTransparentBackground()
+        appearance.shadowColor = .clear
+        // An absent image lets UIKit provide its default selection background.
+        appearance.selectionIndicatorImage = transparentSelectionIndicator
+        appearance.selectionIndicatorTintColor = .clear
+        // UIKit treats zero as automatic spacing. Subtract one pixel from the
+        // slot width so the native items still share the capsule's exact pitch.
+        let itemSpacing = 1 / max(tabBar.traitCollection.displayScale, 1)
+        let itemWidth = max(0, itemCenterSpacing - itemSpacing)
+        appearance.stackedItemPositioning = .centered
+        appearance.stackedItemWidth = itemWidth
+        appearance.stackedItemSpacing = itemSpacing
+        tabBar.itemPositioning = .centered
+        tabBar.itemWidth = itemWidth
+        tabBar.itemSpacing = itemSpacing
+        let metrics = UIFontMetrics(forTextStyle: .caption2)
+        for layout in [appearance.stackedLayoutAppearance, appearance.inlineLayoutAppearance, appearance.compactInlineLayoutAppearance] {
+            layout.normal.iconColor = MargenTheme.Companion.muted
+            layout.normal.titleTextAttributes = [
+                .foregroundColor: MargenTheme.Companion.muted,
+                .font: metrics.scaledFont(for: Theme.unscaledFont(11, weight: .medium),
+                                          maximumPointSize: 15, compatibleWith: traitCollection),
+            ]
+            layout.selected.iconColor = MargenTheme.Companion.text
+            layout.selected.titleTextAttributes = [
+                .foregroundColor: MargenTheme.Companion.text,
+                .font: metrics.scaledFont(for: Theme.unscaledFont(11, weight: .bold),
+                                          maximumPointSize: 15, compatibleWith: traitCollection),
+            ]
+        }
+        tabBar.standardAppearance = appearance
+        tabBar.scrollEdgeAppearance = appearance
+    }
+
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        layoutCapsule()
+    }
+
+    func tabBarController(_ tabBarController: UITabBarController, didSelect viewController: UIViewController) {
+        layoutCapsule(animateSelection: !UIAccessibility.isReduceMotionEnabled)
+    }
+
+    private func layoutCapsule(animateSelection: Bool = false) {
+        guard usesCompatibilityCapsule else { return }
+        let safe = tabBar.safeAreaInsets
+        let usableWidth = tabBar.bounds.width - safe.left - safe.right
+        let itemHeight = tabBar.bounds.height - safe.bottom
+        guard let items = tabBar.items, items.count == 3, usableWidth >= 150, itemHeight > 0 else {
+            capsule.isHidden = true
+            return
+        }
+
+        let height: CGFloat = traitCollection.verticalSizeClass == .compact ? 50 : 60
+        let width = min(floor(usableWidth * 0.88), 484)
+        let padding: CGFloat = 4
+        let step = (width - 2 * padding) / CGFloat(items.count)
+        if abs(itemCenterSpacing - step) > 0.5 {
+            itemCenterSpacing = step
+            configureAppearance()
+        }
+        capsule.isHidden = false
+        capsule.frame = CGRect(
+            x: safe.left + (usableWidth - width) / 2,
+            y: itemHeight - height,
+            width: width,
+            height: height
+        )
+        capsule.layer.cornerRadius = height / 2
+        reserveRootContentSpace(max(0, height - itemHeight))
+
+        guard items.indices.contains(selectedIndex) else {
+            selection.isHidden = true
+            return
+        }
+        let slot = tabBar.effectiveUserInterfaceLayoutDirection == .rightToLeft
+            ? items.count - 1 - selectedIndex : selectedIndex
+        let selectionFrame = CGRect(
+            x: padding + CGFloat(slot) * step + 2, y: padding,
+            width: step - 4, height: height - 2 * padding
+        )
+        selection.isHidden = false
+        selection.layer.cornerRadius = selectionFrame.height / 2
+        guard selectionFrame != selection.frame else { return }
+        if animateSelection, view.window != nil {
+            UIView.animate(withDuration: 0.20, delay: 0, options: [.beginFromCurrentState, .curveEaseOut]) {
+                self.selection.frame = selectionFrame
+            }
+        } else {
+            selection.frame = selectionFrame
+        }
+    }
+
+    private func reserveRootContentSpace(_ overlap: CGFloat) {
+        let delta = overlap - reservedOverlap
+        guard abs(delta) > 0.5 else { return }
+        reservedOverlap = overlap
+        for case let navigation as UINavigationController in viewControllers ?? [] {
+            guard let root = navigation.viewControllers.first else { continue }
+            var insets = root.additionalSafeAreaInsets
+            insets.bottom += delta
+            root.additionalSafeAreaInsets = insets
+        }
+    }
+}
 
 extension AppTab {
     var index: Int { Self.allCases.firstIndex(of: self) ?? 0 }
+
+    @MainActor
+    func makeTabBarItem() -> UITabBarItem {
+        let configuration = UIImage.SymbolConfiguration(pointSize: 20, weight: .medium)
+        let image = UIImage(systemName: systemImage, withConfiguration: configuration)
+        let item = UITabBarItem(title: title, image: image, tag: index)
+        if #unavailable(iOS 26.0) {
+            item.imageInsets = UIEdgeInsets(top: -2, left: 0, bottom: 2, right: 0)
+        }
+        return item
+    }
 }

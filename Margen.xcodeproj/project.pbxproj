@@ -6,6 +6,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		F630C9A21E7B459A993B9011 /* CompanionDocumentArtworkView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F630C9A21E7B459A993B9012 /* CompanionDocumentArtworkView.swift */; };
 		BCF682863C6BA8158BFC9E7D /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7AAD07AA6C08EF76837DA343 /* AppDelegate.swift */; };
 		9C589ECB18B78DBB90C33CC8 /* DocumentImporter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 45D082A4DA9A86A61FA99F43 /* DocumentImporter.swift */; };
 		EC607F3DA6304381BD7CE5CB /* Persistence.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3CE81DDE6C4EE85067D84879 /* Persistence.swift */; };
@@ -55,6 +56,15 @@
 		D1A0DE0011223344556677D4 /* AuthAndAnalyticsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1A0DE0011223344556677C4 /* AuthAndAnalyticsTests.swift */; };
 		794E0D85F02348D49FDC86A7 /* ReadiumShared in Frameworks */ = {isa = PBXBuildFile; productRef = 00D7F0553574484C85196390 /* ReadiumShared */; };
 		7DFF5836108146938F648256 /* ReadiumStreamer in Frameworks */ = {isa = PBXBuildFile; productRef = 2D0E658FC8A247AAAF533C7D /* ReadiumStreamer */; };
+		0189424A5A60FED329FA86A1 /* Inicio.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 0189424A5A60FED329FA86B1 /* Inicio.storyboard */; };
+		0189424A5A60FED329FA86A2 /* Biblioteca.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 0189424A5A60FED329FA86B2 /* Biblioteca.storyboard */; };
+		0189424A5A60FED329FA86A3 /* ReadingArtwork.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 0189424A5A60FED329FA86B3 /* ReadingArtwork.xcassets */; };
+		0189424A5A60FED329FA86A4 /* TabGeometryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0189424A5A60FED329FA86B4 /* TabGeometryTests.swift */; };
+		AC420000000000000000A001 /* PlusJakartaSans-Regular.ttf in Resources */ = {isa = PBXBuildFile; fileRef = AC420000000000000000B001 /* PlusJakartaSans-Regular.ttf */; };
+		AC420000000000000000A002 /* PlusJakartaSans-Medium.ttf in Resources */ = {isa = PBXBuildFile; fileRef = AC420000000000000000B002 /* PlusJakartaSans-Medium.ttf */; };
+		AC420000000000000000A003 /* PlusJakartaSans-SemiBold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = AC420000000000000000B003 /* PlusJakartaSans-SemiBold.ttf */; };
+		AC420000000000000000A004 /* PlusJakartaSans-Bold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = AC420000000000000000B004 /* PlusJakartaSans-Bold.ttf */; };
+		AC420000000000000000A005 /* PlusJakartaSans-OFL.txt in Resources */ = {isa = PBXBuildFile; fileRef = AC420000000000000000B005 /* PlusJakartaSans-OFL.txt */; };
 		A7F5C0000000000000000A12 /* ReadingAnnotations.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7F5C0000000000000000A11 /* ReadingAnnotations.swift */; };
 		A7F5C0000000000000000A22 /* SpeechAudioCache.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7F5C0000000000000000A21 /* SpeechAudioCache.swift */; };
 		A7F5C0000000000000000A32 /* BookAudioPreparation.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7F5C0000000000000000A31 /* BookAudioPreparation.swift */; };
@@ -80,6 +90,7 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
+		F630C9A21E7B459A993B9012 /* CompanionDocumentArtworkView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CompanionDocumentArtworkView.swift; sourceTree = "<group>"; };
 		7AAD07AA6C08EF76837DA343 /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
 		45D082A4DA9A86A61FA99F43 /* DocumentImporter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DocumentImporter.swift; sourceTree = "<group>"; };
 		3CE81DDE6C4EE85067D84879 /* Persistence.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Persistence.swift; sourceTree = "<group>"; };
@@ -121,6 +132,15 @@
 		C1A0DE0011223344556677B4 /* ReadingStreak.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReadingStreak.swift; sourceTree = "<group>"; };
 		C1A0DE0011223344556677B5 /* ReadingStreakTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReadingStreakTests.swift; sourceTree = "<group>"; };
 		C1A0DE0011223344556677B6 /* ReaderPageLayoutTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReaderPageLayoutTests.swift; sourceTree = "<group>"; };
+		0189424A5A60FED329FA86B1 /* Inicio.storyboard */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; path = Inicio.storyboard; sourceTree = "<group>"; };
+		0189424A5A60FED329FA86B2 /* Biblioteca.storyboard */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; path = Biblioteca.storyboard; sourceTree = "<group>"; };
+		0189424A5A60FED329FA86B3 /* ReadingArtwork.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = ReadingArtwork.xcassets; sourceTree = "<group>"; };
+		0189424A5A60FED329FA86B4 /* TabGeometryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TabGeometryTests.swift; sourceTree = "<group>"; };
+		AC420000000000000000B001 /* PlusJakartaSans-Regular.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "PlusJakartaSans-Regular.ttf"; sourceTree = "<group>"; };
+		AC420000000000000000B002 /* PlusJakartaSans-Medium.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "PlusJakartaSans-Medium.ttf"; sourceTree = "<group>"; };
+		AC420000000000000000B003 /* PlusJakartaSans-SemiBold.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "PlusJakartaSans-SemiBold.ttf"; sourceTree = "<group>"; };
+		AC420000000000000000B004 /* PlusJakartaSans-Bold.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "PlusJakartaSans-Bold.ttf"; sourceTree = "<group>"; };
+		AC420000000000000000B005 /* PlusJakartaSans-OFL.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "PlusJakartaSans-OFL.txt"; sourceTree = "<group>"; };
 		C0FFE0000000000000000011 /* Cuentos de amor de locura y de muerte.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "Cuentos de amor de locura y de muerte.txt"; sourceTree = "<group>"; };
 		C0FFE0000000000000000012 /* El ciclo del agua.pdf */ = {isa = PBXFileReference; lastKnownFileType = com.adobe.pdf; path = "El ciclo del agua.pdf"; sourceTree = "<group>"; };
 		C0FFE0000000000000000013 /* Don Quijote.epub */ = {isa = PBXFileReference; lastKnownFileType = file; path = "Don Quijote.epub"; sourceTree = "<group>"; };
@@ -161,6 +181,7 @@
 				C5377A9E5E84402EB1026007 /* ReviewAndAPITests.swift */,
 				A4C0DE001122334455667788 /* ReaderNavigationTests.swift */,
 				A6C0DE001122334455667788 /* LibraryDeletionTests.swift */,
+				0189424A5A60FED329FA86B4 /* TabGeometryTests.swift */,
 				C1A0DE0011223344556677B5 /* ReadingStreakTests.swift */,
 				C1A0DE0011223344556677B6 /* ReaderPageLayoutTests.swift */,
 				A7C0DE001122334455667789 /* RepasoViewTests.swift */,
@@ -208,6 +229,7 @@
 			isa = PBXGroup;
 			children = (
 				0112DAE3F84CB4DF5179BE01 /* Info.plist */,
+				AC420000000000000000F001 /* Fonts */,
 				7AAD07AA6C08EF76837DA343 /* AppDelegate.swift */,
 				A5C0DE001122334455667788 /* AppTheme.swift */,
 				A1C0DE001122334455667788 /* AppNavigation.swift */,
@@ -255,6 +277,10 @@
 				7E7308876D8F0E67BD5D394D /* ParagraphHelpViewController.swift */,
 				42F460B4E7AC8B45D7E40099 /* ReaderViewController.swift */,
 				D0FF368521D7407CAAA21511 /* HomeViewController.swift */,
+				F630C9A21E7B459A993B9012 /* CompanionDocumentArtworkView.swift */,
+				0189424A5A60FED329FA86B2 /* Biblioteca.storyboard */,
+				0189424A5A60FED329FA86B1 /* Inicio.storyboard */,
+				0189424A5A60FED329FA86B3 /* ReadingArtwork.xcassets */,
 				E7E0B7EBD9B94DAEBB976E98 /* LaunchView.swift */,
 				632CA91DDA6945F68C82696F /* PDFSupportControllers.swift */,
 				482B804852D74A46B14B9B59 /* ReaderViewModel.swift */,
@@ -271,6 +297,18 @@
 				A7F5C0000000000000000A71 /* ReaderSheets.swift */,
 			);
 			path = Views;
+			sourceTree = "<group>";
+		};
+		AC420000000000000000F001 /* Fonts */ = {
+			isa = PBXGroup;
+			children = (
+				AC420000000000000000B001 /* PlusJakartaSans-Regular.ttf */,
+				AC420000000000000000B002 /* PlusJakartaSans-Medium.ttf */,
+				AC420000000000000000B003 /* PlusJakartaSans-SemiBold.ttf */,
+				AC420000000000000000B004 /* PlusJakartaSans-Bold.ttf */,
+				AC420000000000000000B005 /* PlusJakartaSans-OFL.txt */,
+			);
+			path = Fonts;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -355,14 +393,31 @@
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
-		0189424A5A60FED329FA868E /* Resources */ = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (C0FFE0000000000000000021 /* Cuentos de amor de locura y de muerte.txt in Resources */, C0FFE0000000000000000022 /* El ciclo del agua.pdf in Resources */, C0FFE0000000000000000023 /* Don Quijote.epub in Resources */, ); runOnlyForDeploymentPostprocessing = 0; };
+		0189424A5A60FED329FA868E /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				0189424A5A60FED329FA86A1 /* Inicio.storyboard in Resources */,
+				0189424A5A60FED329FA86A2 /* Biblioteca.storyboard in Resources */,
+				0189424A5A60FED329FA86A3 /* ReadingArtwork.xcassets in Resources */,
+				AC420000000000000000A001 /* PlusJakartaSans-Regular.ttf in Resources */,
+				AC420000000000000000A002 /* PlusJakartaSans-Medium.ttf in Resources */,
+				AC420000000000000000A003 /* PlusJakartaSans-SemiBold.ttf in Resources */,
+				AC420000000000000000A004 /* PlusJakartaSans-Bold.ttf in Resources */,
+				AC420000000000000000A005 /* PlusJakartaSans-OFL.txt in Resources */,
+				C0FFE0000000000000000021 /* Cuentos de amor de locura y de muerte.txt in Resources */,
+				C0FFE0000000000000000022 /* El ciclo del agua.pdf in Resources */,
+				C0FFE0000000000000000023 /* Don Quijote.epub in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
 		DA3E817AD94E41A880BC9708 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
-			files = (DA3E817AD94E41A880BC9701 /* ReaderFlowTests.swift in Sources */, 92E7CEB5B53447AAAA30701B /* ImportAndMigrationTests.swift in Sources */, 4F1A2B3C4D5E6F7A8B9C0D02 /* DefaultLibraryTests.swift in Sources */, 574504B0A22145CF8C36BEA5 /* ReviewAndAPITests.swift in Sources */, B4C0DE001122334455667788 /* ReaderNavigationTests.swift in Sources */, B6C0DE001122334455667788 /* LibraryDeletionTests.swift in Sources */, C1A0DE0011223344556677A5 /* ReadingStreakTests.swift in Sources */, C1A0DE0011223344556677A6 /* ReaderPageLayoutTests.swift in Sources */, D3A0DE001122334455667788 /* ReaderInitialLayoutTests.swift in Sources */, B7C0DE001122334455667789 /* RepasoViewTests.swift in Sources */, D1A0DE0011223344556677D4 /* AuthAndAnalyticsTests.swift in Sources */, A7F5C0000000000000000B12 /* RepasoShuffleTests.swift in Sources */, A7F5C0000000000000000B22 /* SpeechAudioCacheTests.swift in Sources */, A7F5C0000000000000000B32 /* ReadingToolsTests.swift in Sources */, A7F5C0000000000000000B42 /* ReaderExperienceCorrectionsTests.swift in Sources */, A7F5C0000000000000000B52 /* CacheCapacityTests.swift in Sources */, );
+			files = (DA3E817AD94E41A880BC9701 /* ReaderFlowTests.swift in Sources */, 92E7CEB5B53447AAAA30701B /* ImportAndMigrationTests.swift in Sources */, 4F1A2B3C4D5E6F7A8B9C0D02 /* DefaultLibraryTests.swift in Sources */, 574504B0A22145CF8C36BEA5 /* ReviewAndAPITests.swift in Sources */, B4C0DE001122334455667788 /* ReaderNavigationTests.swift in Sources */, B6C0DE001122334455667788 /* LibraryDeletionTests.swift in Sources */, C1A0DE0011223344556677A5 /* ReadingStreakTests.swift in Sources */, C1A0DE0011223344556677A6 /* ReaderPageLayoutTests.swift in Sources */, D3A0DE001122334455667788 /* ReaderInitialLayoutTests.swift in Sources */, B7C0DE001122334455667789 /* RepasoViewTests.swift in Sources */, D1A0DE0011223344556677D4 /* AuthAndAnalyticsTests.swift in Sources */, A7F5C0000000000000000B12 /* RepasoShuffleTests.swift in Sources */, A7F5C0000000000000000B22 /* SpeechAudioCacheTests.swift in Sources */, A7F5C0000000000000000B32 /* ReadingToolsTests.swift in Sources */, A7F5C0000000000000000B42 /* ReaderExperienceCorrectionsTests.swift in Sources */, A7F5C0000000000000000B52 /* CacheCapacityTests.swift in Sources */, 0189424A5A60FED329FA86A4 /* TabGeometryTests.swift in Sources */, );
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		BCE16DD0260827ECF338C787 /* Sources */ = {
@@ -387,6 +442,7 @@
 				A523B996ADC241CEAC6B34F9 /* StableIdentifier.swift in Sources */,
 				4F1A2B3C4D5E6F7A8B9C0D01 /* DefaultLibrary.swift in Sources */,
 				2C72B2B885D44B668845DDC0 /* HomeViewController.swift in Sources */,
+				F630C9A21E7B459A993B9011 /* CompanionDocumentArtworkView.swift in Sources */,
 				B8C4951CA00D44A5A4E1289D /* LaunchView.swift in Sources */,
 				8A52BF86633241AB99F8D7CF /* PDFSupportControllers.swift in Sources */,
 				11BCBA0950A94D89ADAFED57 /* ReaderViewModel.swift in Sources */,

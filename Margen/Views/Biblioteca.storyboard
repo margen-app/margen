@@ -1,0 +1,154 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<document type="com.apple.InterfaceBuilder3.CocoaTouch.Storyboard.XIB" version="3.0" toolsVersion="23094" targetRuntime="iOS.CocoaTouch" propertyAccessControl="none" useAutolayout="YES" useTraitCollections="YES" useSafeAreas="YES" colorMatched="YES">
+    <device id="retina6_12" orientation="portrait" appearance="light" />
+    <dependencies>
+        <deployment identifier="iOS" />
+        <plugIn identifier="com.apple.InterfaceBuilder.IBCocoaTouchPlugin" version="23085" />
+        <capability name="Safe area layout guides" minToolsVersion="9.0" />
+        <capability name="documents saved in the Xcode 8 format" minToolsVersion="8.0" />
+    </dependencies>
+    <scenes>
+        <scene sceneID="mgn-LB-001">
+            <objects>
+                <viewController storyboardIdentifier="LibraryViewController" customClass="LibraryViewController" customModule="Margen" customModuleProvider="target" sceneMemberID="viewController" id="mgn-LB-002">
+                    <view key="view" contentMode="scaleToFill" id="mgn-LB-003">
+                        <rect key="frame" x="0" y="0" width="393" height="852" />
+                        <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES" />
+                        <subviews>
+                            <tableView translatesAutoresizingMaskIntoConstraints="NO" clipsSubviews="YES" contentMode="scaleToFill" alwaysBounceVertical="YES" style="plain" separatorStyle="none" rowHeight="-1" estimatedRowHeight="108" sectionHeaderHeight="0.0" sectionFooterHeight="0.0" id="mgn-LB-006">
+                                <rect key="frame" x="0" y="59" width="393" height="710" />
+                                <view key="tableHeaderView" contentMode="scaleToFill" userLabel="Encabezado desplazable" id="mgn-LB-007">
+                                    <rect key="frame" x="0" y="0" width="393" height="367" />
+                                    <subviews>
+                                        <stackView translatesAutoresizingMaskIntoConstraints="NO" opaque="NO" contentMode="scaleToFill" axis="vertical" spacing="12" userLabel="Encabezado y estado vacío" id="mgn-LB-008">
+                                            <rect key="frame" x="20" y="16" width="353" height="335" />
+                                            <subviews>
+                                                <stackView translatesAutoresizingMaskIntoConstraints="NO" axis="horizontal" spacing="8" alignment="center" userLabel="Marca y acción de importación" id="mgn-LB-044">
+                                                    <rect key="frame" x="0" y="0" width="353" height="44" />
+                                                    <subviews>
+                                                        <imageView translatesAutoresizingMaskIntoConstraints="NO" contentMode="center" id="mgn-LB-045">
+                                                            <rect key="frame" x="0" y="5" width="34" height="34" />
+                                                            <constraints>
+                                                                <constraint firstAttribute="width" constant="34" id="mgn-LB-046" />
+                                                                <constraint firstAttribute="height" constant="34" id="mgn-LB-047" />
+                                                            </constraints>
+                                                        </imageView>
+                                                        <view translatesAutoresizingMaskIntoConstraints="NO" id="mgn-LB-048">
+                                                            <rect key="frame" x="42" y="21" width="183" height="1" />
+                                                            <constraints>
+                                                                <constraint firstAttribute="height" constant="1" id="mgn-LB-052" />
+                                                            </constraints>
+                                                        </view>
+                                                        <button translatesAutoresizingMaskIntoConstraints="NO" opaque="NO" contentMode="scaleToFill" buttonType="system" id="mgn-LB-011">
+                                                            <rect key="frame" x="233" y="0" width="120" height="44" />
+                                                            <state key="normal" title="Importar" />
+                                                            <connections>
+                                                                <action selector="chooseFile" destination="mgn-LB-002" eventType="touchUpInside" id="mgn-LB-012" />
+                                                            </connections>
+                                                        </button>
+                                                    </subviews>
+                                                </stackView>
+                                                <label translatesAutoresizingMaskIntoConstraints="NO" opaque="NO" contentMode="left" text="Mi biblioteca" lineBreakMode="wordWrap" numberOfLines="0" id="mgn-LB-009">
+                                                    <rect key="frame" x="0" y="0" width="353" height="41" />
+                                                    <fontDescription key="fontDescription" type="boldSystem" pointSize="34" />
+                                                </label>
+                                                <label translatesAutoresizingMaskIntoConstraints="NO" opaque="NO" contentMode="left" text="Documentos" lineBreakMode="wordWrap" numberOfLines="0" id="mgn-LB-010">
+                                                    <rect key="frame" x="0" y="53" width="353" height="18" />
+                                                    <fontDescription key="fontDescription" type="system" pointSize="15" />
+                                                </label>
+                                                <view translatesAutoresizingMaskIntoConstraints="NO" contentMode="scaleToFill" userLabel="Tarjeta de biblioteca vacía" id="mgn-LB-013">
+                                                    <rect key="frame" x="0" y="145" width="353" height="190" />
+                                                    <subviews>
+                                                        <stackView translatesAutoresizingMaskIntoConstraints="NO" opaque="NO" contentMode="scaleToFill" axis="vertical" spacing="10" userLabel="Contenido del estado vacío" id="mgn-LB-014">
+                                                            <rect key="frame" x="20" y="24" width="313" height="142" />
+                                                            <subviews>
+                                                                <imageView translatesAutoresizingMaskIntoConstraints="NO" contentMode="scaleAspectFit" id="mgn-LB-015">
+                                                                    <rect key="frame" x="0" y="0" width="313" height="134" />
+                                                                    <constraints>
+                                                                        <constraint firstAttribute="height" constant="142" id="mgn-LB-020" />
+                                                                    </constraints>
+                                                                </imageView>
+                                                                <label translatesAutoresizingMaskIntoConstraints="NO" opaque="NO" contentMode="left" text="Tu biblioteca está vacía" lineBreakMode="wordWrap" numberOfLines="0" textAlignment="center" id="mgn-LB-016">
+                                                                    <rect key="frame" x="0" y="74" width="313" height="27" />
+                                                                    <fontDescription key="fontDescription" type="boldSystem" pointSize="22" />
+                                                                </label>
+                                                                <view translatesAutoresizingMaskIntoConstraints="NO" id="mgn-LB-053">
+                                                                    <rect key="frame" x="0" y="182" width="313" height="40" />
+                                                                    <subviews>
+                                                                        <label translatesAutoresizingMaskIntoConstraints="NO" opaque="NO" contentMode="left" text="Importa un TXT, un EPUB refluible sin DRM o un PDF digital." lineBreakMode="wordWrap" numberOfLines="0" textAlignment="center" id="mgn-LB-017">
+                                                                            <rect key="frame" x="27" y="0" width="258" height="40" />
+                                                                            <fontDescription key="fontDescription" type="system" pointSize="15" />
+                                                                        </label>
+                                                                    </subviews>
+                                                                    <constraints>
+                                                                        <constraint firstItem="mgn-LB-017" firstAttribute="top" secondItem="mgn-LB-053" secondAttribute="top" id="mgn-LB-054" />
+                                                                        <constraint firstItem="mgn-LB-017" firstAttribute="bottom" secondItem="mgn-LB-053" secondAttribute="bottom" id="mgn-LB-055" />
+                                                                        <constraint firstItem="mgn-LB-017" firstAttribute="centerX" secondItem="mgn-LB-053" secondAttribute="centerX" id="mgn-LB-056" />
+                                                                        <constraint firstItem="mgn-LB-017" firstAttribute="width" secondItem="mgn-LB-053" secondAttribute="width" relation="lessThanOrEqual" id="mgn-LB-057" />
+                                                                        <constraint firstItem="mgn-LB-017" firstAttribute="width" secondItem="mgn-LB-053" secondAttribute="width" priority="750" id="mgn-LB-058" />
+                                                                        <constraint firstItem="mgn-LB-017" firstAttribute="width" relation="lessThanOrEqual" constant="258" id="mgn-LB-059" />
+                                                                    </constraints>
+                                                                </view>
+                                                                <stackView translatesAutoresizingMaskIntoConstraints="NO" axis="vertical" alignment="center" userLabel="Acción principal del estado vacío" id="mgn-LB-049">
+                                                                    <rect key="frame" x="0" y="232" width="313" height="44" />
+                                                                    <subviews>
+                                                                        <button translatesAutoresizingMaskIntoConstraints="NO" opaque="NO" contentMode="scaleToFill" buttonType="system" id="mgn-LB-018">
+                                                                            <rect key="frame" x="75" y="0" width="163" height="44" />
+                                                                            <state key="normal" title="Importar archivo" />
+                                                                            <connections>
+                                                                                <action selector="chooseFile" destination="mgn-LB-002" eventType="touchUpInside" id="mgn-LB-019" />
+                                                                            </connections>
+                                                                        </button>
+                                                                    </subviews>
+                                                                </stackView>
+                                                            </subviews>
+                                                        </stackView>
+                                                    </subviews>
+                                                    <constraints>
+                                                        <constraint firstItem="mgn-LB-014" firstAttribute="leading" secondItem="mgn-LB-013" secondAttribute="leading" constant="24" id="mgn-LB-021" />
+                                                        <constraint firstItem="mgn-LB-014" firstAttribute="trailing" secondItem="mgn-LB-013" secondAttribute="trailing" constant="-24" id="mgn-LB-022" />
+                                                        <constraint firstItem="mgn-LB-014" firstAttribute="top" secondItem="mgn-LB-013" secondAttribute="top" constant="22" id="mgn-LB-023" />
+                                                        <constraint firstItem="mgn-LB-014" firstAttribute="bottom" secondItem="mgn-LB-013" secondAttribute="bottom" constant="-28" priority="999" id="mgn-LB-024" />
+                                                    </constraints>
+                                                </view>
+                                            </subviews>
+                                        </stackView>
+                                    </subviews>
+                                </view>
+                            </tableView>
+                        </subviews>
+                        <viewLayoutGuide key="safeArea" id="mgn-LB-004" />
+                        <color key="backgroundColor" systemColor="systemBackgroundColor" />
+                        <constraints>
+                            <constraint firstItem="mgn-LB-006" firstAttribute="leading" secondItem="mgn-LB-004" secondAttribute="leading" id="mgn-LB-030" />
+                            <constraint firstItem="mgn-LB-006" firstAttribute="trailing" secondItem="mgn-LB-004" secondAttribute="trailing" id="mgn-LB-031" />
+                            <constraint firstItem="mgn-LB-006" firstAttribute="top" secondItem="mgn-LB-004" secondAttribute="top" id="mgn-LB-032" />
+                            <constraint firstItem="mgn-LB-006" firstAttribute="bottom" secondItem="mgn-LB-004" secondAttribute="bottom" id="mgn-LB-033" />
+                        </constraints>
+                    </view>
+                    <connections>
+                        <outlet property="tableView" destination="mgn-LB-006" id="mgn-LB-034" />
+                        <outlet property="headerView" destination="mgn-LB-007" id="mgn-LB-035" />
+                        <outlet property="headerContent" destination="mgn-LB-008" id="mgn-LB-050" />
+                        <outlet property="brandIcon" destination="mgn-LB-045" id="mgn-LB-051" />
+                        <outlet property="headingLabel" destination="mgn-LB-009" id="mgn-LB-036" />
+                        <outlet property="summaryLabel" destination="mgn-LB-010" id="mgn-LB-037" />
+                        <outlet property="importButton" destination="mgn-LB-011" id="mgn-LB-038" />
+                        <outlet property="emptyStateView" destination="mgn-LB-013" id="mgn-LB-039" />
+                        <outlet property="emptyIcon" destination="mgn-LB-015" id="mgn-LB-040" />
+                        <outlet property="emptyTitle" destination="mgn-LB-016" id="mgn-LB-041" />
+                        <outlet property="emptyDetail" destination="mgn-LB-017" id="mgn-LB-042" />
+                        <outlet property="emptyImportButton" destination="mgn-LB-018" id="mgn-LB-043" />
+                    </connections>
+                </viewController>
+                <placeholder placeholderIdentifier="IBFirstResponder" userLabel="First Responder" sceneMemberID="firstResponder" id="mgn-LB-005" />
+            </objects>
+            <point key="canvasLocation" x="0.0" y="0.0" />
+        </scene>
+    </scenes>
+    <resources>
+        <systemColor name="systemBackgroundColor">
+            <color white="1" alpha="1" colorSpace="custom" customColorSpace="genericGamma22GrayColorSpace" />
+        </systemColor>
+    </resources>
+</document>

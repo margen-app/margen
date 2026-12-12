@@ -394,6 +394,7 @@ final class ReaderNavigationTests: XCTestCase {
         let model = ReaderViewModel()
         model.start(context: context, documentID: document.id)
         XCTAssertTrue(model.sections.isEmpty, "An import without sections must not invent them.")
+        XCTAssertTrue(model.displayItems().isEmpty)
 
         // The engine persists a new batch with its sections on a background
         // context; the merged save reaches the open reader.
@@ -429,6 +430,111 @@ final class ReaderNavigationTests: XCTestCase {
         model.reloadDocument()
         XCTAssertEqual(model.sections.map(\.title), ["Capítulo uno", "Capítulo dos"])
         XCTAssertFalse(model.paragraphs.isEmpty, "The first imported batch never became resident.")
+        let items = model.displayItems()
+        XCTAssertEqual(items.count, 5)
+        XCTAssertEqual(items.first?.block.text, "Primer tramo del capítulo uno, párrafo 0.")
+    }
+
+    @MainActor
+    func testNarrationLooksBeyondTheResidentWindowWithoutMovingTheReadingPosition() async throws {
+        let container = Persistence.makeContainer(inMemory: true)
+        try await Persistence.load(container)
+        let context = container.viewContext
+        let document = makeDocument(in: context, title: "Narración local")
+        let paragraph = addParagraph(
+            to: document,
+            position: 0,
+            text: String(repeating: "Una frase narrable. ", count: 40),
+            in: context
+        )
+        let image = addParagraph(to: document, position: 1, text: "imagen.jpg", in: context)
+        image.kindRaw = ParagraphKind.image.rawValue
+
+        let tailPosition = Int64(ReaderViewModel.windowSize * 3)
+        for position in 2..<tailPosition {
+            addParagraph(to: document, position: position, text: " \t\n", in: context)
+        }
+        let tail = addParagraph(
+            to: document,
+            position: tailPosition,
+            text: String(repeating: "Última frase narrable. ", count: 800),
+            in: context
+        )
+        document.paragraphCount = tailPosition + 1
+        document.lastParagraphID = paragraph.id
+        try context.save()
+
+        let model = ReaderViewModel()
+        model.start(context: context, documentID: document.id)
+        let residentIDs = model.paragraphs.map(\.id)
+        let residentItems = model.displayItems()
+        let initialCursor = model.currentBlockID
+        let initialRequest = model.blockScrollRequest
+        let blocks = model.displayBlocks(for: paragraph)
+        let first = try XCTUnwrap(blocks.first)
+        let last = try XCTUnwrap(blocks.last)
+        XCTAssertGreaterThan(blocks.count, 1)
+        XCTAssertFalse(residentIDs.contains(tail.id))
+
+        let selected = try await model.firstNarratableBlock(atOrAfter: last.id)
+        XCTAssertEqual(selected, last)
+        let nextInParagraph = try await model.nextNarratableBlock(after: first.id)
+        XCTAssertEqual(nextInParagraph?.id, ReadingBlockID(paragraphID: paragraph.id, index: 1))
+        let afterImage = try await model.firstNarratableBlock(atOrAfter: ReadingBlockID(paragraphID: image.id, index: 0))
+        let afterParagraph = try await model.nextNarratableBlock(after: last.id)
+        let tailBlocks = ReadingBlockSegmenter.blocks(for: tail.text, paragraphID: tail.id)
+        let tailFirst = try XCTUnwrap(tailBlocks.first)
+        let tailLast = try XCTUnwrap(tailBlocks.last)
+        XCTAssertEqual(afterImage, tailFirst)
+        XCTAssertEqual(afterParagraph, tailFirst)
+        let nextInTail = try await model.nextNarratableBlock(after: tailFirst.id)
+        XCTAssertEqual(nextInTail, tailBlocks.dropFirst().first)
+
+        // A long paragraph must also resume when narration runs out of cached blocks.
+        let beyondSnapshot = tailBlocks.dropFirst(ReaderViewModel.windowSize)
+        let following = try XCTUnwrap(beyondSnapshot.first)
+        let beforeFollowing = ReadingBlockID(paragraphID: tail.id, index: following.index - 1)
+        let crossedSnapshot = try await model.nextNarratableBlock(after: beforeFollowing)
+        XCTAssertEqual(crossedSnapshot, following)
+        let end = try await model.nextNarratableBlock(after: tailLast.id)
+        XCTAssertNil(end)
+
+        XCTAssertEqual(model.paragraphs.map(\.id), residentIDs)
+        XCTAssertEqual(model.displayItems(), residentItems)
+        XCTAssertEqual(model.currentBlockID, initialCursor)
+        XCTAssertEqual(model.currentParagraphID, paragraph.id)
+        XCTAssertEqual(model.blockScrollRequest, initialRequest)
+        XCTAssertEqual(document.lastParagraphID, paragraph.id)
+    }
+
+    @MainActor
+    func testExplicitAnnotationJumpSelectsTheBlockContainingItsUTF16Offset() async throws {
+        let container = Persistence.makeContainer(inMemory: true)
+        try await Persistence.load(container)
+        let context = container.viewContext
+        let document = makeDocument(in: context, title: "Anotaciones")
+        let opening = addParagraph(to: document, position: 0, text: "Inicio de lectura.", in: context)
+        let annotated = addParagraph(
+            to: document,
+            position: 1,
+            text: String(repeating: "Lectora 👩🏽‍🚀 con un café. ", count: 45),
+            in: context
+        )
+        document.paragraphCount = 2
+        document.lastParagraphID = opening.id
+        try context.save()
+
+        let model = ReaderViewModel()
+        model.start(context: context, documentID: document.id)
+        let blocks = model.displayBlocks(for: annotated)
+        let laterBlock = try XCTUnwrap(blocks.dropFirst().first)
+        model.jump(to: annotated.id, utf16Offset: laterBlock.startUTF16)
+        XCTAssertEqual(model.currentBlockID, laterBlock.id)
+        XCTAssertEqual(model.blockScrollRequest?.blockID, laterBlock.id)
+        XCTAssertEqual(document.lastParagraphID, opening.id)
+
+        model.jump(to: annotated.id, utf16Offset: annotated.text.utf16.count)
+        XCTAssertEqual(model.currentBlockID, blocks.first?.id)
     }
 
     func testCitationContextIsSharedByBothRepasoEntryPoints() {

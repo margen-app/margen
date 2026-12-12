@@ -1,37 +1,40 @@
 import UIKit
 
-/// A short, static-friendly transition. Reduce Motion shortens it to a brief
-/// static mark in the root container instead of an animated reveal. The
-/// wordmark registers once; secondary promotional copy stays out of the
-/// launch.
+/// The native launch screen remains static. This view owns the app's branded
+/// loading state while the store opens. An injected artwork view can host
+/// Villa's animation when it becomes available.
 final class LaunchOverlayView: UIView {
-    private let markView: UIImageView = {
-        let configuration = UIImage.SymbolConfiguration(paletteColors: [.label])
-        let view = UIImageView(image: UIImage(systemName: "book.closed", withConfiguration: configuration))
-        view.tintColor = MargenTheme.accent
-        view.contentMode = .scaleAspectFit
-        view.preferredSymbolConfiguration = UIImage.SymbolConfiguration(
-            pointSize: UIFontMetrics(forTextStyle: .largeTitle).scaledValue(for: 40),
-            weight: .light
-        )
-        view.accessibilityElementsHidden = true
-        return view
-    }()
+    private static func makeArtwork() -> UIView {
+        let artwork = UIImageView(image: UIImage(named: "MargiPresentation") ?? UIImage(named: "MargiOfficial"))
+        artwork.contentMode = .scaleAspectFit
+        artwork.accessibilityIdentifier = "Margen.MargiArtwork"
+        artwork.layer.cornerCurve = .continuous
+        artwork.layer.cornerRadius = 24
+        artwork.clipsToBounds = true
+        artwork.accessibilityElementsHidden = true
+        return artwork
+    }
 
     private let wordmarkLabel: UILabel = {
         let label = UILabel()
         label.text = "Margen"
-        label.font = MargenTheme.serif(.largeTitle, weight: .semibold)
-        label.textColor = .label
+        MargenTheme.TabContent.style(label, as: .largeTitle, weight: .bold)
+        label.textColor = MargenTheme.Companion.text
+        label.textAlignment = .center
         label.adjustsFontForContentSizeCategory = true
         return label
     }()
 
-    override init(frame: CGRect) {
-        super.init(frame: frame)
-        backgroundColor = .systemBackground
+    override convenience init(frame: CGRect) {
+        self.init(frame: frame, artwork: Self.makeArtwork())
+    }
 
-        let stack = UIStackView(arrangedSubviews: [markView, wordmarkLabel])
+    init(frame: CGRect, artwork: UIView) {
+        super.init(frame: frame)
+        backgroundColor = MargenTheme.Companion.canvas
+        isUserInteractionEnabled = false
+
+        let stack = UIStackView(arrangedSubviews: [artwork, wordmarkLabel])
         stack.axis = .vertical
         stack.alignment = .center
         stack.spacing = MargenTheme.Spacing.m
@@ -41,11 +44,16 @@ final class LaunchOverlayView: UIView {
         let combined = UIAccessibilityElement(accessibilityContainer: self)
         combined.accessibilityLabel = "Margen. Abriendo Inicio."
         combined.accessibilityFrameInContainerSpace = bounds
+        accessibilityElements = [combined]
 
         NSLayoutConstraint.activate([
-            stack.centerXAnchor.constraint(equalTo: centerXAnchor),
-            stack.centerYAnchor.constraint(equalTo: centerYAnchor),
-            markView.heightAnchor.constraint(equalToConstant: 48),
+            stack.centerXAnchor.constraint(equalTo: safeAreaLayoutGuide.centerXAnchor),
+            stack.centerYAnchor.constraint(equalTo: safeAreaLayoutGuide.centerYAnchor),
+            stack.leadingAnchor.constraint(greaterThanOrEqualTo: safeAreaLayoutGuide.leadingAnchor, constant: 20),
+            stack.trailingAnchor.constraint(lessThanOrEqualTo: safeAreaLayoutGuide.trailingAnchor, constant: -20),
+            artwork.widthAnchor.constraint(equalToConstant: 184).withFallbackPriority(),
+            artwork.widthAnchor.constraint(lessThanOrEqualTo: safeAreaLayoutGuide.heightAnchor, multiplier: 0.48),
+            artwork.heightAnchor.constraint(equalTo: artwork.widthAnchor),
         ])
     }
 

@@ -123,17 +123,108 @@ enum SpeechChunker {
 }
 
 /// The language code a TTS request carries ("en" or "es"), detected from the
-/// exact text being sent. Playback, whole-book preparation, and cache cleanup
-/// all call this on the same chunk text, so the cache digest keys always
-/// agree across the three paths.
+/// passage before splitting it into transport chunks. Whole-book preparation
+/// and passage playback use the same block text for full-block cache keys.
 enum SpeechLanguage {
     static func code(for text: String) -> String {
         NLLanguageRecognizer.dominantLanguage(for: text) == .english ? "en" : "es"
     }
 }
 
+/// An utterance's UTF-16 coordinates are relative to the string sent to Apple.
+/// Keep the exact slice and its position in the original block together so a
+/// restart or a short selection can never shift a highlight to another word.
+struct NativeSpeechSlice {
+    let text: String
+    let startOffset: Int
+    private let blockOffset: Int
+
+    init?(text: String, startOffset: Int, highlightOffset: Int) {
+        let source = text as NSString
+        guard startOffset >= 0, startOffset < source.length,
+              highlightOffset >= 0, highlightOffset <= Int.max - source.length
+        else { return nil }
+        let boundary = source.rangeOfComposedCharacterSequence(at: startOffset).location
+        self.text = source.substring(from: boundary)
+        self.startOffset = boundary
+        blockOffset = highlightOffset + boundary
+    }
+
+    func blockRange(for range: NSRange) -> NSRange? {
+        let source = text as NSString
+        guard range.location >= 0, range.location < source.length,
+              range.length > 0, range.length <= source.length - range.location
+        else { return nil }
+        let composed = source.rangeOfComposedCharacterSequences(for: range)
+        return NSRange(location: blockOffset + composed.location, length: composed.length)
+    }
+}
+
+/// Run file I/O and language analysis away from the reader's main actor.
+private actor PassageAudioCache {
+    struct Chunk: Sendable {
+        let text: String
+        let language: String
+        let digest: String
+    }
+
+    static let shared = PassageAudioCache()
+
+    func chunks(for text: String) -> [Chunk] {
+        let language = SpeechLanguage.code(for: text)
+        return SpeechChunker.chunks(text).map { chunk in
+            Chunk(text: chunk, language: language, digest: SpeechAudioCache.digest(of: chunk, language: language))
+        }
+    }
+
+    func containsPassage(_ text: String) -> Bool {
+        let planned = chunks(for: text)
+        return !planned.isEmpty && planned.allSatisfy { SpeechAudioCache.hasAudio(forDigest: $0.digest) }
+    }
+
+    func audio(for digest: String) -> Data? {
+        SpeechAudioCache.audio(forDigest: digest)
+    }
+
+    func store(_ data: Data, digest: String) {
+        guard !Task.isCancelled else { return }
+        try? SpeechAudioCache.store(data, digest: digest)
+    }
+}
+
+/// Commands required from the iPhone speech engine. Delegate callbacks still
+/// enter ParagraphSpeech through the same identity checks for each utterance.
+@MainActor
+protocol NativeSpeechSynthesizing: AnyObject {
+    var delegate: AVSpeechSynthesizerDelegate? { get set }
+    var isSpeaking: Bool { get }
+    func speak(_ utterance: AVSpeechUtterance)
+    func pauseSpeaking(at boundary: AVSpeechBoundary) -> Bool
+    func continueSpeaking() -> Bool
+    @discardableResult func stopSpeaking(at boundary: AVSpeechBoundary) -> Bool
+}
+
+extension AVSpeechSynthesizer: NativeSpeechSynthesizing {}
+
 @MainActor
 final class ParagraphSpeech: NSObject, ObservableObject {
+    @MainActor
+    struct AudioSessionAccess {
+        let activate: () throws -> Void
+        let deactivate: () -> Void
+
+        static let system = Self(
+            activate: {
+                let session = AVAudioSession.sharedInstance()
+                try session.setCategory(.playback, mode: .spokenAudio)
+                try session.setActive(true)
+            },
+            deactivate: {
+                try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+            }
+        )
+    }
+
     enum Mode: Equatable {
         case none
         case onDevice
@@ -141,246 +232,238 @@ final class ParagraphSpeech: NSObject, ObservableObject {
     }
 
     @Published private(set) var activeBlockID: ReadingBlockID?
-    /// Absolute range into the block text of the word being spoken. The
-    /// on-device voice can resume mid-block after a skip, so the range always
-    /// includes the utterance's start offset.
+    /// Chosen passage in the original block's coordinates, also available to
+    /// the cloud provider, whose returned audio has no word timestamps.
+    @Published private(set) var passageRange: NSRange?
+    /// Range from the system synthesizer mapped back into the original block.
     @Published private(set) var wordRange: NSRange?
     @Published private(set) var isLoading = false
     @Published private(set) var isPlaying = false
     @Published private(set) var mode: Mode = .none
     @Published private(set) var speed: Double = 1.0
-    /// Seconds of this block already played. The cloud player reports real
-    /// times; the on-device voice is estimated from the spoken offset.
+    /// Position of the decoded cloud audio, or elapsed speaking time reported
+    /// from native engine events. Native speech does not offer a seek timeline.
     @Published private(set) var elapsed: TimeInterval = 0
-    /// Estimated seconds left in this block. Nil while there is no basis to
-    /// estimate it yet.
+    /// Available only when the player knows its final chunk's duration.
     @Published private(set) var remaining: TimeInterval?
-    /// The block whose playback finished naturally. Replay for the same
-    /// passage stays available from cached or on-device audio until the
-    /// reader starts another passage or stops explicitly.
     @Published private(set) var finishedBlockID: ReadingBlockID?
     @Published var errorMessage: String?
 
-    private let synthesizer = AVSpeechSynthesizer()
-    private var utteranceID: ObjectIdentifier?
-    private var localText: String = ""
+    private struct Narration {
+        let next: (ReadingBlockID) async throws -> ReadingBlock?
+        let onBlockStarted: (ReadingBlockID) -> Void
+    }
+
+    private let synthesizer: any NativeSpeechSynthesizing
+    private let audioSession: AudioSessionAccess
+    private var utterance: AVSpeechUtterance?
+    private var localText = ""
+    private var localHighlightOffset = 0
+    private var localSlice: NativeSpeechSlice?
+    private var currentOffset = 0
+    private var nativeStartedAt: TimeInterval?
+    private var nativeRecordedSeconds: TimeInterval = 0
+    private var narration: Narration?
+    private var advanceTask: Task<Void, Never>?
+    private var announcedBlockID: ReadingBlockID?
+
     private var player: AVAudioPlayer?
     private var cloudTask: Task<Void, Never>?
     private var chunkContinuation: CheckedContinuation<Bool, Never>?
-    private var generation = 0
-
-    // On-device progress tracking. `utteranceStartOffset` is where the current
-    // utterance begins inside the block, so a skip can restart mid-block while
-    // word highlights stay absolute.
-    private var utteranceStartOffset = 0
-    private var currentOffset = 0
-    /// Live characters-per-second calibration from `willSpeakRange` samples.
-    private var cpsSamples: [(time: TimeInterval, offset: Int)] = []
     private var cloudTick: Timer?
+    private var finishedCloudSeconds: TimeInterval = 0
+    private var isLastCloudChunk = false
+    private var generation = 0
+    private var interrupted = false
+    private var ownsAudioSession = false
+    private var interruptionObserver: AnyCancellable?
 
-    /// Audio of the finished cloud playback, kept in memory so replaying the
-    /// same passage never requests synthesis again.
+    // A finished cloud passage replays this audio without synthesizing it again.
     private var finishedCloudChunks: [Data] = []
     private var finishedMode: Mode = .none
-    private var finishedText = ""
-    private var finishedLanguage = "es"
 
     static let skipSeconds: TimeInterval = 15
-    /// Fallback speaking pace when no calibration exists yet: about 170 words
-    /// per minute at an average of five characters per word.
-    static let fallbackCPS = 14.0
 
-    override init() {
+    init(synthesizer: (any NativeSpeechSynthesizing)? = nil, audioSession: AudioSessionAccess? = nil) {
+        self.synthesizer = synthesizer ?? AVSpeechSynthesizer()
+        self.audioSession = audioSession ?? .system
         super.init()
-        synthesizer.delegate = self
+        self.synthesizer.delegate = self
+        interruptionObserver = NotificationCenter.default.publisher(for: AVAudioSession.interruptionNotification)
+            .sink { [weak self] notification in
+                guard let rawType = notification.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt,
+                      AVAudioSession.InterruptionType(rawValue: rawType) == .began
+                else { return }
+                Task { @MainActor [weak self] in self?.suspendForInterruption() }
+            }
     }
 
     var isPaused: Bool {
         activeBlockID != nil && !isPlaying && !isLoading && finishedBlockID == nil
     }
 
-    /// True after a natural completion, while replay stays available.
     var isFinished: Bool { finishedBlockID != nil }
 
-    var canSkipBack: Bool {
-        switch mode {
-        case .onDevice:
-            return activeBlockID != nil && currentOffset > 0
-        case .cloud:
-            return (player?.currentTime ?? 0) > 0.3
-        case .none:
-            return false
-        }
-    }
+    var canSkipBack: Bool { (player?.currentTime ?? 0) > 0.3 }
 
     var canSkipForward: Bool {
-        switch mode {
-        case .onDevice:
-            guard activeBlockID != nil else { return false }
-            return currentOffset < localText.utf16.count - 1
-        case .cloud:
-            guard let player else { return false }
-            return player.currentTime < player.duration - 0.3
-        case .none:
-            return false
+        guard let player else { return false }
+        return player.currentTime < player.duration - 0.3
+    }
+
+    func playOnDevice(id: ReadingBlockID, text: String, highlightOffset: Int = 0) {
+        beginNativePlayback(id: id, text: text, highlightOffset: highlightOffset, narration: nil)
+    }
+
+    /// Resolve at most the next block, only after the current one really ends.
+    /// The resolver is independent of the onscreen reader's current window.
+    func playContinuouslyOnDevice(
+        from block: ReadingBlock,
+        startOffset: Int = 0,
+        next: @escaping (ReadingBlockID) async throws -> ReadingBlock?,
+        onBlockStarted: @escaping (ReadingBlockID) -> Void
+    ) {
+        guard let first = NativeSpeechSlice(text: block.text, startOffset: startOffset, highlightOffset: 0) else {
+            stop()
+            errorMessage = "No queda texto para escuchar."
+            return
         }
+        beginNativePlayback(
+            id: block.id, text: first.text, highlightOffset: first.startOffset,
+            narration: Narration(next: next, onBlockStarted: onBlockStarted)
+        )
     }
 
-    func playOnDevice(id: ReadingBlockID, text: String) {
-        playOnDevice(id: id, text: text, startOffset: 0)
-    }
-
-    private func playOnDevice(id: ReadingBlockID, text: String, startOffset: Int) {
+    private func beginNativePlayback(id: ReadingBlockID, text: String, highlightOffset: Int, narration: Narration?) {
         stop()
-        errorMessage = nil
+        guard let range = Self.range(of: text, highlightOffset: highlightOffset) else {
+            errorMessage = "No hay texto para reproducir."
+            return
+        }
         do {
             try activateAudio()
         } catch {
             errorMessage = error.localizedDescription
             return
         }
-
-        let range = Range(
-            NSRange(location: startOffset, length: text.utf16.count - startOffset),
-            in: text
-        ) ?? text.startIndex..<text.endIndex
-        let utterance = AVSpeechUtterance(string: String(text[range]))
-        utterance.voice = AVSpeechSynthesisVoice(language: language(for: text) == "en" ? "en-US" : "es-ES")
-        utterance.rate = speechRate(for: speed)
-        utteranceID = ObjectIdentifier(utterance)
-        localText = text
-        utteranceStartOffset = startOffset
-        currentOffset = startOffset
-        cpsSamples = []
-        activeBlockID = id
+        self.narration = narration
         mode = .onDevice
+        startNativeBlock(id: id, text: text, range: range)
+    }
+
+    private func startNativeBlock(id: ReadingBlockID, text: String, range: NSRange) {
+        localText = text
+        localHighlightOffset = range.location
+        passageRange = range
+        activeBlockID = id
+        currentOffset = 0
+        nativeRecordedSeconds = 0
+        elapsed = 0
+        remaining = nil
         wordRange = nil
-        isPlaying = true
-        publishOnDeviceProgress()
+        if interrupted {
+            isLoading = false
+        } else {
+            enqueueNativeUtterance()
+        }
+    }
+
+    private func enqueueNativeUtterance() {
+        guard let slice = NativeSpeechSlice(text: localText, startOffset: currentOffset, highlightOffset: localHighlightOffset)
+        else { return }
+        localSlice = slice
+        currentOffset = slice.startOffset
+        let utterance = AVSpeechUtterance(string: slice.text)
+        utterance.voice = AVSpeechSynthesisVoice(language: SpeechLanguage.code(for: localText) == "en" ? "en-US" : "es-ES")
+        utterance.rate = speechRate(for: speed)
+        self.utterance = utterance
+        isLoading = true
         synthesizer.speak(utterance)
     }
 
-    /// Deepgram playback. Chunks already cached locally play from the cache;
-    /// only a cache miss requests synthesis. Consent was obtained by the
-    /// caller whenever a miss could exist, so a fully cached passage can play
-    /// again without any request.
-    func playDeepgram(id: ReadingBlockID, text: String, client: ReaderAPI) {
-        stop()
-        errorMessage = nil
-        generation += 1
-        let requestGeneration = generation
-        let language = language(for: text)
-        let chunks = SpeechChunker.chunks(text)
-        guard !chunks.isEmpty else {
+    func hasCachedDeepgramAudio(for text: String) async -> Bool {
+        await PassageAudioCache.shared.containsPassage(text)
+    }
+
+    /// Cached playback must never send text if the cache probe became stale.
+    /// Only the explicit consent action may set `permitNetwork` to true.
+    func playDeepgram(id: ReadingBlockID, text: String, client: ReaderAPI, permitNetwork: Bool, highlightOffset: Int = 0) {
+        guard let range = Self.range(of: text, highlightOffset: highlightOffset) else {
             stop()
             errorMessage = "No hay texto para reproducir."
             return
         }
-        activeBlockID = id
-        mode = .cloud
-        isLoading = true
-        finishedCloudChunks = []
-
+        let requestGeneration = beginCloudPlayback(id: id, range: range)
         cloudTask = Task { [weak self] in
             guard let self else { return }
             do {
+                let cache = PassageAudioCache.shared
+                let chunks = await cache.chunks(for: text)
+                guard !chunks.isEmpty else {
+                    self.failCloudPlayback("No hay texto para reproducir.", generation: requestGeneration)
+                    return
+                }
                 var replay: [Data] = []
                 for (index, chunk) in chunks.enumerated() {
                     try Task.checkCancellation()
                     guard self.generation == requestGeneration else { return }
-
-                    let digest = SpeechAudioCache.digest(of: chunk, language: language)
+                    self.isLoading = true
                     let data: Data
-                    if let cached = SpeechAudioCache.audio(forDigest: digest) {
+                    if let cached = await cache.audio(for: chunk.digest) {
                         data = cached
                     } else {
-                        self.isLoading = true
-                        let fetched = try await client.speech(chunk, language: language)
                         try Task.checkCancellation()
                         guard self.generation == requestGeneration else { return }
-                        try? SpeechAudioCache.store(fetched, digest: digest)
+                        guard permitNetwork else {
+                            self.failCloudPlayback("El audio guardado ya no está disponible. Vuelve a elegir cómo escuchar.", generation: requestGeneration)
+                            return
+                        }
+                        let fetched = try await client.speech(chunk.text, language: chunk.language)
+                        try Task.checkCancellation()
+                        guard self.generation == requestGeneration else { return }
+                        await cache.store(fetched, digest: chunk.digest)
                         data = fetched
                     }
+                    try Task.checkCancellation()
+                    guard self.generation == requestGeneration else { return }
                     replay.append(data)
-
-                    let player = try AVAudioPlayer(data: data)
-                    if index == 0 { try self.activateAudio() }
-                    player.enableRate = true
-                    player.rate = Float(self.speed)
-                    player.prepareToPlay()
-                    self.player = player
-                    player.delegate = self
-                    self.isLoading = false
-                    self.startCloudTick()
-                    let finished = await self.playAndWait(player)
-                    guard finished else {
-                        if self.generation == requestGeneration { self.stop() }
+                    guard try await self.playCloudChunk(data, first: index == 0, last: index == chunks.count - 1) else {
+                        self.failCloudPlayback("No se pudo reproducir el audio.", generation: requestGeneration)
                         return
                     }
-                    guard self.generation == requestGeneration else { return }
                 }
                 guard self.generation == requestGeneration else { return }
                 self.finishCloudPlayback(replayChunks: replay)
-            } catch is CancellationError {
-                return
             } catch {
-                guard self.generation == requestGeneration, !Task.isCancelled else { return }
-                self.stop()
-                self.errorMessage = error.localizedDescription
+                self.failCloudPlayback(error.localizedDescription, generation: requestGeneration)
             }
         }
     }
 
-    /// Replays the passage that finished naturally. Cloud replay plays the
-    /// audio already received and cached; on-device replay speaks the same
-    /// passage again offline. Neither path requests synthesis.
     func replayFinished() {
-        guard let id = finishedBlockID else { return }
+        guard let id = finishedBlockID, let range = passageRange else { return }
         switch finishedMode {
         case .onDevice:
-            guard !finishedText.isEmpty else { return }
-            playOnDevice(id: id, text: finishedText)
+            playOnDevice(id: id, text: localText, highlightOffset: range.location)
         case .cloud:
             let replay = finishedCloudChunks
             guard !replay.isEmpty else { return }
-            stop()
-            errorMessage = nil
-            generation += 1
-            let requestGeneration = generation
-            activeBlockID = id
-            mode = .cloud
-            isLoading = true
-            finishedCloudChunks = []
+            let requestGeneration = beginCloudPlayback(id: id, range: range)
             cloudTask = Task { [weak self] in
                 guard let self else { return }
                 do {
                     for (index, data) in replay.enumerated() {
                         try Task.checkCancellation()
                         guard self.generation == requestGeneration else { return }
-                        let player = try AVAudioPlayer(data: data)
-                        if index == 0 { try self.activateAudio() }
-                        player.enableRate = true
-                        player.rate = Float(self.speed)
-                        player.prepareToPlay()
-                        self.player = player
-                        player.delegate = self
-                        self.isLoading = false
-                        self.startCloudTick()
-                        let finished = await self.playAndWait(player)
-                        guard finished else {
-                            if self.generation == requestGeneration { self.stop() }
+                        guard try await self.playCloudChunk(data, first: index == 0, last: index == replay.count - 1) else {
+                            self.failCloudPlayback("No se pudo reproducir el audio.", generation: requestGeneration)
                             return
                         }
-                        guard self.generation == requestGeneration else { return }
                     }
                     guard self.generation == requestGeneration else { return }
                     self.finishCloudPlayback(replayChunks: replay)
-                } catch is CancellationError {
-                    return
                 } catch {
-                    guard self.generation == requestGeneration, !Task.isCancelled else { return }
-                    self.stop()
-                    self.errorMessage = error.localizedDescription
+                    self.failCloudPlayback(error.localizedDescription, generation: requestGeneration)
                 }
             }
         case .none:
@@ -388,54 +471,115 @@ final class ParagraphSpeech: NSObject, ObservableObject {
         }
     }
 
-    /// Natural completion of every cloud chunk: keep a truthful finished
-    /// state and the audio for replay instead of dropping the reader into a
-    /// silent, empty bar.
+    private func beginCloudPlayback(id: ReadingBlockID, range: NSRange) -> Int {
+        stop()
+        activeBlockID = id
+        passageRange = range
+        mode = .cloud
+        isLoading = true
+        return generation
+    }
+
+    private func playCloudChunk(_ data: Data, first: Bool, last: Bool) async throws -> Bool {
+        let player = try AVAudioPlayer(data: data)
+        if first, !interrupted { try activateAudio() }
+        isLastCloudChunk = last
+        player.enableRate = true
+        player.rate = Float(speed)
+        player.prepareToPlay()
+        self.player = player
+        player.delegate = self
+        startCloudTick()
+        return await withCheckedContinuation { continuation in
+            chunkContinuation = continuation
+            isLoading = false
+            if !interrupted {
+                guard player.play() else {
+                    resumeChunk(false)
+                    return
+                }
+                isPlaying = true
+            }
+            publishCloudProgress()
+        }
+    }
+
+    private func failCloudPlayback(_ message: String, generation: Int) {
+        guard self.generation == generation, !Task.isCancelled else { return }
+        stop()
+        errorMessage = message
+    }
+
     private func finishCloudPlayback(replayChunks: [Data]) {
         generation += 1
         cloudTask = nil
-        player = nil
         stopCloudTick()
-        resumeChunk(false)
-        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+        deactivateAudio()
         finishedCloudChunks = replayChunks
         finishedMode = .cloud
         finishedBlockID = activeBlockID
         isLoading = false
-        isPlaying = false
-        wordRange = nil
         remaining = 0
     }
 
-    /// Natural completion of the on-device utterance.
+    private func nativeSpeechDidStart() {
+        guard !interrupted, let id = activeBlockID else { return }
+        if nativeStartedAt == nil { nativeStartedAt = CACurrentMediaTime() }
+        isPlaying = true
+        isLoading = false
+        if announcedBlockID != id {
+            announcedBlockID = id
+            narration?.onBlockStarted(id)
+        }
+    }
+
+    private func nativeSpeechDidFinish() {
+        guard let id = activeBlockID else { return }
+        utterance = nil
+        localSlice = nil
+        recordNativePause()
+        wordRange = nil
+        if let narration {
+            isLoading = true
+            let requestGeneration = generation
+            advanceTask = Task { [weak self] in
+                do {
+                    let next = try await narration.next(id)
+                    try Task.checkCancellation()
+                    guard let self, self.generation == requestGeneration else { return }
+                    self.advanceTask = nil
+                    if let next, next.id != id, let range = Self.range(of: next.text, highlightOffset: 0) {
+                        self.startNativeBlock(id: next.id, text: next.text, range: range)
+                    } else {
+                        self.finishOnDevicePlayback()
+                    }
+                } catch {
+                    guard let self, self.generation == requestGeneration, !Task.isCancelled else { return }
+                    self.stop()
+                    self.errorMessage = "No se pudo continuar la lectura."
+                }
+            }
+        } else {
+            finishOnDevicePlayback()
+        }
+    }
+
     private func finishOnDevicePlayback() {
-        guard utteranceID != nil else { return }
-        generation += 1
-        utteranceID = nil
-        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+        narration = nil
+        deactivateAudio()
         finishedMode = .onDevice
         finishedBlockID = activeBlockID
-        finishedText = localText
-        isPlaying = false
         isLoading = false
-        wordRange = nil
-        currentOffset = localText.utf16.count
-        publishOnDeviceProgress()
-        remaining = 0
     }
 
     func pause() {
-        guard activeBlockID != nil, !isLoading, finishedBlockID == nil else { return }
+        guard isPlaying else { return }
         switch mode {
         case .onDevice:
-            if synthesizer.pauseSpeaking(at: .immediate) {
-                isPlaying = false
-            }
+            if synthesizer.pauseSpeaking(at: .immediate) { recordNativePause() }
         case .cloud:
-            if let player {
-                player.pause()
-                isPlaying = false
-            }
+            player?.pause()
+            isPlaying = false
             publishCloudProgress()
         case .none:
             break
@@ -443,15 +587,31 @@ final class ParagraphSpeech: NSObject, ObservableObject {
     }
 
     func resume() {
-        guard activeBlockID != nil, !isLoading, finishedBlockID == nil else { return }
+        guard isPaused else { return }
+        do {
+            try activateAudio()
+        } catch {
+            errorMessage = error.localizedDescription
+            return
+        }
+        interrupted = false
+        errorMessage = nil
         switch mode {
         case .onDevice:
-            if synthesizer.continueSpeaking() {
-                isPlaying = true
+            if utterance == nil {
+                enqueueNativeUtterance()
+            } else if synthesizer.continueSpeaking() {
+                nativeSpeechDidStart()
+            } else if !synthesizer.isSpeaking {
+                cancelNativeUtterance()
+                enqueueNativeUtterance()
             }
         case .cloud:
             if player?.play() == true {
                 isPlaying = true
+                publishCloudProgress()
+            } else {
+                errorMessage = "No se pudo reanudar el audio."
             }
         case .none:
             break
@@ -464,124 +624,104 @@ final class ParagraphSpeech: NSObject, ObservableObject {
         speed = clamped
         switch mode {
         case .cloud:
-            player?.enableRate = true
             player?.rate = Float(clamped)
         case .onDevice:
-            guard activeBlockID != nil, !localText.isEmpty else { return }
-            playOnDevice(id: activeBlockID!, text: localText, startOffset: currentOffset)
+            guard utterance != nil, !isFinished else { return }
+            let shouldContinue = (isPlaying || isLoading) && !interrupted
+            cancelNativeUtterance()
+            if shouldContinue { enqueueNativeUtterance() }
         case .none:
             break
         }
     }
 
-    /// Moves playback by seconds inside the current block. Cloud seeks the
-    /// audio player; the on-device voice re-speaks from the nearest sentence
-    /// boundary to the target offset, keeping word highlights absolute.
+    /// Only the decoded cloud audio can seek by time. Native synthesis
+    /// reports text offsets, without a reliable mapping to seconds.
     func skip(bySeconds seconds: TimeInterval) {
-        guard activeBlockID != nil else { return }
-        switch mode {
-        case .cloud:
-            guard let player, player.duration > 0 else { return }
-            let target = min(
-                max(0, player.currentTime + seconds),
-                max(0, player.duration - 0.05)
-            )
-            player.currentTime = target
-            publishCloudProgress()
-        case .onDevice:
-            guard !localText.isEmpty else { return }
-            let length = localText.utf16.count
-            let cps = charactersPerSecond()
-            let delta = Int(cps * seconds)
-            let target = min(max(0, currentOffset + delta), length)
-            let snapped = sentenceStart(near: target, forward: seconds > 0)
-            guard snapped != currentOffset else { return }
-            if snapped >= length {
-                // The skip lands past the block's last sentence: end playback.
-                stop()
-                return
-            }
-            let wasPaused = !isPlaying && !isLoading
-            playOnDevice(id: activeBlockID!, text: localText, startOffset: snapped)
-            if wasPaused { pause() }
-        case .none:
-            break
-        }
+        guard let player, player.duration > 0 else { return }
+        player.currentTime = min(max(0, player.currentTime + seconds), max(0, player.duration - 0.05))
+        publishCloudProgress()
     }
 
-    /// Explicit stop or navigation: everything clears, including any replay
-    /// offer for a finished passage, so no stale highlight or phantom playing
-    /// state survives.
     func stop() {
         generation += 1
         cloudTask?.cancel()
         cloudTask = nil
-        utteranceID = nil
-        synthesizer.stopSpeaking(at: .immediate)
+        advanceTask?.cancel()
+        advanceTask = nil
+        cancelNativeUtterance()
         player?.stop()
-        player = nil
         stopCloudTick()
         resumeChunk(false)
-        if activeBlockID != nil {
-            try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
-        }
+        if activeBlockID != nil { deactivateAudio() }
         activeBlockID = nil
+        passageRange = nil
         wordRange = nil
         isLoading = false
-        isPlaying = false
         mode = .none
         elapsed = 0
         remaining = nil
         localText = ""
-        utteranceStartOffset = 0
+        localHighlightOffset = 0
         currentOffset = 0
-        cpsSamples = []
+        nativeRecordedSeconds = 0
+        narration = nil
+        announcedBlockID = nil
+        interrupted = false
         finishedCloudSeconds = 0
+        isLastCloudChunk = false
         finishedCloudChunks = []
         finishedMode = .none
         finishedBlockID = nil
-        finishedText = ""
+        errorMessage = nil
     }
 
-    // MARK: - Progress
-
-    private func charactersPerSecond() -> Double {
-        guard cpsSamples.count >= 2 else { return Self.fallbackCPS }
-        let first = cpsSamples[0]
-        let last = cpsSamples[cpsSamples.count - 1]
-        let elapsed = last.time - first.time
-        guard elapsed > 0.2 else { return Self.fallbackCPS }
-        let cps = Double(last.offset - first.offset) / elapsed
-        guard cps > 2 else { return Self.fallbackCPS }
-        return cps
+    private func cancelNativeUtterance() {
+        utterance = nil
+        localSlice = nil
+        recordNativePause()
+        synthesizer.stopSpeaking(at: .immediate)
     }
 
-    private func publishOnDeviceProgress() {
-        let length = localText.utf16.count
-        let cps = charactersPerSecond()
-        elapsed = Double(currentOffset) / cps
-        if remaining != 0 {
-            remaining = max(0, Double(length - currentOffset) / cps)
+    private func suspendForInterruption() {
+        guard activeBlockID != nil, !isFinished else { return }
+        interrupted = true
+        switch mode {
+        case .onDevice:
+            if utterance != nil {
+                cancelNativeUtterance()
+                isLoading = false
+            }
+        case .cloud:
+            pause()
+        case .none:
+            break
         }
     }
 
-    /// Cumulative seconds across already finished chunks plus the position in
-    /// the current one, so the time readouts cover the whole block.
-    private var cloudCumulativeSeconds: TimeInterval {
-        guard let player, player.duration > 0 else { return 0 }
-        return finishedCloudSeconds + min(player.currentTime, player.duration)
+    private func recordNativePause() {
+        if let start = nativeStartedAt {
+            nativeRecordedSeconds += CACurrentMediaTime() - start
+            nativeStartedAt = nil
+            elapsed = nativeRecordedSeconds
+        }
+        isPlaying = false
     }
 
-    private var finishedCloudSeconds: TimeInterval = 0
+    private static func range(of text: String, highlightOffset: Int) -> NSRange? {
+        let length = text.utf16.count
+        guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+              highlightOffset >= 0, highlightOffset <= Int.max - length
+        else { return nil }
+        return NSRange(location: highlightOffset, length: length)
+    }
 
     private func publishCloudProgress() {
         guard let player else { return }
-        elapsed = cloudCumulativeSeconds
-        remaining = max(0, finishedCloudSeconds + player.duration - player.currentTime)
+        elapsed = finishedCloudSeconds + min(player.currentTime, player.duration)
+        remaining = isLastCloudChunk ? max(0, player.duration - player.currentTime) : nil
     }
 
-    /// The audio player does not broadcast position changes, so a small ticker
-    /// refreshes the time readouts while a cloud chunk is playing.
     private func startCloudTick() {
         stopCloudTick()
         let timer = Timer(timeInterval: 0.5, repeats: true) { [weak self] _ in
@@ -599,80 +739,12 @@ final class ParagraphSpeech: NSObject, ObservableObject {
         cloudTick = nil
     }
 
-    /// The sentence start closest to `offset` (a UTF-16 offset into the block
-    /// text), searching forward for skips ahead and backward for skips behind.
-    /// Falls back to the block ends when the text has no sentence punctuation.
-    private func sentenceStart(near offset: Int, forward: Bool) -> Int {
-        let characters = Array(localText)
-        guard !characters.isEmpty else { return 0 }
-        let offsets = Self.utf16Offsets(for: characters)
-        // The character holding the UTF-16 offset.
-        var index = 0
-        while index + 1 < characters.count, offsets[index + 1] <= offset {
-            index += 1
-        }
-        let terminators: Set<Character> = [".", "!", "?", "…", "。", "！", "？", "؟"]
-
-        func start(after terminatorIndex: Int) -> Int {
-            var next = terminatorIndex + 1
-            while next < characters.count, terminators.contains(characters[next]) {
-                next += 1
-            }
-            if next < characters.count, characters[next] == " " { next += 1 }
-            return offsets[min(next, characters.count)]
-        }
-
-        if forward {
-            while index < characters.count {
-                if terminators.contains(characters[index]) {
-                    return start(after: index)
-                }
-                index += 1
-            }
-            return localText.utf16.count
-        } else {
-            index = min(index, characters.count - 1)
-            while index >= 0 {
-                if terminators.contains(characters[index]) {
-                    return start(after: index)
-                }
-                index -= 1
-            }
-            return 0
-        }
-    }
-
-    private static func utf16Offsets(for characters: [Character]) -> [Int] {
-        var offsets: [Int] = []
-        offsets.reserveCapacity(characters.count + 1)
-        var offset = 0
-        for character in characters {
-            offsets.append(offset)
-            offset += character.unicodeScalars.reduce(0) { total, scalar in
-                total + (scalar.value > 0xFFFF ? 2 : 1)
-            }
-        }
-        offsets.append(offset)
-        return offsets
-    }
-
-    private func playAndWait(_ player: AVAudioPlayer) async -> Bool {
-        await withCheckedContinuation { continuation in
-            chunkContinuation = continuation
-            guard player.play() else {
-                errorMessage = "No se pudo reproducir el audio."
-                resumeChunk(false)
-                return
-            }
-            isPlaying = true
-            publishCloudProgress()
-        }
-    }
-
     private func resumeChunk(_ success: Bool) {
+        if success, !isLastCloudChunk { isLoading = true }
         isPlaying = false
-        if let player {
-            finishedCloudSeconds += player.currentTime
+        if let player, success {
+            finishedCloudSeconds += player.duration
+            elapsed = finishedCloudSeconds
         }
         player = nil
         let continuation = chunkContinuation
@@ -681,13 +753,14 @@ final class ParagraphSpeech: NSObject, ObservableObject {
     }
 
     private func activateAudio() throws {
-        let session = AVAudioSession.sharedInstance()
-        try session.setCategory(.playback, mode: .spokenAudio)
-        try session.setActive(true)
+        try audioSession.activate()
+        ownsAudioSession = true
     }
 
-    private func language(for text: String) -> String {
-        SpeechLanguage.code(for: text)
+    private func deactivateAudio() {
+        guard ownsAudioSession else { return }
+        ownsAudioSession = false
+        audioSession.deactivate()
     }
 
     private func speechRate(for speed: Double) -> Float {
@@ -697,33 +770,46 @@ final class ParagraphSpeech: NSObject, ObservableObject {
 }
 
 extension ParagraphSpeech: AVSpeechSynthesizerDelegate, AVAudioPlayerDelegate {
+    nonisolated func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didStart utterance: AVSpeechUtterance) {
+        Task { @MainActor [weak self] in
+            guard let self, self.utterance === utterance else { return }
+            self.nativeSpeechDidStart()
+        }
+    }
+
     nonisolated func speechSynthesizer(
         _ synthesizer: AVSpeechSynthesizer,
         willSpeakRangeOfSpeechString range: NSRange,
         utterance: AVSpeechUtterance
     ) {
-        let id = ObjectIdentifier(utterance)
         Task { @MainActor [weak self] in
-            guard let self, self.utteranceID == id else { return }
-            let absolute = NSRange(
-                location: self.utteranceStartOffset + range.location,
-                length: range.length
-            )
-            self.currentOffset = absolute.location
+            guard let self, self.utterance === utterance, !self.interrupted,
+                  let absolute = self.localSlice?.blockRange(for: range)
+            else { return }
+            guard self.isPlaying else { return }
+            self.currentOffset = absolute.location - self.localHighlightOffset
             self.wordRange = absolute
-            let now = CACurrentMediaTime()
-            self.cpsSamples.append((now, absolute.location))
-            if self.cpsSamples.count > 8 { self.cpsSamples.removeFirst(self.cpsSamples.count - 8) }
-            self.publishOnDeviceProgress()
+            if let start = self.nativeStartedAt {
+                self.elapsed = self.nativeRecordedSeconds + CACurrentMediaTime() - start
+            }
         }
     }
 
     nonisolated func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) {
-        finishUtterance(ObjectIdentifier(utterance))
+        Task { @MainActor [weak self] in
+            guard let self, self.utterance === utterance else { return }
+            self.nativeSpeechDidFinish()
+        }
     }
 
     nonisolated func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didCancel utterance: AVSpeechUtterance) {
-        finishUtterance(ObjectIdentifier(utterance))
+        Task { @MainActor [weak self] in
+            guard let self, self.utterance === utterance else { return }
+            self.utterance = nil
+            self.localSlice = nil
+            self.recordNativePause()
+            self.isLoading = false
+        }
     }
 
     nonisolated func audioPlayerDidFinishPlaying(_ player: AVAudioPlayer, successfully flag: Bool) {
@@ -737,19 +823,8 @@ extension ParagraphSpeech: AVSpeechSynthesizerDelegate, AVAudioPlayerDelegate {
     private nonisolated func finishPlayer(_ id: ObjectIdentifier, succeeded: Bool) {
         Task { @MainActor [weak self] in
             guard let self, let player = self.player, ObjectIdentifier(player) == id else { return }
-            if !succeeded { self.errorMessage = "No se pudo reproducir el audio." }
             self.stopCloudTick()
             self.resumeChunk(succeeded)
-        }
-    }
-
-    private nonisolated func finishUtterance(_ id: ObjectIdentifier) {
-        Task { @MainActor [weak self] in
-            guard let self, self.utteranceID == id else { return }
-            // `utteranceID` is already nil after an explicit stop, so a
-            // cancellation caused by stop never lands here; only a natural
-            // completion or a skip-triggered restart does.
-            self.finishOnDevicePlayback()
         }
     }
 }

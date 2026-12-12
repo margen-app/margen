@@ -21,27 +21,34 @@ struct SelectionActions {
     let onCopy: () -> Void
     let onShare: () -> Void
     let onUnderstand: () -> Void
+    let onListenDevice: () -> Void
+    let onListenCloud: () -> Void
+    let onDismiss: () -> Void
 }
 
 final class SelectionActionsBar: UIView {
     private let highlightButton = UIButton(type: .system)
     private let noteButton = UIButton(type: .system)
     private let removeButton = UIButton(type: .system)
-    private let searchButton = UIButton(type: .system)
-    private let copyButton = UIButton(type: .system)
-    private let shareButton = UIButton(type: .system)
+    private let utilityButton = UIButton(type: .system)
     private let understandButton = UIButton(type: .system)
-    private let divider = UIView()
+    private let listenButton = UIButton(type: .system)
+    private let closeButton = UIButton(type: .system)
     private var actions: SelectionActions?
 
     override init(frame: CGRect) {
         super.init(frame: frame)
 
         func styled(_ button: UIButton, title: String, symbol: String, hint: String? = nil) {
-            button.setTitle(title, for: .normal)
-            button.setImage(UIImage(systemName: symbol), for: .normal)
-            button.tintColor = MargenTheme.accent
-            button.titleLabel?.font = MargenTheme.sans(.footnote, weight: .semibold)
+            var configuration = MargenTheme.Interface.action(
+                title, symbol: symbol,
+                fill: title == "Entender" ? MargenTheme.Companion.selection : MargenTheme.Companion.inset, foreground: MargenTheme.Companion.text
+            )
+            configuration.imagePlacement = .leading
+            configuration.imagePadding = 5
+            configuration.titleAlignment = .center
+            configuration.contentInsets = NSDirectionalEdgeInsets(top: 6, leading: 4, bottom: 6, trailing: 4)
+            button.configuration = configuration
             button.accessibilityLabel = hint ?? title
             button.translatesAutoresizingMaskIntoConstraints = false
             button.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
@@ -50,57 +57,57 @@ final class SelectionActionsBar: UIView {
         styled(highlightButton, title: "Resaltar", symbol: "highlighter")
         styled(noteButton, title: "Nota", symbol: "note.text")
         styled(removeButton, title: "Quitar", symbol: "highlighter.slash", hint: "Quitar resaltado")
-        styled(searchButton, title: "Buscar", symbol: "magnifyingglass", hint: "Buscar en el libro")
-        styled(copyButton, title: "Copiar", symbol: "doc.on.doc")
-        styled(shareButton, title: "Compartir", symbol: "square.and.arrow.up")
-        styled(understandButton, title: "Entender", symbol: "text.bubble")
-
-        let stack = UIStackView(arrangedSubviews: [
-            highlightButton, noteButton, removeButton,
-            searchButton, copyButton, shareButton, understandButton,
+        styled(utilityButton, title: "Más", symbol: "ellipsis", hint: "Más acciones para la selección")
+        utilityButton.showsMenuAsPrimaryAction = true
+        utilityButton.menu = UIMenu(children: [
+            UIAction(title: "Buscar en el libro", image: UIImage(systemName: "magnifyingglass")) { [weak self] _ in self?.actions?.onSearch() },
+            UIAction(title: "Copiar", image: UIImage(systemName: "doc.on.doc")) { [weak self] _ in self?.actions?.onCopy() },
+            UIAction(title: "Compartir", image: UIImage(systemName: "square.and.arrow.up")) { [weak self] _ in self?.actions?.onShare() },
         ])
-        stack.axis = .horizontal
-        stack.alignment = .center
-        stack.spacing = 8
+        styled(understandButton, title: "Entender", symbol: "text.bubble")
+        styled(listenButton, title: "Escuchar", symbol: "headphones")
+        styled(closeButton, title: "Cerrar", symbol: "xmark", hint: "Cerrar acciones de la selección")
+        closeButton.addAction(UIAction { [weak self] _ in self?.actions?.onDismiss() }, for: .primaryActionTriggered)
+        listenButton.showsMenuAsPrimaryAction = true
+        listenButton.menu = UIMenu(children: [
+            UIAction(title: "Voz del iPhone", image: UIImage(systemName: "speaker.wave.2")) { [weak self] _ in
+                self?.actions?.onListenDevice()
+            },
+            UIAction(title: "Deepgram (nube)", image: UIImage(systemName: "waveform")) { [weak self] _ in
+                self?.actions?.onListenCloud()
+            },
+        ])
+
+        let editRow = UIStackView(arrangedSubviews: [highlightButton, removeButton, noteButton])
+        let toolsRow = UIStackView(arrangedSubviews: [understandButton, utilityButton])
+        for row in [editRow, toolsRow] {
+            row.distribution = .fillEqually
+            row.spacing = 4
+        }
+        let playbackRow = UIStackView(arrangedSubviews: [listenButton, closeButton])
+        playbackRow.distribution = .fillEqually
+        playbackRow.spacing = 4
+        let stack = UIStackView(arrangedSubviews: [editRow, playbackRow, toolsRow])
+        stack.axis = .vertical
+        stack.spacing = 4
         stack.translatesAutoresizingMaskIntoConstraints = false
         stack.isLayoutMarginsRelativeArrangement = true
         stack.layoutMargins = UIEdgeInsets(top: 4, left: 12, bottom: 4, right: 12)
 
-        let blur = UIVisualEffectView(effect: UIBlurEffect(style: .systemChromeMaterial))
-        blur.translatesAutoresizingMaskIntoConstraints = false
-        addSubview(blur)
+        accessibilityIdentifier = "reader.textSelection.actions"
         addSubview(stack)
-        layer.cornerRadius = MargenTheme.cardRadius
-        layer.cornerCurve = .continuous
-        layer.masksToBounds = true
-
-        divider.backgroundColor = .separator
-        divider.isHidden = true
-        divider.translatesAutoresizingMaskIntoConstraints = false
-        addSubview(divider)
+        MargenTheme.Interface.card(self, fill: MargenTheme.Companion.surface, radius: 20)
 
         NSLayoutConstraint.activate([
-            blur.topAnchor.constraint(equalTo: topAnchor),
-            blur.leadingAnchor.constraint(equalTo: leadingAnchor),
-            blur.trailingAnchor.constraint(equalTo: trailingAnchor),
-            blur.bottomAnchor.constraint(equalTo: bottomAnchor),
-
             stack.topAnchor.constraint(equalTo: topAnchor),
             stack.leadingAnchor.constraint(equalTo: leadingAnchor),
             stack.trailingAnchor.constraint(equalTo: trailingAnchor),
             stack.bottomAnchor.constraint(equalTo: bottomAnchor),
-            divider.topAnchor.constraint(equalTo: topAnchor),
-            divider.heightAnchor.constraint(equalToConstant: 0.5),
-            divider.leadingAnchor.constraint(equalTo: leadingAnchor),
-            divider.trailingAnchor.constraint(equalTo: trailingAnchor),
         ])
 
         highlightButton.addAction(UIAction { [weak self] _ in self?.actions?.onHighlight() }, for: .primaryActionTriggered)
         noteButton.addAction(UIAction { [weak self] _ in self?.actions?.onNote() }, for: .primaryActionTriggered)
         removeButton.addAction(UIAction { [weak self] _ in self?.actions?.onRemoveHighlight() }, for: .primaryActionTriggered)
-        searchButton.addAction(UIAction { [weak self] _ in self?.actions?.onSearch() }, for: .primaryActionTriggered)
-        copyButton.addAction(UIAction { [weak self] _ in self?.actions?.onCopy() }, for: .primaryActionTriggered)
-        shareButton.addAction(UIAction { [weak self] _ in self?.actions?.onShare() }, for: .primaryActionTriggered)
         understandButton.addAction(UIAction { [weak self] _ in self?.actions?.onUnderstand() }, for: .primaryActionTriggered)
     }
 
@@ -138,6 +145,14 @@ final class ReaderContentsViewController: UIViewController, UITableViewDataSourc
         case index
         case bookmarks
         case annotations
+
+        var title: String {
+            switch self {
+            case .index: "Índice"
+            case .bookmarks: "Marcadores"
+            case .annotations: "Notas"
+            }
+        }
     }
 
     let sections: [DocumentSection]
@@ -145,13 +160,13 @@ final class ReaderContentsViewController: UIViewController, UITableViewDataSourc
     var onSelect: ((DocumentSection) -> Void)?
     var onSelectBookmark: ((BookmarkRow) -> Void)?
     var onSelectAnnotation: ((AnnotationRow) -> Void)?
-    var onDeleteAnnotation: ((AnnotationRow) -> Void)?
+    var onDeleteAnnotation: ((AnnotationRow) -> Bool)?
 
     private let bookmarkRows: [BookmarkRow]
-    private let annotationRows: [AnnotationRow]
-    private let segmentControl = UISegmentedControl(items: ["Índice", "Marcadores", "Notas"])
+    private var annotationRows: [AnnotationRow]
+    private var segment = Segment.index
+    private let selector = UIStackView()
     private let table = UITableView(frame: .zero, style: .plain)
-    private let emptyLabel = UILabel()
 
     init(
         sections: [DocumentSection],
@@ -170,72 +185,101 @@ final class ReaderContentsViewController: UIViewController, UITableViewDataSourc
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("Programmatic UI only") }
 
+    func updateAnnotations(_ rows: [AnnotationRow]) {
+        annotationRows = rows
+        if isViewLoaded, segment == .annotations { table.reloadData() }
+    }
+
     override func viewDidLoad() {
         super.viewDidLoad()
         navigationItem.largeTitleDisplayMode = .never
-        view.backgroundColor = .systemBackground
+        view.backgroundColor = MargenTheme.Companion.canvas
+        MargenTheme.Companion.styleNavigation(navigationItem)
 
-        segmentControl.selectedSegmentIndex = Segment.index.rawValue
-        segmentControl.translatesAutoresizingMaskIntoConstraints = false
-        segmentControl.addAction(UIAction { [weak self] _ in self?.reload() }, for: .valueChanged)
+        selector.spacing = 4
+        selector.translatesAutoresizingMaskIntoConstraints = false
+        selector.accessibilityIdentifier = "reader.contents.segments"
+        selector.isLayoutMarginsRelativeArrangement = true
+        selector.directionalLayoutMargins = NSDirectionalEdgeInsets(top: 4, leading: 4, bottom: 4, trailing: 4)
+        MargenTheme.Interface.card(selector, fill: MargenTheme.Companion.inset, radius: 23)
+        for destination in Segment.allCases {
+            let button = UIButton(type: .system)
+            button.accessibilityIdentifier = "reader.contents.segment.\(destination.rawValue)"
+            button.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
+            button.addAction(UIAction { [weak self] _ in
+                self?.segment = destination
+                self?.reload()
+            }, for: .primaryActionTriggered)
+            selector.addArrangedSubview(button)
+        }
+        renderSelector()
 
-        emptyLabel.font = MargenTheme.sans(.subheadline)
-        emptyLabel.textColor = .secondaryLabel
-        emptyLabel.textAlignment = .center
-        emptyLabel.numberOfLines = 0
-        emptyLabel.adjustsFontForContentSizeCategory = true
-        emptyLabel.isHidden = true
-        emptyLabel.translatesAutoresizingMaskIntoConstraints = false
-
+        table.backgroundColor = .clear
+        table.separatorStyle = .singleLine
+        table.separatorColor = MargenTheme.Companion.rule
+        table.separatorInset = UIEdgeInsets(top: 0, left: 14, bottom: 0, right: 14)
+        table.tableFooterView = UIView(frame: .zero)
         table.dataSource = self
         table.delegate = self
         table.rowHeight = UITableView.automaticDimension
         table.estimatedRowHeight = 52
         table.translatesAutoresizingMaskIntoConstraints = false
 
-        view.addSubview(segmentControl)
+        view.addSubview(selector)
         view.addSubview(table)
-        view.addSubview(emptyLabel)
         NSLayoutConstraint.activate([
-            segmentControl.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: 8),
-            segmentControl.leadingAnchor.constraint(equalTo: view.layoutMarginsGuide.leadingAnchor),
-            segmentControl.trailingAnchor.constraint(equalTo: view.layoutMarginsGuide.trailingAnchor),
+            selector.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: 8),
+            selector.leadingAnchor.constraint(equalTo: view.layoutMarginsGuide.leadingAnchor),
+            selector.trailingAnchor.constraint(equalTo: view.layoutMarginsGuide.trailingAnchor),
 
-            table.topAnchor.constraint(equalTo: segmentControl.bottomAnchor, constant: 8),
-            table.leadingAnchor.constraint(equalTo: view.leadingAnchor),
-            table.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            table.topAnchor.constraint(equalTo: selector.bottomAnchor, constant: 8),
+            table.leadingAnchor.constraint(equalTo: view.layoutMarginsGuide.leadingAnchor),
+            table.trailingAnchor.constraint(equalTo: view.layoutMarginsGuide.trailingAnchor),
             table.bottomAnchor.constraint(equalTo: view.bottomAnchor),
 
-            emptyLabel.centerXAnchor.constraint(equalTo: view.centerXAnchor),
-            emptyLabel.centerYAnchor.constraint(equalTo: table.centerYAnchor),
-            emptyLabel.leadingAnchor.constraint(equalTo: view.layoutMarginsGuide.leadingAnchor),
-            emptyLabel.trailingAnchor.constraint(equalTo: view.layoutMarginsGuide.trailingAnchor),
         ])
     }
 
-    private var segment: Segment {
-        Segment(rawValue: max(0, segmentControl.selectedSegmentIndex)) ?? .index
+    private func renderSelector() {
+        let palette = MargenTheme.TabContent.self
+        let stacked = traitCollection.preferredContentSizeCategory.isAccessibilityCategory
+        selector.axis = stacked ? .vertical : .horizontal
+        selector.distribution = stacked ? .fill : .fillEqually
+        for (option, view) in zip(Segment.allCases, selector.arrangedSubviews) {
+            guard let button = view as? UIButton else { continue }
+            let selected = option == segment
+            var configuration = MargenTheme.Interface.action(
+                option.title,
+                fill: selected ? MargenTheme.Companion.selection : .clear,
+                foreground: MargenTheme.Companion.text
+            )
+            configuration.contentInsets = NSDirectionalEdgeInsets(top: 8, leading: 4, bottom: 8, trailing: 4)
+            configuration.titleAlignment = .center
+            configuration.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { attributes in
+                var attributes = attributes
+                attributes.font = palette.font(.footnote, weight: selected ? .bold : .semibold)
+                return attributes
+            }
+            button.configuration = configuration
+            button.accessibilityTraits = selected ? [.button, .selected] : .button
+        }
     }
 
     private func reload() {
+        renderSelector()
         table.reloadData()
-        let empty: String
+        let state: (isEmpty: Bool, title: String, detail: String, symbol: String)
         switch segment {
         case .index:
-            empty = "Este documento todavía no tiene secciones."
+            state = (sections.isEmpty, "Sin secciones", "Este documento todavía no tiene secciones.", "list.bullet")
         case .bookmarks:
-            empty = "Sin marcadores todavía. Usa «Agregar marcador» en el menú del lector."
+            state = (bookmarkRows.isEmpty, "Sin marcadores", "Usa «Agregar marcador» en el menú del lector.", "bookmark")
         case .annotations:
-            empty = "Sin notas ni resaltados todavía. Selecciona texto para empezar."
+            state = (annotationRows.isEmpty, "Sin notas ni resaltados", "Selecciona texto para empezar.", "note.text")
         }
-        let isEmpty: Bool
-        switch segment {
-        case .index: isEmpty = sections.isEmpty
-        case .bookmarks: isEmpty = bookmarkRows.isEmpty
-        case .annotations: isEmpty = annotationRows.isEmpty
-        }
-        emptyLabel.text = empty
-        emptyLabel.isHidden = !isEmpty
+        table.backgroundView = state.isEmpty
+            ? MargenTheme.Interface.emptyState(title: state.title, detail: state.detail, symbol: state.symbol)
+            : nil
     }
 
     func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int {
@@ -252,38 +296,45 @@ final class ReaderContentsViewController: UIViewController, UITableViewDataSourc
         var configuration = UIListContentConfiguration.subtitleCell()
         configuration.textProperties.numberOfLines = 0
         configuration.secondaryTextProperties.numberOfLines = 0
-        configuration.textProperties.font = MargenTheme.sans(.body)
-        configuration.secondaryTextProperties.font = MargenTheme.sans(.footnote)
-        configuration.secondaryTextProperties.color = .secondaryLabel
+        configuration.textProperties.font = MargenTheme.TabContent.font(.body)
+        configuration.textProperties.color = MargenTheme.Companion.text
+        configuration.secondaryTextProperties.font = MargenTheme.TabContent.font(.footnote)
+        configuration.secondaryTextProperties.color = MargenTheme.Companion.muted
+        configuration.textToSecondaryTextVerticalPadding = 5
 
+        let isCurrent = segment == .index && sections[indexPath.row].index == currentIndex
+        configuration.imageProperties.tintColor = MargenTheme.Companion.marginal
+        configuration.directionalLayoutMargins = NSDirectionalEdgeInsets(top: 12, leading: 14, bottom: 12, trailing: 14)
         switch segment {
         case .index:
             let section = sections[indexPath.row]
             configuration.text = section.title
-            configuration.secondaryText = section.index == currentIndex ? "Sección actual" : nil
-            configuration.image = section.index == currentIndex
-                ? UIImage(systemName: "bookmark.fill")
-                : nil
+            configuration.secondaryText = isCurrent ? "Sección actual" : nil
+            configuration.image = isCurrent ? UIImage(systemName: "bookmark.fill") : nil
         case .bookmarks:
             let row = bookmarkRows[indexPath.row]
             configuration.text = row.title
+            configuration.textProperties.font = MargenTheme.TabContent.font(.body, weight: .semibold)
             configuration.secondaryText = row.detail
+            configuration.secondaryTextProperties.font = MargenTheme.serif(.footnote)
             configuration.image = UIImage(systemName: "bookmark.fill")
         case .annotations:
             let row = annotationRows[indexPath.row]
             configuration.text = row.title
+            configuration.textProperties.font = MargenTheme.TabContent.font(.body, weight: .semibold)
             configuration.secondaryText = row.detail
+            configuration.secondaryTextProperties.font = MargenTheme.serif(.footnote)
             configuration.image = UIImage(systemName: row.annotation.noteText != nil ? "note.text" : "highlighter")
         }
         cell.contentConfiguration = configuration
-        cell.accessoryView = nil
-
-        if segment == .annotations {
-            cell.accessibilityTraits = .button
-            cell.accessibilityHint = "Abre el pasaje de esta nota"
-        } else {
-            cell.accessibilityTraits = .button
-        }
+        cell.accessoryType = isCurrent ? .none : .disclosureIndicator
+        var background = UIBackgroundConfiguration.clear()
+        background.backgroundColor = isCurrent ? MargenTheme.Companion.selection : .clear
+        background.cornerRadius = 15
+        background.backgroundInsets = NSDirectionalEdgeInsets(top: 2, leading: 0, bottom: 2, trailing: 0)
+        cell.backgroundConfiguration = background
+        cell.accessibilityTraits = isCurrent ? [.button, .selected] : .button
+        cell.accessibilityHint = segment == .annotations ? "Abre el pasaje de esta nota" : nil
         return cell
     }
 
@@ -291,11 +342,10 @@ final class ReaderContentsViewController: UIViewController, UITableViewDataSourc
         _ tableView: UITableView,
         trailingSwipeActionsConfigurationForRowAt indexPath: IndexPath
     ) -> UISwipeActionsConfiguration? {
-        guard segment == .annotations else { return nil }
+        guard segment == .annotations, annotationRows.indices.contains(indexPath.row) else { return nil }
+        let row = annotationRows[indexPath.row]
         let delete = UIContextualAction(style: .destructive, title: "Eliminar") { [weak self] _, _, completion in
-            guard let self else { return completion(true) }
-            self.onDeleteAnnotation?(self.annotationRows[indexPath.row])
-            completion(true)
+            completion(self?.onDeleteAnnotation?(row) ?? false)
         }
         let configuration = UISwipeActionsConfiguration(actions: [delete])
         configuration.performsFirstActionWithFullSwipe = false
@@ -314,6 +364,14 @@ final class ReaderContentsViewController: UIViewController, UITableViewDataSourc
         }
     }
 
+    override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
+        super.traitCollectionDidChange(previousTraitCollection)
+        if isViewLoaded, previousTraitCollection?.preferredContentSizeCategory != traitCollection.preferredContentSizeCategory {
+            renderSelector()
+            table.reloadData()
+        }
+    }
+
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
         reload()
@@ -329,9 +387,11 @@ final class BookSearchViewController: UIViewController, UISearchBarDelegate, UIT
     struct SearchResult: Identifiable {
         let id = UUID()
         let paragraphID: UUID
+        let sectionIndex: Int64
         let sectionTitle: String
         let snippet: String
         let matchRange: NSRange
+        let snippetMatch: NSRange
     }
 
     let documentID: UUID
@@ -340,7 +400,6 @@ final class BookSearchViewController: UIViewController, UISearchBarDelegate, UIT
 
     private let searchBar = UISearchBar()
     private let table = UITableView(frame: .zero, style: .plain)
-    private let emptyLabel = UILabel()
     private var results: [SearchResult] = []
 
     static let maxResults = 80
@@ -361,13 +420,24 @@ final class BookSearchViewController: UIViewController, UISearchBarDelegate, UIT
     override func viewDidLoad() {
         super.viewDidLoad()
         navigationItem.largeTitleDisplayMode = .never
-        view.backgroundColor = .systemBackground
+        view.backgroundColor = MargenTheme.Companion.canvas
+        MargenTheme.Companion.styleNavigation(navigationItem)
 
         searchBar.delegate = self
         searchBar.placeholder = "Palabra o frase"
+        searchBar.searchBarStyle = .minimal
+        searchBar.tintColor = MargenTheme.Companion.marginal
+        searchBar.searchTextField.font = MargenTheme.TabContent.font(.callout)
+        searchBar.searchTextField.adjustsFontForContentSizeCategory = true
+        searchBar.searchTextField.backgroundColor = MargenTheme.Companion.inset
         searchBar.searchTextField.accessibilityLabel = "Buscar en el libro"
         searchBar.translatesAutoresizingMaskIntoConstraints = false
 
+        table.backgroundColor = .clear
+        table.separatorStyle = .singleLine
+        table.separatorColor = MargenTheme.Companion.rule
+        table.separatorInset = UIEdgeInsets(top: 0, left: 14, bottom: 0, right: 14)
+        table.tableFooterView = UIView(frame: .zero)
         table.dataSource = self
         table.delegate = self
         table.rowHeight = UITableView.automaticDimension
@@ -375,36 +445,25 @@ final class BookSearchViewController: UIViewController, UISearchBarDelegate, UIT
         table.keyboardDismissMode = .onDrag
         table.translatesAutoresizingMaskIntoConstraints = false
 
-        emptyLabel.font = MargenTheme.sans(.subheadline)
-        emptyLabel.textColor = .secondaryLabel
-        emptyLabel.textAlignment = .center
-        emptyLabel.numberOfLines = 0
-        emptyLabel.adjustsFontForContentSizeCategory = true
-        emptyLabel.isHidden = true
-        emptyLabel.translatesAutoresizingMaskIntoConstraints = false
-
         view.addSubview(searchBar)
         view.addSubview(table)
-        view.addSubview(emptyLabel)
         NSLayoutConstraint.activate([
             searchBar.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
             searchBar.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 8),
             searchBar.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -8),
 
             table.topAnchor.constraint(equalTo: searchBar.bottomAnchor),
-            table.leadingAnchor.constraint(equalTo: view.leadingAnchor),
-            table.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            table.leadingAnchor.constraint(equalTo: view.layoutMarginsGuide.leadingAnchor),
+            table.trailingAnchor.constraint(equalTo: view.layoutMarginsGuide.trailingAnchor),
             table.bottomAnchor.constraint(equalTo: view.bottomAnchor),
 
-            emptyLabel.centerXAnchor.constraint(equalTo: view.centerXAnchor),
-            emptyLabel.centerYAnchor.constraint(equalTo: table.centerYAnchor),
-            emptyLabel.leadingAnchor.constraint(equalTo: view.layoutMarginsGuide.leadingAnchor),
-            emptyLabel.trailingAnchor.constraint(equalTo: view.layoutMarginsGuide.trailingAnchor),
         ])
 
         if let initialQuery, !initialQuery.isEmpty {
             searchBar.text = initialQuery
             search(for: initialQuery)
+        } else {
+            search(for: "")
         }
     }
 
@@ -413,13 +472,22 @@ final class BookSearchViewController: UIViewController, UISearchBarDelegate, UIT
         search(for: searchBar.text ?? "")
     }
 
+    func searchBar(_ searchBar: UISearchBar, textDidChange searchText: String) {
+        if searchText.isEmpty {
+            search(for: "")
+        }
+    }
+
     /// Searches the stored paragraphs of this document only, so results can
     /// never leave the source book.
     func search(for query: String) {
         let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else {
             results = []
-            renderEmpty(message: "Escribe una palabra o frase para buscar.")
+            table.backgroundView = MargenTheme.Interface.emptyState(
+                title: "Busca en el libro", detail: "Escribe una palabra o frase para buscar.", symbol: "magnifyingglass"
+            )
+            table.reloadData()
             return
         }
         let request = NSFetchRequest<ReadingParagraph>(entityName: "ReadingParagraph")
@@ -438,18 +506,25 @@ final class BookSearchViewController: UIViewController, UISearchBarDelegate, UIT
             let found = (text as NSString).range(of: trimmed, options: [.caseInsensitive, .diacriticInsensitive])
             guard found.location != NSNotFound, found.length > 0 else { return nil }
             let title = paragraph.sectionTitle ?? "Sección \(paragraph.sectionIndex + 1)"
+            let snippet = Self.snippet(text: text, range: found)
             return SearchResult(
                 paragraphID: paragraph.id,
+                sectionIndex: paragraph.sectionIndex,
                 sectionTitle: title,
-                snippet: Self.snippet(text: text, range: found),
-                matchRange: found
+                snippet: snippet.text,
+                matchRange: found,
+                snippetMatch: snippet.match
             )
         }
-        renderEmpty(message: results.isEmpty ? "Sin resultados en este libro." : "")
+        table.backgroundView = results.isEmpty
+            ? MargenTheme.Interface.emptyState(
+                title: "Sin resultados", detail: "Prueba otra palabra o frase en este libro.", symbol: "text.magnifyingglass"
+            )
+            : nil
         table.reloadData()
     }
 
-    private static func snippet(text: String, range: NSRange) -> String {
+    private static func snippet(text: String, range: NSRange) -> (text: String, match: NSRange) {
         let nsText = text as NSString
         let contextCharacters = 60
         let start = max(0, range.location - contextCharacters)
@@ -458,12 +533,7 @@ final class BookSearchViewController: UIViewController, UISearchBarDelegate, UIT
             .replacingOccurrences(of: "\n", with: " ")
         if start > 0 { snippet = "…" + snippet }
         if end < nsText.length { snippet += "…" }
-        return snippet
-    }
-
-    private func renderEmpty(message: String) {
-        emptyLabel.text = message
-        emptyLabel.isHidden = message.isEmpty
+        return (snippet, NSRange(location: range.location - start + (start > 0 ? 1 : 0), length: range.length))
     }
 
     func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int {
@@ -475,13 +545,35 @@ final class BookSearchViewController: UIViewController, UISearchBarDelegate, UIT
             ?? UITableViewCell(style: .subtitle, reuseIdentifier: "SearchCell")
         let result = results[indexPath.row]
         var configuration = UIListContentConfiguration.subtitleCell()
-        configuration.text = result.sectionTitle
-        configuration.secondaryText = result.snippet
-        configuration.textProperties.numberOfLines = 1
-        configuration.secondaryTextProperties.numberOfLines = 3
+        let showSection = indexPath.row == 0 || results[indexPath.row - 1].sectionIndex != result.sectionIndex
+        let snippet = NSMutableAttributedString(string: result.snippet, attributes: [
+            .font: MargenTheme.TabContent.font(.subheadline),
+            .foregroundColor: MargenTheme.Companion.text,
+        ])
+        if NSMaxRange(result.snippetMatch) <= snippet.length {
+            snippet.addAttributes([
+                .font: MargenTheme.TabContent.font(.subheadline, weight: .bold),
+                .backgroundColor: MargenTheme.Companion.selection,
+            ], range: result.snippetMatch)
+        }
+        if showSection {
+            configuration.text = result.sectionTitle
+            configuration.secondaryAttributedText = snippet
+        } else {
+            configuration.attributedText = snippet
+        }
+        cell.accessibilityLabel = result.sectionTitle + ". " + result.snippet
+        configuration.textProperties.numberOfLines = 0
+        configuration.secondaryTextProperties.numberOfLines = 0
+        configuration.textToSecondaryTextVerticalPadding = 5
+        configuration.directionalLayoutMargins = NSDirectionalEdgeInsets(top: 12, leading: 14, bottom: 12, trailing: 14)
         configuration.secondaryTextProperties.color = .secondaryLabel
-        configuration.textProperties.font = MargenTheme.sans(.callout)
-        configuration.secondaryTextProperties.font = MargenTheme.sans(.footnote)
+        configuration.textProperties.font = MargenTheme.TabContent.font(.footnote, weight: .semibold)
+        configuration.textProperties.color = MargenTheme.Companion.marginal
+        var background = UIBackgroundConfiguration.clear()
+        background.backgroundColor = .clear
+        cell.backgroundConfiguration = background
+        configuration.secondaryTextProperties.font = MargenTheme.TabContent.font(.footnote)
         cell.contentConfiguration = configuration
         return cell
     }
@@ -513,7 +605,8 @@ final class NoteEditorViewController: UIViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
         navigationItem.largeTitleDisplayMode = .never
-        view.backgroundColor = .systemBackground
+        view.backgroundColor = MargenTheme.Companion.canvas
+        MargenTheme.Companion.styleNavigation(navigationItem)
         navigationItem.leftBarButtonItem = UIBarButtonItem(title: "Cancelar", primaryAction: UIAction { [weak self] _ in
             self?.dismiss(animated: true)
         })
@@ -526,9 +619,13 @@ final class NoteEditorViewController: UIViewController {
             }
         })
 
-        textView.font = MargenTheme.sans(.body)
+        textView.font = MargenTheme.TabContent.font(.body)
         textView.text = initialText
-        textView.backgroundColor = .clear
+        textView.adjustsFontForContentSizeCategory = true
+        textView.textColor = MargenTheme.Companion.text
+        textView.tintColor = MargenTheme.Companion.marginal
+        textView.textContainerInset = UIEdgeInsets(top: 14, left: 12, bottom: 14, right: 12)
+        MargenTheme.Interface.card(textView, fill: MargenTheme.Companion.surface)
         textView.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(textView)
         NSLayoutConstraint.activate([
@@ -545,6 +642,101 @@ final class NoteEditorViewController: UIViewController {
     }
 }
 
+/// Keeps the saved note and its quote at hand without moving the reader.
+final class ReaderNoteDetailViewController: UIViewController {
+    var onEdit: (() -> Void)?
+    var onDelete: (() -> Void)?
+    var onJump: (() -> Void)?
+    private let quote: String
+    private let note = UILabel()
+    private let canLocateQuote: Bool
+
+    init(note text: String, quote: String, canLocateQuote: Bool) {
+        self.quote = quote
+        self.canLocateQuote = canLocateQuote
+        super.init(nibName: nil, bundle: nil)
+        note.text = text
+        title = "Nota"
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("Programmatic UI only") }
+
+    func setNote(_ text: String) { note.text = text }
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        view.backgroundColor = MargenTheme.Companion.canvas
+        MargenTheme.Companion.styleNavigation(navigationItem)
+        navigationItem.rightBarButtonItem = UIBarButtonItem(title: "Editar", primaryAction: UIAction { [weak self] _ in
+            self?.onEdit?()
+        })
+
+        let quoteHeading = UILabel()
+        quoteHeading.text = "Fragmento guardado"
+        quoteHeading.font = MargenTheme.TabContent.font(.subheadline, weight: .semibold)
+        quoteHeading.textColor = MargenTheme.Companion.text
+        quoteHeading.adjustsFontForContentSizeCategory = true
+        quoteHeading.numberOfLines = 0
+        quoteHeading.accessibilityTraits = .header
+
+        let quoteLabel = UILabel()
+        quoteLabel.text = quote
+        quoteLabel.font = MargenTheme.TabContent.font(.body)
+        quoteLabel.textColor = MargenTheme.Companion.muted
+        quoteLabel.adjustsFontForContentSizeCategory = true
+        quoteLabel.numberOfLines = 0
+        note.font = MargenTheme.TabContent.font(.title3)
+        note.textColor = MargenTheme.Companion.text
+        note.adjustsFontForContentSizeCategory = true
+        note.numberOfLines = 0
+        note.accessibilityIdentifier = "reader.note.detail"
+
+        let jump = UIButton(type: .system)
+        jump.configuration = MargenTheme.Companion.primary("Ver en el texto", symbol: "arrow.turn.down.right")
+        jump.isEnabled = canLocateQuote
+        jump.addAction(UIAction { [weak self] _ in self?.onJump?() }, for: .primaryActionTriggered)
+
+        let delete = UIButton(type: .system)
+        delete.configuration = .plain()
+        delete.configuration?.title = "Eliminar nota"
+        delete.configuration?.baseForegroundColor = MargenTheme.Companion.destructiveText
+        delete.addAction(UIAction { [weak self] _ in self?.confirmDeletion() }, for: .primaryActionTriggered)
+
+        let stack = UIStackView(arrangedSubviews: [note, quoteHeading, quoteLabel, jump, delete])
+        stack.axis = .vertical
+        stack.spacing = 12
+        stack.setCustomSpacing(24, after: note)
+        stack.setCustomSpacing(20, after: quoteLabel)
+        stack.translatesAutoresizingMaskIntoConstraints = false
+
+        let scroll = UIScrollView()
+        scroll.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(scroll)
+        scroll.addSubview(stack)
+        NSLayoutConstraint.activate([
+            scroll.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
+            scroll.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor),
+            scroll.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            scroll.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            stack.topAnchor.constraint(equalTo: scroll.contentLayoutGuide.topAnchor, constant: 20),
+            stack.bottomAnchor.constraint(equalTo: scroll.contentLayoutGuide.bottomAnchor, constant: -20),
+            stack.leadingAnchor.constraint(equalTo: scroll.contentLayoutGuide.leadingAnchor, constant: 20),
+            stack.trailingAnchor.constraint(equalTo: scroll.contentLayoutGuide.trailingAnchor, constant: -20),
+            stack.widthAnchor.constraint(equalTo: scroll.frameLayoutGuide.widthAnchor, constant: -40),
+            jump.heightAnchor.constraint(greaterThanOrEqualToConstant: 44),
+            delete.heightAnchor.constraint(greaterThanOrEqualToConstant: 44),
+        ])
+    }
+
+    private func confirmDeletion() {
+        let alert = UIAlertController(title: "¿Eliminar la nota?", message: nil, preferredStyle: .alert)
+        alert.addAction(UIAlertAction(title: "Cancelar", style: .cancel))
+        alert.addAction(UIAlertAction(title: "Eliminar", style: .destructive) { [weak self] _ in self?.onDelete?() })
+        present(alert, animated: true)
+    }
+}
+
 // MARK: - Whole-book audio sheet
 
 /// Consent, progress, pause, retry, and deletion for a book's prepared
@@ -557,7 +749,12 @@ final class BookAudioSheetViewController: UIViewController {
     private let preparation: BookAudioPreparation
     private var cancellables: Set<AnyCancellable> = []
 
+    private typealias Style = MargenTheme.Companion
+    private let cover = CompanionDocumentArtworkView()
+    private let listeningArt = UIImageView(image: UIImage(named: "ListeningBook"))
     private let titleLabel = UILabel()
+    private let stateLabel = UILabel()
+    private let disclosure = UIStackView()
     private let statusLabel = UILabel()
     private let disclosureLabel = UILabel()
     private let progressView = UIProgressView(progressViewStyle: .default)
@@ -590,62 +787,135 @@ final class BookAudioSheetViewController: UIViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
         navigationItem.largeTitleDisplayMode = .never
-        view.backgroundColor = .systemBackground
+        let palette = MargenTheme.TabContent.self
+        view.backgroundColor = Style.canvas
+        Style.styleNavigation(navigationItem)
         navigationItem.rightBarButtonItem = UIBarButtonItem(title: "Cerrar", primaryAction: UIAction { [weak self] _ in
             self?.dismiss(animated: true)
         })
 
-        titleLabel.font = MargenTheme.sans(.headline)
+        titleLabel.font = palette.font(.title2, weight: .bold)
+        titleLabel.textColor = Style.transportText
+        titleLabel.accessibilityTraits = .header
         titleLabel.numberOfLines = 0
         titleLabel.adjustsFontForContentSizeCategory = true
 
-        statusLabel.font = MargenTheme.sans(.subheadline)
-        statusLabel.textColor = .secondaryLabel
+        palette.style(stateLabel, as: .footnote, weight: .bold)
+        stateLabel.textColor = Style.marker
+        statusLabel.font = palette.font(.subheadline)
+        statusLabel.textColor = Style.transportDetail
         statusLabel.numberOfLines = 0
         statusLabel.adjustsFontForContentSizeCategory = true
 
-        disclosureLabel.font = MargenTheme.sans(.footnote)
-        disclosureLabel.textColor = .secondaryLabel
+        disclosureLabel.font = palette.font(.footnote)
+        disclosureLabel.textColor = Style.text
         disclosureLabel.numberOfLines = 0
         disclosureLabel.adjustsFontForContentSizeCategory = true
 
-        progressLabel.font = MargenTheme.sans(.footnote)
-        progressLabel.textColor = .secondaryLabel
+        progressLabel.font = palette.font(.footnote)
+        progressLabel.textColor = Style.transportDetail
+        progressView.progressTintColor = Style.marker
+        progressView.trackTintColor = Style.transportDetail.withAlphaComponent(0.25)
+        spinner.color = Style.marker
         progressLabel.numberOfLines = 0
         progressLabel.adjustsFontForContentSizeCategory = true
 
-        errorLabel.font = MargenTheme.sans(.footnote)
-        errorLabel.textColor = .systemRed
+        errorLabel.font = palette.font(.footnote)
+        errorLabel.textColor = Style.destructiveText
         errorLabel.numberOfLines = 0
         errorLabel.adjustsFontForContentSizeCategory = true
 
-        func styled(_ button: UIButton, title: String, prominent: Bool = false) {
-            button.configuration = prominent ? .borderedProminent() : .bordered()
-            button.configuration?.title = title
+        func styled(_ button: UIButton, title: String, symbol: String, prominent: Bool = false) {
+            button.configuration = Style.action(
+                title, symbol: symbol, fill: prominent ? Style.marker : Style.inset,
+                foreground: prominent ? Style.ink : Style.text
+            )
             button.translatesAutoresizingMaskIntoConstraints = false
-            button.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
+            button.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).withFallbackPriority().isActive = true
         }
-        styled(prepareButton, title: "Preparar audio del libro", prominent: true)
-        styled(continueButton, title: "Continuar", prominent: true)
-        styled(pauseButton, title: "Pausar")
-        styled(retryButton, title: "Reintentar fragmentos fallidos")
-        styled(deleteButton, title: "Eliminar audio preparado")
-        deleteButton.configuration?.baseForegroundColor = .systemRed
+        styled(prepareButton, title: "Preparar audio del libro", symbol: "arrow.down.circle", prominent: true)
+        styled(continueButton, title: "Continuar preparación", symbol: "arrow.right", prominent: true)
+        styled(pauseButton, title: "Pausar", symbol: "pause")
+        styled(retryButton, title: "Reintentar fragmentos fallidos", symbol: "arrow.clockwise")
+        styled(deleteButton, title: "Eliminar audio preparado", symbol: "trash")
+        deleteButton.configuration?.baseForegroundColor = Style.destructiveText
 
+        let artwork = UIView()
+        artwork.accessibilityElementsHidden = true
+        artwork.heightAnchor.constraint(equalToConstant: 106).isActive = true
+        let width = artwork.widthAnchor.constraint(equalToConstant: 80)
+        width.isActive = true
+        listeningArt.contentMode = .scaleAspectFit
+        for item in [cover, listeningArt] {
+            item.translatesAutoresizingMaskIntoConstraints = false
+            artwork.addSubview(item)
+            NSLayoutConstraint.activate([
+                item.leadingAnchor.constraint(equalTo: artwork.leadingAnchor),
+                item.topAnchor.constraint(equalTo: artwork.topAnchor),
+                item.widthAnchor.constraint(equalToConstant: 80),
+                item.bottomAnchor.constraint(equalTo: artwork.bottomAnchor),
+            ])
+        }
+        let book = UIStackView(arrangedSubviews: [titleLabel, stateLabel])
+        book.axis = .vertical
+        book.spacing = 5
+        let identity = UIStackView(arrangedSubviews: [artwork, book])
+        identity.spacing = 14
+        let arrangeIdentity = { (category: UIContentSizeCategory) in
+            let stacked = category.isAccessibilityCategory
+            identity.axis = stacked ? .vertical : .horizontal
+            identity.alignment = stacked ? .fill : .center
+            width.isActive = !stacked
+        }
+        arrangeIdentity(traitCollection.preferredContentSizeCategory)
+        registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (sheet: BookAudioSheetViewController, _) in
+            arrangeIdentity(sheet.traitCollection.preferredContentSizeCategory)
+        }
+        let summary = UIStackView(arrangedSubviews: [identity, statusLabel, progressView, progressLabel, spinner])
+        summary.axis = .vertical
+        summary.spacing = 7
+        summary.setCustomSpacing(13, after: identity)
+        summary.isLayoutMarginsRelativeArrangement = true
+        summary.directionalLayoutMargins = NSDirectionalEdgeInsets(top: 16, leading: 19, bottom: 20, trailing: 19)
+        MargenTheme.Interface.card(summary, fill: Style.transport, radius: palette.radius)
+
+        let disclosureTitle = UILabel()
+        palette.style(disclosureTitle, as: .subheadline, weight: .bold)
+        disclosureTitle.text = "Antes de preparar el audio"
+        disclosureTitle.accessibilityTraits = .header
+        disclosure.axis = .vertical
+        disclosure.spacing = 6
+        disclosure.isLayoutMarginsRelativeArrangement = true
+        disclosure.directionalLayoutMargins = NSDirectionalEdgeInsets(top: 13, leading: 14, bottom: 13, trailing: 14)
+        disclosure.addArrangedSubview(disclosureTitle)
+        disclosure.addArrangedSubview(disclosureLabel)
+        disclosureTitle.textColor = Style.olive
+        MargenTheme.Interface.card(disclosure, fill: Style.journal, radius: 12)
+
+        let scroll = UIScrollView()
+        scroll.alwaysBounceVertical = true
+        scroll.translatesAutoresizingMaskIntoConstraints = false
         let stack = UIStackView(arrangedSubviews: [
-            titleLabel, statusLabel, disclosureLabel, progressView, progressLabel,
-            spinner, errorLabel, prepareButton, continueButton, pauseButton, retryButton, deleteButton,
+            summary, disclosure, errorLabel, prepareButton, continueButton, pauseButton, retryButton, deleteButton,
         ])
         stack.axis = .vertical
-        stack.alignment = .fill
         stack.spacing = MargenTheme.Spacing.m
         stack.translatesAutoresizingMaskIntoConstraints = false
-        view.addSubview(stack)
+        view.addSubview(scroll)
+        scroll.addSubview(stack)
+        let preferredWidth = stack.widthAnchor.constraint(equalTo: scroll.frameLayoutGuide.widthAnchor, constant: -40)
+        preferredWidth.priority = UILayoutPriority(999)
         NSLayoutConstraint.activate([
-            stack.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: MargenTheme.Spacing.xl),
-            stack.leadingAnchor.constraint(equalTo: view.layoutMarginsGuide.leadingAnchor),
-            stack.trailingAnchor.constraint(equalTo: view.layoutMarginsGuide.trailingAnchor),
-            stack.bottomAnchor.constraint(lessThanOrEqualTo: view.safeAreaLayoutGuide.bottomAnchor),
+            scroll.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
+            scroll.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor),
+            scroll.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor),
+            scroll.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+            scroll.contentLayoutGuide.widthAnchor.constraint(equalTo: scroll.frameLayoutGuide.widthAnchor),
+            stack.topAnchor.constraint(equalTo: scroll.contentLayoutGuide.topAnchor, constant: 16),
+            stack.centerXAnchor.constraint(equalTo: scroll.frameLayoutGuide.centerXAnchor),
+            stack.bottomAnchor.constraint(equalTo: scroll.contentLayoutGuide.bottomAnchor, constant: -24),
+            stack.widthAnchor.constraint(lessThanOrEqualToConstant: 600),
+            preferredWidth,
         ])
 
         preparation.$progress
@@ -689,6 +959,9 @@ final class BookAudioSheetViewController: UIViewController {
             return
         }
         titleLabel.text = document.title
+        cover.isHidden = document.format == .txt
+        listeningArt.isHidden = !cover.isHidden
+        if !cover.isHidden { cover.configure(document) }
 
         let counts = preparation.counts(documentID: documentID, context: context)
         let optedIn = document.audioOptInAt != nil
@@ -697,13 +970,13 @@ final class BookAudioSheetViewController: UIViewController {
         if spinner.isHidden == false { spinner.startAnimating() }
 
         if let counts {
-            disclosureLabel.isHidden = true
+            disclosure.isHidden = true
             prepareButton.isHidden = true
             progressView.isHidden = counts.total == 0 || counts.ready + counts.failed == 0
             if counts.total > 0 {
                 progressView.setProgress(
                     Float(Double(counts.ready + counts.failed) / Double(max(1, counts.total))),
-                    animated: true
+                    animated: !UIAccessibility.isReduceMotionEnabled
                 )
                 progressLabel.text = "\(counts.ready) de \(counts.total) fragmentos listos"
                     + (counts.failed > 0 ? " · \(counts.failed) con error" : "")
@@ -717,11 +990,28 @@ final class BookAudioSheetViewController: UIViewController {
             // relaunch restored a pending manifest.
             let continueOffered = BookAudioPreparation.offersContinue(counts)
             continueButton.isHidden = !continueOffered
-            statusLabel.text = counts.isRunning
-                ? "Preparando el audio. Puedes seguir leyendo mientras termina."
-                : continueOffered
-                    ? "Preparación pausada. Puedes continuar cuando quieras."
-                    : "No hay fragmentos pendientes."
+            stateLabel.text = if counts.isRunning {
+                "Preparación del libro"
+            } else if continueOffered {
+                "Preparación pausada"
+            } else if counts.total > 0 && counts.ready == counts.total {
+                "Disponible en este iPhone"
+            } else {
+                "Preparación incompleta"
+            }
+            stateLabel.textColor = counts.total > 0 && counts.ready == counts.total
+                ? Style.transportText : Style.marker
+            statusLabel.text = if counts.isRunning {
+                "Preparando el audio. Puedes seguir leyendo mientras termina."
+            } else if continueOffered {
+                "Preparación pausada. Puedes continuar cuando quieras."
+            } else if counts.total > 0 && counts.ready == counts.total {
+                "Audio del libro preparado y guardado en este iPhone."
+            } else if counts.failed > 0 {
+                "Algunos fragmentos quedaron sin audio. Puedes reintentarlos."
+            } else {
+                "No hay fragmentos pendientes."
+            }
             pauseButton.isHidden = !counts.isRunning
             retryButton.isHidden = counts.failed == 0 || counts.isRunning
             deleteButton.isHidden = false
@@ -735,10 +1025,12 @@ final class BookAudioSheetViewController: UIViewController {
             retryButton.isHidden = true
             deleteButton.isHidden = true
             errorLabel.isHidden = true
-            disclosureLabel.isHidden = false
+            disclosure.isHidden = false
             disclosureLabel.text = "Si preparas el audio, el texto de este documento se enviará a Deepgram "
                 + "por fragmentos, uno a la vez, para generar el audio en la nube. "
                 + "Puedes pausar o cancelar cuando quieras, y el audio queda guardado en este iPhone."
+            stateLabel.text = "Audio del libro sin preparar"
+            stateLabel.textColor = Style.marker
             statusLabel.text = optedIn
                 ? "Elegiste preparar el audio de este libro. Empieza cuando quieras."
                 : "Este libro no tiene audio preparado. Puedes escuchar fragmentos con Escuchar."

@@ -106,6 +106,57 @@ final class ReaderInitialLayoutTests: XCTestCase {
 
     // MARK: - Page mode round trip
 
+    func testNativeDocumentTitleStaysVisibleWithBackInBothReadingModes() async throws {
+        let defaults = UserDefaults.standard
+        let oldTheme = defaults.object(forKey: "readerTheme")
+        defer { defaults.set(oldTheme, forKey: "readerTheme") }
+        defaults.set(ReaderSettings.Theme.sepia.rawValue, forKey: "readerTheme")
+
+        let title = "Un título largo que identifica la obra al volver a la lectura"
+        let store = try await makeStore()
+        let id = try await importTXT(into: store, paragraphs: 60, title: title)
+        let source = UIViewController()
+        source.navigationItem.title = "Biblioteca"
+        let reader = try makeWindowedReader(documentID: id, from: source)
+        let navigation = try XCTUnwrap(reader.navigationController)
+        let bar = navigation.navigationBar
+
+        @MainActor
+        func titleLabel(in view: UIView) -> UILabel? {
+            guard !view.isHidden, view.alpha > 0 else { return nil }
+            if let label = view as? UILabel, label.text == title { return label }
+            return view.subviews.lazy.compactMap { titleLabel(in: $0) }.first
+        }
+
+        @MainActor
+        func assertTitleVisible() throws {
+            XCTAssertEqual(reader.navigationItem.title, title)
+            XCTAssertNil(reader.navigationItem.titleView, "The native title must coexist with the Back item.")
+            XCTAssertTrue(bar.backItem === source.navigationItem)
+            let label = try XCTUnwrap(titleLabel(in: bar), "The navigation bar did not display the document title.")
+            XCTAssertTrue(label.window === window)
+            let visibleFrame = label.convert(label.bounds, to: bar).intersection(bar.bounds)
+            XCTAssertGreaterThan(visibleFrame.width, 36)
+            XCTAssertGreaterThan(visibleFrame.height, 0)
+        }
+
+        await settle(seconds: 0.2)
+        try assertTitleVisible()
+
+        let table = try XCTUnwrap(findView(ofType: UITableView.self, in: reader.view))
+        let row = try XCTUnwrap(table.visibleCells.compactMap { $0 as? ReaderBlockCell }.first)
+        try XCTUnwrap(row.content.onSelectParagraph)()
+        await settle(seconds: 0.2)
+        try assertTitleVisible()
+
+        try switchMode(in: reader)
+        navigation.traitOverrides.preferredContentSizeCategory = .accessibilityMedium
+        await settle(seconds: 0.4)
+        try assertTitleVisible()
+        XCTAssertTrue(navigation.popViewController(animated: false) === reader)
+        XCTAssertTrue(navigation.visibleViewController === source)
+    }
+
     @MainActor
     func testPageModeShowsVisiblePagesFlipsToADistinguishablePageAndReturnsToTheSameBlock() async throws {
         let store = try await makeStore()
@@ -231,8 +282,8 @@ final class ReaderInitialLayoutTests: XCTestCase {
         let reader = try await makeWindowedReader(documentID: id)
         await settle(seconds: 0.5)
 
-        // One tap on a text block: actions appear in the same predictable
-        // bottom-bar row used by the paged mode — no double-tap assumption.
+        // The explicit fragment action still has the same bottom bar in
+        // both reading modes. A normal tap does not invoke it.
         let tableView = try XCTUnwrap(findView(ofType: UITableView.self, in: reader.view))
         let initialContent = try XCTUnwrap(
             tableView.visibleCells
@@ -243,6 +294,7 @@ final class ReaderInitialLayoutTests: XCTestCase {
         )
         let blockID = try XCTUnwrap(initialContent.block).id
         XCTAssertNotNil(initialContent.onSelect, "The visible text block has no selection action.")
+        XCTAssertFalse(initialContent.gestureRecognizers?.contains { $0 is UITapGestureRecognizer } ?? false)
 
         initialContent.onSelect?()
         await settle(seconds: 0.2)
@@ -251,10 +303,9 @@ final class ReaderInitialLayoutTests: XCTestCase {
             findView(ofType: ReaderSelectedActionsRow.self, in: reader.view),
             "The selected-actions row is missing from the bottom bar in scroll mode."
         )
-        XCTAssertFalse(actionsRow.isHidden, "Escuchar and Entender never appeared for the tapped block.")
+        XCTAssertFalse(actionsRow.isHidden, "Escuchar and Entender never appeared for the explicitly selected block.")
 
-        // After the first selection reloads the row, re-fetch its current
-        // cell before tapping again to clear the selection.
+        // Re-fetch the row after the explicit action and close the selection.
         let selectedContent = try XCTUnwrap(
             tableView.visibleCells
                 .compactMap { $0 as? ReaderBlockCell }
@@ -265,6 +316,106 @@ final class ReaderInitialLayoutTests: XCTestCase {
         selectedContent.onSelect?()
         await settle(seconds: 0.2)
         XCTAssertTrue(actionsRow.isHidden, "The actions stayed visible after clearing the selection.")
+    }
+
+    func testReadingMarginsMatchInScrollAndPages() async throws {
+        let defaults = UserDefaults.standard
+        let oldMargins = defaults.object(forKey: "readerMargins")
+        defer { defaults.set(oldMargins, forKey: "readerMargins") }
+        let store = try await makeStore()
+        let id = try await importTXT(into: store, paragraphs: 60)
+        let cases: [(margins: ReaderSettings.Margins, inset: CGFloat, additionalSafeArea: UIEdgeInsets)] = [
+            (.wide, 50, .zero),
+            (.regular, 38, .zero),
+            (.narrow, 28, UIEdgeInsets(top: 0, left: 24, bottom: 0, right: 12)),
+        ]
+
+        for (margins, inset, additionalSafeArea) in cases {
+            // Write the persisted preference directly to cover divergence from a warm render cache.
+            defaults.set(margins.rawValue, forKey: "readerMargins")
+            defaults.set("scroll", forKey: "readerDisplayMode")
+            let reader = try await makeWindowedReader(documentID: id)
+            reader.additionalSafeAreaInsets = additionalSafeArea
+            await settle(seconds: 0.2)
+            let safeFrame = reader.view.safeAreaLayoutGuide.layoutFrame
+            let table = try XCTUnwrap(findView(ofType: UITableView.self, in: reader.view))
+            let row = try XCTUnwrap(table.visibleCells.compactMap { $0 as? ReaderBlockCell }.first)
+            let scrollText = try XCTUnwrap(findView(ofType: BlockTextView.self, in: row.content))
+            let scrollFrame = scrollText.convert(scrollText.bounds, to: reader.view)
+            XCTAssertGreaterThan(scrollFrame.width, 100)
+            XCTAssertEqual(scrollFrame.width, safeFrame.width - 2 * inset, accuracy: 1, margins.rawValue)
+            XCTAssertEqual(scrollFrame.minX, safeFrame.minX + inset, accuracy: 1, margins.rawValue)
+
+            try switchMode(in: reader)
+            await settle(seconds: 0.4)
+            let pager = try XCTUnwrap(findView(ofType: PagedReaderView.self, in: reader.view))
+            let page = try XCTUnwrap(pageViews(in: pager).first)
+            let pageText = try XCTUnwrap(findView(ofType: BlockTextView.self, in: page))
+            let pageFrame = pageText.convert(pageText.bounds, to: reader.view)
+            XCTAssertEqual(pageFrame.width, scrollFrame.width, accuracy: 1, margins.rawValue)
+            XCTAssertEqual(pageFrame.minX, scrollFrame.minX, accuracy: 1, margins.rawValue)
+        }
+    }
+
+    func testProgrammaticPagerPositionDoesNotEmitReadingProgress() throws {
+        let pager = PagedReaderView(frame: CGRect(x: 0, y: 0, width: 393, height: 520))
+        pager.turnStyle = .none
+        let paragraphs = (0..<20).map { index -> ReaderDisplayItem in
+            let id = UUID()
+            let text = "Fragmento \(index) " + String(repeating: "para leer ", count: 24)
+            let block = ReadingBlock(paragraphID: id, index: 0, startUTF16: 0, endUTF16: text.utf16.count, text: text)
+            return ReaderDisplayItem(block: block, kind: .body)
+        }
+        let pages = ReaderPageLayout.pages(for: paragraphs, width: pager.bounds.width, height: pager.bounds.height)
+        XCTAssertGreaterThan(pages.count, 2)
+        var committed: [Int] = []
+        pager.onPageChange = { committed.append($0) }
+        pager.layoutIfNeeded()
+        pager.recompose(pages: pages, anchor: 1)
+        XCTAssertTrue(committed.isEmpty)
+        pager.setPage(2, animated: false)
+        XCTAssertTrue(committed.isEmpty)
+        pager.setPage(1)
+        XCTAssertEqual(committed, [1])
+    }
+
+    func testSpeechHighlightKeepsTheNativeSelectionAndRestoresTheAnnotation() throws {
+        let text = "Árbol de limón 👩🏽‍🚀"
+        let visible = BlockTextView()
+        let word = (text as NSString).range(of: "Árbol")
+        let mark = (text as NSString).range(of: "limón")
+        visible.render(text: text, kind: .body, highlight: nil, annotationRanges: [mark])
+        visible.selectedRange = word
+        let persistedColor = try XCTUnwrap(visible.textStorage.attribute(.backgroundColor, at: mark.location, effectiveRange: nil) as? UIColor)
+        visible.updateSpeechHighlight(mark)
+        XCTAssertEqual(visible.selectedRange, word)
+        XCTAssertNotEqual(visible.textStorage.attribute(.backgroundColor, at: mark.location, effectiveRange: nil) as? UIColor, persistedColor)
+        visible.updateSpeechHighlight(nil)
+        XCTAssertEqual(visible.selectedRange, word)
+        XCTAssertEqual(visible.textStorage.attribute(.backgroundColor, at: mark.location, effectiveRange: nil) as? UIColor, persistedColor)
+        XCTAssertEqual(visible.text, text)
+    }
+
+    func testPageIndicatorFitsAtNarrowAccessibilityWidths() throws {
+        let widths: [CGFloat] = [320, 393]
+        for width in widths {
+            let host = UIView(frame: CGRect(x: 0, y: 0, width: width, height: 320))
+            let bar = ReaderPageIndicatorView()
+            bar.traitOverrides.preferredContentSizeCategory = .accessibilityExtraExtraExtraLarge
+            bar.translatesAutoresizingMaskIntoConstraints = false
+            host.addSubview(bar)
+            NSLayoutConstraint.activate([
+                bar.leadingAnchor.constraint(equalTo: host.leadingAnchor),
+                bar.trailingAnchor.constraint(equalTo: host.trailingAnchor),
+                bar.bottomAnchor.constraint(equalTo: host.bottomAnchor),
+            ])
+            let section = "La aventura de los que leen y atraviesan nuevos caminos"
+            bar.configure(cue: (label: section, isPDF: false), pageNumber: "Pág. 16 del tramo")
+            host.layoutIfNeeded()
+            XCTAssertGreaterThan(bar.bounds.height, 44)
+            XCTAssertEqual(bar.accessibilityLabel, "\(section). Pág. 16 del tramo")
+            XCTAssertLessThanOrEqual(bar.frame.maxY, host.bounds.maxY)
+        }
     }
 
     // MARK: - Saved and reopened book
@@ -589,9 +740,11 @@ final class ReaderInitialLayoutTests: XCTestCase {
     }
 
     @MainActor
-    private func importTXT(into store: NSPersistentContainer, paragraphs: Int) async throws -> UUID {
+    private func importTXT(
+        into store: NSPersistentContainer, paragraphs: Int, title: String = "Libro de prueba"
+    ) async throws -> UUID {
         let directory = try temporaryDirectory()
-        let url = directory.appendingPathComponent("Libro de prueba.txt")
+        let url = directory.appendingPathComponent(title).appendingPathExtension("txt")
         let lines = (0..<paragraphs).map { "Párrafo número \($0) del libro de prueba." }
         try Data(lines.joined(separator: "\n\n").utf8).write(to: url)
         return try await ImportEngine.importDocument(from: url, format: .txt, into: store.viewContext, progress: { _ in })
@@ -648,11 +801,12 @@ final class ReaderInitialLayoutTests: XCTestCase {
     @MainActor
     private func makeWindowedReader(
         documentID: UUID,
-        client: ReaderAPI = ReaderAPI()
+        client: ReaderAPI = ReaderAPI(),
+        from source: UIViewController? = nil
     ) throws -> ReaderViewController {
         let reader = ReaderViewController(documentID: documentID, client: client)
         reader.hidesBottomBarWhenPushed = true
-        let navigation = UINavigationController(rootViewController: reader)
+        let navigation = UINavigationController(rootViewController: source ?? reader)
 
         let screenBounds: CGRect
         if let scene = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first {
@@ -667,6 +821,9 @@ final class ReaderInitialLayoutTests: XCTestCase {
         window.makeKeyAndVisible()
         window.layoutIfNeeded()
         self.window = window
+        if source != nil {
+            navigation.pushViewController(reader, animated: false)
+        }
         return reader
     }
 

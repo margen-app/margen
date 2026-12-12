@@ -1,0 +1,137 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<document type="com.apple.InterfaceBuilder3.CocoaTouch.Storyboard.XIB" version="3.0" toolsVersion="23094" targetRuntime="iOS.CocoaTouch" propertyAccessControl="none" useAutolayout="YES" useTraitCollections="YES" useSafeAreas="YES" colorMatched="YES">
+    <device id="retina6_12" orientation="portrait" appearance="light" />
+    <dependencies>
+        <deployment identifier="iOS" />
+        <plugIn identifier="com.apple.InterfaceBuilder.IBCocoaTouchPlugin" version="23085" />
+        <capability name="Safe area layout guides" minToolsVersion="9.0" />
+        <capability name="documents saved in the Xcode 8 format" minToolsVersion="8.0" />
+    </dependencies>
+    <scenes>
+        <scene sceneID="mgn-HM-001">
+            <objects>
+                <viewController storyboardIdentifier="HomeViewController" customClass="HomeViewController" customModule="Margen" customModuleProvider="target" sceneMemberID="viewController" id="mgn-HM-002">
+                    <view key="view" contentMode="scaleToFill" id="mgn-HM-003">
+                        <rect key="frame" x="0" y="0" width="393" height="852" />
+                        <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES" />
+                        <subviews>
+                            <scrollView translatesAutoresizingMaskIntoConstraints="NO" clipsSubviews="YES" contentMode="scaleToFill" alwaysBounceVertical="YES" showsVerticalScrollIndicator="NO" id="mgn-HM-006">
+                                <rect key="frame" x="0" y="59" width="393" height="710" />
+                                <subviews>
+                                    <stackView translatesAutoresizingMaskIntoConstraints="NO" opaque="NO" contentMode="scaleToFill" axis="vertical" spacing="16" userLabel="Contenido de Inicio" id="mgn-HM-007">
+                                        <rect key="frame" x="20" y="16" width="353" height="599" />
+                                        <subviews>
+                                            <stackView translatesAutoresizingMaskIntoConstraints="NO" opaque="NO" contentMode="scaleToFill" axis="vertical" spacing="12" userLabel="Identidad" id="mgn-HM-010">
+                                                <rect key="frame" x="0" y="0" width="353" height="102" />
+                                                <subviews>
+                                                    <stackView translatesAutoresizingMaskIntoConstraints="NO" opaque="NO" contentMode="scaleToFill" axis="horizontal" spacing="8" userLabel="Marca" alignment="center" id="mgn-HM-011">
+                                                        <rect key="frame" x="0" y="0" width="353" height="32" />
+                                                        <subviews>
+                                                            <imageView translatesAutoresizingMaskIntoConstraints="NO" clipsSubviews="YES" contentMode="center" id="mgn-HM-012">
+                                                                <rect key="frame" x="0" y="0" width="32" height="32" />
+                                                                <constraints>
+                                                                    <constraint firstAttribute="width" constant="32" id="mgn-HM-026" />
+                                                                    <constraint firstAttribute="height" constant="32" id="mgn-HM-027" />
+                                                                </constraints>
+                                                            </imageView>
+                                                            <label translatesAutoresizingMaskIntoConstraints="NO" opaque="NO" contentMode="left" text="Margen" lineBreakMode="wordWrap" numberOfLines="0" id="mgn-HM-013">
+                                                                <rect key="frame" x="40" y="6" width="313" height="20" />
+                                                                <fontDescription key="fontDescription" type="boldSystem" pointSize="17" />
+                                                            </label>
+                                                        </subviews>
+                                                    </stackView>
+                                                    <label translatesAutoresizingMaskIntoConstraints="NO" opaque="NO" contentMode="left" text="Mi Margen" lineBreakMode="wordWrap" numberOfLines="0" id="mgn-HM-014">
+                                                        <rect key="frame" x="0" y="40" width="353" height="41" />
+                                                        <fontDescription key="fontDescription" type="boldSystem" pointSize="34" />
+                                                    </label>
+                                                    <label translatesAutoresizingMaskIntoConstraints="NO" opaque="NO" contentMode="left" text="Tu espacio para entender más." lineBreakMode="wordWrap" numberOfLines="0" id="mgn-HM-015">
+                                                        <rect key="frame" x="0" y="89" width="353" height="40" />
+                                                        <fontDescription key="fontDescription" type="system" pointSize="15" />
+                                                    </label>
+                                                </subviews>
+                                            </stackView>
+                                            <button translatesAutoresizingMaskIntoConstraints="NO" opaque="NO" contentMode="scaleToFill" customClass="HomeReadingCard" customModule="Margen" customModuleProvider="target" id="mgn-HM-016">
+                                                <rect key="frame" x="0" y="145" width="353" height="142" />
+                                                <state key="normal" title="Continuar leyendo" />
+                                                <connections>
+                                                    <action selector="openLatest" destination="mgn-HM-002" eventType="touchUpInside" id="mgn-HM-017" />
+                                                </connections>
+                                            </button>
+                                            <button translatesAutoresizingMaskIntoConstraints="NO" opaque="NO" contentMode="scaleToFill" customClass="HomeReadingCard" customModule="Margen" customModuleProvider="target" id="mgn-HM-018">
+                                                <rect key="frame" x="0" y="303" width="353" height="100" />
+                                                <state key="normal" title="Importa tu primer texto" />
+                                                <connections>
+                                                    <action selector="openLibrary" destination="mgn-HM-002" eventType="touchUpInside" id="mgn-HM-019" />
+                                                </connections>
+                                            </button>
+                                            <stackView translatesAutoresizingMaskIntoConstraints="NO" opaque="NO" contentMode="scaleToFill" axis="vertical" spacing="12" userLabel="Tarjeta de racha" id="mgn-HM-025">
+                                                <rect key="frame" x="0" y="487" width="353" height="112" />
+                                                <subviews />
+                                            </stackView>
+                                            <stackView translatesAutoresizingMaskIntoConstraints="NO" opaque="NO" contentMode="scaleToFill" axis="horizontal" spacing="8" userLabel="Accesos de lectura" distribution="fillEqually" id="mgn-HM-020">
+                                                <rect key="frame" x="0" y="293" width="353" height="218" />
+                                                <subviews>
+                                                    <button translatesAutoresizingMaskIntoConstraints="NO" opaque="NO" customClass="HomeShortcutCard" customModule="Margen" customModuleProvider="target" id="mgn-HM-050">
+                                                        <rect key="frame" x="0" y="0" width="172.5" height="218" />
+                                                        <state key="normal" title="Importar" />
+                                                        <connections>
+                                                            <action selector="importFile" destination="mgn-HM-002" eventType="touchUpInside" id="mgn-HM-051" />
+                                                        </connections>
+                                                    </button>
+                                                    <button translatesAutoresizingMaskIntoConstraints="NO" opaque="NO" customClass="HomeShortcutCard" customModule="Margen" customModuleProvider="target" id="mgn-HM-021">
+                                                        <rect key="frame" x="0" y="0" width="172.5" height="166" />
+                                                        <state key="normal" title="Biblioteca" />
+                                                        <connections>
+                                                            <action selector="openLibrary" destination="mgn-HM-002" eventType="touchUpInside" id="mgn-HM-022" />
+                                                        </connections>
+                                                    </button>
+                                                    <button translatesAutoresizingMaskIntoConstraints="NO" opaque="NO" buttonType="system" id="mgn-HM-023">
+                                                        <rect key="frame" x="0" y="174" width="172.5" height="44" />
+                                                        <state key="normal" title="Repasar" />
+                                                        <connections>
+                                                            <action selector="openRepaso" destination="mgn-HM-002" eventType="touchUpInside" id="mgn-HM-024" />
+                                                        </connections>
+                                                    </button>
+                                                </subviews>
+                                            </stackView>
+                                        </subviews>
+                                    </stackView>
+                                </subviews>
+                            </scrollView>
+                        </subviews>
+                        <viewLayoutGuide key="safeArea" id="mgn-HM-004" />
+                        <color key="backgroundColor" systemColor="systemBackgroundColor" />
+                        <constraints>
+                            <constraint firstItem="mgn-HM-006" firstAttribute="leading" secondItem="mgn-HM-004" secondAttribute="leading" id="mgn-HM-034" />
+                            <constraint firstItem="mgn-HM-006" firstAttribute="trailing" secondItem="mgn-HM-004" secondAttribute="trailing" id="mgn-HM-035" />
+                            <constraint firstItem="mgn-HM-006" firstAttribute="top" secondItem="mgn-HM-004" secondAttribute="top" id="mgn-HM-036" />
+                            <constraint firstItem="mgn-HM-006" firstAttribute="bottom" secondItem="mgn-HM-004" secondAttribute="bottom" id="mgn-HM-037" />
+                        </constraints>
+                    </view>
+                    <connections>
+                        <outlet property="scrollView" destination="mgn-HM-006" id="mgn-HM-038" />
+                        <outlet property="contentStack" destination="mgn-HM-007" id="mgn-HM-039" />
+                        <outlet property="wordmarkLabel" destination="mgn-HM-013" id="mgn-HM-040" />
+                        <outlet property="brandIcon" destination="mgn-HM-012" id="mgn-HM-041" />
+                        <outlet property="headingLabel" destination="mgn-HM-014" id="mgn-HM-042" />
+                        <outlet property="introLabel" destination="mgn-HM-015" id="mgn-HM-043" />
+                        <outlet property="continueCard" destination="mgn-HM-016" id="mgn-HM-044" />
+                        <outlet property="emptyLibraryCard" destination="mgn-HM-018" id="mgn-HM-045" />
+                        <outlet property="shortcuts" destination="mgn-HM-020" id="mgn-HM-046" />
+                        <outlet property="importShortcut" destination="mgn-HM-050" id="mgn-HM-053" />
+                        <outlet property="goToLibraryButton" destination="mgn-HM-021" id="mgn-HM-047" />
+                        <outlet property="reviewButton" destination="mgn-HM-023" id="mgn-HM-048" />
+                        <outlet property="streakContainer" destination="mgn-HM-025" id="mgn-HM-049" />
+                    </connections>
+                </viewController>
+                <placeholder placeholderIdentifier="IBFirstResponder" userLabel="First Responder" sceneMemberID="firstResponder" id="mgn-HM-005" />
+            </objects>
+            <point key="canvasLocation" x="0.0" y="0.0" />
+        </scene>
+    </scenes>
+    <resources>
+        <systemColor name="systemBackgroundColor">
+            <color white="1" alpha="1" colorSpace="custom" customColorSpace="genericGamma22GrayColorSpace" />
+        </systemColor>
+    </resources>
+</document>
