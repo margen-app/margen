@@ -143,7 +143,8 @@ jobs:
               -only-testing:MargenTests/SpeechAudioCacheTests \
               -only-testing:MargenTests/LibraryDeletionTests \
               -only-testing:MargenTests/TabGeometryTests \
-              -only-testing:MargenTests/RepasoViewTests ;;
+              -only-testing:MargenTests/RepasoViewTests \
+              -only-testing:MargenTests/IntegratedOfflineCaptureTests/testCaptureContinuousNarrationWithControlledSpeechEvents ;;
             full) set -- ;;
           esac
           xcodebuild test "$@" \

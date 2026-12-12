@@ -192,8 +192,39 @@ private actor PassageAudioCache {
     }
 }
 
+/// Commands required from the iPhone speech engine. Delegate callbacks still
+/// enter ParagraphSpeech through the same identity checks for each utterance.
+@MainActor
+protocol NativeSpeechSynthesizing: AnyObject {
+    var delegate: AVSpeechSynthesizerDelegate? { get set }
+    var isSpeaking: Bool { get }
+    func speak(_ utterance: AVSpeechUtterance)
+    func pauseSpeaking(at boundary: AVSpeechBoundary) -> Bool
+    func continueSpeaking() -> Bool
+    @discardableResult func stopSpeaking(at boundary: AVSpeechBoundary) -> Bool
+}
+
+extension AVSpeechSynthesizer: NativeSpeechSynthesizing {}
+
 @MainActor
 final class ParagraphSpeech: NSObject, ObservableObject {
+    @MainActor
+    struct AudioSessionAccess {
+        let activate: () throws -> Void
+        let deactivate: () -> Void
+
+        static let system = Self(
+            activate: {
+                let session = AVAudioSession.sharedInstance()
+                try session.setCategory(.playback, mode: .spokenAudio)
+                try session.setActive(true)
+            },
+            deactivate: {
+                try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+            }
+        )
+    }
+
     enum Mode: Equatable {
         case none
         case onDevice
@@ -223,7 +254,8 @@ final class ParagraphSpeech: NSObject, ObservableObject {
         let onBlockStarted: (ReadingBlockID) -> Void
     }
 
-    private let synthesizer = AVSpeechSynthesizer()
+    private let synthesizer: any NativeSpeechSynthesizing
+    private let audioSession: AudioSessionAccess
     private var utterance: AVSpeechUtterance?
     private var localText = ""
     private var localHighlightOffset = 0
@@ -252,9 +284,11 @@ final class ParagraphSpeech: NSObject, ObservableObject {
 
     static let skipSeconds: TimeInterval = 15
 
-    override init() {
+    init(synthesizer: (any NativeSpeechSynthesizing)? = nil, audioSession: AudioSessionAccess? = nil) {
+        self.synthesizer = synthesizer ?? AVSpeechSynthesizer()
+        self.audioSession = audioSession ?? .system
         super.init()
-        synthesizer.delegate = self
+        self.synthesizer.delegate = self
         interruptionObserver = NotificationCenter.default.publisher(for: AVAudioSession.interruptionNotification)
             .sink { [weak self] notification in
                 guard let rawType = notification.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt,
@@ -719,16 +753,14 @@ final class ParagraphSpeech: NSObject, ObservableObject {
     }
 
     private func activateAudio() throws {
-        let session = AVAudioSession.sharedInstance()
-        try session.setCategory(.playback, mode: .spokenAudio)
-        try session.setActive(true)
+        try audioSession.activate()
         ownsAudioSession = true
     }
 
     private func deactivateAudio() {
         guard ownsAudioSession else { return }
         ownsAudioSession = false
-        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+        audioSession.deactivate()
     }
 
     private func speechRate(for speed: Double) -> Float {

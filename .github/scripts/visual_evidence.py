@@ -58,6 +58,13 @@ V7 = {"MargenOffline-v7-" + suffix for suffix in (
     "repaso-cuestionario-texto-grande-fixture",
 )}
 V8 = {"MargenOffline-v8-lector-parrafo-explicito-fixture", "MargenOffline-v8-nota-detalle-fixture"}
+V8_1_NARRATION = {
+    "MargenOffline-v8-1-narracion-activa-fixture",
+    "MargenOffline-v8-1-narracion-pausa-fixture",
+    "MargenOffline-v8-1-narracion-seleccion-fixture",
+    "MargenOffline-v8-1-narracion-seguimiento-fixture",
+}
+V8_1_REPASO = {"MargenOffline-v8-1-repaso-consentimiento-fixture"}
 DIAGNOSTIC_MODES = {"reader-regressions", "reader-experience"}
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 
@@ -169,10 +176,10 @@ def expected_evidence(mode):
     if mode == "ocr":
         return {OCR}
     if mode == "visual":
-        return INTEGRATED | V5 | V5_1 | V5_2 | V5_3 | V6 | V6_1 | V6_2 | V7 | V8
+        return INTEGRATED | V5 | V5_1 | V5_2 | V5_3 | V6 | V6_1 | V6_2 | V7 | V8 | V8_1_NARRATION | V8_1_REPASO
     if mode == "inspect":
         return HANDOFF | INTEGRATED
-    return HANDOFF | INTEGRATED | V5 | V5_1 | V5_2 | V5_3 | V6 | V6_1 | V6_2 | V7 | V8
+    return HANDOFF | INTEGRATED | V5 | V5_1 | V5_2 | V5_3 | V6 | V6_1 | V6_2 | V7 | V8 | V8_1_NARRATION | V8_1_REPASO
 
 
 def main():

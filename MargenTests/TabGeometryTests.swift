@@ -1,3 +1,4 @@
+import AVFoundation
 import CoreData
 import PDFKit
 import UIKit
@@ -1378,6 +1379,199 @@ final class IntegratedOfflineCaptureTests: XCTestCase {
         }
     }
 
+    func testCaptureContinuousNarrationWithControlledSpeechEvents() async {
+        await runGroup("continuous-narration-fixture") {
+            try await self.withLibrary([]) { context, _, _, _ in
+                let book = ReadingDocument(context: context)
+                book.id = UUID()
+                book.title = "Lectura continua de prueba"
+                book.importedAt = .now
+                book.originalText = ""
+                book.formatRaw = ReadingFormat.txt.rawValue
+                book.importStateRaw = ImportState.ready.rawValue
+                let passages = [
+                    "Desde la ventana se veía el parque. El cielo estaba claro.",
+                    "Luego el viento movió las hojas junto a la banca.",
+                    "Al final de la tarde, se encendieron los faroles del camino.",
+                ]
+                let texts = passages + (1...20).map { index in
+                    "Párrafo \(index) del resto de la lectura. Este texto da espacio para seguir el avance desde el comienzo del libro."
+                }
+                let paragraphs = texts.enumerated().map { index, text in
+                    let paragraph = ReadingParagraph(context: context)
+                    paragraph.id = UUID()
+                    paragraph.position = Int64(index)
+                    paragraph.sectionIndex = 0
+                    paragraph.orderInSection = Int64(index)
+                    paragraph.sectionTitle = book.title
+                    paragraph.kindRaw = ParagraphKind.body.rawValue
+                    paragraph.text = text
+                    paragraph.document = book
+                    return paragraph
+                }
+                book.paragraphCount = Int64(paragraphs.count)
+                try context.save()
+                try book.savePosition(paragraphs[0].id)
+                XCTAssertEqual(book.lastParagraphID, paragraphs[0].id)
+
+                let followKey = "readerFollowsNarration"
+                let savedFollow = UserDefaults.standard.object(forKey: followKey)
+                UserDefaults.standard.removeObject(forKey: followKey)
+                defer { UserDefaults.standard.set(savedFollow, forKey: followKey) }
+
+                try await self.withReaderState(in: context) {
+                    let driver = ControlledNarrationSynthesizer()
+                    let speech = ParagraphSpeech(
+                        synthesizer: driver,
+                        audioSession: .init(activate: {}, deactivate: {})
+                    )
+                    defer { speech.stop() }
+                    let reader = ReaderViewController(
+                        documentID: book.id, initialParagraphID: paragraphs[0].id, client: self.client, speech: speech
+                    )
+                    let library = UIViewController()
+                    library.title = "Biblioteca"
+                    let navigation = UINavigationController(rootViewController: library)
+                    try await withCaptureWindow(root: navigation) { window in
+                        navigation.pushViewController(reader, animated: false)
+                        let table = try XCTUnwrap(findSubview(in: reader.view) { $0 is UITableView } as? UITableView)
+                        try await waitForCapture("narration fixture has a visible opening block") {
+                            table.visibleCells.compactMap { $0 as? ReaderBlockCell }
+                                .contains { $0.content.block?.paragraphID == paragraphs[0].id }
+                        }
+                        func tool(_ title: String) throws -> UIAction {
+                            let more = try XCTUnwrap(reader.navigationItem.rightBarButtonItems?.last)
+                            XCTAssertEqual(more.accessibilityLabel, "Más opciones")
+                            XCTAssertTrue(more.accessibilityHint?.contains("Escuchar desde aquí") == true)
+                            let group = try XCTUnwrap(more.menu?.children.compactMap { $0 as? UIMenu }
+                                .first { $0.title == "Herramientas de lectura" })
+                            return try XCTUnwrap(group.children.compactMap { $0 as? UIAction }
+                                .first { $0.title == title })
+                        }
+                        func status() -> UILabel? {
+                            findSubview(in: reader.view) { $0.accessibilityIdentifier == "reader.audio.status" } as? UILabel
+                        }
+                        func press(_ label: String) throws {
+                            let button = try XCTUnwrap(findSubview(in: reader.view) {
+                                $0 is UIButton && $0.accessibilityLabel == label
+                            } as? UIButton)
+                            XCTAssertTrue(button.isEnabled)
+                            XCTAssertTrue(button.window === window)
+                            button.sendActions(for: .primaryActionTriggered)
+                        }
+
+                        XCTAssertFalse(try tool("Escuchar desde aquí").attributes.contains(.disabled))
+                        XCTAssertEqual(try tool("Seguir la narración en pantalla").state, .off)
+                        reader.startNarration()
+                        try await waitForCapture("first utterance queued") { driver.current?.speechString == passages[0] }
+                        XCTAssertTrue(speech.isLoading)
+                        XCTAssertFalse(speech.isPlaying)
+                        let first = try XCTUnwrap(driver.current)
+                        driver.start(first)
+                        try await waitForCapture("first utterance active") { speech.isPlaying }
+                        let mark = NSRange(location: 0, length: 5)
+                        driver.mark(mark, in: first)
+                        try await waitForCapture("first spoken range rendered") {
+                            speech.wordRange == mark && status()?.text == "Narrando desde aquí"
+                        }
+                        try await self.capture("MargenOffline-v8-1-narracion-activa-fixture", window: window) {
+                            try self.verifyReaderTitle(book.title, reader: reader, window: window)
+                            XCTAssertEqual(book.lastParagraphID, paragraphs[0].id)
+                            XCTAssertEqual(driver.utterances.count, 1)
+                        }
+
+                        try press("Pausar")
+                        try await waitForCapture("narration paused") { status()?.text == "Narración en pausa" }
+                        try await self.capture("MargenOffline-v8-1-narracion-pausa-fixture", window: window) {
+                            XCTAssertTrue(speech.isPaused)
+                            XCTAssertEqual(speech.activeBlockID?.paragraphID, paragraphs[0].id)
+                        }
+                        try press("Reanudar")
+                        try await waitForCapture("narration resumed") { speech.isPlaying }
+                        XCTAssertEqual(driver.utterances.count, 1)
+
+                        let cell = try XCTUnwrap(table.visibleCells.compactMap { $0 as? ReaderBlockCell }
+                            .first { $0.content.block?.paragraphID == paragraphs[0].id })
+                        let text = try XCTUnwrap(cell.content.readingTextView)
+                        let manual = NSRange(location: 9, length: 7)
+                        text.selectedRange = manual
+                        cell.content.textViewDidChangeSelection(text)
+                        driver.mark(NSRange(location: 6, length: 2), in: first)
+                        try await waitForCapture("manual selection coexists with word events") {
+                            speech.wordRange == NSRange(location: 6, length: 2)
+                        }
+                        try await self.capture("MargenOffline-v8-1-narracion-seleccion-fixture", window: window) {
+                            XCTAssertEqual(text.selectedRange, manual)
+                            XCTAssertFalse(try view("reader.textSelection.actions", in: reader.view).isHidden)
+                            XCTAssertTrue(speech.isPlaying)
+                            XCTAssertEqual(book.lastParagraphID, paragraphs[0].id)
+                        }
+                        text.selectedRange = NSRange(location: 0, length: 0)
+                        cell.content.textViewDidChangeSelection(text)
+                        let scrollBeforeAdvance = table.contentOffset.y
+
+                        driver.finish(first)
+                        try await waitForCapture("second utterance queued after finishing first") {
+                            driver.current?.speechString == passages[1]
+                        }
+                        let second = try XCTUnwrap(driver.current)
+                        driver.start(second)
+                        try await waitForCapture("second utterance active") { speech.isPlaying }
+                        XCTAssertEqual(speech.activeBlockID?.paragraphID, paragraphs[1].id)
+                        XCTAssertEqual(book.lastParagraphID, paragraphs[0].id)
+                        XCTAssertEqual(table.contentOffset.y, scrollBeforeAdvance, accuracy: 1)
+
+                        reader.toggleNarrationFollowing()
+                        XCTAssertEqual(try tool("Seguir la narración en pantalla").state, .on)
+                        driver.finish(second)
+                        try await waitForCapture("third utterance queued") { driver.current?.speechString == passages[2] }
+                        XCTAssertEqual(book.lastParagraphID, paragraphs[0].id)
+                        XCTAssertEqual(table.contentOffset.y, scrollBeforeAdvance, accuracy: 1)
+                        let third = try XCTUnwrap(driver.current)
+                        let followedRow = IndexPath(row: 2, section: 0)
+                        func isFollowingThirdRow() -> Bool {
+                            let top = table.rectForRow(at: followedRow).minY - table.adjustedContentInset.top
+                            return table.cellForRow(at: followedRow) != nil && abs(table.contentOffset.y - top) <= 1
+                        }
+                        driver.start(third)
+                        try await waitForCapture("reading follows actual start of the third utterance") {
+                            isFollowingThirdRow() && status()?.text == "Narrando desde aquí"
+                        }
+                        driver.mark(NSRange(location: 0, length: 2), in: third)
+                        try await waitForCapture("third spoken range rendered") { speech.wordRange?.length == 2 }
+                        try await self.capture("MargenOffline-v8-1-narracion-seguimiento-fixture", window: window) {
+                            XCTAssertEqual(speech.activeBlockID?.paragraphID, paragraphs[2].id)
+                            XCTAssertEqual(book.lastParagraphID, paragraphs[0].id)
+                            XCTAssertTrue(isFollowingThirdRow())
+                        }
+
+                        driver.cancel(third)
+                        try await waitForCapture("transport cancellation offers resume") {
+                            speech.isPaused && status()?.text == "Narración en pausa"
+                        }
+                        try press("Reanudar")
+                        try await waitForCapture("canceled utterance replaced on resume") { driver.utterances.count == 4 }
+                        let recovered = try XCTUnwrap(driver.current)
+                        XCTAssertFalse(recovered === third)
+                        XCTAssertEqual(speech.activeBlockID?.paragraphID, paragraphs[2].id)
+                        driver.start(recovered)
+                        try await waitForCapture("recovered narration is playing") { speech.isPlaying }
+                        try press("Detener")
+                        XCTAssertNil(driver.current)
+                        // Let the queued delegate event and any resulting advance run.
+                        // A callback from the old utterance must not start another fragment.
+                        driver.finish(recovered)
+                        try await Task.sleep(for: .milliseconds(150))
+                        XCTAssertNil(speech.activeBlockID)
+                        XCTAssertFalse(speech.isPlaying)
+                        XCTAssertEqual(driver.utterances.count, 4)
+                        XCTAssertEqual(book.lastParagraphID, paragraphs[0].id)
+                    }
+                }
+            }
+        }
+    }
+
     func testCaptureContentsAndAnnotations() async {
         await runGroup("contents-annotations") {
             try await self.withLibrary([.epub]) { context, _, books, _ in
@@ -2005,6 +2199,56 @@ final class IntegratedOfflineCaptureTests: XCTestCase {
         try await withCaptureWindow(root: root, name: name, style: style) { window in
             try await self.capture(name, window: window)
         }
+    }
+}
+
+/// Emits native delegate events with controlled timing. It never asks an
+/// AVSpeechSynthesizer to render or play audio.
+@MainActor
+private final class ControlledNarrationSynthesizer: NativeSpeechSynthesizing {
+    weak var delegate: AVSpeechSynthesizerDelegate?
+    private let sender = AVSpeechSynthesizer()
+    private(set) var utterances: [AVSpeechUtterance] = []
+    private(set) var current: AVSpeechUtterance?
+    private(set) var isSpeaking = false
+
+    func speak(_ utterance: AVSpeechUtterance) {
+        utterances.append(utterance)
+        current = utterance
+    }
+
+    func pauseSpeaking(at boundary: AVSpeechBoundary) -> Bool {
+        isSpeaking && current != nil
+    }
+
+    func continueSpeaking() -> Bool {
+        isSpeaking && current != nil
+    }
+
+    func stopSpeaking(at boundary: AVSpeechBoundary) -> Bool {
+        let hadUtterance = current != nil
+        current = nil
+        isSpeaking = false
+        return hadUtterance
+    }
+
+    func start(_ utterance: AVSpeechUtterance) {
+        isSpeaking = current === utterance
+        delegate?.speechSynthesizer?(sender, didStart: utterance)
+    }
+
+    func mark(_ range: NSRange, in utterance: AVSpeechUtterance) {
+        delegate?.speechSynthesizer?(sender, willSpeakRangeOfSpeechString: range, utterance: utterance)
+    }
+
+    func finish(_ utterance: AVSpeechUtterance) {
+        if current === utterance { _ = stopSpeaking(at: .immediate) }
+        delegate?.speechSynthesizer?(sender, didFinish: utterance)
+    }
+
+    func cancel(_ utterance: AVSpeechUtterance) {
+        if current === utterance { _ = stopSpeaking(at: .immediate) }
+        delegate?.speechSynthesizer?(sender, didCancel: utterance)
     }
 }
 

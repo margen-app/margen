@@ -101,7 +101,7 @@ final class ReaderViewController: UIViewController {
     private let model = ReaderViewModel()
     private var previousBarTint: UIColor?
     private var hasReaderBarTint = false
-    private let speech = ParagraphSpeech()
+    private let speech: ParagraphSpeech
     private let annotationsStore = AnnotationsStore()
     private let lineGuide = LineGuideController()
     private let selectionBar = SelectionActionsBar()
@@ -182,13 +182,15 @@ final class ReaderViewController: UIViewController {
         initialParagraphID: UUID? = nil,
         client: ReaderAPI,
         showsRepasoShortcut: Bool = true,
-        analytics: AnalyticsService? = nil
+        analytics: AnalyticsService? = nil,
+        speech: ParagraphSpeech? = nil
     ) {
         self.documentID = documentID
         self.initialParagraphID = initialParagraphID
         self.client = client
         self.showsRepasoShortcut = showsRepasoShortcut
         self.analytics = analytics
+        self.speech = speech ?? ParagraphSpeech()
         super.init(nibName: nil, bundle: nil)
         hidesBottomBarWhenPushed = true
     }
@@ -1027,9 +1029,7 @@ final class ReaderViewController: UIViewController {
             title: "Seguir la narración en pantalla", image: UIImage(systemName: "eye"),
             state: followsNarration ? .on : .off
         ) { [weak self] _ in
-            guard let self else { return }
-            UserDefaults.standard.set(!self.followsNarration, forKey: Self.followsNarrationKey)
-            self.renderToolbar()
+            self?.toggleNarrationFollowing()
         }
         let selectAction = UIAction(
             title: "Seleccionar párrafo actual", image: UIImage(systemName: "text.alignleft"),
@@ -1072,6 +1072,9 @@ final class ReaderViewController: UIViewController {
             menu: UIMenu(children: groups)
         )
         moreItem.accessibilityLabel = "Más opciones"
+        if hasPosition {
+            moreItem.accessibilityHint = "Incluye Escuchar desde aquí y las herramientas del libro."
+        }
         items.append(moreItem)
 
         for item in items {
@@ -1592,6 +1595,11 @@ final class ReaderViewController: UIViewController {
         UserDefaults.standard.bool(forKey: Self.followsNarrationKey)
     }
 
+    func toggleNarrationFollowing() {
+        UserDefaults.standard.set(!followsNarration, forKey: Self.followsNarrationKey)
+        renderToolbar()
+    }
+
     private func stopSpeech() {
         speechTask?.cancel()
         speechTask = nil
@@ -1602,7 +1610,11 @@ final class ReaderViewController: UIViewController {
         speech.stop()
     }
 
-    private func startNarration(from anchor: ReadingBlockID? = nil, atOffset startingOffset: Int? = nil) {
+    func startNarration() {
+        startNarration(from: nil, atOffset: nil)
+    }
+
+    private func startNarration(from anchor: ReadingBlockID?, atOffset startingOffset: Int?) {
         guard let id = anchor ?? model.currentBlockID else { return }
         let firstSlice = displayMode == .page && pages.indices.contains(visiblePageIndex)
             ? pages[visiblePageIndex].items.first : nil
