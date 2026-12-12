@@ -990,7 +990,7 @@ final class IntegratedOfflineCaptureTests: XCTestCase {
                         return stack?.visibleViewController === library && library.viewIfLoaded?.window === window
                     }
                     let table = try XCTUnwrap(view("Biblioteca.Lista", in: library.view) as? UITableView)
-                    let verifyLibrary = {
+                    let verifyLibrary: @MainActor () throws -> Void = {
                         let stack = tabs.selectedViewController as? UINavigationController
                         guard tabs.presentedViewController == nil, stack?.presentedViewController == nil,
                               stack?.visibleViewController === library, table.window === window,
@@ -1126,7 +1126,7 @@ final class IntegratedOfflineCaptureTests: XCTestCase {
                         let reader = ReaderViewController(documentID: book.id, initialParagraphID: excerpt.id, client: self.client)
                         navigation.setNavigationBarHidden(false, animated: false)
                         navigation.pushViewController(reader, animated: false)
-                        let verifyNavigation = {
+                        let verifyNavigation: @MainActor () throws -> Void = {
                             guard navigation.navigationBar.backItem === library.navigationItem else {
                                 throw CaptureError.notReady("Reader shows native Back")
                             }
@@ -1318,7 +1318,7 @@ final class IntegratedOfflineCaptureTests: XCTestCase {
     }
 
     private func capturePlayerFixtures(
-        bottom: ReaderBottomBarView, window: UIWindow, verifyNavigation: @escaping () throws -> Void
+        bottom: ReaderBottomBarView, window: UIWindow, verifyNavigation: @escaping @MainActor () throws -> Void
     ) async throws {
         for (loading, playing, status, name) in [
             (true, false, "Preparando audio…", "preparacion"),
@@ -1439,6 +1439,7 @@ final class IntegratedOfflineCaptureTests: XCTestCase {
                             table.visibleCells.compactMap { $0 as? ReaderBlockCell }
                                 .contains { $0.content.block?.paragraphID == paragraphs[0].id }
                         }
+                        @MainActor
                         func tool(_ title: String) throws -> UIAction {
                             let more = try XCTUnwrap(reader.navigationItem.rightBarButtonItems?.last)
                             XCTAssertEqual(more.accessibilityLabel, "Más opciones")
@@ -1448,9 +1449,11 @@ final class IntegratedOfflineCaptureTests: XCTestCase {
                             return try XCTUnwrap(group.children.compactMap { $0 as? UIAction }
                                 .first { $0.title == title })
                         }
+                        @MainActor
                         func status() -> UILabel? {
                             findSubview(in: reader.view) { $0.accessibilityIdentifier == "reader.audio.status" } as? UILabel
                         }
+                        @MainActor
                         func press(_ label: String) throws {
                             let button = try XCTUnwrap(findSubview(in: reader.view) {
                                 $0 is UIButton && $0.accessibilityLabel == label
@@ -1529,6 +1532,7 @@ final class IntegratedOfflineCaptureTests: XCTestCase {
                         XCTAssertEqual(table.contentOffset.y, scrollBeforeAdvance, accuracy: 1)
                         let third = try XCTUnwrap(driver.current)
                         let followedRow = IndexPath(row: 2, section: 0)
+                        @MainActor
                         func isFollowingThirdRow() -> Bool {
                             let top = table.rectForRow(at: followedRow).minY - table.adjustedContentInset.top
                             return table.cellForRow(at: followedRow) != nil && abs(table.contentOffset.y - top) <= 1
@@ -1814,7 +1818,7 @@ final class IntegratedOfflineCaptureTests: XCTestCase {
 
     private func captureHelpState(
         _ name: String, in help: ParagraphHelpViewController, window: UIWindow, showing text: String,
-        validate: (() throws -> Void)? = nil
+        validate: (@MainActor () throws -> Void)? = nil
     ) async throws {
         window.layoutIfNeeded()
         let scroll = try XCTUnwrap(help.view.subviews.compactMap { $0 as? UIScrollView }.first)
@@ -1892,7 +1896,7 @@ final class IntegratedOfflineCaptureTests: XCTestCase {
                     try await waitForCapture("Restored Repaso quiz") {
                         findSubview(in: quiz.view) { $0.accessibilityIdentifier == firstOption } != nil
                     }
-                    let validate = {
+                    let validate: @MainActor () throws -> Void = {
                         let selected = try view(firstOption, in: quiz.view)
                         XCTAssertTrue(selected.accessibilityTraits.contains(.selected))
                         XCTAssertGreaterThanOrEqual(selected.bounds.height, 44)
@@ -1932,6 +1936,7 @@ final class IntegratedOfflineCaptureTests: XCTestCase {
         )
         consent.traitOverrides.preferredContentSizeCategory = .large
         try await withCaptureWindow(root: UINavigationController(rootViewController: consent)) { window in
+            @MainActor
             func sectionButton() -> UIButton? {
                 findSubview(in: consent.view) {
                     guard let title = ($0 as? UIButton)?.configuration?.attributedTitle else { return false }
@@ -2016,7 +2021,7 @@ final class IntegratedOfflineCaptureTests: XCTestCase {
                     let viewport = try XCTUnwrap(view("pdf.preview.viewport", in: pdf.view) as? UIScrollView)
                     let page = try XCTUnwrap(view("pdf.preview.page", in: viewport) as? UIImageView)
                     let image = try XCTUnwrap(page.image)
-                    let assertFit = {
+                    let assertFit: @MainActor () -> Void = {
                         let frame = page.convert(page.bounds, to: viewport)
                         XCTAssertTrue(viewport.bounds.insetBy(dx: -1, dy: -1).contains(frame))
                         XCTAssertEqual(frame.width / frame.height, image.size.width / image.size.height, accuracy: 0.01)
@@ -2091,7 +2096,7 @@ final class IntegratedOfflineCaptureTests: XCTestCase {
         }
     }
 
-    private func runGroup(_ name: String, _ body: () async throws -> Void) async {
+    private func runGroup(_ name: String, _ body: @MainActor () async throws -> Void) async {
         captureLog("group \(name): begin")
         do {
             try await body()
@@ -2104,7 +2109,7 @@ final class IntegratedOfflineCaptureTests: XCTestCase {
 
     private func withLibrary<Result>(
         _ formats: Set<ReadingFormat>,
-        _ body: (NSManagedObjectContext, UserDefaults, [ReadingFormat: ReadingDocument], URL) async throws -> Result
+        _ body: @MainActor (NSManagedObjectContext, UserDefaults, [ReadingFormat: ReadingDocument], URL) async throws -> Result
     ) async throws -> Result {
         let suite = "MargenOffline-\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
@@ -2154,7 +2159,7 @@ final class IntegratedOfflineCaptureTests: XCTestCase {
         return try XCTUnwrap(context.fetch(request).first { $0.text.count >= 64 })
     }
 
-    private func withReaderState(in context: NSManagedObjectContext, _ body: () async throws -> Void) async throws {
+    private func withReaderState(in context: NSManagedObjectContext, _ body: @MainActor () async throws -> Void) async throws {
         let previousContext = AppServices.context
         let key = "readerDisplayMode"
         let themeKey = "readerTheme"
@@ -2267,7 +2272,7 @@ private enum CaptureError: LocalizedError {
 @MainActor
 private func withCaptureWindow<Result>(
     root: UIViewController, name: String? = nil, style: UIUserInterfaceStyle = .light,
-    _ body: (UIWindow) async throws -> Result
+    _ body: @MainActor (UIWindow) async throws -> Result
 ) async throws -> Result {
     let label = name ?? String(describing: type(of: root))
     let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
@@ -2294,7 +2299,7 @@ private func withCaptureWindow<Result>(
 }
 
 @MainActor
-private func waitForCapture(_ step: String, until ready: () -> Bool) async throws {
+private func waitForCapture(_ step: String, until ready: @MainActor () -> Bool) async throws {
     let deadline = ContinuousClock.now + .seconds(8)
     while !ready() {
         guard ContinuousClock.now < deadline else { throw CaptureError.notReady(step) }
@@ -2303,7 +2308,7 @@ private func waitForCapture(_ step: String, until ready: () -> Bool) async throw
 }
 
 @MainActor
-private func findSubview(in root: UIView, matching predicate: (UIView) -> Bool) -> UIView? {
+private func findSubview(in root: UIView, matching predicate: @MainActor (UIView) -> Bool) -> UIView? {
     if predicate(root) { return root }
     for child in root.subviews {
         if let match = findSubview(in: child, matching: predicate) { return match }
@@ -2372,7 +2377,7 @@ private final class HelpEvidenceURLProtocol: URLProtocol, @unchecked Sendable {
 
 @MainActor
 private func capturePNG(
-    named name: String, in window: UIWindow, validate: (() throws -> Void)? = nil
+    named name: String, in window: UIWindow, validate: (@MainActor () throws -> Void)? = nil
 ) async throws -> Data {
     captureLog("\(name): verify window begin")
     var visibleController = window.rootViewController
@@ -2421,7 +2426,7 @@ private func capturePNG(
 
 private extension XCTestCase {
     @MainActor
-    func capture(_ name: String, window: UIWindow, validate: (() throws -> Void)? = nil) async throws {
+    func capture(_ name: String, window: UIWindow, validate: (@MainActor () throws -> Void)? = nil) async throws {
         let png = try await capturePNG(named: name, in: window, validate: validate)
         attachCapture(png, named: name)
     }

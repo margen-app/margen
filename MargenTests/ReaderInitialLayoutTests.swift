@@ -121,12 +121,14 @@ final class ReaderInitialLayoutTests: XCTestCase {
         let navigation = try XCTUnwrap(reader.navigationController)
         let bar = navigation.navigationBar
 
+        @MainActor
         func titleLabel(in view: UIView) -> UILabel? {
             guard !view.isHidden, view.alpha > 0 else { return nil }
             if let label = view as? UILabel, label.text == title { return label }
             return view.subviews.lazy.compactMap { titleLabel(in: $0) }.first
         }
 
+        @MainActor
         func assertTitleVisible() throws {
             XCTAssertEqual(reader.navigationItem.title, title)
             XCTAssertNil(reader.navigationItem.titleView, "The native title must coexist with the Back item.")
