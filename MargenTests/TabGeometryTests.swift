@@ -33,7 +33,7 @@ final class TabGeometryTests: XCTestCase {
                             XCTAssertEqual(scroll.contentSize.width, width, accuracy: 1)
                             let card = try view(hasDocuments ? "Inicio.Continuar" : "Inicio.PrimeraLectura", in: column)
                             XCTAssertFalse(card.isHidden)
-                            XCTAssertGreaterThanOrEqual(card.bounds.width + 32, column.bounds.width)
+                            XCTAssertEqual(card.bounds.width, column.bounds.width, accuracy: 1)
                             XCTAssertFalse(card.hasAmbiguousLayout)
                             let title = try XCTUnwrap(view("Inicio.Título", in: column) as? UILabel)
                             XCTAssertFalse(title.hasAmbiguousLayout)
