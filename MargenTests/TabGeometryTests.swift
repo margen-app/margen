@@ -1430,6 +1430,12 @@ final class IntegratedOfflineCaptureTests: XCTestCase {
                             let content = try XCTUnwrap(view("reader.note.detail", in: detail.view) as? UILabel)
                             XCTAssertEqual(content.text, note.noteText)
                             XCTAssertNotNil(findSubview(in: detail.view) { ($0 as? UILabel)?.text == note.quotedText })
+                            XCTAssertFalse(detail.navigationItem.hidesBackButton)
+                            XCTAssertNil(detail.navigationItem.leftBarButtonItem)
+                            let barTraits = sheet.navigationBar.traitCollection
+                            let tint = try XCTUnwrap(sheet.navigationBar.tintColor)
+                            XCTAssertEqual(tint.resolvedColor(with: barTraits),
+                                           MargenTheme.Companion.text.resolvedColor(with: barTraits))
                             XCTAssertEqual(book.lastParagraphID, savedPosition)
                         }
                     }
@@ -1708,6 +1714,57 @@ final class IntegratedOfflineCaptureTests: XCTestCase {
                         XCTAssertEqual(option.traitCollection.preferredContentSizeCategory, .accessibilityMedium)
                     }
                 }
+                try await self.captureRepasoConsent(book: book, context: context)
+            }
+        }
+    }
+
+    private func captureRepasoConsent(book: ReadingDocument, context: NSManagedObjectContext) async throws {
+        let request = NSFetchRequest<ReadingParagraph>(entityName: "ReadingParagraph")
+        request.predicate = NSPredicate(format: "document == %@ AND text BEGINSWITH[c] %@", book, "En un lugar de la Mancha")
+        request.sortDescriptors = [NSSortDescriptor(key: "position", ascending: true)]
+        request.fetchLimit = 1
+        let opening = try XCTUnwrap(context.fetch(request).first)
+        request.predicate = NSPredicate(
+            format: "document == %@ AND sectionIndex == %lld AND position >= %lld AND kindRaw == %@",
+            book, opening.sectionIndex, opening.position, ParagraphKind.body.rawValue
+        )
+        request.fetchLimit = 4
+        let lastRead = try XCTUnwrap(context.fetch(request).last)
+        let section = try XCTUnwrap(book.sections.first { $0.index == Int(lastRead.sectionIndex) })
+        let consent = RepasoViewController(
+            context: context, documentID: book.id, client: client,
+            currentParagraphID: lastRead.id, onOpenCitation: { _ in }
+        )
+        consent.traitOverrides.preferredContentSizeCategory = .large
+        try await withCaptureWindow(root: UINavigationController(rootViewController: consent)) { window in
+            func sectionButton() -> UIButton? {
+                findSubview(in: consent.view) {
+                    guard let title = ($0 as? UIButton)?.configuration?.attributedTitle else { return false }
+                    return String(title.characters) == section.title
+                } as? UIButton
+            }
+            try await waitForCapture("A reached Don Quijote section") { sectionButton() != nil }
+            try XCTUnwrap(sectionButton()).sendActions(for: .primaryActionTriggered)
+            let switchID = "Repaso.Consentimiento.Control"
+            try await waitForCapture("Repaso consent for the reached section") {
+                findSubview(in: consent.view) { $0.accessibilityIdentifier == switchID } != nil
+            }
+            try await self.capture("MargenOffline-v8-1-repaso-consentimiento-fixture", window: window) {
+                let toggle = try XCTUnwrap(view(switchID, in: consent.view) as? UISwitch)
+                let row = try XCTUnwrap(toggle.superview as? UIStackView)
+                let label = try XCTUnwrap(row.arrangedSubviews.first as? UILabel)
+                let generate = try XCTUnwrap(findSubview(in: consent.view) {
+                    ($0 as? UIButton)?.configuration?.title == "Generar 3 preguntas"
+                } as? UIButton)
+                XCTAssertTrue(toggle.isEnabled)
+                XCTAssertFalse(toggle.isOn)
+                XCTAssertFalse(generate.isEnabled)
+                XCTAssertEqual(toggle.accessibilityLabel, label.text)
+                XCTAssertTrue(row.bounds.contains(toggle.convert(toggle.bounds, to: row)))
+                let viewport = consent.view.safeAreaLayoutGuide.layoutFrame
+                XCTAssertTrue(viewport.contains(toggle.convert(toggle.bounds, to: consent.view)))
+                XCTAssertTrue(viewport.contains(label.convert(label.bounds, to: consent.view)))
             }
         }
     }
@@ -1721,7 +1778,7 @@ final class IntegratedOfflineCaptureTests: XCTestCase {
         let source = try XCTUnwrap(context.fetch(request).first)
         let citation = String(source.text.prefix(160))
         let prompts: [(String, [String])] = [
-            ("¿De qué trata el fragmento?", ["Del uso del libro digital", "Del argumento", "Del índice", "Del autor"]),
+            ("¿De qué trata el fragmento?", ["Del uso del libro digital", "Del argumento de la novela y de los personajes que aparecen en esta edición", "Del índice", "Del autor"]),
             ("¿En qué formato está la obra?", ["Libro digital", "Grabación", "Carta manuscrita", "Mapa"]),
             ("¿A quién se dirige el aviso?", ["A quien use el libro", "A la editorial", "A Cervantes", "A un personaje"]),
         ]

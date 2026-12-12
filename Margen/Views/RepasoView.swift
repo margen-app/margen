@@ -714,7 +714,7 @@ private final class QuizScreen: RepasoScrollScreen {
         configuration.titleLineBreakMode = .byWordWrapping
         configuration.background.cornerRadius = MargenTheme.cardRadius
         let button = UIButton(configuration: configuration, primaryAction: UIAction { _ in action() })
-        button.contentHorizontalAlignment = .fill
+        button.contentHorizontalAlignment = .leading
         button.translatesAutoresizingMaskIntoConstraints = false
         button.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
         return button

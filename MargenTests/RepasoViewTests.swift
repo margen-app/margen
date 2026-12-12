@@ -93,7 +93,14 @@ final class RepasoViewTests: XCTestCase {
                 "No quiz scroll surface at the \(name) width."
             )
             try assertColumnFitsViewport(scroll: quizScroll, inset: MargenTheme.contentMargin, name: "quiz (\(name))")
+            try assertQuizOptionsStayBesideTheirIndicators(in: quizScroll)
             try assertLastActionReachable(scroll: quizScroll, root: flow.repaso.view, name: "quiz (\(name))")
+            flow.repaso.traitOverrides.preferredContentSizeCategory = .accessibilityMedium
+            await settle(seconds: 0.2)
+            XCTAssertEqual(quizScroll.traitCollection.preferredContentSizeCategory, .accessibilityMedium)
+            try assertQuizOptionsStayBesideTheirIndicators(in: quizScroll)
+            flow.repaso.traitOverrides.preferredContentSizeCategory = .large
+            await settle(seconds: 0.2)
 
             // Results phase keeps the same discipline.
             try submitQuiz(flow)
@@ -492,6 +499,35 @@ final class RepasoViewTests: XCTestCase {
         findView(ofType: UIScrollView.self, in: controller.view)
     }
 
+    private func assertQuizOptionsStayBesideTheirIndicators(in scroll: UIScrollView) throws {
+        let choices = allButtons(in: scroll)
+        for title in ["Tercera opción", Self.longQuizOption] {
+            let button = try XCTUnwrap(choices.first { Self.title(of: $0) == title })
+            let indicator = try XCTUnwrap(button.imageView)
+            let label = try XCTUnwrap(button.titleLabel)
+            let indicatorFrame = indicator.convert(indicator.bounds, to: button)
+            let labelFrame = label.convert(label.bounds, to: button)
+            XCTAssertGreaterThan(indicatorFrame.width, 0)
+            XCTAssertGreaterThan(labelFrame.width, 0)
+            XCTAssertTrue(button.bounds.contains(indicatorFrame))
+            XCTAssertTrue(button.bounds.contains(labelFrame))
+            let gap = button.effectiveUserInterfaceLayoutDirection == .rightToLeft
+                ? indicatorFrame.minX - labelFrame.maxX : labelFrame.minX - indicatorFrame.maxX
+            XCTAssertGreaterThanOrEqual(gap, 0, "The option overlaps its selection indicator.")
+            XCTAssertLessThanOrEqual(gap, 16, "The option is separated from its selection indicator.")
+            if title == Self.longQuizOption {
+                let attributedFont: UIFont?
+                if let text = label.attributedText, text.length > 0 {
+                    attributedFont = text.attribute(.font, at: 0, effectiveRange: nil) as? UIFont
+                } else {
+                    attributedFont = nil
+                }
+                let font = try XCTUnwrap(attributedFont ?? label.font)
+                XCTAssertGreaterThan(labelFrame.height, font.lineHeight * 1.5, "The long answer did not wrap.")
+            }
+        }
+    }
+
     private func assertConsentSwitchFits(_ toggle: UISwitch, in scroll: UIScrollView, stacked: Bool) throws {
         let row = try XCTUnwrap(toggle.superview as? UIStackView)
         let label = try XCTUnwrap(row.arrangedSubviews.first as? UILabel)
@@ -657,6 +693,8 @@ final class RepasoViewTests: XCTestCase {
         let paragraphs: [Paragraph]
     }
 
+    private static let longQuizOption = "Segunda opción igualmente larga para estresar el ancho de la fila"
+
     /// Three grounded questions whose correct answer is the first option.
     private static func reviewSuccess(_ request: StubbedRequest) -> (HTTPURLResponse, Data) {
         let body = try! JSONSerialization.data(withJSONObject: [
@@ -665,7 +703,7 @@ final class RepasoViewTests: XCTestCase {
                     "prompt": "Pregunta \(index + 1) muy larga para comprobar que el enunciado hace wrap dentro de la columna sin desbordar el ancho disponible en ninguna pantalla.",
                     "options": [
                         "Primera opción correcta",
-                        "Segunda opción igualmente larga para estresar el ancho de la fila",
+                        Self.longQuizOption,
                         "Tercera opción",
                     ],
                     "correctIndex": 0,

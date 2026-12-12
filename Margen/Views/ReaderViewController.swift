@@ -1321,6 +1321,7 @@ final class ReaderViewController: UIViewController {
             return self.removeAnnotation(row.annotation, from: contents, contents: contents)
         }
         let navigation = UINavigationController(rootViewController: contents)
+        navigation.navigationBar.tintColor = MargenTheme.Companion.text
         contents.navigationItem.rightBarButtonItem = UIBarButtonItem(title: "Cerrar", primaryAction: UIAction { [weak navigation] _ in
             navigation?.dismiss(animated: true)
         })
