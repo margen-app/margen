@@ -228,6 +228,8 @@ jobs:
               -only-testing:MargenTests/SpeechAudioCacheTests \
               -only-testing:MargenTests/LibraryDeletionTests \
               -only-testing:MargenTests/TabGeometryTests \
+              -only-testing:MargenTests/CraftedExperienceTests \
+              -only-testing:MargenTests/ReaderFolioTests \
               -only-testing:MargenTests/RepasoViewTests \
               -only-testing:MargenTests/IntegratedOfflineCaptureTests/testCaptureContinuousNarrationWithControlledSpeechEvents ;;
             full) set -- ;;
