@@ -228,10 +228,17 @@ enum MargiContext: Equatable {
 /// original is the fallback for assets omitted from any build.
 final class MargiView: UIImageView {
     private(set) var context: MargiContext
+    private var staticArtwork: UIImage?
+    private var gestureFrame: CGImage?
+    private lazy var gesturePlayer = MargiGesturePlayer(owner: self)
+
+    override var intrinsicContentSize: CGSize { staticArtwork?.size ?? super.intrinsicContentSize }
+    var activeGesture: MargiGesture? { gesturePlayer.gesture }
 
     init(context: MargiContext = .reading) {
         self.context = context
-        super.init(image: Self.artwork(for: context))
+        staticArtwork = Self.artwork(for: context)
+        super.init(image: staticArtwork)
         contentMode = .scaleAspectFit
         isUserInteractionEnabled = false
         isAccessibilityElement = false
@@ -243,10 +250,13 @@ final class MargiView: UIImageView {
 
     func setContext(_ context: MargiContext, animated: Bool = true) {
         guard context != self.context else { return }
+        stopGesture()
         let previousAsset = self.context.assetName
         self.context = context
         guard previousAsset != context.assetName else { return }
         let artwork = Self.artwork(for: context)
+        staticArtwork = artwork
+        invalidateIntrinsicContentSize()
         guard animated, MargenMotion.permitsAnimation(in: self) else {
             image = artwork
             return
@@ -254,6 +264,39 @@ final class MargiView: UIImageView {
         UIView.transition(with: self, duration: MargenMotion.context, options: [.transitionCrossDissolve, .beginFromCurrentState]) {
             self.image = artwork
         }
+    }
+
+    func play(_ gesture: MargiGesture) {
+        gesturePlayer.play(gesture)
+    }
+
+    func stopGesture() {
+        gesturePlayer.stop()
+    }
+
+    func showGestureFrame(_ frame: CGImage?) {
+        guard frame != nil || gestureFrame != nil else { return }
+        gestureFrame = frame
+        // Updating the displayed bitmap leaves the UIImageView's image and
+        // intrinsic layout alone while a gesture advances.
+        updateGestureContents(frame ?? staticArtwork?.cgImage)
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        if let gestureFrame { updateGestureContents(gestureFrame) }
+    }
+
+    private func updateGestureContents(_ contents: CGImage?) {
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        layer.contents = contents
+        CATransaction.commit()
+    }
+
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        if window == nil { stopGesture() }
     }
 
     private static func artwork(for context: MargiContext) -> UIImage? {

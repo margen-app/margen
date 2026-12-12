@@ -114,14 +114,14 @@ extension MargenTheme {
     }
 
     enum TabContent {
-        static let canvas = adaptive(light: 0xF5F5F3, dark: Obsidian.canvas)
-        static let surface = adaptive(light: 0xFFFFFF, dark: Obsidian.surface)
+        static let canvas = adaptive(light: 0xFFFAF1, dark: Obsidian.canvas, highLight: 0xFFFCF7)
+        static let surface = adaptive(light: 0xFBF3E8, dark: Obsidian.surface)
         static let raisedSurface = adaptive(light: 0xECECE8, dark: Obsidian.elevated)
         static let inactiveHeatmapCell = adaptive(light: 0xECECE8, dark: Obsidian.secondarySurface)
         static let text = adaptive(light: 0x101010, dark: Obsidian.text, highDark: 0xFFFFFF)
         static let secondaryText = adaptive(light: 0x52524D, dark: Obsidian.secondaryText, highLight: 0x3B3B37, highDark: Obsidian.higherContrastText)
         static let featured = adaptive(light: 0x101010, dark: Obsidian.surface)
-        static let importSurface = adaptive(light: 0xF1DDF4, dark: Obsidian.surface)
+        static let importSurface = adaptive(light: 0xEFE2F4, dark: 0x292331)
         static let tabCapsule = adaptive(light: 0xEEECE8, dark: Obsidian.elevated)
         static let tabEdge = adaptive(light: 0xD5CFC6, dark: Obsidian.separator, highLight: 0x767272, highDark: Obsidian.strongOutline)
         static let selectedTab = adaptive(light: 0xFFFFFF, dark: Obsidian.secondarySurface)
@@ -144,12 +144,11 @@ extension MargenTheme {
         }
 
         static func styleMark(_ view: UIImageView) {
-            view.image = UIImage(systemName: "book.closed", withConfiguration: UIImage.SymbolConfiguration(pointSize: 16, weight: .semibold))
-            view.tintColor = ink
-            view.backgroundColor = orange
-            view.contentMode = .center
-            view.layer.cornerRadius = 11
-            view.layer.cornerCurve = .continuous
+            view.image = UIImage(named: "MargiCompact") ?? UIImage(named: "MargiPresentation")
+            view.backgroundColor = .clear
+            view.contentMode = .scaleAspectFit
+            view.layer.cornerRadius = 0
+            view.isAccessibilityElement = false
             view.accessibilityElementsHidden = true
         }
 
@@ -377,8 +376,8 @@ extension MargenTheme {
         static let surface = Typography.adaptive(light: 0xFFFFFF, dark: Obsidian.surface)
         static let inset = Typography.adaptive(light: 0xF4EDE4, dark: Obsidian.alternate)
         static let elevated = Typography.adaptive(light: 0xF7F2EB, dark: Obsidian.elevated)
-        static let text = Typography.adaptive(light: 0x2E163A, dark: Obsidian.text, highDark: 0xFFFFFF)
-        static let muted = Typography.adaptive(light: 0x66506F, dark: Obsidian.secondaryText, highLight: 0x4E3B56, highDark: Obsidian.higherContrastText)
+        static let text = Typography.adaptive(light: 0x262120, dark: Obsidian.text, highDark: 0xFFFFFF)
+        static let muted = Typography.adaptive(light: 0x62564E, dark: Obsidian.secondaryText, highLight: 0x4D4139, highDark: Obsidian.higherContrastText)
         static let tertiary = Typography.adaptive(light: 0x706674, dark: Obsidian.tertiaryText, highLight: 0x554B58, highDark: Obsidian.secondaryText)
         static let lilac = Typography.adaptive(light: 0xECDFF4, dark: Obsidian.elevated)
         static let marker = Typography.adaptive(light: 0xF5BD68, dark: Obsidian.amber)
@@ -388,8 +387,15 @@ extension MargenTheme {
         static let rule = Typography.adaptive(light: 0xD9C8DB, dark: Obsidian.separator, highLight: 0x767272, highDark: Obsidian.strongOutline)
         static let outline = Typography.adaptive(light: 0x918498, dark: Obsidian.strongOutline, highLight: 0x6C606F, highDark: Obsidian.higherContrastText)
         static let inactiveDay = Typography.adaptive(light: 0xDDD8BF, dark: Obsidian.secondarySurface)
-        static let tabMaterial = Typography.adaptive(light: 0xF6ECF5, dark: Obsidian.elevated)
-        static let tabSelection = Typography.adaptive(light: 0xE8D3F1, dark: Obsidian.secondarySurface, highDark: 0x48484A)
+        static let tabMaterial = Typography.adaptive(light: 0xFFF8EB, dark: Obsidian.surface)
+        static let tabSelection = Typography.adaptive(light: 0xECE2D5, dark: Obsidian.elevated, highDark: 0x48484A)
+        static let navigationAccent = Typography.adaptive(light: 0x754515, dark: Obsidian.amber, highLight: 0x55300B, highDark: 0xFFD692)
+        static let ritual = Typography.adaptive(light: 0xF5DDC4, dark: 0x30241E)
+        static let ritualShade = Typography.adaptive(light: 0xE9BEAA, dark: 0x483025)
+        static let ritualText = Typography.adaptive(light: 0x36251E, dark: 0xFFF0E3, highDark: 0xFFFFFF)
+        static let ritualDetail = Typography.adaptive(light: 0x68411F, dark: 0xFFD4A1, highLight: 0x55300B)
+        static let learningFill = Typography.adaptive(light: 0xEEE1F6, dark: 0x2D2634)
+        static let learningText = Typography.adaptive(light: 0x4C2A63, dark: 0xEEDAFC, highDark: 0xFFF1FF)
         static let formatPDF = Typography.adaptive(light: 0xEAE7CF, dark: 0x2C3025)
         static let formatTXT = Typography.adaptive(light: 0xF9E8CF, dark: 0x302622)
         static let marginal = Typography.adaptive(light: 0x745080, dark: Obsidian.lavender, highLight: 0x553762, highDark: 0xE0CEF1)

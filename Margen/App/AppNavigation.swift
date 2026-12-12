@@ -16,14 +16,6 @@ enum AppTab: String, CaseIterable, Identifiable, Hashable {
         case .repaso: "Repaso"
         }
     }
-
-    var systemImage: String {
-        switch self {
-        case .inicio: "house"
-        case .biblioteca: "books.vertical"
-        case .repaso: "checkmark.circle"
-        }
-    }
 }
 
 enum HomeRoute: Hashable {

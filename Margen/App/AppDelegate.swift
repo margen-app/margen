@@ -428,6 +428,7 @@ final class MargenTabBarController: UITabBarController, UITabBarControllerDelega
         super.viewDidLoad()
         delegate = self
         // UIKit owns the material, vibrancy, selection and safe area on iOS 26.
+        tabBar.tintColor = MargenTheme.Companion.navigationAccent
         guard usesCompatibilityCapsule else { return }
         tabBar.clipsToBounds = false
 
@@ -498,7 +499,7 @@ final class MargenTabBarController: UITabBarController, UITabBarControllerDelega
                 .font: metrics.scaledFont(for: Theme.unscaledFont(11, weight: .medium),
                                           maximumPointSize: 15, compatibleWith: traitCollection),
             ]
-            layout.selected.iconColor = MargenTheme.Companion.text
+            layout.selected.iconColor = MargenTheme.Companion.navigationAccent
             layout.selected.titleTextAttributes = [
                 .foregroundColor: MargenTheme.Companion.text,
                 .font: metrics.scaledFont(for: Theme.unscaledFont(11, weight: .bold),
@@ -586,12 +587,15 @@ extension AppTab {
 
     @MainActor
     func makeTabBarItem() -> UITabBarItem {
-        if #available(iOS 26.0, *) {
-            return UITabBarItem(title: title, image: UIImage(systemName: systemImage), tag: index)
+        let item = UITabBarItem(
+            title: title,
+            image: MargenSignature.image(for: self, selected: false),
+            selectedImage: MargenSignature.image(for: self, selected: true)
+        )
+        item.tag = index
+        if #unavailable(iOS 26.0) {
+            item.imageInsets = UIEdgeInsets(top: -2, left: 0, bottom: 2, right: 0)
         }
-        let configuration = UIImage.SymbolConfiguration(pointSize: 20, weight: .medium)
-        let item = UITabBarItem(title: title, image: UIImage(systemName: systemImage, withConfiguration: configuration), tag: index)
-        item.imageInsets = UIEdgeInsets(top: -2, left: 0, bottom: 2, right: 0)
         return item
     }
 }
