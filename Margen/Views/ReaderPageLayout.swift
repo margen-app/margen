@@ -43,6 +43,7 @@ struct ReaderPageItem: Hashable, Identifiable {
 struct ReaderPage: Identifiable, Hashable {
     let items: [ReaderPageItem]
     let estimatedHeight: CGFloat
+    let marginInset: CGFloat
 
     var id: ReaderPageID {
         ReaderPageID(firstBlockID: items[0].id, firstTextOffset: items[0].renderedBlock.startUTF16)
@@ -58,18 +59,9 @@ struct ReaderPage: Identifiable, Hashable {
 enum ReaderPageLayout {
     static let paragraphGap: CGFloat = 20
     static let blockGap: CGFloat = 6
-    /// Page-level insets `ReaderPageContentView` applies, from the reader's
-    /// margin preference (16/26/38 pt per side), with 16 pt above the first
-    /// block, 12 pt kept below the last one.
-    static var contentInset: CGFloat { ReaderSettings.current().margins.inset }
     static let topInset: CGFloat = 16
     static let bottomInset: CGFloat = 12
-    /// What `ReaderBlockContentView` adds inside each block.
-    static let blockInset: CGFloat = 12
     static let blockVerticalInset: CGFloat = 2
-    /// The width the text really draws at and the height it really fits in;
-    /// estimates use these, never the raw page size.
-    static var textWidthInset: CGFloat { contentInset + blockInset }
     /// Estimated images never fill a whole page on their own.
     static let imageHeightFactor: CGFloat = 0.42
     static let imageHeightCap: CGFloat = 320
@@ -77,9 +69,11 @@ enum ReaderPageLayout {
     static func pages(
         for items: [ReaderDisplayItem],
         width: CGFloat,
-        height: CGFloat
+        height: CGFloat,
+        margins: ReaderSettings.Margins = .regular
     ) -> [ReaderPage] {
-        let contentWidth = width - 2 * textWidthInset
+        let marginInset = margins.inset
+        let contentWidth = width - 2 * (marginInset + ReaderBlockContentView.horizontalPadding)
         let usableHeight = height - topInset - bottomInset
         guard contentWidth > 40, usableHeight > 80 else { return [] }
 
@@ -92,7 +86,8 @@ enum ReaderPageLayout {
             guard !current.isEmpty else { return }
             pages.append(ReaderPage(
                 items: current,
-                estimatedHeight: used
+                estimatedHeight: used,
+                marginInset: marginInset
             ))
             current = []
             used = 0

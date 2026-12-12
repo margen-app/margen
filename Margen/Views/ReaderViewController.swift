@@ -403,13 +403,13 @@ final class ReaderViewController: UIViewController {
             bottomBar.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor),
 
             tableView.topAnchor.constraint(equalTo: containerView.topAnchor),
-            tableView.leadingAnchor.constraint(equalTo: containerView.leadingAnchor),
-            tableView.trailingAnchor.constraint(equalTo: containerView.trailingAnchor),
+            tableView.leadingAnchor.constraint(equalTo: containerView.safeAreaLayoutGuide.leadingAnchor),
+            tableView.trailingAnchor.constraint(equalTo: containerView.safeAreaLayoutGuide.trailingAnchor),
             tableView.bottomAnchor.constraint(equalTo: containerView.bottomAnchor),
 
             pager.topAnchor.constraint(equalTo: containerView.topAnchor),
-            pager.leadingAnchor.constraint(equalTo: containerView.leadingAnchor),
-            pager.trailingAnchor.constraint(equalTo: containerView.trailingAnchor),
+            pager.leadingAnchor.constraint(equalTo: containerView.safeAreaLayoutGuide.leadingAnchor),
+            pager.trailingAnchor.constraint(equalTo: containerView.safeAreaLayoutGuide.trailingAnchor),
             pager.bottomAnchor.constraint(equalTo: containerView.bottomAnchor),
 
             errorStack.centerYAnchor.constraint(equalTo: containerView.centerYAnchor),
@@ -818,7 +818,7 @@ final class ReaderViewController: UIViewController {
         let trace = OSSignpostID(log: Self.timing)
         os_signpost(.begin, log: Self.timing, name: "Compose visible reading window", signpostID: trace)
         defer { os_signpost(.end, log: Self.timing, name: "Compose visible reading window", signpostID: trace) }
-        pages = ReaderPageLayout.pages(for: items, width: width, height: height)
+        pages = ReaderPageLayout.pages(for: items, width: width, height: height, margins: readerSettings.margins)
         visiblePageIndex = targetPageIndex() ?? 0
         pager.recompose(pages: pages, anchor: visiblePageIndex, annotationsByBlock: annotationRangesByBlock())
         updateSpeechHighlights()
@@ -2569,8 +2569,8 @@ final class ReaderPageContentView: UIView {
             }
             NSLayoutConstraint.activate([
                 topConstraint,
-                content.leadingAnchor.constraint(equalTo: paper.leadingAnchor, constant: ReaderPageLayout.contentInset),
-                content.trailingAnchor.constraint(equalTo: paper.trailingAnchor, constant: -ReaderPageLayout.contentInset),
+                content.leadingAnchor.constraint(equalTo: paper.leadingAnchor, constant: page.marginInset),
+                content.trailingAnchor.constraint(equalTo: paper.trailingAnchor, constant: -page.marginInset),
             ])
             if item.kind == .image {
                 // A figure never outgrows the estimated budget the page was

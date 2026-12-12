@@ -385,6 +385,8 @@ final class BlockTextView: UITextView {
 /// the block, its **Escuchar** and **Entender** actions; plus the speaking
 /// status while that block plays. Reading stays a quiet page of text.
 final class ReaderBlockContentView: UIView {
+    static let horizontalPadding: CGFloat = 12
+
     var block: ReadingBlock?
     var kind: ParagraphKind = .body
 
@@ -488,8 +490,8 @@ final class ReaderBlockContentView: UIView {
 
         NSLayoutConstraint.activate([
             contentStack.topAnchor.constraint(equalTo: topAnchor, constant: 2),
-            contentStack.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 12),
-            contentStack.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -12),
+            contentStack.leadingAnchor.constraint(equalTo: leadingAnchor, constant: Self.horizontalPadding),
+            contentStack.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -Self.horizontalPadding),
             contentStack.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -2),
             textView.widthAnchor.constraint(equalTo: contentStack.widthAnchor),
         ])

@@ -13,11 +13,16 @@ Ya estaban incorporadas la biblioteca inicial (PR #10), las mejoras del lector, 
 | Referencias de Emanuel | Queda pendiente comparar los materiales de Emanuel y la misma edición de *Ideas* en Apple Books y Margen. En el árbol revisado y en los archivos de handoff inspeccionados no apareció un archivo de *Ideas* ni un conjunto verificable de capturas asociadas a esa edición. |
 | V8 en Arch Linux | 71 de 71 pruebas de backend aprobadas con Node 26.13.1 y PostgreSQL 17.12 temporal en loopback, sin omisiones. Pasaron `actionlint`, `git diff --check`, el análisis XML y el exportador con `xcresulttool` simulado. Tree-sitter aceptó los demás archivos Swift modificados. `EPUBExtraction.swift` conserva una cascada de diagnósticos presente en la base; los fragmentos cambiados se analizaron aparte. Esta herramienta no valida los tipos de UIKit. Los 178 métodos de V7 aparecen en la fuente V8, que declara 192 métodos en total. |
 | Main local tras integrar V8 | Repetidas las 71 pruebas de backend, con PostgreSQL temporal y cero omisiones. Pasaron `actionlint`, `git diff --check`, la validación XML y de referencias a recursos y la prueba del exportador con PNG válido y truncado. El inventario confirma 192 métodos XCTest y 76 nombres de capturas esperados en Full. |
-| V8 en plataformas Apple | Pendientes la compilación con Xcode, XCTest, la galería nativa, los recorridos en Appetize y las mediciones con Instruments y en iPhone. |
+| V8, build 63.1 | El [run 48893112919](https://github.com/margen-app/margen/actions/runs/48893112919) compiló `0475c9f8906001b7ce7e3f2d9e089e510d21d68c` con Xcode 16.4 y SDK iOS Simulator 18.5 en modo `reader-experience`. Aprobó 82 de 84 métodos. E12 y E10 acumularon seis aserciones fallidas. Backend, galería y Appetize quedaron fuera de ese modo. |
+| Validación nativa pendiente | Suite Full del candidato corregido, galería, Appetize, mediciones con Instruments y recorridos en iPhone. |
 
 En las cuatro capturas históricas revisadas, el modo Páginas conserva título y regreso pero muestra el marco de la imagen y el texto como elementos discretos. En Sepia, la guía cae sobre una línea real de esa muestra. El reproductor de prueba muestra tiempos y controles en texto normal y accesible. Esas imágenes corresponden al build 60.1. El reproductor allí usa estados de fixture y la grabación de tiempos de audio requiere una ejecución interactiva.
 
 Las cinco capturas de Ayuda de 61.1 muestran el estado esperado, incluidas las cuatro etiquetas que fallaban en la aserción inmediata tras desplazar. El helper de la fixture las comprueba ahora después de la estabilización de la ventana, justo antes del render, y exige que la etiqueta montada tenga dimensiones positivas y quede completa dentro del viewport. Esta corrección del fixture requiere una nueva ejecución macOS.
+
+## Estabilización del build 63.1
+
+- **E12.** El registro mide el ancho de `BlockTextView` y su origen en el mismo espacio del lector. En márgenes amplios, los 302 pt de Scroll corresponden a 38 pt de preferencia más 12 pt de padding por lado. Los 326 pt de Páginas corresponden al ajuste normal de 26 pt más los mismos 12 pt. La composición y el montaje usan ahora el ajuste del controlador. La prueba mantiene 1 pt de tolerancia y comprueba 28, 38 y 50 pt efectivos por lado desde el área segura, con un caso asimétrico.
 
 ## Niveles de evidencia
 

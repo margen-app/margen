@@ -271,26 +271,39 @@ final class ReaderInitialLayoutTests: XCTestCase {
         let defaults = UserDefaults.standard
         let oldMargins = defaults.object(forKey: "readerMargins")
         defer { defaults.set(oldMargins, forKey: "readerMargins") }
-        defaults.set(ReaderSettings.Margins.wide.rawValue, forKey: "readerMargins")
         let store = try await makeStore()
         let id = try await importTXT(into: store, paragraphs: 60)
-        let reader = try await makeWindowedReader(documentID: id)
-        await settle(seconds: 0.2)
-        let table = try XCTUnwrap(findView(ofType: UITableView.self, in: reader.view))
-        let row = try XCTUnwrap(table.visibleCells.compactMap { $0 as? ReaderBlockCell }.first)
-        let scrollText = try XCTUnwrap(findView(ofType: BlockTextView.self, in: row.content))
-        let scrollFrame = scrollText.convert(scrollText.bounds, to: reader.view)
-        XCTAssertGreaterThan(scrollFrame.width, 100)
-        XCTAssertGreaterThanOrEqual(scrollFrame.minX, ReaderSettings.Margins.wide.inset)
+        let cases: [(margins: ReaderSettings.Margins, inset: CGFloat, additionalSafeArea: UIEdgeInsets)] = [
+            (.wide, 50, .zero),
+            (.regular, 38, .zero),
+            (.narrow, 28, UIEdgeInsets(top: 0, left: 24, bottom: 0, right: 12)),
+        ]
 
-        try switchMode(in: reader)
-        await settle(seconds: 0.4)
-        let pager = try XCTUnwrap(findView(ofType: PagedReaderView.self, in: reader.view))
-        let page = try XCTUnwrap(pageViews(in: pager).first)
-        let pageText = try XCTUnwrap(findView(ofType: BlockTextView.self, in: page))
-        let pageFrame = pageText.convert(pageText.bounds, to: reader.view)
-        XCTAssertEqual(pageFrame.width, scrollFrame.width, accuracy: 1)
-        XCTAssertEqual(pageFrame.minX, scrollFrame.minX, accuracy: 1)
+        for (margins, inset, additionalSafeArea) in cases {
+            // Write the persisted preference directly to cover divergence from a warm render cache.
+            defaults.set(margins.rawValue, forKey: "readerMargins")
+            defaults.set("scroll", forKey: "readerDisplayMode")
+            let reader = try await makeWindowedReader(documentID: id)
+            reader.additionalSafeAreaInsets = additionalSafeArea
+            await settle(seconds: 0.2)
+            let safeFrame = reader.view.safeAreaLayoutGuide.layoutFrame
+            let table = try XCTUnwrap(findView(ofType: UITableView.self, in: reader.view))
+            let row = try XCTUnwrap(table.visibleCells.compactMap { $0 as? ReaderBlockCell }.first)
+            let scrollText = try XCTUnwrap(findView(ofType: BlockTextView.self, in: row.content))
+            let scrollFrame = scrollText.convert(scrollText.bounds, to: reader.view)
+            XCTAssertGreaterThan(scrollFrame.width, 100)
+            XCTAssertEqual(scrollFrame.width, safeFrame.width - 2 * inset, accuracy: 1, margins.rawValue)
+            XCTAssertEqual(scrollFrame.minX, safeFrame.minX + inset, accuracy: 1, margins.rawValue)
+
+            try switchMode(in: reader)
+            await settle(seconds: 0.4)
+            let pager = try XCTUnwrap(findView(ofType: PagedReaderView.self, in: reader.view))
+            let page = try XCTUnwrap(pageViews(in: pager).first)
+            let pageText = try XCTUnwrap(findView(ofType: BlockTextView.self, in: page))
+            let pageFrame = pageText.convert(pageText.bounds, to: reader.view)
+            XCTAssertEqual(pageFrame.width, scrollFrame.width, accuracy: 1, margins.rawValue)
+            XCTAssertEqual(pageFrame.minX, scrollFrame.minX, accuracy: 1, margins.rawValue)
+        }
     }
 
     func testProgrammaticPagerPositionDoesNotEmitReadingProgress() throws {

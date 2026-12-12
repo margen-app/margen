@@ -175,10 +175,10 @@ final class ReaderPageLayoutTests: XCTestCase {
     func testItemHeightMeasuresAtTheDrawnContentWidth() {
         let text = String(repeating: sentence(), count: 4)
         let width: CGFloat = 402
-        let pages = ReaderPageLayout.pages(for: [item(text)], width: width, height: 700)
+        let pages = ReaderPageLayout.pages(for: [item(text)], width: width, height: 700, margins: .wide)
         let height = pages.first?.estimatedHeight ?? 0
         let drawnHeight = ReaderPageLayout.itemHeight(
-            kind: .body, text: text, width: width - 2 * ReaderPageLayout.textWidthInset, pageHeight: 700
+            kind: .body, text: text, width: width - 2 * 50, pageHeight: 700
         )
         let fullWidthHeight = ReaderPageLayout.itemHeight(
             kind: .body, text: text, width: width, pageHeight: 700
