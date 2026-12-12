@@ -757,12 +757,12 @@ final class ReaderViewController: UIViewController {
 
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
+        fitFooterToContent()
         if displayMode == .page {
             recomposePagesIfChanged()
         } else {
             scrollToRequestedBlock()
         }
-        fitFooterToContent()
         lineGuide.refresh()
         if !reportedFirstPage, view.window != nil,
            (displayMode == .page ? !pages.isEmpty : !tableView.visibleCells.isEmpty) {
@@ -904,23 +904,40 @@ final class ReaderViewController: UIViewController {
 
     private func scrollToRequestedBlock() {
         let items = displayItems()
-        guard let request = model.blockScrollRequest,
+        guard !isApplyingReload, !tableView.isHidden,
+              let request = model.blockScrollRequest,
               request != lastHandledScrollRequest,
               tableView.window != nil, tableView.bounds.height > 0,
               lastScrollSignature == scrollSignature(for: items),
               let index = items.firstIndex(where: { $0.id == request.blockID }),
               index < tableView.numberOfRows(inSection: 0) else { return }
-        lastHandledScrollRequest = request
         isApplyingReload = true
         defer { isApplyingReload = false }
+        view.layoutIfNeeded()
+        fitFooterToContent()
         tableView.layoutIfNeeded()
+        guard model.blockScrollRequest == request,
+              lastScrollSignature == scrollSignature(for: displayItems()) else { return }
         let path = IndexPath(row: index, section: 0)
         tableView.scrollToRow(at: path, at: .top, animated: false)
-        lastReportedTopBlock = request.blockID
-        guard let pageAnchor, pageAnchor.firstBlockID == request.blockID,
+        tableView.layoutIfNeeded()
+
+        // The first scroll can use estimated heights. Align again once the
+        // target row has been measured in the visible table.
+        guard model.blockScrollRequest == request,
               let cell = tableView.cellForRow(at: path) as? ReaderBlockCell,
+              let block = cell.content.block, block.id == request.blockID else { return }
+        tableView.scrollToRow(at: path, at: .top, animated: false)
+        tableView.layoutIfNeeded()
+        defer {
+            lastReportedTopBlock = request.blockID
+            lastScrollViewportHeight = tableView.bounds.height
+            lastHandledScrollRequest = request
+        }
+        guard let pageAnchor, pageAnchor.firstBlockID == request.blockID,
               let text = cell.content.readingTextView else { return }
-        let blockStart = cell.content.block?.startUTF16 ?? 0
+        cell.layoutIfNeeded()
+        let blockStart = block.startUTF16
         let offset = pageAnchor.firstTextOffset - blockStart
         guard offset > 0, let position = text.position(from: text.beginningOfDocument, offset: offset) else { return }
         let target = text.convert(text.caretRect(for: position), to: tableView).minY
@@ -1188,7 +1205,7 @@ final class ReaderViewController: UIViewController {
     }
 
     private func handlePageChange(_ index: Int) {
-        guard pages.indices.contains(index) else { return }
+        guard displayMode == .page, pages.indices.contains(index) else { return }
         visiblePageIndex = index
         let page = pages[index]
         pageAnchor = page.id
@@ -1272,22 +1289,32 @@ final class ReaderViewController: UIViewController {
         let trace = OSSignpostID(log: Self.timing)
         os_signpost(.begin, log: Self.timing, name: "Reading mode transition", signpostID: trace)
         let next: DisplayMode = displayMode == .scroll ? .page : .scroll
-        UserDefaults.standard.set(next.rawValue, forKey: Self.displayModeKey)
         if next == .scroll {
             model.revealCurrentBlock()
         }
+        UserDefaults.standard.set(next.rawValue, forKey: Self.displayModeKey)
         renderToolbar()
         UIView.transition(
             with: containerView,
             duration: UIAccessibility.isReduceMotionEnabled ? 0 : 0.2,
             options: [.transitionCrossDissolve, .curveEaseInOut]
         ) {
-            self.renderContent(animated: true)
-        } completion: { [weak self] _ in
-            os_signpost(.end, log: Self.timing, name: "Reading mode transition", signpostID: trace)
-            self?.updatePageSelectedActions()
-            guard let self else { return }
+            // Apply the bar's new height before restoring a table position or
+            // composing a page for the new viewport.
             self.bottomBar.configure(state: self.bottomBarState())
+            self.renderContent(animated: true)
+            if next == .scroll {
+                // Discard an unfinished turn and leave the hidden pager on
+                // the last page that committed a reading position.
+                self.pager.setPage(self.visiblePageIndex, animated: false)
+            }
+            self.view.layoutIfNeeded()
+            if next == .page {
+                self.bottomBar.configure(state: self.bottomBarState())
+                self.view.layoutIfNeeded()
+            }
+        } completion: { _ in
+            os_signpost(.end, log: Self.timing, name: "Reading mode transition", signpostID: trace)
         }
     }
 
@@ -2156,7 +2183,8 @@ extension ReaderViewController: UITableViewDelegate {
     func scrollViewDidScroll(_ scrollView: UIScrollView) {
         guard scrollView === tableView,
               displayMode == .scroll,
-              !isApplyingReload,
+              !tableView.isHidden, !isApplyingReload,
+              model.blockScrollRequest == lastHandledScrollRequest,
               scrollView.bounds.height > 0
         else { return }
         let previousHeight = lastScrollViewportHeight
@@ -2197,7 +2225,9 @@ extension ReaderViewController: UITableViewDelegate {
     }
 
     func scrollViewDidScrollToTop(_ scrollView: UIScrollView) {
-        guard scrollView === tableView,
+        guard scrollView === tableView, displayMode == .scroll,
+              !tableView.isHidden, !isApplyingReload,
+              model.blockScrollRequest == lastHandledScrollRequest,
               let row = tableView.indexPathsForVisibleRows?.min(by: { $0.row < $1.row }),
               let item = blockItem(at: row) else { return }
         lastReportedTopBlock = item.id

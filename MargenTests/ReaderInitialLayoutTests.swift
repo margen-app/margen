@@ -227,18 +227,90 @@ final class ReaderInitialLayoutTests: XCTestCase {
             XCTAssertGreaterThan(frame.height, 6, "Entered-page text \(text.prefix(24)) collapsed vertically.")
             XCTAssertTrue(frame.intersects(reader.view.bounds), "Entered text \(text.prefix(24)) sits outside the viewport: \(frame)")
         }
-        let enteredFirstText = secondPageTexts.first
+        let enteredFirstText = try XCTUnwrap(secondPageTexts.first)
+        let pageContent = try XCTUnwrap(findView(ofType: ReaderBlockContentView.self, in: secondPage))
+        let enteredBlock = try XCTUnwrap(pageContent.block)
+        let document = try fetchDocument(id: id, in: store.viewContext)
+        XCTAssertEqual(document.lastParagraphID, enteredBlock.paragraphID, "The flip did not save the entered page.")
 
         // Back to scroll: the anchor must land on the block the flip left
         // current, not on the top of the book.
         try switchMode(in: reader)
         await settle(seconds: 0.8)
 
-        let scrollTopAfter = try firstVisibleRowText(in: reader)
+        let scrollTopAfter = try XCTUnwrap(firstVisibleRow(in: reader))
         XCTAssertEqual(
-            scrollTopAfter, enteredFirstText,
+            scrollTopAfter.readingTextView?.text, enteredFirstText,
             "Returning to scroll mode jumped to another block than the entered page."
         )
+        XCTAssertEqual(scrollTopAfter.block?.id, enteredBlock.id)
+        XCTAssertEqual(document.lastParagraphID, enteredBlock.paragraphID, "Restoring Scroll overwrote the saved position.")
+    }
+
+    func testSplitPageRestoresItsUTF16PositionInScrollWithSafeAreas() async throws {
+        let previousSettings = ReaderSettings.load()
+        defer { previousSettings.save() }
+        var settings = previousSettings
+        settings.pageTurn = .none
+        settings.margins = .wide
+        settings.textSize = .extraLarge
+        settings.save()
+
+        let store = try await makeStore()
+        let directory = try temporaryDirectory()
+        let url = directory.appendingPathComponent("Continuación.txt")
+        let longParagraph = String(repeating: "La palabra límite 👩🏽‍🚀 conserva su lugar. ", count: 60)
+        let tail = (0..<40).map { "Párrafo posterior \($0) con espacio para desplazar." }
+        try Data(([longParagraph] + tail).joined(separator: "\n\n").utf8).write(to: url)
+        let id = try await ImportEngine.importDocument(from: url, format: .txt, into: store.viewContext, progress: { _ in })
+        let document = try fetchDocument(id: id, in: store.viewContext)
+        let reader = try makeWindowedReader(documentID: id)
+        let table = try XCTUnwrap(findView(ofType: UITableView.self, in: reader.view))
+        reader.additionalSafeAreaInsets = UIEdgeInsets(top: 24, left: 40, bottom: max(0, table.bounds.height - 290), right: 40)
+        reader.view.layoutIfNeeded()
+
+        try switchMode(in: reader)
+        let pager = try XCTUnwrap(findView(ofType: PagedReaderView.self, in: reader.view))
+        let pageScroll = try XCTUnwrap(scrollView(in: pager))
+        reader.view.layoutIfNeeded()
+        let pageCount = pageViews(in: pager).count
+        guard pageCount > 1 else { return XCTFail("The fixture must compose more than one page.") }
+        let paragraph = try XCTUnwrap(document.orderedParagraphs.first)
+        let source = ReadingBlockSegmenter.blocks(for: paragraph.text, paragraphID: paragraph.id)
+        var entered: ReadingBlock?
+        for pageIndex in 1..<pageCount {
+            reader.flipPage(at: CGPoint(x: pager.bounds.width * 0.9, y: 20), in: pager.bounds.size)
+            pager.layoutIfNeeded()
+            XCTAssertEqual(pageScroll.contentOffset.x, CGFloat(pageIndex) * pager.bounds.width, accuracy: 1)
+            let page = try XCTUnwrap(pageViews(in: pager)[safe: pageIndex])
+            let view = try XCTUnwrap(findView(ofType: ReaderBlockContentView.self, in: page))
+            let slice = try XCTUnwrap(view.block)
+            if slice.paragraphID == paragraph.id,
+               let wholeBlock = source[safe: slice.index], slice.startUTF16 > wholeBlock.startUTF16 {
+                entered = slice
+                break
+            }
+        }
+        let slice = try XCTUnwrap(entered, "The fixture must advance to a page that starts inside a block.")
+        let enteredOffset = pageScroll.contentOffset.x
+        XCTAssertEqual(document.lastParagraphID, slice.paragraphID)
+
+        try switchMode(in: reader)
+        reader.view.layoutIfNeeded()
+        let row = try XCTUnwrap(firstVisibleRow(in: reader))
+        let block = try XCTUnwrap(row.block)
+        XCTAssertEqual(block.id, slice.id)
+        XCTAssertEqual(document.lastParagraphID, slice.paragraphID)
+        let text = try XCTUnwrap(row.readingTextView)
+        let caret = try XCTUnwrap(text.position(from: text.beginningOfDocument, offset: slice.startUTF16 - block.startUTF16))
+        let caretTop = text.convert(text.caretRect(for: caret), to: table).minY
+        XCTAssertEqual(caretTop, table.bounds.inset(by: table.adjustedContentInset).minY, accuracy: 1)
+
+        try switchMode(in: reader)
+        reader.view.layoutIfNeeded()
+        XCTAssertEqual(pageScroll.contentOffset.x, enteredOffset, accuracy: 1)
+        reader.flipPage(at: CGPoint(x: pager.bounds.width * 0.1, y: 20), in: pager.bounds.size)
+        XCTAssertEqual(pageScroll.contentOffset.x, enteredOffset - pager.bounds.width, accuracy: 1)
     }
 
     @MainActor
@@ -911,14 +983,19 @@ final class ReaderInitialLayoutTests: XCTestCase {
 
     @MainActor
     private func firstVisibleRowText(in reader: ReaderViewController) throws -> String? {
+        try firstVisibleRow(in: reader)?.readingTextView?.text
+    }
+
+    private func firstVisibleRow(in reader: ReaderViewController) throws -> ReaderBlockContentView? {
         let table = try XCTUnwrap(findView(ofType: UITableView.self, in: reader.view))
-        for case let cell as ReaderBlockCell in table.visibleCells {
-            let frame = cell.convert(cell.contentView.bounds, to: reader.view)
-            if frame.intersects(reader.view.bounds), frame.height > 4 {
-                return texts(in: cell).first { !$0.isEmpty }
-            }
-        }
-        return nil
+        guard !table.isHidden else { return nil }
+        let viewport = table.bounds.inset(by: table.adjustedContentInset)
+        return (table.indexPathsForVisibleRows ?? []).sorted { $0.row < $1.row }.lazy.compactMap { path -> ReaderBlockContentView? in
+            guard let cell = table.cellForRow(at: path) as? ReaderBlockCell, !cell.isHidden,
+                  let text = cell.content.readingTextView, !text.isHidden, !text.text.isEmpty,
+                  !text.convert(text.bounds, to: table).intersection(viewport).isEmpty else { return nil }
+            return cell.content
+        }.first
     }
 
     @MainActor

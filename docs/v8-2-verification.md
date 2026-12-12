@@ -8,6 +8,15 @@ V8.2 conserva los **194 XCTest originales**. Suma tres métodos, para **197** en
 
 La [comparativa](../design/v8-2/comparativa-68-1-conceptos.jpg) pone capturas verificadas de V8.1 a la izquierda y conceptos V8.2 a la derecha. Las [cuatro hojas conceptuales](v8-2-art-direction.md) no ejecutan UIKit. Las capturas nativas del candidato deberán sustituir las comparaciones de concepto para dar por cerrada la revisión.
 
+## V8.2.1 · Restauración del lector
+
+El mismo SHA `3aa4a62459ed66e1247b6bde48c232617614f645` pasó **87/87** en Reader Experience con Xcode 16.4 e iOS 18.5 en el [build 70.1](https://github.com/margen-app/margen/actions/runs/49017168022). Full compiló con Xcode 26.6 e iOS 26.5 en iPhone 17 Pro y completó **196/197 XCTest**, **71/71 backend**, **85/85 capturas** y el ZIP de Appetize en el [build 73.1](https://github.com/margen-app/margen/actions/runs/49021416864). El log y el resumen exportado de `.xcresult` registran un solo fallo. Al regresar a Scroll, el helper devolvió el párrafo 16 y el primer texto de Páginas era el 15. Las capturas de ambos modos corresponden a otro recorrido del build. No registran el offset, el ID persistido ni los marcos de las celdas en el instante del fallo.
+
+- El ancla de Páginas conserva el primer `ReadingBlockID` y el offset UTF-16 de la primera porción. El modelo guarda el UUID del párrafo al confirmar el avance. La restauración anterior podía consumir la solicitud con la tabla oculta o con filas estimadas, y la barra inferior cambiaba de altura al completar la animación. Los callbacks de la tabla también podían reportar progreso mientras esperaba una restauración. El registro histórico no distingue si UIKit llegó a sobrescribir el ancla o si el helper observó otra fila.
+- Scroll aplica la solicitud con la tabla visible, la barra y el pie ya ajustados y la fila materializada. El callback de Scroll ignora notificaciones mientras queda una solicitud por aplicar. Se conserva el caret UTF-16 cuando la página empezaba dentro del bloque. Un giro pendiente al salir deja el paginador en la última página confirmada.
+- La prueba original conserva la comparación con el primer texto de la página alcanzada. Ahora ordena por fila, exige que el texto intersecte el área útil de la tabla, y comprueba la identidad y la posición persistida. Un método adicional lleva el inventario a **198** y cubre partida de página dentro de un bloque, texto grande, márgenes amplios, áreas seguras, retorno a esa porción y retroceso. Los asserts de selección y el resto de la suite siguen disponibles.
+- En Arch Linux se comprobó la sintaxis Swift, la integridad del diff y el inventario de métodos y evidencias. En macOS, ejecutar primero `reader-experience` con `ios26` y repetir con `default`. Después ejecutar `full` con `ios26`, verificar el resumen de XCTest y cotejar las 85 evidencias. En los dos runtimes comprobar retorno al bloque tras los giros Slide y Curl, con reducción de movimiento y con controles de selección y audio. La validación nativa de V8.2.1 queda pendiente.
+
 ## Revisión independiente y segunda pasada
 
 | Área | Hallazgo | Ajuste / evidencia pendiente |
