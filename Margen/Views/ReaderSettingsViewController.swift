@@ -56,7 +56,8 @@ final class ReaderSettingsViewController: UIViewController, UITableViewDataSourc
         super.traitCollectionDidChange(previous)
         guard isViewLoaded, let previous else { return }
         if previous.preferredContentSizeCategory != traitCollection.preferredContentSizeCategory
-            || previous.userInterfaceStyle != traitCollection.userInterfaceStyle {
+            || previous.userInterfaceStyle != traitCollection.userInterfaceStyle
+            || previous.accessibilityContrast != traitCollection.accessibilityContrast {
             table.reloadData()
         }
     }
@@ -156,7 +157,8 @@ final class ReaderSettingsViewController: UIViewController, UITableViewDataSourc
         var preview = settings
         preview.theme = theme
         let traits = preview.interfaceStyle == .unspecified
-            ? traitCollection : UITraitCollection(userInterfaceStyle: preview.interfaceStyle)
+            ? traitCollection
+            : UITraitCollection(traitsFrom: [traitCollection, UITraitCollection(userInterfaceStyle: preview.interfaceStyle)])
         return (
             preview.backgroundOverride ?? UIColor.systemBackground.resolvedColor(with: traits),
             UIColor.label.resolvedColor(with: traits)
@@ -171,7 +173,10 @@ final class ReaderSettingsViewController: UIViewController, UITableViewDataSourc
 
     private func themeSample(_ theme: ReaderSettings.Theme) -> Sample {
         let (paper, ink) = colors(for: theme)
-        return Sample(font: readingFont(settings.fontChoice, style: .title2), paper: paper, ink: ink)
+        return Sample(
+            font: readingFont(settings.fontChoice, style: .title2, scale: settings.textSize.scale),
+            paper: paper, ink: ink
+        )
     }
 
     private func fontSample(_ choice: ReaderSettings.FontChoice) -> Sample {
@@ -225,9 +230,10 @@ final class ReaderSettingsViewController: UIViewController, UITableViewDataSourc
                     fill: visual?.paper ?? (selected ? Style.selection : Style.inset),
                     foreground: visual?.ink ?? Style.text
                 )
-                config.cornerStyle = visual == nil ? .capsule : .fixed
-                config.background.cornerRadius = 12
-                config.background.strokeColor = selected ? Style.marginal : Style.rule
+                config.cornerStyle = .fixed
+                config.background.cornerRadius = visual == nil ? 10 : 12
+                config.background.strokeColor = visual.map { selected ? $0.ink : $0.ink.withAlphaComponent(0.24) }
+                    ?? (selected ? Style.marginal : Style.rule)
                 config.background.strokeWidth = selected ? 2 : 1
                 config.contentInsets = NSDirectionalEdgeInsets(top: 8, leading: 6, bottom: 8, trailing: 6)
                 config.titleAlignment = .center

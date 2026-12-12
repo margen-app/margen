@@ -319,9 +319,17 @@ final class ReaderViewController: UIViewController {
 
     override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
         super.traitCollectionDidChange(previousTraitCollection)
-        if previousTraitCollection?.preferredContentSizeCategory
-            != traitCollection.preferredContentSizeCategory {
-            updateNavigationAppearance()
+        let textSizeChanged = previousTraitCollection?.preferredContentSizeCategory
+            != traitCollection.preferredContentSizeCategory
+        let contrastChanged = previousTraitCollection?.accessibilityContrast != traitCollection.accessibilityContrast
+        if textSizeChanged || contrastChanged { updateNavigationAppearance() }
+        if contrastChanged, readerSettings.interfaceStyle != .unspecified {
+            pager.paperColor = readerSettings.backgroundOverride ?? readerChromeColor(.systemBackground)
+            let tint = readerChromeColor(.label)
+            if hasReaderBarTint { navigationController?.navigationBar.tintColor = tint }
+            navigationItem.rightBarButtonItems?.forEach { $0.tintColor = tint }
+        }
+        if textSizeChanged {
             // Font metrics changed: both the scroll rows and the page
             // estimates need a fresh pass.
             lastPageSignature = nil
@@ -936,7 +944,10 @@ final class ReaderViewController: UIViewController {
 
     private func readerChromeColor(_ color: UIColor) -> UIColor {
         guard readerSettings.interfaceStyle != .unspecified else { return color }
-        return color.resolvedColor(with: UITraitCollection(userInterfaceStyle: readerSettings.interfaceStyle))
+        let traits = UITraitCollection(traitsFrom: [
+            traitCollection, UITraitCollection(userInterfaceStyle: readerSettings.interfaceStyle),
+        ])
+        return color.resolvedColor(with: traits)
     }
 
     private func updateNavigationAppearance() {

@@ -154,11 +154,9 @@ final class ScannedPagesViewController: UIViewController {
         stack.alignment = .fill
         stack.spacing = 14
 
-        let illustration = UIImageView(image: UIImage(named: "ImportPapers"))
-        illustration.contentMode = .scaleAspectFit
-        illustration.accessibilityElementsHidden = true
-        illustration.heightAnchor.constraint(equalToConstant: 66).isActive = true
-        illustration.widthAnchor.constraint(equalToConstant: 116).isActive = true
+        let illustration = MargiView(context: .scanning)
+        illustration.heightAnchor.constraint(equalToConstant: 76).isActive = true
+        illustration.widthAnchor.constraint(equalToConstant: 104).isActive = true
 
         let heading = headline("Reconocimiento en el dispositivo", symbol: "text.viewfinder", horizontalPadding: 24)
         let list = pages.map { String($0 + 1) }.joined(separator: ", ")
@@ -173,7 +171,6 @@ final class ScannedPagesViewController: UIViewController {
         hero.spacing = 10
         hero.isLayoutMarginsRelativeArrangement = true
         hero.directionalLayoutMargins = NSDirectionalEdgeInsets(top: 14, leading: 12, bottom: 16, trailing: 12)
-        MargenTheme.Interface.card(hero, fill: PageToolStyle.journal)
         phaseWidthConstraints.append(pending.widthAnchor.constraint(lessThanOrEqualTo: contentStack.widthAnchor, constant: -24))
         stack.addArrangedSubview(hero)
 

@@ -32,6 +32,7 @@ final class HomeViewController: UIViewController {
     }()
 
     @IBOutlet private var scrollView: UIScrollView! = UIScrollView()
+    @IBOutlet private var viewportBottomConstraint: NSLayoutConstraint?
     @IBOutlet private var contentStack: UIStackView! = UIStackView()
     @IBOutlet private var wordmarkLabel: UILabel! = UILabel()
     @IBOutlet private var brandIcon: UIImageView! = UIImageView()
@@ -46,6 +47,7 @@ final class HomeViewController: UIViewController {
     @IBOutlet private var streakContainer: UIStackView! = UIStackView()
 
     private let welcome = UIStackView()
+    private let welcomeMargi = MargiView(context: .welcome)
     private var welcomeArtworkWidth: NSLayoutConstraint?
     private var contentLeading: NSLayoutConstraint?
     private var contentTrailing: NSLayoutConstraint?
@@ -62,6 +64,7 @@ final class HomeViewController: UIViewController {
     private var celebrationView: StreakCelebrationView?
     private var cancellables: Set<AnyCancellable> = []
     private var latestDocument: ReadingDocument?
+    private var hasSavedReadingPosition = false
 
     init(
         context: NSManagedObjectContext,
@@ -169,7 +172,7 @@ final class HomeViewController: UIViewController {
         var appearance = UIButton.Configuration.plain()
         appearance.image = UIImage(systemName: "person.crop.circle")
         appearance.baseForegroundColor = Companion.text
-        appearance.background.backgroundColor = Companion.lilac
+        appearance.background.backgroundColor = Companion.inset
         appearance.cornerStyle = .capsule
         button.configuration = appearance
         button.accessibilityLabel = "Cuenta"
@@ -184,8 +187,15 @@ final class HomeViewController: UIViewController {
     }
 
     private func constrainScrollContent() {
-        // The viewport already ends at the safe area above the tab bar.
-        scrollView.contentInsetAdjustmentBehavior = .never
+        if #available(iOS 26.0, *) {
+            // Extend only the lower edge. UIKit adds the tab bar's safe area
+            // once, so the last control can scroll above the glass.
+            viewportBottomConstraint?.isActive = false
+            scrollView.bottomAnchor.constraint(equalTo: view.bottomAnchor).isActive = true
+            scrollView.contentInsetAdjustmentBehavior = .always
+        } else {
+            scrollView.contentInsetAdjustmentBehavior = .never
+        }
         scrollView.contentInset.bottom = 40
         scrollView.clipsToBounds = true
 
@@ -211,10 +221,10 @@ final class HomeViewController: UIViewController {
         scrollView.showsVerticalScrollIndicator = false
 
         Theme.styleMark(brandIcon)
-        Theme.style(wordmarkLabel, as: .title3, weight: .bold, pointSize: 20)
+        Theme.style(wordmarkLabel, as: .headline, weight: .bold, pointSize: 18)
         wordmarkLabel.textColor = Companion.text
 
-        Theme.style(headingLabel, as: .largeTitle, weight: .bold, pointSize: 43)
+        Theme.style(headingLabel, as: .largeTitle, weight: .bold, pointSize: 44)
         headingLabel.textColor = Companion.text
         headingLabel.accessibilityTraits.insert(.header)
         Theme.style(introLabel, as: .subheadline)
@@ -260,38 +270,26 @@ final class HomeViewController: UIViewController {
         let art = makeWelcomeArtwork()
         welcome.addArrangedSubview(copy)
         welcome.addArrangedSubview(art)
-        welcome.spacing = 3
+        welcome.spacing = 8
         identity.addArrangedSubview(welcome)
-        identity.spacing = 10
-        welcomeArtworkWidth = art.widthAnchor.constraint(equalTo: welcome.widthAnchor, multiplier: 0.40)
+        identity.spacing = 14
+        welcomeArtworkWidth = art.widthAnchor.constraint(equalTo: welcome.widthAnchor, multiplier: 0.37)
     }
 
     private func makeWelcomeArtwork() -> UIView {
         let scene = UIView()
         scene.accessibilityElementsHidden = true
-        scene.heightAnchor.constraint(equalToConstant: 144).isActive = true
-        let field = UIView()
-        field.backgroundColor = Companion.lilac
-        field.layer.cornerRadius = 51
-        field.layer.cornerCurve = .continuous
-        field.layer.maskedCorners = [.layerMinXMinYCorner, .layerMaxXMinYCorner, .layerMaxXMaxYCorner]
-        let art = Companion.margi()
+        scene.heightAnchor.constraint(equalToConstant: 143).isActive = true
+        let art = welcomeMargi
         art.accessibilityIdentifier = "Inicio.Margi"
-        for child in [field, art] {
-            child.translatesAutoresizingMaskIntoConstraints = false
-            scene.addSubview(child)
-        }
-        let center = scene.centerXAnchor
+        art.translatesAutoresizingMaskIntoConstraints = false
+        scene.addSubview(art)
         let preferredArtWidth = art.widthAnchor.constraint(equalTo: scene.widthAnchor)
         preferredArtWidth.priority = .defaultHigh
         NSLayoutConstraint.activate([
-            field.centerXAnchor.constraint(equalTo: center, constant: 4),
-            field.widthAnchor.constraint(equalTo: art.widthAnchor, multiplier: 0.89),
-            field.bottomAnchor.constraint(equalTo: scene.bottomAnchor, constant: -9),
-            field.heightAnchor.constraint(equalToConstant: 110),
-            art.centerXAnchor.constraint(equalTo: center),
+            art.centerXAnchor.constraint(equalTo: scene.centerXAnchor),
             art.widthAnchor.constraint(lessThanOrEqualTo: scene.widthAnchor),
-            art.widthAnchor.constraint(lessThanOrEqualToConstant: 156),
+            art.widthAnchor.constraint(lessThanOrEqualToConstant: 165),
             preferredArtWidth,
             art.topAnchor.constraint(equalTo: scene.topAnchor),
             art.bottomAnchor.constraint(equalTo: scene.bottomAnchor),
@@ -320,7 +318,7 @@ final class HomeViewController: UIViewController {
     private func updateLayoutForTextSize() {
         let largeText = traitCollection.preferredContentSizeCategory.isAccessibilityCategory
         welcome.axis = largeText ? .vertical : .horizontal
-        welcome.alignment = largeText ? .fill : .center
+        welcome.alignment = largeText ? .fill : .bottom
         welcomeArtworkWidth?.isActive = !largeText
         continueCard.useVerticalLayout(largeText)
         emptyLibraryCard.useVerticalLayout(largeText)
@@ -356,11 +354,13 @@ final class HomeViewController: UIViewController {
         view.addSubview(scrollView)
         scrollView.addSubview(contentStack)
 
+        let viewportBottom = scrollView.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor)
+        viewportBottomConstraint = viewportBottom
         NSLayoutConstraint.activate([
             brandIcon.widthAnchor.constraint(equalToConstant: 32),
             brandIcon.heightAnchor.constraint(equalToConstant: 32),
             scrollView.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
-            scrollView.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor),
+            viewportBottom,
             scrollView.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor),
             scrollView.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor),
         ])
@@ -374,7 +374,8 @@ final class HomeViewController: UIViewController {
     private func buildImportBanner() {
         Theme.style(bannerTitleLabel, as: .subheadline, weight: .semibold)
         Theme.style(bannerDetailLabel, as: .footnote)
-        bannerDetailLabel.textColor = .secondaryLabel
+        bannerTitleLabel.textColor = Companion.text
+        bannerDetailLabel.textColor = Companion.muted
         bannerProgress.progressTintColor = Companion.olive
         bannerSpinner.color = Companion.olive
 
@@ -395,8 +396,8 @@ final class HomeViewController: UIViewController {
         )
 
         importBanner.addSubview(stack)
-        importBanner.backgroundColor = Companion.journal
-        importBanner.layer.cornerRadius = Theme.radius
+        importBanner.backgroundColor = Companion.surface
+        importBanner.layer.cornerRadius = 10
         importBanner.layer.cornerCurve = .continuous
         importBanner.translatesAutoresizingMaskIntoConstraints = false
 
@@ -418,9 +419,10 @@ final class HomeViewController: UIViewController {
         let documents = fetchedResultsController.fetchedObjects ?? []
         let latest = documents.first
         latestDocument = latest
+        hasSavedReadingPosition = latest?.resumableParagraphID != nil
 
         headingLabel.text = latest == nil ? "Haz espacio para leer" : "Vuelve a tu historia"
-        introLabel.text = latest?.resumableParagraphID != nil
+        introLabel.text = hasSavedReadingPosition
             ? "Continúa donde lo dejaste."
             : "Tu espacio para entender más."
         continueCard.isHidden = latest == nil
@@ -433,16 +435,19 @@ final class HomeViewController: UIViewController {
                 title: latest.title,
                 detail: details,
                 savedSection: place,
-                action: latest.resumableParagraphID == nil ? "Comenzar a leer" : "Continuar leyendo",
+                action: hasSavedReadingPosition ? "Continuar leyendo" : "Comenzar a leer",
                 document: latest
             )
         }
+        updateWelcomePose()
     }
 
     private func renderImportBanner() {
+        updateWelcomePose()
         guard let job = importer.job, job.state == .importing else {
             importShortcut.isEnabled = !importer.hasActiveJob
             importBanner.isHidden = true
+            bannerSpinner.stopAnimating()
             return
         }
         importShortcut.isEnabled = false
@@ -463,6 +468,16 @@ final class HomeViewController: UIViewController {
         importBanner.accessibilityLabel = [bannerTitleLabel.text, bannerDetailLabel.text]
             .compactMap { $0 }
             .joined(separator: ". ")
+    }
+
+    private func updateWelcomePose() {
+        let pose: MargiContext
+        if importer.job?.state == .importing {
+            pose = .importing
+        } else {
+            pose = hasSavedReadingPosition ? .resuming : .welcome
+        }
+        welcomeMargi.setContext(pose, animated: view.window != nil)
     }
 
     // MARK: - Actions
@@ -508,7 +523,7 @@ final class HomeViewController: UIViewController {
         if document.importState == .failed {
             return "Importación con error"
         }
-        if document.resumableParagraphID != nil {
+        if hasSavedReadingPosition {
             return "Guardado"
         }
         return "Sin empezar"
@@ -523,7 +538,10 @@ final class HomeViewController: UIViewController {
         request.fetchLimit = 1
         guard let paragraph = try? context.fetch(request).first else { return nil }
         if document.format == .pdf {
-            return "Página \(paragraph.sectionIndex + 1)"
+            let page = paragraph.sectionIndex + 1
+            return page > 0 && document.importTotal >= page
+                ? "Página \(page) de \(document.importTotal)"
+                : "Página \(page)"
         }
         if let title = paragraph.sectionTitle, !title.isEmpty {
             return title
@@ -592,7 +610,7 @@ final class HomeReadingCard: UIButton {
         isAccessibilityElement = true
         accessibilityTraits = .button
         let typography = Style.Typography.self
-        typography.style(headingLabel, as: .title2, weight: .bold, pointSize: 23)
+        typography.style(headingLabel, as: .title2, weight: .bold, pointSize: 25)
         headingLabel.lineBreakMode = .byWordWrapping
         typography.style(detailLabel, as: .footnote, weight: .semibold)
         detailLabel.accessibilityIdentifier = "Inicio.EstadoLectura"
@@ -612,9 +630,9 @@ final class HomeReadingCard: UIButton {
         action.alignment = .center
         action.spacing = 9
         action.isLayoutMarginsRelativeArrangement = true
-        action.directionalLayoutMargins = .init(top: 11, leading: 14, bottom: 11, trailing: 14)
+        action.directionalLayoutMargins = .init(top: 9, leading: 12, bottom: 9, trailing: 12)
         action.backgroundColor = Style.marker
-        action.layer.cornerRadius = 13
+        action.layer.cornerRadius = 9
         action.layer.cornerCurve = .continuous
 
         cover.addSubview(artwork)
@@ -639,7 +657,9 @@ final class HomeReadingCard: UIButton {
         feature.spacing = 14
         cover.accessibilityIdentifier = "Inicio.Portada"
 
-        let content = feature
+        let content = UIStackView(arrangedSubviews: [Style.divider(), feature])
+        content.axis = .vertical
+        content.spacing = 14
         content.translatesAutoresizingMaskIntoConstraints = false
         content.isUserInteractionEnabled = false
         content.accessibilityElementsHidden = true
@@ -647,7 +667,7 @@ final class HomeReadingCard: UIButton {
 
         let bottom = content.bottomAnchor.constraint(equalTo: bottomAnchor)
         bottom.priority = UILayoutPriority(999)
-        let artWidth = artwork.widthAnchor.constraint(equalToConstant: 88)
+        let artWidth = artwork.widthAnchor.constraint(equalToConstant: 99)
         NSLayoutConstraint.activate([
             arrow.widthAnchor.constraint(equalToConstant: 18),
             arrow.heightAnchor.constraint(equalToConstant: 18),
@@ -655,7 +675,7 @@ final class HomeReadingCard: UIButton {
             artWidth, left, right, preferredRight,
             artwork.topAnchor.constraint(equalTo: cover.topAnchor),
             coverBottom,
-            artwork.heightAnchor.constraint(equalToConstant: 117),
+            artwork.heightAnchor.constraint(equalToConstant: 132),
             content.topAnchor.constraint(equalTo: topAnchor),
             bottom,
             content.leadingAnchor.constraint(equalTo: leadingAnchor),

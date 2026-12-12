@@ -364,10 +364,10 @@ final class RootContainerViewController: UIViewController {
         launchOverlay = nil
         view.bringSubviewToFront(overlay)
         overlay.accessibilityElementsHidden = true
-        if UIAccessibility.isReduceMotionEnabled {
+        if !MargenMotion.permitsAnimation(in: overlay) {
             overlay.removeFromSuperview()
         } else {
-            UIView.animate(withDuration: 0.18, delay: 0, options: [.allowUserInteraction]) {
+            UIView.animate(withDuration: MargenMotion.confirmation, delay: 0, options: [.allowUserInteraction]) {
                 overlay.alpha = 0
             } completion: { _ in overlay.removeFromSuperview() }
         }
@@ -403,10 +403,19 @@ final class MargenTabBarController: UITabBarController, UITabBarControllerDelega
     // Used by the geometry tests and by the system reduce-transparency change.
     func updateCapsuleMaterial(reduceTransparency: Bool? = nil) {
         guard usesCompatibilityCapsule else { return }
-        let opaque = reduceTransparency ?? UIAccessibility.isReduceTransparencyEnabled
-        capsule.effect = opaque ? nil : UIBlurEffect(style: .systemChromeMaterial)
-        capsule.contentView.backgroundColor = MargenTheme.Companion.tabMaterial.withAlphaComponent(opaque ? 1 : 0.88)
-        capsule.layer.borderColor = MargenTheme.Companion.rule.resolvedColor(with: traitCollection).cgColor
+        let increasedContrast = traitCollection.accessibilityContrast == .high
+        let prefersOpaque = reduceTransparency ?? UIAccessibility.isReduceTransparencyEnabled
+        let opaque = increasedContrast || prefersOpaque
+        capsule.effect = opaque ? nil : UIBlurEffect(style: .systemMaterial)
+        capsule.contentView.backgroundColor = MargenTheme.Companion.tabMaterial.withAlphaComponent(opaque ? 1 : 0.60)
+        let stroke = increasedContrast
+            ? MargenTheme.Companion.text.withAlphaComponent(0.46)
+            : MargenTheme.Companion.rule
+        capsule.layer.borderColor = stroke.resolvedColor(with: traitCollection).cgColor
+        selection.layer.borderWidth = increasedContrast ? 1 : 0
+        selection.layer.borderColor = increasedContrast
+            ? MargenTheme.Companion.text.resolvedColor(with: traitCollection).cgColor
+            : nil
     }
 
     override var selectedIndex: Int {
@@ -418,12 +427,8 @@ final class MargenTabBarController: UITabBarController, UITabBarControllerDelega
     override func viewDidLoad() {
         super.viewDidLoad()
         delegate = self
-        guard usesCompatibilityCapsule else {
-            // UIKit supplies the material, selection and safe area together on iOS 26.
-            tabBar.tintColor = MargenTheme.Companion.text
-            tabBar.unselectedItemTintColor = MargenTheme.Companion.muted
-            return
-        }
+        // UIKit owns the material, vibrancy, selection and safe area on iOS 26.
+        guard usesCompatibilityCapsule else { return }
         tabBar.clipsToBounds = false
 
         capsule.accessibilityIdentifier = "Margen.TabCapsule"
@@ -459,7 +464,8 @@ final class MargenTabBarController: UITabBarController, UITabBarControllerDelega
             || previousTraitCollection?.accessibilityContrast != traitCollection.accessibilityContrast {
             updateCapsuleMaterial()
         }
-        if previousTraitCollection?.preferredContentSizeCategory != traitCollection.preferredContentSizeCategory {
+        if previousTraitCollection?.preferredContentSizeCategory != traitCollection.preferredContentSizeCategory
+            || previousTraitCollection?.accessibilityContrast != traitCollection.accessibilityContrast {
             configureAppearance()
         }
     }
@@ -482,10 +488,13 @@ final class MargenTabBarController: UITabBarController, UITabBarControllerDelega
         tabBar.itemWidth = itemWidth
         tabBar.itemSpacing = itemSpacing
         let metrics = UIFontMetrics(forTextStyle: .caption2)
+        let unselectedColor = traitCollection.accessibilityContrast == .high
+            ? MargenTheme.Companion.text
+            : MargenTheme.Companion.muted
         for layout in [appearance.stackedLayoutAppearance, appearance.inlineLayoutAppearance, appearance.compactInlineLayoutAppearance] {
-            layout.normal.iconColor = MargenTheme.Companion.muted
+            layout.normal.iconColor = unselectedColor
             layout.normal.titleTextAttributes = [
-                .foregroundColor: MargenTheme.Companion.muted,
+                .foregroundColor: unselectedColor,
                 .font: metrics.scaledFont(for: Theme.unscaledFont(11, weight: .medium),
                                           maximumPointSize: 15, compatibleWith: traitCollection),
             ]
@@ -577,12 +586,12 @@ extension AppTab {
 
     @MainActor
     func makeTabBarItem() -> UITabBarItem {
-        let configuration = UIImage.SymbolConfiguration(pointSize: 20, weight: .medium)
-        let image = UIImage(systemName: systemImage, withConfiguration: configuration)
-        let item = UITabBarItem(title: title, image: image, tag: index)
-        if #unavailable(iOS 26.0) {
-            item.imageInsets = UIEdgeInsets(top: -2, left: 0, bottom: 2, right: 0)
+        if #available(iOS 26.0, *) {
+            return UITabBarItem(title: title, image: UIImage(systemName: systemImage), tag: index)
         }
+        let configuration = UIImage.SymbolConfiguration(pointSize: 20, weight: .medium)
+        let item = UITabBarItem(title: title, image: UIImage(systemName: systemImage, withConfiguration: configuration), tag: index)
+        item.imageInsets = UIEdgeInsets(top: -2, left: 0, bottom: 2, right: 0)
         return item
     }
 }

@@ -200,8 +200,7 @@ final class ReaderContentsViewController: UIViewController, UITableViewDataSourc
         selector.translatesAutoresizingMaskIntoConstraints = false
         selector.accessibilityIdentifier = "reader.contents.segments"
         selector.isLayoutMarginsRelativeArrangement = true
-        selector.directionalLayoutMargins = NSDirectionalEdgeInsets(top: 4, leading: 4, bottom: 4, trailing: 4)
-        MargenTheme.Interface.card(selector, fill: MargenTheme.Companion.inset, radius: 23)
+        selector.directionalLayoutMargins = NSDirectionalEdgeInsets(top: 0, leading: 0, bottom: 4, trailing: 0)
         for destination in Segment.allCases {
             let button = UIButton(type: .system)
             button.accessibilityIdentifier = "reader.contents.segment.\(destination.rawValue)"
@@ -255,6 +254,8 @@ final class ReaderContentsViewController: UIViewController, UITableViewDataSourc
             )
             configuration.contentInsets = NSDirectionalEdgeInsets(top: 8, leading: 4, bottom: 8, trailing: 4)
             configuration.titleAlignment = .center
+            configuration.cornerStyle = .fixed
+            configuration.background.cornerRadius = 8
             configuration.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { attributes in
                 var attributes = attributes
                 attributes.font = palette.font(.footnote, weight: selected ? .bold : .semibold)
@@ -330,11 +331,16 @@ final class ReaderContentsViewController: UIViewController, UITableViewDataSourc
         cell.accessoryType = isCurrent ? .none : .disclosureIndicator
         var background = UIBackgroundConfiguration.clear()
         background.backgroundColor = isCurrent ? MargenTheme.Companion.selection : .clear
-        background.cornerRadius = 15
+        background.cornerRadius = 7
         background.backgroundInsets = NSDirectionalEdgeInsets(top: 2, leading: 0, bottom: 2, trailing: 0)
         cell.backgroundConfiguration = background
         cell.accessibilityTraits = isCurrent ? [.button, .selected] : .button
-        cell.accessibilityHint = segment == .annotations ? "Abre el pasaje de esta nota" : nil
+        if segment == .annotations {
+            cell.accessibilityHint = annotationRows[indexPath.row].annotation.noteText != nil
+                ? "Abre el contenido de la nota" : "Abre el fragmento resaltado"
+        } else {
+            cell.accessibilityHint = nil
+        }
         return cell
     }
 
@@ -455,7 +461,7 @@ final class BookSearchViewController: UIViewController, UISearchBarDelegate, UIT
             table.topAnchor.constraint(equalTo: searchBar.bottomAnchor),
             table.leadingAnchor.constraint(equalTo: view.layoutMarginsGuide.leadingAnchor),
             table.trailingAnchor.constraint(equalTo: view.layoutMarginsGuide.trailingAnchor),
-            table.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+            table.bottomAnchor.constraint(equalTo: view.keyboardLayoutGuide.topAnchor),
 
         ])
 
@@ -547,12 +553,12 @@ final class BookSearchViewController: UIViewController, UISearchBarDelegate, UIT
         var configuration = UIListContentConfiguration.subtitleCell()
         let showSection = indexPath.row == 0 || results[indexPath.row - 1].sectionIndex != result.sectionIndex
         let snippet = NSMutableAttributedString(string: result.snippet, attributes: [
-            .font: MargenTheme.TabContent.font(.subheadline),
+            .font: MargenTheme.serif(.subheadline),
             .foregroundColor: MargenTheme.Companion.text,
         ])
         if NSMaxRange(result.snippetMatch) <= snippet.length {
             snippet.addAttributes([
-                .font: MargenTheme.TabContent.font(.subheadline, weight: .bold),
+                .font: MargenTheme.serif(.subheadline, weight: .semibold),
                 .backgroundColor: MargenTheme.Companion.selection,
             ], range: result.snippetMatch)
         }
@@ -567,7 +573,7 @@ final class BookSearchViewController: UIViewController, UISearchBarDelegate, UIT
         configuration.secondaryTextProperties.numberOfLines = 0
         configuration.textToSecondaryTextVerticalPadding = 5
         configuration.directionalLayoutMargins = NSDirectionalEdgeInsets(top: 12, leading: 14, bottom: 12, trailing: 14)
-        configuration.secondaryTextProperties.color = .secondaryLabel
+        configuration.secondaryTextProperties.color = MargenTheme.Companion.muted
         configuration.textProperties.font = MargenTheme.TabContent.font(.footnote, weight: .semibold)
         configuration.textProperties.color = MargenTheme.Companion.marginal
         var background = UIBackgroundConfiguration.clear()
@@ -682,8 +688,8 @@ final class ReaderNoteDetailViewController: UIViewController {
 
         let quoteLabel = UILabel()
         quoteLabel.text = quote
-        quoteLabel.font = MargenTheme.TabContent.font(.body)
-        quoteLabel.textColor = MargenTheme.Companion.muted
+        quoteLabel.font = MargenTheme.serif(.body)
+        quoteLabel.textColor = MargenTheme.Companion.text
         quoteLabel.adjustsFontForContentSizeCategory = true
         quoteLabel.numberOfLines = 0
         note.font = MargenTheme.TabContent.font(.title3)
@@ -698,16 +704,23 @@ final class ReaderNoteDetailViewController: UIViewController {
         jump.addAction(UIAction { [weak self] _ in self?.onJump?() }, for: .primaryActionTriggered)
 
         let delete = UIButton(type: .system)
-        delete.configuration = .plain()
-        delete.configuration?.title = "Eliminar nota"
+        delete.configuration = MargenTheme.Companion.link("Eliminar nota", symbol: "trash")
         delete.configuration?.baseForegroundColor = MargenTheme.Companion.destructiveText
         delete.addAction(UIAction { [weak self] _ in self?.confirmDeletion() }, for: .primaryActionTriggered)
 
-        let stack = UIStackView(arrangedSubviews: [note, quoteHeading, quoteLabel, jump, delete])
+        let quoteBody = UIStackView(arrangedSubviews: [quoteHeading, quoteLabel])
+        quoteBody.axis = .vertical
+        quoteBody.spacing = 6
+        let margin = UIView()
+        margin.backgroundColor = MargenTheme.Companion.marginal
+        margin.widthAnchor.constraint(equalToConstant: 2).isActive = true
+        let quotation = UIStackView(arrangedSubviews: [margin, quoteBody])
+        quotation.spacing = 12
+        let stack = UIStackView(arrangedSubviews: [note, quotation, jump, delete])
         stack.axis = .vertical
         stack.spacing = 12
         stack.setCustomSpacing(24, after: note)
-        stack.setCustomSpacing(20, after: quoteLabel)
+        stack.setCustomSpacing(20, after: quotation)
         stack.translatesAutoresizingMaskIntoConstraints = false
 
         let scroll = UIScrollView()
@@ -751,7 +764,7 @@ final class BookAudioSheetViewController: UIViewController {
 
     private typealias Style = MargenTheme.Companion
     private let cover = CompanionDocumentArtworkView()
-    private let listeningArt = UIImageView(image: UIImage(named: "ListeningBook"))
+    private let listeningArt = MargiView(context: .listening)
     private let titleLabel = UILabel()
     private let stateLabel = UILabel()
     private let disclosure = UIStackView()
@@ -840,44 +853,36 @@ final class BookAudioSheetViewController: UIViewController {
         styled(deleteButton, title: "Eliminar audio preparado", symbol: "trash")
         deleteButton.configuration?.baseForegroundColor = Style.destructiveText
 
-        let artwork = UIView()
-        artwork.accessibilityElementsHidden = true
-        artwork.heightAnchor.constraint(equalToConstant: 106).isActive = true
-        let width = artwork.widthAnchor.constraint(equalToConstant: 80)
-        width.isActive = true
-        listeningArt.contentMode = .scaleAspectFit
-        for item in [cover, listeningArt] {
-            item.translatesAutoresizingMaskIntoConstraints = false
-            artwork.addSubview(item)
-            NSLayoutConstraint.activate([
-                item.leadingAnchor.constraint(equalTo: artwork.leadingAnchor),
-                item.topAnchor.constraint(equalTo: artwork.topAnchor),
-                item.widthAnchor.constraint(equalToConstant: 80),
-                item.bottomAnchor.constraint(equalTo: artwork.bottomAnchor),
-            ])
-        }
+        cover.widthAnchor.constraint(equalToConstant: 73).isActive = true
+        cover.heightAnchor.constraint(equalToConstant: 98).isActive = true
         let book = UIStackView(arrangedSubviews: [titleLabel, stateLabel])
         book.axis = .vertical
         book.spacing = 5
-        let identity = UIStackView(arrangedSubviews: [artwork, book])
+        let identity = UIStackView(arrangedSubviews: [cover, book])
         identity.spacing = 14
+        let fullTitleWidth = book.widthAnchor.constraint(equalTo: identity.widthAnchor)
         let arrangeIdentity = { (category: UIContentSizeCategory) in
             let stacked = category.isAccessibilityCategory
             identity.axis = stacked ? .vertical : .horizontal
-            identity.alignment = stacked ? .fill : .center
-            width.isActive = !stacked
+            identity.alignment = stacked ? .leading : .center
+            fullTitleWidth.isActive = stacked
         }
         arrangeIdentity(traitCollection.preferredContentSizeCategory)
         registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (sheet: BookAudioSheetViewController, _) in
             arrangeIdentity(sheet.traitCollection.preferredContentSizeCategory)
         }
-        let summary = UIStackView(arrangedSubviews: [identity, statusLabel, progressView, progressLabel, spinner])
+        listeningArt.widthAnchor.constraint(equalToConstant: 56).withFallbackPriority().isActive = true
+        listeningArt.heightAnchor.constraint(equalToConstant: 56).withFallbackPriority().isActive = true
+        let status = UIStackView(arrangedSubviews: [statusLabel, listeningArt])
+        status.alignment = .center
+        status.spacing = 10
+        let summary = UIStackView(arrangedSubviews: [identity, status, progressView, progressLabel, spinner])
         summary.axis = .vertical
         summary.spacing = 7
         summary.setCustomSpacing(13, after: identity)
         summary.isLayoutMarginsRelativeArrangement = true
         summary.directionalLayoutMargins = NSDirectionalEdgeInsets(top: 16, leading: 19, bottom: 20, trailing: 19)
-        MargenTheme.Interface.card(summary, fill: Style.transport, radius: palette.radius)
+        MargenTheme.Interface.card(summary, fill: Style.transport, radius: 14)
 
         let disclosureTitle = UILabel()
         palette.style(disclosureTitle, as: .subheadline, weight: .bold)
@@ -886,11 +891,11 @@ final class BookAudioSheetViewController: UIViewController {
         disclosure.axis = .vertical
         disclosure.spacing = 6
         disclosure.isLayoutMarginsRelativeArrangement = true
-        disclosure.directionalLayoutMargins = NSDirectionalEdgeInsets(top: 13, leading: 14, bottom: 13, trailing: 14)
+        disclosure.directionalLayoutMargins = NSDirectionalEdgeInsets(top: 9, leading: 0, bottom: 4, trailing: 0)
+        disclosure.addArrangedSubview(Style.divider())
         disclosure.addArrangedSubview(disclosureTitle)
         disclosure.addArrangedSubview(disclosureLabel)
         disclosureTitle.textColor = Style.olive
-        MargenTheme.Interface.card(disclosure, fill: Style.journal, radius: 12)
 
         let scroll = UIScrollView()
         scroll.alwaysBounceVertical = true
@@ -959,9 +964,7 @@ final class BookAudioSheetViewController: UIViewController {
             return
         }
         titleLabel.text = document.title
-        cover.isHidden = document.format == .txt
-        listeningArt.isHidden = !cover.isHidden
-        if !cover.isHidden { cover.configure(document) }
+        cover.configure(document)
 
         let counts = preparation.counts(documentID: documentID, context: context)
         let optedIn = document.audioOptInAt != nil
@@ -1055,6 +1058,7 @@ final class BookAudioSheetViewController: UIViewController {
 /// audio is opt-in and off by default, with a plain statement that the text
 /// will be sent to Deepgram.
 final class ImportOptionsViewController: UIViewController {
+    private typealias Style = MargenTheme.Companion
     var onConfirm: ((_ wantsBookAudio: Bool) -> Void)?
     /// Runs when the sheet closes without confirming, so the import
     /// coordinator can release its manual-presentation hold.
@@ -1063,18 +1067,16 @@ final class ImportOptionsViewController: UIViewController {
 
     private let titleLabel: UILabel = {
         let label = UILabel()
-        label.font = MargenTheme.sans(.title3, weight: .semibold)
-        label.numberOfLines = 0
-        label.adjustsFontForContentSizeCategory = true
+        Style.Typography.style(label, as: .title2, weight: .bold)
+        label.textColor = Style.text
+        label.accessibilityTraits = .header
         return label
     }()
 
     private let baseLabel: UILabel = {
         let label = UILabel()
-        label.font = MargenTheme.sans(.subheadline)
-        label.textColor = .secondaryLabel
-        label.numberOfLines = 0
-        label.adjustsFontForContentSizeCategory = true
+        Style.Typography.style(label, as: .subheadline)
+        label.textColor = Style.muted
         label.text = "El archivo se copiará a este iPhone. El texto se queda en el dispositivo salvo lo que apruebes a continuación."
         return label
     }()
@@ -1082,19 +1084,17 @@ final class ImportOptionsViewController: UIViewController {
     private let audioToggle = UISwitch()
     private let audioTitleLabel: UILabel = {
         let label = UILabel()
-        label.font = MargenTheme.sans(.subheadline, weight: .semibold)
-        label.numberOfLines = 0
-        label.adjustsFontForContentSizeCategory = true
+        Style.Typography.style(label, as: .subheadline, weight: .semibold)
+        label.textColor = Style.text
+        label.isAccessibilityElement = false
         label.text = "Preparar audio de todo el libro"
         return label
     }()
 
     private let audioDetailLabel: UILabel = {
         let label = UILabel()
-        label.font = MargenTheme.sans(.footnote)
-        label.textColor = .secondaryLabel
-        label.numberOfLines = 0
-        label.adjustsFontForContentSizeCategory = true
+        Style.Typography.style(label, as: .footnote)
+        label.textColor = Style.muted
         label.text = "Desactivado de forma predeterminada. Si lo activas, el texto del documento se enviará a Deepgram, "
             + "por fragmentos, para generar el audio. La importación y la lectura funcionan igual sin esta opción."
         return label
@@ -1120,20 +1120,22 @@ final class ImportOptionsViewController: UIViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = .systemBackground
+        view.backgroundColor = Style.canvas
+        Style.styleNavigation(navigationItem)
         navigationItem.rightBarButtonItem = UIBarButtonItem(title: "Cerrar", primaryAction: UIAction { [weak self] _ in
             self?.dismiss(animated: true)
         })
 
         audioToggle.isOn = false
         audioToggle.accessibilityLabel = "Preparar audio de todo el libro"
+        audioToggle.onTintColor = Style.olive
+        audioToggle.setContentCompressionResistancePriority(.required, for: .horizontal)
+        audioToggle.setContentHuggingPriority(.required, for: .horizontal)
 
-        importButton.configuration = .borderedProminent()
-        importButton.configuration?.title = "Importar"
+        importButton.configuration = Style.primary("Importar", symbol: "arrow.down.doc")
         importButton.translatesAutoresizingMaskIntoConstraints = false
         importButton.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
-        cancelButton.configuration = .bordered()
-        cancelButton.configuration?.title = "Cancelar"
+        cancelButton.configuration = Style.link("Cancelar")
         cancelButton.translatesAutoresizingMaskIntoConstraints = false
         cancelButton.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
 
@@ -1142,21 +1144,56 @@ final class ImportOptionsViewController: UIViewController {
         toggleRow.alignment = .center
         toggleRow.spacing = MargenTheme.Spacing.m
 
+        let stackedAudioTitle = audioTitleLabel.widthAnchor.constraint(equalTo: toggleRow.widthAnchor)
+        let layoutToggle = { (category: UIContentSizeCategory) in
+            let stacked = category.isAccessibilityCategory
+            toggleRow.axis = stacked ? .vertical : .horizontal
+            toggleRow.alignment = stacked ? .leading : .center
+            stackedAudioTitle.isActive = stacked
+        }
+        layoutToggle(traitCollection.preferredContentSizeCategory)
+        registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (controller: ImportOptionsViewController, _) in
+            layoutToggle(controller.traitCollection.preferredContentSizeCategory)
+        }
+
+        let file = UIStackView(arrangedSubviews: [titleLabel, baseLabel])
+        file.axis = .vertical
+        file.spacing = 6
+        let artwork = MargiView(context: .importing)
+        artwork.heightAnchor.constraint(equalToConstant: 70).isActive = true
+        artwork.widthAnchor.constraint(equalToConstant: 70).isActive = true
+        let introduction = UIStackView(arrangedSubviews: [file, artwork])
+        introduction.alignment = .center
+        introduction.spacing = 12
+
         let stack = UIStackView(arrangedSubviews: [
-            titleLabel, baseLabel, toggleRow, audioDetailLabel, importButton, cancelButton,
+            introduction, Style.divider(), toggleRow, audioDetailLabel, importButton, cancelButton,
         ])
         stack.axis = .vertical
         stack.alignment = .fill
         stack.spacing = MargenTheme.Spacing.m
         stack.setCustomSpacing(MargenTheme.Spacing.l, after: audioDetailLabel)
         stack.translatesAutoresizingMaskIntoConstraints = false
-        view.addSubview(stack)
+        let scroll = UIScrollView()
+        scroll.alwaysBounceVertical = true
+        scroll.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(scroll)
+        scroll.addSubview(stack)
+
+        let preferredWidth = stack.widthAnchor.constraint(equalTo: scroll.frameLayoutGuide.widthAnchor, constant: -40)
+        preferredWidth.priority = UILayoutPriority(999)
 
         NSLayoutConstraint.activate([
-            stack.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: MargenTheme.Spacing.xl),
-            stack.leadingAnchor.constraint(equalTo: view.layoutMarginsGuide.leadingAnchor),
-            stack.trailingAnchor.constraint(equalTo: view.layoutMarginsGuide.trailingAnchor),
-            stack.bottomAnchor.constraint(lessThanOrEqualTo: view.safeAreaLayoutGuide.bottomAnchor),
+            scroll.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
+            scroll.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor),
+            scroll.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor),
+            scroll.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor),
+            scroll.contentLayoutGuide.widthAnchor.constraint(equalTo: scroll.frameLayoutGuide.widthAnchor),
+            stack.centerXAnchor.constraint(equalTo: scroll.frameLayoutGuide.centerXAnchor),
+            stack.topAnchor.constraint(equalTo: scroll.contentLayoutGuide.topAnchor, constant: MargenTheme.Spacing.xl),
+            stack.bottomAnchor.constraint(equalTo: scroll.contentLayoutGuide.bottomAnchor, constant: -MargenTheme.Spacing.xl),
+            stack.widthAnchor.constraint(lessThanOrEqualToConstant: 600),
+            preferredWidth,
         ])
 
         importButton.addAction(UIAction { [weak self] _ in

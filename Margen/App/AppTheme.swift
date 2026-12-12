@@ -92,27 +92,48 @@ enum MargenTheme {
 
 // Presentation tokens shared by the UIKit interface.
 extension MargenTheme {
+    /// Neutral dark chrome and semantic accents for Reading Companion.
+    enum Obsidian {
+        static let canvas: UInt32 = 0x000000
+        static let alternate: UInt32 = 0x101010
+        static let surface: UInt32 = 0x1C1C1E
+        static let elevated: UInt32 = 0x29292B
+        static let secondarySurface: UInt32 = 0x343436
+        static let separator: UInt32 = 0x38383A
+        static let strongOutline: UInt32 = 0x88878A
+        static let text: UInt32 = 0xF5F3EF
+        static let secondaryText: UInt32 = 0xB5B2AE
+        static let tertiaryText: UInt32 = 0x8E8E93
+        static let higherContrastText: UInt32 = 0xD4D0CA
+        static let amber: UInt32 = 0xF6BD68
+        static let lavender: UInt32 = 0xC7A9E8
+        static let olive: UInt32 = 0xA8B38B
+        static let peach: UInt32 = 0xE7B29A
+        static let orange: UInt32 = 0xFF8A35
+        static let error: UInt32 = 0xFFA5A2
+    }
+
     enum TabContent {
-        static let canvas = adaptive(light: 0xF5F5F3, dark: 0x121212)
-        static let surface = adaptive(light: 0xFFFFFF, dark: 0x252525)
-        static let raisedSurface = adaptive(light: 0xECECE8, dark: 0x333333)
-        static let inactiveHeatmapCell = adaptive(light: 0xECECE8, dark: 0x3D3D3D)
-        static let text = adaptive(light: 0x101010, dark: 0xF4F4F2)
-        static let secondaryText = adaptive(light: 0x52524D, dark: 0xB5B5B5)
-        static let featured = adaptive(light: 0x101010, dark: 0x252525)
-        static let importSurface = adaptive(light: 0xF1DDF4, dark: 0x392D3D)
-        static let tabCapsule = adaptive(light: 0xEEECE8, dark: 0x232026)
-        static let tabEdge = adaptive(light: 0xD5CFC6, dark: 0x55495A)
-        static let selectedTab = adaptive(light: 0xFFFFFF, dark: 0x503D5B)
-        static let contrastAction = adaptive(light: 0x101010, dark: 0xF4F4F2)
+        static let canvas = adaptive(light: 0xF5F5F3, dark: Obsidian.canvas)
+        static let surface = adaptive(light: 0xFFFFFF, dark: Obsidian.surface)
+        static let raisedSurface = adaptive(light: 0xECECE8, dark: Obsidian.elevated)
+        static let inactiveHeatmapCell = adaptive(light: 0xECECE8, dark: Obsidian.secondarySurface)
+        static let text = adaptive(light: 0x101010, dark: Obsidian.text, highDark: 0xFFFFFF)
+        static let secondaryText = adaptive(light: 0x52524D, dark: Obsidian.secondaryText, highLight: 0x3B3B37, highDark: Obsidian.higherContrastText)
+        static let featured = adaptive(light: 0x101010, dark: Obsidian.surface)
+        static let importSurface = adaptive(light: 0xF1DDF4, dark: Obsidian.surface)
+        static let tabCapsule = adaptive(light: 0xEEECE8, dark: Obsidian.elevated)
+        static let tabEdge = adaptive(light: 0xD5CFC6, dark: Obsidian.separator, highLight: 0x767272, highDark: Obsidian.strongOutline)
+        static let selectedTab = adaptive(light: 0xFFFFFF, dark: Obsidian.secondarySurface)
+        static let contrastAction = adaptive(light: 0x101010, dark: Obsidian.text)
         static let onContrastAction = adaptive(light: 0xFFFFFF, dark: 0x101010)
         static let ink = color(0x101010)
-        static let action = adaptive(light: 0x101010, dark: 0x333333)
-        static let orange = color(0xFF771C)
-        static let lavender = adaptive(light: 0xDDA9E7, dark: 0xC9A0D5)
+        static let action = adaptive(light: 0x101010, dark: Obsidian.elevated)
+        static let orange = adaptive(light: 0xFF771C, dark: Obsidian.orange)
+        static let lavender = adaptive(light: 0xDDA9E7, dark: Obsidian.lavender)
         static let rose = adaptive(light: 0xF5CBF1, dark: 0xE8BCE1)
-        static let peach = adaptive(light: 0xF6D6BB, dark: 0xE7BDA0)
-        static let accentText = adaptive(light: 0x99390D, dark: 0xFF9F63)
+        static let peach = adaptive(light: 0xF6D6BB, dark: Obsidian.peach)
+        static let accentText = adaptive(light: 0x99390D, dark: Obsidian.orange, highDark: Obsidian.amber)
         static let margin: CGFloat = 20
         static let radius: CGFloat = 24
         static let tileRadius: CGFloat = 22
@@ -200,9 +221,13 @@ extension MargenTheme {
             return configuration
         }
 
-        fileprivate static func adaptive(light: UInt32, dark: UInt32) -> UIColor {
+        fileprivate static func adaptive(
+            light: UInt32, dark: UInt32, highLight: UInt32? = nil, highDark: UInt32? = nil
+        ) -> UIColor {
             UIColor { traits in
-                color(traits.userInterfaceStyle == .dark ? dark : light)
+                let high = traits.accessibilityContrast == .high
+                if traits.userInterfaceStyle == .dark { return color(high ? highDark ?? dark : dark) }
+                return color(high ? highLight ?? light : light)
             }
         }
 
@@ -217,17 +242,36 @@ extension MargenTheme {
     }
 }
 
+@MainActor
+enum MargenMotion {
+    static let confirmation: TimeInterval = 0.16
+    static let context: TimeInterval = 0.24
+
+    static func permitsAnimation(in view: UIView) -> Bool {
+        view.window != nil && UIApplication.shared.applicationState == .active
+            && !UIAccessibility.isReduceMotionEnabled
+    }
+
+    static func reveal(_ view: UIView, from alpha: CGFloat = 0.7, duration: TimeInterval = context) {
+        guard permitsAnimation(in: view) else { return }
+        view.alpha = alpha
+        UIView.animate(withDuration: duration, delay: 0, options: [.allowUserInteraction, .beginFromCurrentState]) {
+            view.alpha = 1
+        }
+    }
+}
+
 extension MargenTheme {
     /// Chrome and contextual surfaces. Document rendering owns its own palette and fonts.
     @MainActor
     enum Interface {
         typealias Palette = TabContent
 
-        static let selection = Palette.adaptive(light: 0xF1DDF4, dark: 0x47344F)
-        static let destructiveText = Palette.adaptive(light: 0xA12729, dark: 0xFFA5A2)
-        static let warning = Palette.adaptive(light: 0xFAE4D1, dark: 0x472D23)
-        static let player = Palette.color(0x1C1A20)
-        static let playerSecondary = Palette.color(0xD1CAD5)
+        static let selection = Palette.adaptive(light: 0xF1DDF4, dark: 0x352E3C)
+        static let destructiveText = Palette.adaptive(light: 0xA12729, dark: Obsidian.error)
+        static let warning = Palette.adaptive(light: 0xFAE4D1, dark: 0x32291F)
+        static let player = Palette.color(Obsidian.surface)
+        static let playerSecondary = Palette.color(Obsidian.secondaryText)
 
         static func card(_ view: UIView, fill: UIColor = Palette.surface, radius: CGFloat = Palette.rowRadius) {
             view.backgroundColor = fill
@@ -275,6 +319,12 @@ extension MargenTheme {
             _ item: UINavigationItem, background: UIColor = Palette.canvas, foreground: UIColor = Palette.text,
             divider: UIColor = .clear
         ) {
+            if #available(iOS 26, *) {
+                item.standardAppearance = nil
+                item.scrollEdgeAppearance = nil
+                item.compactAppearance = nil
+                return
+            }
             let appearance = navigationAppearance(background: background, foreground: foreground, divider: divider)
             item.standardAppearance = appearance
             item.scrollEdgeAppearance = appearance
@@ -323,35 +373,38 @@ extension MargenTheme {
     enum Companion {
         typealias Typography = TabContent
 
-        static let canvas = Typography.adaptive(light: 0xFFFBF3, dark: 0x21172B)
-        static let surface = Typography.adaptive(light: 0xFFFFFF, dark: 0x2C2037)
-        static let inset = Typography.adaptive(light: 0xF4EDE4, dark: 0x362942)
-        static let text = Typography.adaptive(light: 0x2E163A, dark: 0xFFF1E4)
-        static let muted = Typography.adaptive(light: 0x66506F, dark: 0xD2BDDA)
-        static let lilac = Typography.adaptive(light: 0xECDFF4, dark: 0x3A2947)
-        static let marker = Typography.adaptive(light: 0xF5BD68, dark: 0xF4BD7E)
+        static let canvas = Typography.adaptive(light: 0xFFFBF3, dark: Obsidian.canvas)
+        static let surface = Typography.adaptive(light: 0xFFFFFF, dark: Obsidian.surface)
+        static let inset = Typography.adaptive(light: 0xF4EDE4, dark: Obsidian.alternate)
+        static let elevated = Typography.adaptive(light: 0xF7F2EB, dark: Obsidian.elevated)
+        static let text = Typography.adaptive(light: 0x2E163A, dark: Obsidian.text, highDark: 0xFFFFFF)
+        static let muted = Typography.adaptive(light: 0x66506F, dark: Obsidian.secondaryText, highLight: 0x4E3B56, highDark: Obsidian.higherContrastText)
+        static let tertiary = Typography.adaptive(light: 0x706674, dark: Obsidian.tertiaryText, highLight: 0x554B58, highDark: Obsidian.secondaryText)
+        static let lilac = Typography.adaptive(light: 0xECDFF4, dark: Obsidian.elevated)
+        static let marker = Typography.adaptive(light: 0xF5BD68, dark: Obsidian.amber)
         static let ink = Typography.color(0x2E163A)
-        static let olive = Typography.adaptive(light: 0x676133, dark: 0xDFD199)
-        static let journal = Typography.adaptive(light: 0xF1EEDC, dark: 0x342F29)
-        static let rule = Typography.adaptive(light: 0xD9C8DB, dark: 0x665170)
-        static let inactiveDay = Typography.adaptive(light: 0xDDD8BF, dark: 0x544F42)
-        static let tabMaterial = Typography.adaptive(light: 0xF6ECF5, dark: 0x31223E)
-        static let tabSelection = Typography.adaptive(light: 0xE8D3F1, dark: 0x574064)
-        static let formatPDF = Typography.adaptive(light: 0xEAE7CF, dark: 0x463D30)
-        static let formatTXT = Typography.adaptive(light: 0xF9E8CF, dark: 0x523525)
-        static let marginal = Typography.adaptive(light: 0x745080, dark: 0xDAC1E8)
-        static let selection = Typography.adaptive(light: 0xECDFF4, dark: 0x483456)
-        static let successFill = Typography.adaptive(light: 0xE8EBD9, dark: 0x303B30)
-        static let successText = Typography.adaptive(light: 0x405231, dark: 0xCBDFC1)
-        static let warningFill = Typography.adaptive(light: 0xF8E8CB, dark: 0x493326)
-        static let warningText = Typography.adaptive(light: 0x764515, dark: 0xFFD9A7)
-        static let errorFill = Typography.adaptive(light: 0xF6E1E2, dark: 0x4D293A)
-        static let destructiveText = Typography.adaptive(light: 0x90253A, dark: 0xFFBAC5)
-        static let disabledFill = Typography.adaptive(light: 0xEDE6DE, dark: 0x372C40)
-        static let disabledText = Typography.adaptive(light: 0x695B69, dark: 0xBCAABC)
-        static let transport = Typography.color(0x2E163A)
-        static let transportText = Typography.color(0xFFF1E4)
-        static let transportDetail = Typography.color(0xECDFF4)
+        static let olive = Typography.adaptive(light: 0x676133, dark: Obsidian.olive, highDark: 0xCDDAAD)
+        static let journal = Typography.adaptive(light: 0xF1EEDC, dark: Obsidian.surface)
+        static let rule = Typography.adaptive(light: 0xD9C8DB, dark: Obsidian.separator, highLight: 0x767272, highDark: Obsidian.strongOutline)
+        static let outline = Typography.adaptive(light: 0x918498, dark: Obsidian.strongOutline, highLight: 0x6C606F, highDark: Obsidian.higherContrastText)
+        static let inactiveDay = Typography.adaptive(light: 0xDDD8BF, dark: Obsidian.secondarySurface)
+        static let tabMaterial = Typography.adaptive(light: 0xF6ECF5, dark: Obsidian.elevated)
+        static let tabSelection = Typography.adaptive(light: 0xE8D3F1, dark: Obsidian.secondarySurface, highDark: 0x48484A)
+        static let formatPDF = Typography.adaptive(light: 0xEAE7CF, dark: 0x2C3025)
+        static let formatTXT = Typography.adaptive(light: 0xF9E8CF, dark: 0x302622)
+        static let marginal = Typography.adaptive(light: 0x745080, dark: Obsidian.lavender, highLight: 0x553762, highDark: 0xE0CEF1)
+        static let selection = Typography.adaptive(light: 0xECDFF4, dark: 0x352E3C)
+        static let successFill = Typography.adaptive(light: 0xE8EBD9, dark: 0x262A21)
+        static let successText = Typography.adaptive(light: 0x405231, dark: Obsidian.olive, highDark: 0xCDDAAD)
+        static let warningFill = Typography.adaptive(light: 0xF8E8CB, dark: 0x32291F)
+        static let warningText = Typography.adaptive(light: 0x764515, dark: 0xFFD4A0)
+        static let errorFill = Typography.adaptive(light: 0xF6E1E2, dark: 0x342426)
+        static let destructiveText = Typography.adaptive(light: 0x90253A, dark: Obsidian.error, highDark: 0xFFD0CE)
+        static let disabledFill = Typography.adaptive(light: 0xEDE6DE, dark: Obsidian.elevated)
+        static let disabledText = Typography.adaptive(light: 0x695B69, dark: Obsidian.secondaryText)
+        static let transport = Typography.color(Obsidian.surface)
+        static let transportText = Typography.adaptive(light: Obsidian.text, dark: Obsidian.text, highLight: 0xFFFFFF, highDark: 0xFFFFFF)
+        static let transportDetail = Typography.adaptive(light: Obsidian.secondaryText, dark: Obsidian.secondaryText, highLight: Obsidian.higherContrastText, highDark: Obsidian.higherContrastText)
 
         static func displaySectionTitle(_ title: String) -> String {
             title == title.uppercased() && title != title.lowercased() ? title.capitalized : title

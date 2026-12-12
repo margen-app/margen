@@ -27,6 +27,22 @@ final class ParagraphHelpViewController: UIViewController {
             case .explain: "Explícalo tú"
             }
         }
+
+        @MainActor var accent: UIColor {
+            switch self {
+            case .hint: Style.olive
+            case .claro: Style.marginal
+            case .explain: Style.warningText
+            }
+        }
+
+        var companion: MargiContext {
+            switch self {
+            case .hint: .hint
+            case .claro: .clarity
+            case .explain: .selfExplanation
+            }
+        }
     }
 
     let paragraph: String
@@ -52,6 +68,7 @@ final class ParagraphHelpViewController: UIViewController {
     private let scrollView = UIScrollView()
     private let contentStack = UIStackView()
     private let fragmentTextLabel = UITextView()
+    private let toolCompanion = MargiView(context: .hint)
     private let toggleFragmentButton = UIButton(type: .system)
     private let hintActionButton = UIButton(type: .system)
     private let claroActionButton = UIButton(type: .system)
@@ -64,6 +81,10 @@ final class ParagraphHelpViewController: UIViewController {
     private let explanationPlaceholder = UILabel()
     private let consentToggle = UISwitch()
     private let consentLabel = UILabel()
+    private let explanationConsentRow = UIStackView()
+    private lazy var stackedConsentCopyWidth = consentLabel.widthAnchor.constraint(
+        equalTo: explanationConsentRow.layoutMarginsGuide.widthAnchor
+    )
     private let submitButton = UIButton(type: .system)
     private let tooLongLabel = UILabel()
     private let claroPicker = UISegmentedControl(items: ["Original", "Claro"])
@@ -114,6 +135,7 @@ final class ParagraphHelpViewController: UIViewController {
 
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
+        layoutExplanationConsent()
         let height = scrollView.bounds.height
         if height < lastViewportHeight, explanationEditor.isFirstResponder {
             let caret = explanationEditor.selectedTextRange.map { explanationEditor.caretRect(for: $0.end) }
@@ -166,12 +188,15 @@ final class ParagraphHelpViewController: UIViewController {
 
     private func buildFragmentHeader() {
         let kicker = UIStackView(arrangedSubviews: [
-            icon("text.quote", 12, .secondaryLabel),
-            headerLabel("Fragmento seleccionado", style: .caption1, weight: .semibold, color: .secondaryLabel),
+            icon("text.quote", 12, Style.muted),
+            headerLabel("Fragmento seleccionado", style: .caption1, weight: .semibold, color: Style.muted),
+            toolCompanion,
         ])
         kicker.axis = .horizontal
         kicker.spacing = 6
         kicker.alignment = .center
+        toolCompanion.widthAnchor.constraint(equalToConstant: 42).withFallbackPriority().isActive = true
+        toolCompanion.heightAnchor.constraint(equalToConstant: 42).withFallbackPriority().isActive = true
 
         fragmentTextLabel.isEditable = false
         fragmentTextLabel.isScrollEnabled = false
@@ -214,19 +239,17 @@ final class ParagraphHelpViewController: UIViewController {
         section.axis = .vertical
         section.spacing = MargenTheme.Spacing.s
         section.isLayoutMarginsRelativeArrangement = true
-        section.directionalLayoutMargins = NSDirectionalEdgeInsets(top: 14, leading: 16, bottom: 8, trailing: 16)
+        section.directionalLayoutMargins = NSDirectionalEdgeInsets(top: 2, leading: 14, bottom: 4, trailing: 4)
         let margin = UIView()
         margin.backgroundColor = Style.marginal
         margin.widthAnchor.constraint(equalToConstant: 3).isActive = true
         let quotation = UIStackView(arrangedSubviews: [margin, section])
-        MargenTheme.Interface.card(quotation, fill: Style.surface, radius: 3)
-        quotation.clipsToBounds = true
         contentStack.addArrangedSubview(quotation)
     }
 
     private func buildActionRow() {
-        func tool(_ title: String, _ detail: String, symbol: String, button: UIButton, id: String) {
-            var appearance = Style.action(title, symbol: symbol, fill: .clear, foreground: Style.text)
+        func tool(_ mode: Mode, _ detail: String, symbol: String, button: UIButton, id: String) {
+            var appearance = Style.action(mode.title, symbol: symbol, fill: .clear, foreground: Style.text)
             appearance.subtitle = detail
             appearance.subtitleLineBreakMode = .byWordWrapping
             appearance.subtitleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { attributes in
@@ -235,6 +258,9 @@ final class ParagraphHelpViewController: UIViewController {
                 attributes.foregroundColor = Style.muted
                 return attributes
             }
+            let accent = mode.accent
+            appearance.imageColorTransformer = UIConfigurationColorTransformer { _ in accent }
+            appearance.titleAlignment = .leading
             appearance.cornerStyle = .fixed
             appearance.background.cornerRadius = 7
             appearance.imagePadding = 12
@@ -245,11 +271,11 @@ final class ParagraphHelpViewController: UIViewController {
             button.accessibilityIdentifier = id
             button.heightAnchor.constraint(greaterThanOrEqualToConstant: 48).isActive = true
         }
-        tool("Pista", "Encuentra una idea para volver al texto.", symbol: "lightbulb",
+        tool(.hint, "Encuentra una idea para volver al texto.", symbol: "lightbulb",
              button: hintActionButton, id: "paragraphHelp.hint")
-        tool("Claro", "Compara el original con una versión más sencilla.", symbol: "text.alignleft",
+        tool(.claro, "Compara el original con una versión más sencilla.", symbol: "text.alignleft",
              button: claroActionButton, id: "paragraphHelp.claro")
-        tool("Explícalo tú", "Escribe tu interpretación y contrástala con el original.", symbol: "square.and.pencil",
+        tool(.explain, "Escribe tu interpretación y contrástala con el original.", symbol: "square.and.pencil",
              button: explainActionButton, id: "paragraphHelp.explain")
 
         hintActionButton.addAction(UIAction { [weak self] _ in self?.requestWithConsent(.hint) }, for: .primaryActionTriggered)
@@ -294,11 +320,53 @@ final class ParagraphHelpViewController: UIViewController {
         consentToggle.accessibilityIdentifier = "paragraphHelp.consent"
         consentToggle.accessibilityLabel = "Acepto enviar este fragmento y mi explicación a un servicio externo de IA."
         consentToggle.addTarget(self, action: #selector(consentChanged), for: .valueChanged)
+        consentToggle.setContentHuggingPriority(.required, for: .horizontal)
+        consentToggle.setContentCompressionResistancePriority(.required, for: .horizontal)
+        consentLabel.text = consentToggle.accessibilityLabel
+        Style.Typography.style(consentLabel, as: .footnote)
+        consentLabel.textColor = Style.text
+        consentLabel.isAccessibilityElement = false
+        explanationConsentRow.spacing = 8
+        explanationConsentRow.alignment = .center
+        explanationConsentRow.insetsLayoutMarginsFromSafeArea = false
+        explanationConsentRow.isLayoutMarginsRelativeArrangement = true
+        explanationConsentRow.addArrangedSubview(consentLabel)
+        explanationConsentRow.addArrangedSubview(consentToggle)
+        layoutExplanationConsent()
+        registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (controller: ParagraphHelpViewController, _) in
+            controller.layoutExplanationConsent()
+        }
         submitButton.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
         submitButton.accessibilityIdentifier = "paragraphHelp.submit"
         submitButton.addTarget(self, action: #selector(submitExplanation), for: .primaryActionTriggered)
         contentStack.addArrangedSubview(explainSection)
         renderExplainContent()
+    }
+
+    private func layoutExplanationConsent() {
+        // UIKit positions the switch by its alignment rect. Keep its full
+        // frame inside the row, as on the separate Repaso consent screen.
+        let alignment = CGRect(origin: .zero, size: consentToggle.intrinsicContentSize)
+        let frame = consentToggle.frame(forAlignmentRect: alignment)
+        let horizontal = max(0, alignment.minX - frame.minX, frame.maxX - alignment.maxX)
+        let vertical = max(0, alignment.minY - frame.minY, frame.maxY - alignment.maxY)
+        let margins = UIEdgeInsets(top: vertical, left: horizontal, bottom: vertical, right: horizontal)
+        if explanationConsentRow.layoutMargins != margins {
+            explanationConsentRow.layoutMargins = margins
+        }
+
+        let width = scrollView.bounds.width
+        let stacked = (width > 0 && width < 375)
+            || traitCollection.preferredContentSizeCategory.isAccessibilityCategory
+        if stacked && explanationConsentRow.axis == .horizontal {
+            explanationConsentRow.axis = .vertical
+            explanationConsentRow.alignment = .leading
+            stackedConsentCopyWidth.isActive = true
+        } else if !stacked && explanationConsentRow.axis == .vertical {
+            stackedConsentCopyWidth.isActive = false
+            explanationConsentRow.axis = .horizontal
+            explanationConsentRow.alignment = .center
+        }
     }
 
     // MARK: - Section renderers
@@ -323,8 +391,18 @@ final class ParagraphHelpViewController: UIViewController {
         claroActionButton.isEnabled = !busy
         for (mode, button) in [(Mode.hint, hintActionButton), (.claro, claroActionButton), (.explain, explainActionButton)] {
             let selected = mode == selectedTool
-            button.configuration?.baseBackgroundColor = selected ? Style.selection : .clear
+            button.configuration?.baseBackgroundColor = selected ? Style.inset : .clear
             button.accessibilityTraits = selected ? [.button, .selected] : .button
+        }
+        let mode = loadingMode ?? selectedTool ?? .hint
+        let showsResponse = switch mode {
+        case .hint: hint != nil
+        case .claro: claro != nil
+        case .explain: feedback != nil
+        }
+        toolCompanion.isHidden = showsResponse && loadingMode == nil
+        if !toolCompanion.isHidden {
+            toolCompanion.setContext(mode.companion, animated: view.window != nil)
         }
     }
 
@@ -418,18 +496,7 @@ final class ParagraphHelpViewController: UIViewController {
         if explanationEditor.text != explanation { explanationEditor.text = explanation }
         rows.append(editorContainer)
 
-        consentLabel.text = "Acepto enviar este fragmento y mi explicación a un servicio externo de IA."
-        consentLabel.font = MargenTheme.TabContent.font(.footnote)
-        consentLabel.numberOfLines = 0
-        consentLabel.textColor = Style.text
-        consentLabel.adjustsFontForContentSizeCategory = true
-
-        consentLabel.isAccessibilityElement = false
-        let consentRow = UIStackView(arrangedSubviews: [consentToggle, consentLabel])
-        consentRow.axis = .horizontal
-        consentRow.alignment = .top
-        consentRow.spacing = 8
-        rows.append(consentRow)
+        rows.append(explanationConsentRow)
 
         if let feedback {
             rows.append(feedbackView(feedback))

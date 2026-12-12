@@ -178,11 +178,9 @@ final class RepasoViewController: UIViewController {
                         self?.model.retryQuestions()
                     }
                 )
-                screen.update(model)
+                screen.update(model, showsCompanion: usesCompanionResults)
                 install(screen)
-                if usesCompanionResults {
-                    screen.showCompanion(animated: justCompletedReview)
-                }
+                if justCompletedReview { screen.revealCompanion() }
                 justCompletedReview = false
             }
         }
@@ -247,10 +245,19 @@ private final class ChooseScreen: RepasoScrollScreen {
 
         let title = makeHeader("Elige una sección")
         title.font = scaledFont(.title2, weight: .bold)
-        contentStack.addArrangedSubview(title)
+        let book = UIStackView(arrangedSubviews: [title])
+        book.axis = .vertical
+        book.spacing = 5
         if let bookTitle = model.documentTitleForDisplay {
-            contentStack.addArrangedSubview(makeHeader(bookTitle))
+            book.addArrangedSubview(makeNote(bookTitle))
         }
+        let artwork = MargiView(context: .reviewPreparation)
+        artwork.widthAnchor.constraint(equalToConstant: 56).isActive = true
+        artwork.heightAnchor.constraint(equalToConstant: 56).isActive = true
+        let introduction = UIStackView(arrangedSubviews: [book, artwork])
+        introduction.alignment = .center
+        introduction.spacing = 12
+        contentStack.addArrangedSubview(introduction)
         contentStack.addArrangedSubview(makeNote(
             "Elige una sección que ya leíste. Se enviarán solo sus párrafos a un servicio externo de IA para generar tres preguntas. El repaso y tus respuestas se guardan en este iPhone."
         ))
@@ -268,7 +275,7 @@ private final class ChooseScreen: RepasoScrollScreen {
             contentStack.addArrangedSubview(makeHeader("Secciones leídas"))
             let list = UIStackView()
             list.axis = .vertical
-            list.spacing = 8
+            list.spacing = 4
             for section in model.readableSections {
                 let row = rowButton(
                     title: section.title,
@@ -279,6 +286,7 @@ private final class ChooseScreen: RepasoScrollScreen {
                         self?.onSelectSection?(section)
                     }
                 )
+                list.addArrangedSubview(ReviewStyle.divider())
                 list.addArrangedSubview(row)
             }
             contentStack.addArrangedSubview(list)
@@ -289,8 +297,9 @@ private final class ChooseScreen: RepasoScrollScreen {
             contentStack.addArrangedSubview(makeHeader("Repasos guardados"))
             let list = UIStackView()
             list.axis = .vertical
-            list.spacing = 8
+            list.spacing = 4
             for session in model.savedSessions {
+                list.addArrangedSubview(ReviewStyle.divider())
                 list.addArrangedSubview(rowButton(
                     title: session.sectionTitle,
                     subtitle: sessionDetail(session),
@@ -643,7 +652,7 @@ private final class QuizScreen: RepasoScrollScreen {
             let options = UIStackView()
             options.axis = .vertical
             options.alignment = .fill
-            options.spacing = 8
+            options.spacing = 1
             var rowButtons: [UIButton] = []
             for optionIndex in question.options.indices {
                 let button = makeRadioOption { [weak self] in
@@ -712,7 +721,7 @@ private final class QuizScreen: RepasoScrollScreen {
         configuration.imagePadding = 10
         configuration.titleAlignment = .leading
         configuration.titleLineBreakMode = .byWordWrapping
-        configuration.background.cornerRadius = MargenTheme.cardRadius
+        configuration.background.cornerRadius = 8
         let button = UIButton(configuration: configuration, primaryAction: UIAction { _ in action() })
         button.contentHorizontalAlignment = .leading
         button.translatesAutoresizingMaskIntoConstraints = false
@@ -724,14 +733,14 @@ private final class QuizScreen: RepasoScrollScreen {
         let accent = ReviewStyle.marginal
         var configuration = button.configuration ?? .plain()
         configuration.image = UIImage(systemName: selected ? "largecircle.fill.circle" : "circle")
-        configuration.baseForegroundColor = selected ? accent : .secondaryLabel
+        configuration.baseForegroundColor = selected ? accent : ReviewStyle.muted
         configuration.background.backgroundColor = selected
-            ? ReviewStyle.selection : ReviewStyle.surface
+            ? ReviewStyle.selection : .clear
         configuration.background.strokeColor = selected ? ReviewStyle.marginal : .clear
         configuration.background.strokeWidth = selected ? 1 : 0
         var attributes = AttributeContainer()
         attributes.font = ReviewStyle.Typography.font(.body, compatibleWith: traitCollection)
-        attributes.foregroundColor = UIColor.label
+        attributes.foregroundColor = ReviewStyle.text
         configuration.attributedTitle = AttributedString(title, attributes: attributes)
         button.configuration = configuration
         button.isAccessibilityElement = true
@@ -745,6 +754,7 @@ private final class QuizScreen: RepasoScrollScreen {
 private final class ResultsScreen: RepasoScrollScreen {
     private let onOpenCitation: (UUID) -> Void
     private let onRetry: () -> Void
+    private weak var companionArtwork: MargiView?
 
     init(
         onOpenCitation: @escaping (UUID) -> Void,
@@ -755,33 +765,51 @@ private final class ResultsScreen: RepasoScrollScreen {
         super.init(spacing: 22, verticalInset: MargenTheme.Spacing.xl, horizontalInset: MargenTheme.contentMargin)
     }
 
-    func update(_ model: RepasoViewModel) {
+    func update(_ model: RepasoViewModel, showsCompanion: Bool) {
         for view in contentStack.arrangedSubviews {
             view.removeFromSuperview()
         }
+
+        let hasMistakes = model.score < model.questions.count
+        let accent = hasMistakes ? ReviewStyle.marginal : ReviewStyle.olive
+        let resultsLabel = makeHeader("Repaso completado")
+        resultsLabel.font = scaledFont(.subheadline, weight: .bold)
+        resultsLabel.textColor = accent
 
         let scoreLabel = UILabel()
         scoreLabel.text = "\(model.score) de \(model.questions.count)"
         scoreLabel.font = scaledFont(.largeTitle, weight: .bold)
         scoreLabel.numberOfLines = 0
-        scoreLabel.textColor = ReviewStyle.transportText
+        scoreLabel.textColor = ReviewStyle.text
         scoreLabel.adjustsFontForContentSizeCategory = true
         scoreLabel.accessibilityTraits = .header
-        let resultsLabel = makeHeader("Tu repaso")
-        resultsLabel.font = scaledFont(.title2, weight: .bold)
-        contentStack.addArrangedSubview(resultsLabel)
 
-        let sectionLabel = UILabel()
-        sectionLabel.text = ReviewStyle.displaySectionTitle(model.sectionTitle)
-        sectionLabel.font = scaledFont(.body)
-        sectionLabel.textColor = ReviewStyle.transportDetail
-        sectionLabel.numberOfLines = 0
-        sectionLabel.adjustsFontForContentSizeCategory = true
-        let scoreCard = UIStackView(arrangedSubviews: [scoreLabel, sectionLabel])
-        scoreCard.axis = .vertical
-        scoreCard.spacing = 4
-        styleReviewCard(scoreCard, fill: ReviewStyle.transport)
-        contentStack.addArrangedSubview(scoreCard)
+        let section = ReviewStyle.displaySectionTitle(model.sectionTitle)
+        let summary = UIStackView(arrangedSubviews: [resultsLabel, scoreLabel, makeNote(section)])
+        summary.axis = .vertical
+        summary.spacing = 4
+        if hasMistakes {
+            summary.addArrangedSubview(makeNote("Estas son las ideas que puedes volver a revisar."))
+        }
+        let margin = UIView()
+        margin.backgroundColor = accent
+        margin.widthAnchor.constraint(equalToConstant: 2).isActive = true
+        let ruledSummary = UIStackView(arrangedSubviews: [margin, summary])
+        ruledSummary.spacing = 12
+
+        if showsCompanion {
+            let artwork = MargiView(context: .reviewResult(hasMistakes: hasMistakes))
+            artwork.heightAnchor.constraint(equalToConstant: 66).isActive = true
+            artwork.widthAnchor.constraint(equalToConstant: 66).isActive = true
+            companionArtwork = artwork
+            let composition = UIStackView(arrangedSubviews: [ruledSummary, artwork])
+            composition.alignment = .center
+            composition.spacing = 10
+            composition.accessibilityIdentifier = "Repaso.Completado"
+            contentStack.addArrangedSubview(composition)
+        } else {
+            contentStack.addArrangedSubview(ruledSummary)
+        }
 
         for (index, question) in model.questions.enumerated() {
             let answer = index < model.answers.count ? model.answers[index] : nil
@@ -813,13 +841,16 @@ private final class ResultsScreen: RepasoScrollScreen {
                 let given = UILabel()
                 given.text = "Tu respuesta: \(question.options[answer])"
                 given.font = scaledFont(.subheadline)
+                given.textColor = ReviewStyle.muted
+                given.adjustsFontForContentSizeCategory = true
                 given.numberOfLines = 0
                 block.addArrangedSubview(given)
             } else {
                 let missing = UILabel()
                 missing.text = "Sin responder"
                 missing.font = scaledFont(.subheadline)
-                missing.textColor = .secondaryLabel
+                missing.textColor = ReviewStyle.muted
+                missing.adjustsFontForContentSizeCategory = true
                 missing.numberOfLines = 0
                 block.addArrangedSubview(missing)
             }
@@ -828,6 +859,8 @@ private final class ResultsScreen: RepasoScrollScreen {
                 let correctAnswer = UILabel()
                 correctAnswer.text = "Respuesta correcta: \(question.options[question.correctIndex])"
                 correctAnswer.font = scaledFont(.subheadline)
+                correctAnswer.textColor = ReviewStyle.text
+                correctAnswer.adjustsFontForContentSizeCategory = true
                 correctAnswer.numberOfLines = 0
                 block.addArrangedSubview(correctAnswer)
             }
@@ -838,7 +871,8 @@ private final class ResultsScreen: RepasoScrollScreen {
                 let explanationLabel = UILabel()
                 explanationLabel.text = explanation
                 explanationLabel.font = scaledFont(.footnote)
-                explanationLabel.textColor = .secondaryLabel
+                explanationLabel.textColor = ReviewStyle.muted
+                explanationLabel.adjustsFontForContentSizeCategory = true
                 explanationLabel.numberOfLines = 0
                 block.addArrangedSubview(explanationLabel)
             }
@@ -868,36 +902,14 @@ private final class ResultsScreen: RepasoScrollScreen {
         })
     }
 
-    func showCompanion(animated: Bool) {
-        let style = MargenTheme.Companion.self
-        let artwork = style.margi()
-        artwork.heightAnchor.constraint(equalToConstant: 64).isActive = true
-        artwork.widthAnchor.constraint(equalToConstant: 64).isActive = true
-
-        let label = makeHeader("Repaso completado")
-        style.Typography.style(label, as: .subheadline, weight: .bold)
-        label.textColor = style.text
-        let acknowledgement = UIStackView(arrangedSubviews: [artwork, label])
-        acknowledgement.alignment = .center
-        acknowledgement.spacing = 10
-        acknowledgement.isLayoutMarginsRelativeArrangement = true
-        acknowledgement.directionalLayoutMargins = .init(top: 2, leading: 8, bottom: 2, trailing: 12)
-        acknowledgement.backgroundColor = style.lilac
-        acknowledgement.layer.cornerRadius = 12
-        acknowledgement.accessibilityIdentifier = "Repaso.Completado"
-        contentStack.insertArrangedSubview(acknowledgement, at: 1)
-
-        if animated && !UIAccessibility.isReduceMotionEnabled {
-            artwork.alpha = 0.45
-            UIView.animate(withDuration: 0.2, delay: 0, options: [.curveEaseOut, .allowUserInteraction]) {
-                artwork.alpha = 1
-            }
-        }
+    func revealCompanion() {
+        guard let companionArtwork else { return }
+        MargenMotion.reveal(companionArtwork, from: 0.62, duration: 0.4)
     }
 
     private func makeQuoteCard(_ quote: String) -> UIView {
         let card = UIView()
-        MargenTheme.Interface.card(card, fill: ReviewStyle.journal, radius: 8)
+        MargenTheme.Interface.card(card, fill: ReviewStyle.surface, radius: 6)
         card.directionalLayoutMargins = NSDirectionalEdgeInsets(
             top: MargenTheme.Spacing.m,
             leading: MargenTheme.Spacing.m,
@@ -906,13 +918,15 @@ private final class ResultsScreen: RepasoScrollScreen {
         )
 
         let icon = UIImageView(image: UIImage(systemName: "text.quote"))
-        icon.tintColor = .secondaryLabel
+        icon.tintColor = ReviewStyle.olive
         icon.preferredSymbolConfiguration = UIImage.SymbolConfiguration(textStyle: .footnote)
         icon.contentMode = .top
 
         let label = UILabel()
         label.text = "“\(quote)”"
         label.font = scaledFont(.callout, design: .serif)
+        label.textColor = ReviewStyle.text
+        label.adjustsFontForContentSizeCategory = true
         label.numberOfLines = 0
 
         let row = UIStackView(arrangedSubviews: [icon, label])
@@ -1155,8 +1169,8 @@ private func rowButton(
     configuration.contentInsets = NSDirectionalEdgeInsets(
         top: 10, leading: 12, bottom: 10, trailing: 12
     )
-    configuration.background.backgroundColor = featured ? ReviewStyle.selection : ReviewStyle.surface
-    configuration.background.cornerRadius = MargenTheme.TabContent.rowRadius
+    configuration.background.backgroundColor = featured ? ReviewStyle.selection : .clear
+    configuration.background.cornerRadius = 8
     configuration.titleAlignment = .leading
     configuration.titleLineBreakMode = .byWordWrapping
     configuration.subtitleLineBreakMode = .byWordWrapping
@@ -1164,21 +1178,22 @@ private func rowButton(
     if let subtitle {
         var titleAttributes = AttributeContainer()
         titleAttributes.font = scaledFont(.body)
-        titleAttributes.foregroundColor = UIColor.label
+        titleAttributes.foregroundColor = ReviewStyle.text
         configuration.attributedTitle = AttributedString(title, attributes: titleAttributes)
         var subtitleAttributes = AttributeContainer()
         subtitleAttributes.font = scaledFont(.caption1)
-        subtitleAttributes.foregroundColor = UIColor.secondaryLabel
+        subtitleAttributes.foregroundColor = ReviewStyle.muted
         configuration.attributedSubtitle = AttributedString(subtitle, attributes: subtitleAttributes)
     } else {
         configuration.title = title
-        configuration.baseForegroundColor = .label
     }
+    configuration.baseForegroundColor = ReviewStyle.text
     if chevron {
         configuration.image = UIImage(systemName: "chevron.right")
         configuration.imagePlacement = .trailing
         configuration.imagePadding = 8
-        configuration.baseForegroundColor = .tertiaryLabel
+        let indicator = ReviewStyle.muted
+        configuration.imageColorTransformer = UIConfigurationColorTransformer { _ in indicator }
         configuration.preferredSymbolConfigurationForImage = UIImage.SymbolConfiguration(
             textStyle: .caption1
         )

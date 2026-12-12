@@ -186,3 +186,77 @@ private struct OfflineCoverHTTPClient: HTTPClient {
         .failure(.malformedResponse(nil))
     }
 }
+
+/// Presentation follows real application state. Multiple contexts may use
+/// the same pose while the feature retains its own status and accessibility.
+enum MargiContext: Equatable {
+    case reading
+    case welcome
+    case resuming
+    case emptyLibrary
+    case importing
+    case listening
+    case hint
+    case clarity
+    case selfExplanation
+    case reviewPreparation
+    case reviewResult(hasMistakes: Bool)
+    case nightWelcome
+    case scanning
+    case resting
+
+    var assetName: String {
+        switch self {
+        case .reading: "MargiPresentation"
+        case .welcome: "MargiWelcome"
+        case .resuming: "MargiResume"
+        case .emptyLibrary: "MargiLibrary"
+        case .importing: "MargiImporting"
+        case .listening: "MargiListening"
+        case .hint: "MargiThinking"
+        case .clarity: "MargiCurious"
+        case .selfExplanation, .reviewPreparation: "MargiStudying"
+        case .reviewResult(let hasMistakes): hasMistakes ? "MargiEncouraging" : "MargiCelebrating"
+        case .nightWelcome: "MargiSleeping"
+        case .scanning: "MargiScanning"
+        case .resting: "MargiResting"
+        }
+    }
+}
+
+/// Decorative artwork with one image loaded per context. The transparent
+/// original is the fallback for assets omitted from any build.
+final class MargiView: UIImageView {
+    private(set) var context: MargiContext
+
+    init(context: MargiContext = .reading) {
+        self.context = context
+        super.init(image: Self.artwork(for: context))
+        contentMode = .scaleAspectFit
+        isUserInteractionEnabled = false
+        isAccessibilityElement = false
+        accessibilityElementsHidden = true
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("Programmatic UI only") }
+
+    func setContext(_ context: MargiContext, animated: Bool = true) {
+        guard context != self.context else { return }
+        let previousAsset = self.context.assetName
+        self.context = context
+        guard previousAsset != context.assetName else { return }
+        let artwork = Self.artwork(for: context)
+        guard animated, MargenMotion.permitsAnimation(in: self) else {
+            image = artwork
+            return
+        }
+        UIView.transition(with: self, duration: MargenMotion.context, options: [.transitionCrossDissolve, .beginFromCurrentState]) {
+            self.image = artwork
+        }
+    }
+
+    private static func artwork(for context: MargiContext) -> UIImage? {
+        UIImage(named: context.assetName) ?? UIImage(named: "MargiPresentation") ?? UIImage(named: "MargiOfficial")
+    }
+}

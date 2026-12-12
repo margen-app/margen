@@ -28,6 +28,7 @@ final class LibraryViewController: UIViewController {
     private typealias Theme = MargenTheme.TabContent
     private typealias Companion = MargenTheme.Companion
     @IBOutlet private var tableView: UITableView! = UITableView(frame: .zero, style: .plain)
+    @IBOutlet private var viewportBottomConstraint: NSLayoutConstraint?
     @IBOutlet private var headerView: UIView! = UIView()
     @IBOutlet private var headerContent: UIStackView! = UIStackView()
     @IBOutlet private var brandIcon: UIImageView! = UIImageView()
@@ -44,6 +45,7 @@ final class LibraryViewController: UIViewController {
     private var usesEditorialSpread = false
     private var displayedRows: [[ReadingDocument]] = []
     private var opensPickerOnAppearance = false
+    private var emptyMargi: MargiView?
     private var cancellables: Set<AnyCancellable> = []
 
     init(
@@ -134,7 +136,13 @@ final class LibraryViewController: UIViewController {
         headerView.backgroundColor = Companion.canvas
         tableView.backgroundColor = Companion.canvas
         tableView.tableHeaderView = headerView
-        tableView.contentInsetAdjustmentBehavior = .never
+        if #available(iOS 26.0, *) {
+            viewportBottomConstraint?.isActive = false
+            tableView.bottomAnchor.constraint(equalTo: view.bottomAnchor).isActive = true
+            tableView.contentInsetAdjustmentBehavior = .always
+        } else {
+            tableView.contentInsetAdjustmentBehavior = .never
+        }
         headerView.insetsLayoutMarginsFromSafeArea = false
         let margins = headerView.layoutMarginsGuide
         NSLayoutConstraint.activate([
@@ -159,7 +167,7 @@ final class LibraryViewController: UIViewController {
         Theme.style(headingLabel, as: .largeTitle, weight: .bold, pointSize: 42)
         headingLabel.accessibilityTraits.insert(.header)
         headerContent.setCustomSpacing(5, after: headingLabel)
-        headerContent.setCustomSpacing(16, after: summaryLabel)
+        headerContent.setCustomSpacing(18, after: summaryLabel)
         Theme.style(summaryLabel, as: .subheadline)
         summaryLabel.textColor = Companion.muted
 
@@ -169,13 +177,13 @@ final class LibraryViewController: UIViewController {
         importButton.accessibilityIdentifier = "Biblioteca.Importar"
         emptyImportButton.accessibilityIdentifier = "Biblioteca.PrimeraImportación"
 
-        emptyStateView.backgroundColor = Companion.lilac
-        emptyStateView.layer.cornerRadius = 16
-        emptyStateView.layer.cornerCurve = .continuous
-        emptyIcon.image = UIImage(named: "LibraryPapers")
+        emptyStateView.backgroundColor = .clear
+        emptyIcon.image = nil
         emptyIcon.contentMode = .scaleAspectFit
         emptyIcon.accessibilityElementsHidden = true
-        Theme.style(emptyTitle, as: .title2, weight: .bold, pointSize: 22)
+        emptyTitle.text = "Tu primera lectura"
+        emptyDetail.text = "Elige un TXT, EPUB o PDF para empezar tu colección."
+        Theme.style(emptyTitle, as: .title2, weight: .bold, pointSize: 25)
         Theme.style(emptyDetail, as: .subheadline, pointSize: 14)
         emptyTitle.textColor = Companion.text
         emptyDetail.textColor = Companion.muted
@@ -219,9 +227,11 @@ final class LibraryViewController: UIViewController {
         tableView.translatesAutoresizingMaskIntoConstraints = false
         let emptyBottom = emptyContent.bottomAnchor.constraint(equalTo: emptyStateView.bottomAnchor, constant: -28)
         emptyBottom.priority = UILayoutPriority(999)
+        let viewportBottom = tableView.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor)
+        viewportBottomConstraint = viewportBottom
         NSLayoutConstraint.activate([
             tableView.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
-            tableView.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor),
+            viewportBottom,
             tableView.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor),
             tableView.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor),
             brandIcon.widthAnchor.constraint(equalToConstant: 34),
@@ -254,8 +264,21 @@ final class LibraryViewController: UIViewController {
         featuredDocumentID = (recent ?? library.first(where: { $0.importState == .ready }))?.id
         let count = library.count
         emptyStateView.isHidden = count != 0
+        summaryLabel.isHidden = count == 0
+        if count == 0, emptyMargi == nil {
+            let character = MargiView(context: .emptyLibrary)
+            character.accessibilityIdentifier = "Biblioteca.Margi"
+            character.translatesAutoresizingMaskIntoConstraints = false
+            emptyIcon.addSubview(character)
+            NSLayoutConstraint.activate([
+                character.leadingAnchor.constraint(equalTo: emptyIcon.leadingAnchor),
+                character.trailingAnchor.constraint(equalTo: emptyIcon.trailingAnchor),
+                character.topAnchor.constraint(equalTo: emptyIcon.topAnchor),
+                character.bottomAnchor.constraint(equalTo: emptyIcon.bottomAnchor),
+            ])
+            emptyMargi = character
+        }
         summaryLabel.text = switch count {
-        case 0: "Guarda textos para leer sin conexión."
         case 1: "1 documento"
         default: "\(count) documentos"
         }
@@ -289,14 +312,15 @@ final class LibraryViewController: UIViewController {
 
     private func renderToolbar() {
         let importing = importer.hasActiveJob
-        var topAction = Companion.primary(importing ? "Importando…" : "Importar", symbol: "plus")
-        topAction.cornerStyle = .capsule
+        var topAction = Companion.link(importing ? "Importando…" : "Importar", symbol: "plus")
         topAction.showsActivityIndicator = importing
         importButton.configuration = topAction
         importButton.isEnabled = !importing
-        topAction.title = importing ? "Importando…" : "Importar archivo"
-        emptyImportButton.configuration = topAction
+        var emptyAction = Companion.primary(importing ? "Importando…" : "Importar archivo", symbol: "plus")
+        emptyAction.showsActivityIndicator = importing
+        emptyImportButton.configuration = emptyAction
         emptyImportButton.isEnabled = !importing
+        emptyMargi?.setContext(importing ? .importing : .emptyLibrary, animated: view.window != nil)
         view.setNeedsLayout()
     }
 
@@ -446,6 +470,7 @@ extension LibraryViewController: UITableViewDataSource {
             for: indexPath
         ) as! LibraryDocumentCell
         let document = displayedRows[indexPath.row][0]
+        let canDelete = !importer.isRemovingDocument(document.id)
         cell.configure(
             document: document,
             subtitle: subtitle(for: document),
@@ -453,6 +478,8 @@ extension LibraryViewController: UITableViewDataSource {
             stacked: traitCollection.preferredContentSizeCategory.isAccessibilityCategory,
             canResume: canResume(document),
             resumeEnabled: !importer.hasActiveJob,
+            menu: documentMenu(document, sourceView: cell),
+            onDelete: canDelete ? { [weak self, weak cell] in self?.confirmDeletion(document, sourceView: cell) } : nil,
             onResume: { [weak self] in self?.resume(document) }
         )
         return cell
@@ -528,10 +555,21 @@ extension LibraryViewController: UITableViewDelegate {
 
     private func documentMenu(_ document: ReadingDocument, sourceView: UIView?) -> UIMenu {
         guard !importer.isRemovingDocument(document.id) else { return UIMenu(children: []) }
-        var actions: [UIAction] = []
+        var actions: [UIMenuElement] = []
         if canResume(document) {
-            actions.append(UIAction(title: "Continuar importación") { [weak self] _ in
-                self?.resume(document)
+            // Cells keep their menu while the importer changes state.
+            actions.append(UIDeferredMenuElement.uncached { [weak self, weak document] complete in
+                guard let self, let document, self.canResume(document) else {
+                    complete([])
+                    return
+                }
+                complete([UIAction(
+                    title: "Continuar importación",
+                    attributes: self.importer.hasActiveJob ? [.disabled] : []
+                ) { [weak self, weak document] _ in
+                    guard let document else { return }
+                    self?.resume(document)
+                }])
             })
         }
         actions.append(UIAction(title: "Eliminar", attributes: .destructive) { [weak self, weak sourceView] _ in
@@ -606,15 +644,15 @@ final class LibraryDocumentCell: UITableViewCell {
     private let artwork = CompanionDocumentArtworkView()
     private let cover = UIView()
     private let featureLabel = UILabel()
-    private let menuArrow = UIImageView(image: UIImage(
-        systemName: "arrow.up.right", withConfiguration: UIImage.SymbolConfiguration(pointSize: 13, weight: .semibold)
-    ))
+    private let menuButton = UIButton(type: .system)
+    private let menuContainer = UIView()
     private let titleLabel = UILabel()
     private let subtitleLabel = UILabel()
     private let resumeButton = UIButton(type: .system)
     private let resumeContainer = UIView()
     private var artworkWidth: NSLayoutConstraint?
     private var artworkHeight: NSLayoutConstraint?
+    private var compactMenuWidth: NSLayoutConstraint?
     private var onResume: (() -> Void)?
 
     override init(style: UITableViewCell.CellStyle, reuseIdentifier: String?) {
@@ -631,8 +669,6 @@ final class LibraryDocumentCell: UITableViewCell {
             top: 0, leading: Style.Typography.margin, bottom: 0, trailing: Style.Typography.margin
         )
         row.accessibilityIdentifier = "Biblioteca.Tarjeta"
-        row.layer.cornerRadius = 13
-        row.layer.cornerCurve = .continuous
 
         let copy = UIStackView(arrangedSubviews: [featureLabel, titleLabel, subtitleLabel])
         copy.axis = .vertical
@@ -644,16 +680,20 @@ final class LibraryDocumentCell: UITableViewCell {
         subtitleLabel.textColor = Style.muted
         titleLabel.textColor = Style.text
 
-        let arrow = menuArrow
-        arrow.tintColor = Style.marginal
-        arrow.contentMode = .center
-        arrow.accessibilityElementsHidden = true
+        menuButton.setImage(UIImage(systemName: "ellipsis"), for: .normal)
+        menuButton.tintColor = Style.muted
+        menuButton.showsMenuAsPrimaryAction = true
+        menuButton.accessibilityIdentifier = "Biblioteca.AccionesObra"
+        menuButton.translatesAutoresizingMaskIntoConstraints = false
+        menuContainer.addSubview(menuButton)
+        compactMenuWidth = menuContainer.widthAnchor.constraint(equalToConstant: 44)
+        compactMenuWidth?.isActive = true
         cover.addSubview(artwork)
         artwork.translatesAutoresizingMaskIntoConstraints = false
         let snug = artwork.trailingAnchor.constraint(equalTo: cover.trailingAnchor)
         snug.priority = .defaultHigh
-        for child in [cover, copy, arrow] { summary.addArrangedSubview(child) }
-        summary.spacing = 14
+        for child in [cover, copy, menuContainer] { summary.addArrangedSubview(child) }
+        summary.spacing = 12
         summary.alignment = .center
 
         resumeButton.translatesAutoresizingMaskIntoConstraints = false
@@ -686,8 +726,11 @@ final class LibraryDocumentCell: UITableViewCell {
             artwork.bottomAnchor.constraint(equalTo: cover.bottomAnchor),
             artwork.trailingAnchor.constraint(lessThanOrEqualTo: cover.trailingAnchor),
             snug,
-            arrow.widthAnchor.constraint(equalToConstant: 17).withFallbackPriority(),
-            arrow.heightAnchor.constraint(equalToConstant: 18).withFallbackPriority(),
+            menuButton.trailingAnchor.constraint(equalTo: menuContainer.trailingAnchor),
+            menuButton.topAnchor.constraint(equalTo: menuContainer.topAnchor),
+            menuButton.bottomAnchor.constraint(equalTo: menuContainer.bottomAnchor),
+            menuButton.widthAnchor.constraint(equalToConstant: 44),
+            menuButton.heightAnchor.constraint(equalToConstant: 44),
             content.topAnchor.constraint(equalTo: contentView.topAnchor, constant: 3),
             content.bottomAnchor.constraint(equalTo: contentView.bottomAnchor, constant: -2),
             content.leadingAnchor.constraint(equalTo: margins.leadingAnchor),
@@ -720,6 +763,7 @@ final class LibraryDocumentCell: UITableViewCell {
         super.prepareForReuse()
         artwork.resetPreview()
         onResume = nil
+        menuButton.menu = nil
         accessibilityCustomActions = nil
         resumeContainer.isHidden = true
     }
@@ -731,6 +775,8 @@ final class LibraryDocumentCell: UITableViewCell {
         stacked: Bool,
         canResume: Bool,
         resumeEnabled: Bool,
+        menu: UIMenu,
+        onDelete: (() -> Void)?,
         onResume: @escaping () -> Void
     ) {
         Style.Typography.style(titleLabel, as: featured ? .title2 : .headline, weight: featured ? .bold : .semibold)
@@ -740,26 +786,47 @@ final class LibraryDocumentCell: UITableViewCell {
         featureLabel.isHidden = !featured
         featureLabel.text = document.resumableParagraphID != nil ? "Lectura actual" : "En tu biblioteca"
         artwork.configure(document)
-        summary.axis = stacked ? .vertical : .horizontal
-        summary.alignment = stacked ? .fill : .center
-        menuArrow.isHidden = stacked
-        artworkWidth?.constant = featured ? 101 : 62
-        artworkHeight?.constant = featured ? 134 : 83
-        row.directionalLayoutMargins = .init(top: featured ? 14 : 9, leading: 10, bottom: featured ? 14 : 9, trailing: 10)
-        row.backgroundColor = featured ? Style.lilac : .clear
+        if stacked {
+            compactMenuWidth?.isActive = false
+            summary.axis = .vertical
+            summary.alignment = .fill
+        } else {
+            summary.alignment = .center
+            summary.axis = .horizontal
+            compactMenuWidth?.isActive = true
+        }
+        menuButton.menu = menu
+        menuButton.isEnabled = !menu.children.isEmpty
+        menuButton.accessibilityLabel = "Acciones de \(document.title)"
+        artworkWidth?.constant = featured ? 111 : 66
+        artworkHeight?.constant = featured ? 148 : 88
+        row.directionalLayoutMargins = .init(
+            top: featured ? 7 : 8,
+            leading: 0,
+            bottom: featured ? 20 : 10,
+            trailing: 0
+        )
         resumeButton.configuration = Style.link("Continuar importación", symbol: "arrow.clockwise")
         self.onResume = onResume
         resumeContainer.isHidden = !canResume
         resumeButton.isEnabled = resumeEnabled
         resumeButton.accessibilityLabel = "Continuar importación de \(document.title)"
         accessibilityLabel = [document.title, subtitle].joined(separator: ". ")
-        accessibilityCustomActions = canResume && resumeEnabled ? [
-            UIAccessibilityCustomAction(name: "Continuar importación") { [weak self] _ in
+        var actions: [UIAccessibilityCustomAction] = []
+        if canResume && resumeEnabled {
+            actions.append(UIAccessibilityCustomAction(name: "Continuar importación") { [weak self] _ in
                 guard let action = self?.onResume else { return false }
                 action()
                 return true
-            },
-        ] : nil
+            })
+        }
+        if let onDelete {
+            actions.append(UIAccessibilityCustomAction(name: "Eliminar documento") { _ in
+                onDelete()
+                return true
+            })
+        }
+        accessibilityCustomActions = actions
     }
 }
 
@@ -842,23 +909,24 @@ private final class LibraryShelfTile: UIView {
         metadata.textColor = Style.muted
         metadata.accessibilityIdentifier = "Biblioteca.Metadatos"
 
-        let matte = UIView()
-        matte.backgroundColor = Style.lilac
-        matte.layer.cornerRadius = 18
-        matte.layer.cornerCurve = .continuous
-        matte.addSubview(artwork)
+        let cover = UIView()
+        cover.addSubview(artwork)
         artwork.translatesAutoresizingMaskIntoConstraints = false
+        let preferredCover = artwork.widthAnchor.constraint(equalTo: cover.widthAnchor)
+        preferredCover.priority = .defaultHigh
         NSLayoutConstraint.activate([
-            artwork.widthAnchor.constraint(equalToConstant: 96),
-            artwork.heightAnchor.constraint(equalToConstant: 128),
-            artwork.centerXAnchor.constraint(equalTo: matte.centerXAnchor),
-            artwork.topAnchor.constraint(equalTo: matte.topAnchor, constant: 14),
-            artwork.bottomAnchor.constraint(equalTo: matte.bottomAnchor, constant: -14),
+            artwork.widthAnchor.constraint(lessThanOrEqualTo: cover.widthAnchor),
+            artwork.widthAnchor.constraint(lessThanOrEqualToConstant: 138),
+            artwork.heightAnchor.constraint(equalTo: artwork.widthAnchor, multiplier: 4.0 / 3.0),
+            artwork.centerXAnchor.constraint(equalTo: cover.centerXAnchor),
+            artwork.topAnchor.constraint(equalTo: cover.topAnchor, constant: 6),
+            artwork.bottomAnchor.constraint(equalTo: cover.bottomAnchor, constant: -4),
+            preferredCover,
         ])
-        let face = UIStackView(arrangedSubviews: [matte, title, metadata])
+        let face = UIStackView(arrangedSubviews: [cover, title, metadata])
         face.axis = .vertical
         face.spacing = 4
-        face.setCustomSpacing(9, after: matte)
+        face.setCustomSpacing(9, after: cover)
         face.isUserInteractionEnabled = false
         face.accessibilityElementsHidden = true
         face.translatesAutoresizingMaskIntoConstraints = false
@@ -866,8 +934,8 @@ private final class LibraryShelfTile: UIView {
         openButton.accessibilityIdentifier = "Biblioteca.AbrirObra"
         openButton.addAction(UIAction { [weak self] _ in self?.open?() }, for: .primaryActionTriggered)
         menuButton.accessibilityIdentifier = "Biblioteca.AccionesObra"
-        menuButton.setImage(UIImage(systemName: "ellipsis.circle"), for: .normal)
-        menuButton.tintColor = Style.marginal
+        menuButton.setImage(UIImage(systemName: "ellipsis"), for: .normal)
+        menuButton.tintColor = Style.muted
         menuButton.showsMenuAsPrimaryAction = true
         let footer = UIStackView(arrangedSubviews: [UIView(), menuButton])
         let tile = UIStackView(arrangedSubviews: [openButton, footer, Style.divider()])

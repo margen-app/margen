@@ -110,6 +110,7 @@
                     </view>
                     <connections>
                         <outlet property="scrollView" destination="mgn-HM-006" id="mgn-HM-038" />
+                        <outlet property="viewportBottomConstraint" destination="mgn-HM-037" id="mgn-HM-054" />
                         <outlet property="contentStack" destination="mgn-HM-007" id="mgn-HM-039" />
                         <outlet property="wordmarkLabel" destination="mgn-HM-013" id="mgn-HM-040" />
                         <outlet property="brandIcon" destination="mgn-HM-012" id="mgn-HM-041" />
