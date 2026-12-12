@@ -116,6 +116,42 @@ final class RepasoViewTests: XCTestCase {
         }
     }
 
+    func testRepasoPresentsOneQuestionAndKeepsDraftAnswers() async throws {
+        let flow = try await driveToResults(width: 320, title: makeLongTitle(), answerAll: false)
+        defer { flow.window.isHidden = true }
+        let root = try XCTUnwrap(flow.repaso.view)
+        @MainActor func view(_ identifier: String) throws -> UIView {
+            try XCTUnwrap(allSubviews(of: root).first { $0.accessibilityIdentifier == identifier })
+        }
+        let first = try view("Repaso.Pregunta.0")
+        let second = try view("Repaso.Pregunta.1")
+        XCTAssertFalse(first.isHidden)
+        XCTAssertTrue(second.isHidden)
+        XCTAssertTrue(second.accessibilityElementsHidden)
+
+        let answer = try XCTUnwrap(view("Repaso.Pregunta.0.Opción.0") as? UIButton)
+        answer.sendActions(for: .primaryActionTriggered)
+        await settle(seconds: 0.2)
+        let next = try XCTUnwrap(view("Repaso.Siguiente") as? UIButton)
+        next.sendActions(for: .primaryActionTriggered)
+        XCTAssertTrue(first.isHidden)
+        XCTAssertTrue(first.accessibilityElementsHidden)
+        XCTAssertFalse(second.isHidden)
+        XCTAssertFalse(second.accessibilityElementsHidden)
+        let previous = try XCTUnwrap(view("Repaso.Anterior") as? UIButton)
+        previous.sendActions(for: .primaryActionTriggered)
+        XCTAssertFalse(first.isHidden)
+        XCTAssertTrue(answer.accessibilityTraits.contains(.selected))
+        XCTAssertFalse(try XCTUnwrap(view("Repaso.Comprobar") as? UIButton).isEnabled)
+
+        flow.repaso.viewDidDisappear(false)
+        let drafts = try flow.context.fetch(NSFetchRequest<ReviewSession>(entityName: "ReviewSession"))
+        XCTAssertEqual(drafts.count, 1)
+        let saved = try XCTUnwrap(drafts.first)
+        XCTAssertEqual(saved.answers, [0, nil, nil])
+        XCTAssertNil(saved.completedAt)
+    }
+
     func testRepasoChooserAndConsentTrackViewportWithLongTexts() async throws {
         let container = try await makeStore()
         let context = container.viewContext
@@ -315,7 +351,7 @@ final class RepasoViewTests: XCTestCase {
 
         try answerQuiz(in: repaso)
         await settle(seconds: 0.2)
-        let flow = RepasoFlow(window: window, repaso: repaso)
+        let flow = RepasoFlow(window: window, repaso: repaso, context: context)
         try submitQuiz(flow)
         await settle(seconds: 0.5)
 
@@ -359,11 +395,14 @@ final class RepasoViewTests: XCTestCase {
     private struct RepasoFlow {
         let window: UIWindow
         let repaso: RepasoViewController
+        let context: NSManagedObjectContext
     }
 
     /// Builds a ready document with one readable section and drives chooser →
     /// consent → generation → quiz with deterministic answers.
-    private func driveToResults(width: Double, title: String) async throws -> RepasoFlow {
+    private func driveToResults(
+        width: Double, title: String, answerAll: Bool = true
+    ) async throws -> RepasoFlow {
         let container = try await makeStore()
         let context = container.viewContext
         let document = try makeReadDocument(in: context, title: title)
@@ -399,9 +438,11 @@ final class RepasoViewTests: XCTestCase {
         generate.sendActions(for: .primaryActionTriggered)
         await settle(seconds: 1.0)
 
-        try answerQuiz(in: repaso)
-        await settle(seconds: 0.2)
-        return RepasoFlow(window: window, repaso: repaso)
+        if answerAll {
+            try answerQuiz(in: repaso)
+            await settle(seconds: 0.2)
+        }
+        return RepasoFlow(window: window, repaso: repaso, context: context)
     }
 
     private func answerQuiz(in repaso: RepasoViewController) throws {

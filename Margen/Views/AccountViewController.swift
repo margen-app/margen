@@ -164,24 +164,28 @@ final class AccountViewController: UIViewController {
             $0.removeFromSuperview()
         }
 
-        let icon = UIImageView(image: UIImage(
-            systemName: "person.crop.circle", withConfiguration: UIImage.SymbolConfiguration(textStyle: .title2)
-        ))
-        icon.tintColor = Style.marginal
-        icon.accessibilityElementsHidden = true
-        icon.setContentHuggingPriority(.required, for: .horizontal)
-        let sessionTitle = makeHeader(auth.session == nil ? "Lees como invitado" : "Tu cuenta")
-        palette.style(sessionTitle, as: .largeTitle, weight: .bold, pointSize: 32)
-        let identity = UIStackView(arrangedSubviews: [icon, sessionTitle])
-        identity.alignment = .center
-        identity.spacing = 10
-        let introduction = makeNote(
-            "La cuenta es opcional. Puedes seguir leyendo como invitado: la biblioteca, el avance y Repaso se guardan en este iPhone."
-        )
-        let cover = UIStackView(arrangedSubviews: [identity, introduction, Style.divider()])
-        cover.axis = .vertical
-        cover.spacing = 10
-        contentStack.addArrangedSubview(cover)
+        let invitation = "La cuenta es opcional. Puedes seguir leyendo como invitado: la biblioteca, el avance y Repaso se guardan en este iPhone."
+        if auth.session == nil {
+            let guest = MargiSectionScene(context: .welcome)
+            guest.update(
+                title: "Lees como invitado", detail: invitation,
+                context: .welcome, fill: Style.inset
+            )
+            contentStack.addArrangedSubview(guest)
+        } else {
+            let icon = UIImageView(image: UIImage(
+                systemName: "person.crop.circle", withConfiguration: UIImage.SymbolConfiguration(textStyle: .title2)
+            ))
+            icon.tintColor = Style.marginal
+            icon.accessibilityElementsHidden = true
+            icon.setContentHuggingPriority(.required, for: .horizontal)
+            let sessionTitle = makeHeader("Tu cuenta")
+            palette.style(sessionTitle, as: .largeTitle, weight: .bold, pointSize: 32)
+            let identity = UIStackView(arrangedSubviews: [icon, sessionTitle])
+            identity.alignment = .center
+            identity.spacing = 10
+            contentStack.addArrangedSubview(makeCard([identity, makeNote(invitation)], fill: Style.inset))
+        }
 
         guard auth.isConfigured else {
             contentStack.addArrangedSubview(makeCard([
@@ -231,13 +235,21 @@ final class AccountViewController: UIViewController {
             }
         }, for: .valueChanged)
 
-        let consentRow = UIStackView(arrangedSubviews: [
-            makeLabel("Enviar estadísticas de uso", .body, .semibold, .label),
-            consentSwitch,
-        ])
-        consentRow.axis = .horizontal
-        consentRow.alignment = .center
-        consentRow.spacing = MargenTheme.Spacing.m
+        let consentLabel = makeLabel("Enviar estadísticas de uso", .body, .semibold, Style.text)
+        consentLabel.isAccessibilityElement = false
+        consentSwitch.setContentHuggingPriority(.required, for: .horizontal)
+        consentSwitch.setContentCompressionResistancePriority(.required, for: .horizontal)
+        let consentRow = UIStackView(arrangedSubviews: [consentLabel, consentSwitch])
+        consentRow.axis = .vertical
+        consentRow.alignment = .leading
+        consentRow.spacing = MargenTheme.Spacing.s
+        consentRow.insetsLayoutMarginsFromSafeArea = false
+        consentRow.isLayoutMarginsRelativeArrangement = true
+        let alignment = CGRect(origin: .zero, size: consentSwitch.intrinsicContentSize)
+        let frame = consentSwitch.frame(forAlignmentRect: alignment)
+        let horizontal = max(0, alignment.minX - frame.minX, frame.maxX - alignment.maxX)
+        let vertical = max(0, alignment.minY - frame.minY, frame.maxY - alignment.maxY)
+        consentRow.layoutMargins = UIEdgeInsets(top: vertical, left: horizontal, bottom: vertical, right: horizontal)
         statistics.append(consentRow)
 
         statistics.append(makeStatus(AnalyticsConsentStatusCopy.text(
@@ -251,7 +263,7 @@ final class AccountViewController: UIViewController {
             ))
         }
 
-        contentStack.addArrangedSubview(makeCard(statistics, fill: Style.journal))
+        contentStack.addArrangedSubview(makeCard(statistics, fill: Style.inset))
         let signOut = UIButton(type: .system)
         signOut.configuration = MargenTheme.Interface.action(
             "Cerrar sesión", symbol: "rectangle.portrait.and.arrow.right",

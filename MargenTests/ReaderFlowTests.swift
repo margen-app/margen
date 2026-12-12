@@ -51,6 +51,33 @@ final class ReaderFlowTests: XCTestCase {
         XCTAssertTrue(Set(["Pista", "Claro", "Explícalo tú"]).isSubset(of: titles))
     }
 
+    @MainActor
+    func testParagraphHelpChangesPoseWithoutSendingARequest() throws {
+        let help = ParagraphHelpViewController(paragraph: "Este es el fragmento original.", client: ReaderAPI())
+        help.loadViewIfNeeded()
+
+        @MainActor func descendants(_ root: UIView) -> [UIView] {
+            root.subviews.flatMap { [$0] + descendants($0) }
+        }
+        let views = descendants(help.view)
+        let scene = try XCTUnwrap(views.compactMap { $0 as? MargiSectionScene }.first)
+        for (identifier, context) in [
+            ("paragraphHelp.claro", MargiContext.clarity),
+            ("paragraphHelp.hint", .hint),
+            ("paragraphHelp.explain", .selfExplanation),
+        ] {
+            let button = try XCTUnwrap(views.compactMap { $0 as? UIButton }.first {
+                $0.accessibilityIdentifier == identifier
+            })
+            button.sendActions(for: .primaryActionTriggered)
+            XCTAssertEqual(scene.artwork.context, context)
+            XCTAssertNil(help.presentedViewController)
+            XCTAssertTrue(button.accessibilityTraits.contains(.selected))
+        }
+        let consent = try XCTUnwrap(views.compactMap { $0 as? UISwitch }.first)
+        XCTAssertFalse(consent.isOn)
+    }
+
     func testTextImportPreservesSourceAndSplitsUnicodeParagraphs() throws {
         let directory = try temporaryDirectory()
         let url = directory.appendingPathComponent("Apuntes.TXT")

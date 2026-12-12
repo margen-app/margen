@@ -178,15 +178,17 @@ final class RepasoHomeViewController: UIViewController {
         mark.widthAnchor.constraint(equalToConstant: 32).isActive = true
         mark.heightAnchor.constraint(equalToConstant: 32).isActive = true
 
-        let heading = makeHeader("Mi repaso")
-        Style.Typography.style(heading, as: .largeTitle, weight: .bold, pointSize: 42)
-        heading.accessibilityIdentifier = "Repaso.Título"
-        let subtitle = note("Vuelve a tus lecturas y revisa lo que recuerdas.")
-        let header = UIStackView(arrangedSubviews: [identity, heading, subtitle])
-        header.axis = .vertical
-        header.spacing = 10
-        header.setCustomSpacing(3, after: heading)
-        contentStack.addArrangedSubview(header)
+        contentStack.addArrangedSubview(identity)
+        let introduction = MargiSectionScene(context: .reviewPreparation)
+        introduction.update(
+            title: "Mi repaso",
+            detail: "Tres preguntas sobre una sección que ya leíste.",
+            context: .reviewPreparation,
+            fill: Style.learningFill,
+            accent: Style.learningText
+        )
+        introduction.accessibilityIdentifier = "Repaso.Título"
+        contentStack.addArrangedSubview(introduction)
 
         if documents.isEmpty {
             contentStack.addArrangedSubview(makeEmptyLibraryView())
@@ -248,11 +250,7 @@ final class RepasoHomeViewController: UIViewController {
     // MARK: - Sections
 
     private func makeEmptyLibraryView() -> UIView {
-        let artwork = MargiView(context: .reviewPreparation)
-        artwork.heightAnchor.constraint(equalToConstant: 112).isActive = true
-        artwork.accessibilityIdentifier = "Repaso.Margi"
         let stack = UIStackView(arrangedSubviews: [
-            artwork,
             makeHeader("Primero, una lectura"),
             note("Abre un texto y vuelve a repasar cuando hayas leído una sección."),
             prominentButton(title: "Ir a Biblioteca") { [weak self] in self?.onOpenLibrary() },
@@ -266,16 +264,10 @@ final class RepasoHomeViewController: UIViewController {
     private func makeNextStepCard(_ document: ReadingDocument) -> UIView {
         let (card, stack) = makeCard(fill: Style.surface)
         card.accessibilityIdentifier = "Repaso.Avance"
-        let prompt = note("Desde tu lectura")
+        let prompt = note("Última lectura")
         Style.Typography.style(prompt, as: .caption1, weight: .bold)
-        prompt.textColor = Style.olive
-        let companion = MargiView(context: .reviewPreparation)
-        companion.widthAnchor.constraint(equalToConstant: 48).isActive = true
-        companion.heightAnchor.constraint(equalToConstant: 48).isActive = true
-        let invitation = UIStackView(arrangedSubviews: [prompt, companion])
-        invitation.alignment = .center
-        invitation.spacing = 8
-        stack.addArrangedSubview(invitation)
+        prompt.textColor = Style.marginal
+        stack.addArrangedSubview(prompt)
 
         let section = savedSectionTitle(for: document)
         let heading = makeHeader(document.title)
@@ -323,13 +315,7 @@ final class RepasoHomeViewController: UIViewController {
         ])
         copy.axis = .vertical
         copy.spacing = 4
-        let companion = MargiView(context: .resting)
-        companion.widthAnchor.constraint(equalToConstant: 52).isActive = true
-        companion.heightAnchor.constraint(equalToConstant: 52).isActive = true
-        let open = UIStackView(arrangedSubviews: [copy, companion])
-        open.alignment = .center
-        open.spacing = 10
-        stack.addArrangedSubview(open)
+        stack.addArrangedSubview(copy)
         if let first = documents.first {
             stack.addArrangedSubview(prominentButton(title: "Abrir \(first.title)") { [weak self] in
                 self?.onOpenReader(first.id, nil)
@@ -497,7 +483,10 @@ private func prominentButton(
     systemImage: String? = nil,
     action: @escaping () -> Void
 ) -> UIButton {
-    let configuration = MargenTheme.Companion.primary(title, symbol: systemImage ?? "arrow.right")
+    let configuration = MargenTheme.Companion.action(
+        title, symbol: systemImage ?? "arrow.right", fill: MargenTheme.Companion.selection,
+        foreground: MargenTheme.Companion.text
+    )
     let button = UIButton(configuration: configuration, primaryAction: UIAction { _ in action() })
     button.translatesAutoresizingMaskIntoConstraints = false
     button.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
