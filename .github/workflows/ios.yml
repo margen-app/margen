@@ -11,7 +11,7 @@ on:
         options: [full, visual, ocr, inspect, reader-regressions, reader-experience]
         default: full
       toolchain:
-        description: Default macOS 15 environment or an iOS 26 SDK and simulator
+        description: Xcode 16.4 and iOS 18.5, or a stable Xcode 26 and iOS 26
         type: choice
         options: [default, ios26]
         default: default
@@ -109,9 +109,19 @@ jobs:
           print(max(candidates)[1])
           PY
             )
-            export DEVELOPER_DIR
-            echo "DEVELOPER_DIR=$DEVELOPER_DIR" >> "$GITHUB_ENV"
+          else
+            DEVELOPER_DIR=/Applications/Xcode_16.4.app/Contents/Developer
+            if [ ! -x "$DEVELOPER_DIR/usr/bin/xcodebuild" ]; then
+              echo "Xcode 16.4 is required for the default compatibility route." >&2
+              exit 1
+            fi
           fi
+          export DEVELOPER_DIR
+          if [ "$MARGEN_CI_TOOLCHAIN" = default ] && [ "$(xcrun --sdk iphonesimulator --show-sdk-version)" != 18.5 ]; then
+            echo "The default compatibility route requires the iOS 18.5 Simulator SDK." >&2
+            exit 1
+          fi
+          echo "DEVELOPER_DIR=$DEVELOPER_DIR" >> "$GITHUB_ENV"
           xcodebuild -version
           xcodebuild -showsdks
           xcrun swift --version
@@ -133,13 +143,16 @@ jobs:
               version = tuple(map(int, match[1].split("-")))
               if modern and version[0] != 26:
                   continue
+              if not modern and version != (18, 5):
+                  continue
               for device in devices:
                   if device.get("isAvailable") and device["name"].startswith("iPhone"):
                       candidates.append((version, runtime, device))
           if not candidates:
-              raise SystemExit("No available iPhone for the selected simulator toolchain.")
-          if modern:
-              candidates.sort(key=lambda item: (item[0], item[2]["name"] == "iPhone 17 Pro"), reverse=True)
+              expected = "iOS 26.x" if modern else "iOS 18.5"
+              raise SystemExit(f"No available iPhone with the required {expected} Simulator runtime.")
+          preferred_device = "iPhone 17 Pro" if modern else "iPhone 16 Pro"
+          candidates.sort(key=lambda item: (item[0], item[2]["name"] == preferred_device), reverse=True)
           version, runtime, device = candidates[0]
           with open(os.environ["GITHUB_OUTPUT"], "a") as output:
               print(f"udid={device['udid']}", file=output)

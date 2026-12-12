@@ -25,7 +25,7 @@ La revisión independiente distinguió identidad, composición y contraste está
 
 - Backend **71/71**, sin omisiones, con Node 26.13.1 y PostgreSQL temporal en loopback. Código backend intacto.
 - Pasaron Tree-sitter en los 20 Swift modificados, las comprobaciones XML y de enlaces de Storyboard, el catálogo de 13 PNG con alfa, actionlint y la prueba simulada del exportador (nombres históricos, metadatos y PNG truncado). Tree-sitter no comprueba el compilador ni los tipos e aislamiento de UIKit.
-- Revisar primero `reader-experience` en SDK anterior. Después ejecutar Visual en anterior y 26 y Full en el entorno elegido. Escenas en 320, 375, 390, 393, 402 y 430 pt, alto contraste, Dynamic Type, Reduce Motion, Reduce Transparency, VoiceOver y rotación cuando aplique. Repetir navegación con teclado, última fila visible, regreso desde el lector y cambios en caliente de apariencia.
+- Revisar primero `reader-experience` en SDK anterior. Después ejecutar Visual en ambos entornos y Full con Xcode 26. Ejecutar también Full con Xcode 16.4 si se requiere acreditar la suite completa en el entorno de compatibilidad. Escenas en 320, 375, 390, 393, 402 y 430 pt, alto contraste, Dynamic Type, Reduce Motion, Reduce Transparency, VoiceOver y rotación cuando aplique. Repetir navegación con teclado, última fila visible, regreso desde el lector y cambios en caliente de apariencia.
 - En iPhone repetir [los 16 recorridos](v8-1-quality-audit.md#protocolo-de-iphone-para-emanuel). Separar captura, audio audible y signposts. Probar TXT, EPUB con cubierta, PDF original y OCR local; sin red, error, cancelación y retorno al ancla. Registrar tiempos, FPS y memoria solo después de medir.
 
 ## Herramientas y ruta autorizable
@@ -35,16 +35,20 @@ Se usaron Git/gh, ImageGen, local `margen-product-design`, los principios de `fr
 Comandos para ejecutar únicamente tras autorización de publicación. Las ejecuciones comparten concurrencia, por lo que deben terminar antes de disparar la siguiente. Confirmar en cada resultado que el SHA coincide con `main` local y revisar el manifiesto.
 
 ```bash
+repo=margen-app/margen
 ref=feat/sebastian-margen-v8-experience
-git fetch origin
-git merge-base --is-ancestor origin/main main &&
+git fetch origin &&
+  git merge-base --is-ancestor origin/main main &&
   git merge-base --is-ancestor "origin/$ref" main &&
   git push origin "refs/heads/main:refs/heads/$ref"
-gh workflow run ios.yml --ref "$ref" -f mode=reader-experience -f toolchain=default
-# Esperar los resultados antes de disparar otro.
-gh workflow run ios.yml --ref "$ref" -f mode=visual -f toolchain=ios26
-# Cuando pasen ambos y se aprueben las capturas.
-gh workflow run ios.yml --ref "$ref" -f mode=full -f toolchain=default
+
+# Ejecutar uno por vez y esperar a que termine antes del siguiente.
+gh workflow run ios.yml --repo "$repo" --ref "$ref" -f mode=reader-experience -f toolchain=default
+gh workflow run ios.yml --repo "$repo" --ref "$ref" -f mode=visual -f toolchain=default
+gh workflow run ios.yml --repo "$repo" --ref "$ref" -f mode=visual -f toolchain=ios26
+gh workflow run ios.yml --repo "$repo" --ref "$ref" -f mode=full -f toolchain=ios26
+# Full adicional para acreditar compatibilidad.
+gh workflow run ios.yml --repo "$repo" --ref "$ref" -f mode=full -f toolchain=default
 ```
 
 [Capas por plataforma](v8-2-liquid-glass.md) · [Procedencia de Margi](v8-2-margi-assets.md) · [Referencias visuales](v8-2-design-references.md)
