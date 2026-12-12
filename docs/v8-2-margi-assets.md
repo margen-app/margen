@@ -2,26 +2,28 @@
 
 La [referencia adjunta original](../design/v8-2/margi-referencia.png) se conserva byte por byte. SHA-256 `50c9206caec77aedda1762eb02d6f89bffff702ebba1ed8cac22f8c8868d87a8`. El JPEG oficial del catálogo y su versión transparente previa permanecen intactos. Reading utiliza esa versión transparente.
 
-ImageGen generó cada variante como un corte independiente y con el PNG oficial como referencia directa. Se rechazó la primera Resting porque repetía la postura de lectura. La siguiente variante tiene manos en reposo y libros cerrados a un lado. Se revisaron marcador, doblez, ojos, mejillas, manos, pies y bordes sobre crema y negro en la [hoja de contacto](../design/v8-2/margi-contacto.jpg). El prompt común y la especificación están en [Character Bible](v8-2-margi-character-bible.md).
+ImageGen generó cada variante como un corte independiente y con el PNG oficial como referencia directa. Se rechazó la primera Resting porque repetía la postura de lectura. La siguiente variante tiene manos en reposo y libros cerrados a un lado. Se revisaron marcador, doblez, ojos, mejillas, manos, pies y bordes sobre crema y negro en la [primera hoja de contacto](../design/v8-2/margi-contacto.jpg). El prompt común y la especificación están en [Character Bible](v8-2-margi-character-bible.md).
 
-Las maestras individuales son RGBA a 1254 × 1254 px. Producción usa PNG de 640 × 640 px con alfa, espacio sRGB y margen transparente. Los 13 PNG nuevos suman `3 066 087` bytes. Es el incremento en fuentes de imagen, no una medición del binario compilado. Un PNG de 640 × 640 ocupa aproximadamente 1.56 MiB como superficie RGBA sin comprimir. El coste residente y el tamaño de Assets.car quedan pendientes de medir en Xcode. Solo se solicita la imagen del contexto activo y se reutiliza UIKit. Sleeping se prepara como recurso, sin asociar estados de ánimo o sueño al usuario.
+Las maestras individuales son RGBA a 1254 × 1254 px. Producción usa PNG de 640 × 640 px con alfa, espacio sRGB y margen transparente. Los 13 PNG suman `3 051 268` bytes. Es el incremento en fuentes de imagen, no una medición del binario compilado. Un PNG de 640 × 640 ocupa aproximadamente 1.56 MiB como superficie RGBA sin comprimir. El coste residente y el tamaño de Assets.car quedan pendientes de medir en Xcode. Solo se solicita la imagen del contexto activo y se reutiliza UIKit. Sleeping se prepara como recurso, sin asociar estados de ánimo o sueño al usuario.
 
-| Pose / Image Set | Uso | SHA-256 de producción |
-| --- | --- | --- |
-| `MargiPresentation` | Reading, apertura y respaldo. | Original transparente conservado. |
-| `MargiWelcome` | Inicio sin posición guardada. | `6661a69b735a267cffc97948ca024eb8faac0054f3df2eab0ca00e3c4feeba91` |
-| `MargiResume` | Inicio con lectura guardada. | `cbc17514df6611aaa2b12edc619cb975237ff7904129c6ebb5b5eb5f63f20520` |
-| `MargiLibrary` | Biblioteca vacía. | `589bea467d067d58424370074ad6078843d57ffa1214bd913b437c1cff9229bf` |
-| `MargiImporting` | Importación activa o preparación. | `f403a9a1ad8226e6e442d5bc8083fbac60a822b0e9d9c186798afbf500d54a7d` |
-| `MargiListening` | Hoja Audio del libro. | `e70409df0b5835e717a8a5eef738bda01fc1d805568f6cd9d00954c7a740ef89` |
-| `MargiThinking` | Herramienta Pista. | `f9a1fa5277ef4c4ceb8236d236f75fd68bcfb5f7fdbbfab9efcebad23bd14bde` |
-| `MargiCurious` | Herramienta Claro. | `95f0a36dec4f06b4a147b72f2c355d4910fd8355402c6c184dd8041489b9bcf9` |
-| `MargiStudying` | Explicación propia y preparación de Repaso. | `977e62f9851d06618026743306efd5dbb7fd29011a29297a57f38a7ac1cb0533` |
-| `MargiCelebrating` | Resultado sin errores e hito de racha. | `eb83493cfe89483be2678461635ae1a7961e16ac7ff8b88461ee667bef6e4c57` |
-| `MargiEncouraging` | Resultado con puntos para revisar. | `f7522b4539437e8e9778155019b2738a3bb4d82ab329c5113a1f820daa90890d` |
-| `MargiSleeping` | Disponible para una bienvenida nocturna futura. | `3bdbc2b9041a7dedc1f27b923b847fcbf348d82ecc94afb9edc914d2356985b9` |
-| `MargiScanning` | OCR disponible, antes de iniciar el reconocimiento. | `4bcf5ff1b6f07cf1789bf9cf7a5629ce93c91a3f5a503b8aeaec1e2e01fa1f05` |
-| `MargiResting` | Estado tranquilo de Mi repaso. | `7b4b2ff1f856a5ab0242ff85f28fe69540acfb4fae602d65523067c881ee7006` |
+En el pre-flight se compusieron los 13 originales sobre negro `#000000`, grafito `#1C1C1E`, blanco `#FFFFFF` y crema `#FFFBF3`. Se revisaron bordes, sombras y tamaños lógicos de interfaz de 42 a 142 pt. Se encontraron 22 238 píxeles de alfa desconectados de la silueta y su sombra por vecindad de ocho píxeles. Todos tenían opacidad de 1 a 4 sobre 255. Se puso a cero solo ese alfa y se preservaron el RGB, el perfil sRGB y todos los píxeles del componente principal. Los tonos claros del papel y los degradados de las sombras se conservan. Cada variante quedó con un componente de alfa no nulo. Esta inspección comprueba los PNG fuente. El render y la memoria real de UIKit quedan pendientes.
+
+| Pose / Image Set | Uso | Píxeles limpiados | SHA-256 de producción |
+| --- | --- | ---: | --- |
+| `MargiPresentation` | Reading, apertura y respaldo. | — | Original transparente conservado. |
+| `MargiWelcome` | Inicio sin posición guardada. | 1695 | `5742e9acf8a9c91cf5cca18d3fcce0f4238c539bba3752268620ff5c6ff60ac4` |
+| `MargiResume` | Inicio con lectura guardada. | 1387 | `dbb6a43975644238ce89e3893f5f52560960bc897b531d89b424d354d93c6853` |
+| `MargiLibrary` | Biblioteca vacía. | 7132 | `3486d3ff40e8ebcfda30ddf03690238856dc4870702a6dcd753c4d719888dd34` |
+| `MargiImporting` | Importación activa o preparación. | 104 | `6c17bc550f604ac4cf86849488ee7997b5449b9110aacaf9809e58fbeef28d4a` |
+| `MargiListening` | Hoja Audio del libro. | 928 | `ced0f8a15e86d6e73d89d96f9abf225c5ef703399a202e14f440a32e195eb7ae` |
+| `MargiThinking` | Herramienta Pista. | 600 | `1f38f55a3fc403916b995b6ec7bb7a0431bbadfcf5d9d9f286761ce961de9817` |
+| `MargiCurious` | Herramienta Claro. | 116 | `10e4dd2ee3c289da85bfaa049406910dee0cc2ffa54ba8e1d2849fc3375f346c` |
+| `MargiStudying` | Explicación propia y preparación de Repaso. | 111 | `42549b5f42b53e85f48ae12a23cab44852528b753a62ed19981a4fa8b5e5db2f` |
+| `MargiCelebrating` | Resultado sin errores e hito de racha. | 2978 | `3f92084be3e889b20d95e6fb8f5956c6c9214a882d0d0a8ffb4f3bcfcbd4a95b` |
+| `MargiEncouraging` | Resultado con puntos para revisar. | 138 | `9670ec70e10a40c0f28de321140a1f7cd495c43878c71a8ba8494b5ee5dc6ed8` |
+| `MargiSleeping` | Disponible para una bienvenida nocturna futura. | 3681 | `a6a6ff8fddcdceaa9697deb1b89a246705815c2aea28c924396e9dc941be3539` |
+| `MargiScanning` | OCR disponible, antes de iniciar el reconocimiento. | 522 | `a0dd7a68f769d8923fccb1d10c8fbb68f0fdfb9df95b6e57311bb91f6c1b50a3` |
+| `MargiResting` | Estado tranquilo de Mi repaso. | 2846 | `bb4cafa43119c3fe23932af5aa0827b555b046582532e046e3a4d2e030cb47b4` |
 
 ## Huellas de las generaciones maestras
 
