@@ -446,10 +446,6 @@ final class RepasoViewTests: XCTestCase {
         window.rootViewController = root
         window.makeKeyAndVisible()
         window.layoutIfNeeded()
-        // The screens start in viewIsAppearing; make sure it ran even if the
-        // window attach already fired appearance events.
-        root.beginAppearanceTransition(true, animated: false)
-        root.endAppearanceTransition()
         windows.append(window)
         return window
     }
