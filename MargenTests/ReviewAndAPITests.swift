@@ -278,8 +278,8 @@ final class ReviewAndAPITests: XCTestCase {
 
     @MainActor
     func testSavedReviewSurvivesReopenAndRejectsForeignParagraphs() async throws {
-        let directory = try temporaryDirectory()
-        let storeURL = directory.appendingPathComponent("Margen.sqlite")
+        let fixture = try SQLiteTestFixture(label: "SavedReview")
+        defer { fixture.cleanUp() }
         let documentID = UUID()
         let firstID = UUID()
         let secondID = UUID()
@@ -292,8 +292,9 @@ final class ReviewAndAPITests: XCTestCase {
         )
 
         do {
-            let container = try await makeStore(storeURL: storeURL)
+            let container = try await makeStore(storeURL: fixture.storeURL)
             let context = container.viewContext
+            fixture.track(context)
             let document = ReadingDocument(context: context)
             document.id = documentID
             document.title = "Ciencias"
@@ -322,11 +323,12 @@ final class ReviewAndAPITests: XCTestCase {
             session.completedAt = .now
             session.document = document
             try context.save()
-            try removeStores(from: container)
+            try fixture.closeStore()
         }
 
-        let reopened = try await makeStore(storeURL: storeURL)
+        let reopened = try await makeStore(storeURL: fixture.storeURL)
         let context = reopened.viewContext
+        fixture.track(context)
         let request = NSFetchRequest<ReviewSession>(entityName: "ReviewSession")
         let session = try XCTUnwrap(context.fetch(request).first)
         XCTAssertTrue(session.isCompleted)
@@ -399,20 +401,6 @@ final class ReviewAndAPITests: XCTestCase {
         try await Persistence.load(container)
         container.viewContext.automaticallyMergesChangesFromParent = true
         return container
-    }
-
-    private func removeStores(from container: NSPersistentContainer) throws {
-        let coordinator = container.persistentStoreCoordinator
-        for store in coordinator.persistentStores {
-            try coordinator.remove(store)
-        }
-    }
-
-    private func temporaryDirectory() throws -> URL {
-        let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-        try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
-        addTeardownBlock { try? FileManager.default.removeItem(at: url) }
-        return url
     }
 }
 

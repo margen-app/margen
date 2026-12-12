@@ -259,14 +259,15 @@ final class ImportAndMigrationTests: XCTestCase {
 
     @MainActor
     func testLegacyV1StoreMigratesAndKeepsDocumentsProgressAndParagraphs() async throws {
-        let directory = try temporaryDirectory()
-        let storeURL = directory.appendingPathComponent("Margen.sqlite")
+        let fixture = try SQLiteTestFixture(label: "V1Migration")
+        defer { fixture.cleanUp() }
         let documentID = UUID()
         let paragraphIDs = [UUID(), UUID()]
-        try writeLegacyStore(at: storeURL, documentID: documentID, paragraphIDs: paragraphIDs)
+        try writeLegacyStore(in: fixture, documentID: documentID, paragraphIDs: paragraphIDs)
 
-        let container = try await makeStore(storeURL: storeURL)
+        let container = try await makeStore(storeURL: fixture.storeURL)
         let context = container.viewContext
+        fixture.track(context)
         let request = NSFetchRequest<ReadingDocument>(entityName: "ReadingDocument")
         let document = try XCTUnwrap(context.fetch(request).first)
         XCTAssertEqual(document.id, documentID)
@@ -336,11 +337,12 @@ final class ImportAndMigrationTests: XCTestCase {
     }
 
     @MainActor
-    private func writeLegacyStore(at url: URL, documentID: UUID, paragraphIDs: [UUID]) throws {
+    private func writeLegacyStore(in fixture: SQLiteTestFixture, documentID: UUID, paragraphIDs: [UUID]) throws {
         let coordinator = NSPersistentStoreCoordinator(managedObjectModel: Persistence.makeLegacyModel())
-        try coordinator.addPersistentStore(ofType: NSSQLiteStoreType, configurationName: nil, at: url, options: nil)
+        try coordinator.addPersistentStore(ofType: NSSQLiteStoreType, configurationName: nil, at: fixture.storeURL, options: nil)
         let context = NSManagedObjectContext(concurrencyType: .mainQueueConcurrencyType)
         context.persistentStoreCoordinator = coordinator
+        fixture.track(context)
 
         let document = NSEntityDescription.insertNewObject(forEntityName: "ReadingDocument", into: context)
         document.setValue(documentID, forKey: "id")
@@ -360,7 +362,7 @@ final class ImportAndMigrationTests: XCTestCase {
         }
         document.setValue(paragraphs, forKey: relationship.name)
         try context.save()
-        try coordinator.remove(XCTUnwrap(coordinator.persistentStores.first))
+        try fixture.closeStore()
     }
 
     static let sampleEPUB = """

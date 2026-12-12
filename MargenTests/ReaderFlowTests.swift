@@ -112,9 +112,9 @@ final class ReaderFlowTests: XCTestCase {
 
     @MainActor
     func testStableParagraphsAndProgressAfterReopeningStore() throws {
-        let directory = try temporaryDirectory()
-        let storeURL = directory.appendingPathComponent("Margen.sqlite")
-        let file = directory.appendingPathComponent("Reading.txt")
+        let fixture = try SQLiteTestFixture(label: "ReaderProgress")
+        defer { fixture.cleanUp() }
+        let file = fixture.directory.appendingPathComponent("Reading.txt")
         let original = "Primer párrafo.\r\n\r\nSegundo párrafo."
         try Data(original.utf8).write(to: file)
         let imported = try DocumentImporter.read(file)
@@ -122,7 +122,8 @@ final class ReaderFlowTests: XCTestCase {
         let documentID: UUID
         let savedParagraphIDs: [UUID]
         do {
-            let context = try openStore(at: storeURL)
+            let context = try openStore(at: fixture.storeURL)
+            fixture.track(context)
             try imported.save(to: context)
             let document = try fetchDocument(in: context)
             documentID = document.id
@@ -135,12 +136,11 @@ final class ReaderFlowTests: XCTestCase {
             try document.savePosition(UUID())
             XCTAssertEqual(document.lastParagraphID, lastID)
 
-            context.reset()
-            let coordinator = try XCTUnwrap(context.persistentStoreCoordinator)
-            try coordinator.remove(XCTUnwrap(coordinator.persistentStores.first))
+            try fixture.closeStore()
         }
 
-        let reopened = try openStore(at: storeURL)
+        let reopened = try openStore(at: fixture.storeURL)
+        fixture.track(reopened)
         let restored = try fetchDocument(in: reopened)
         XCTAssertEqual(restored.id, documentID)
         XCTAssertEqual(restored.originalText, original)

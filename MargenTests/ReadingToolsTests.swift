@@ -61,15 +61,14 @@ final class ReadingToolsTests: XCTestCase {
 
     @MainActor
     func testBookmarkPersistsWithStableAnchorAndNavigatesBack() async throws {
-        let directory = FileManager.default.temporaryDirectory
-            .appendingPathComponent("Bookmarks-\(UUID().uuidString)")
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        let storeURL = directory.appendingPathComponent("Margen.sqlite")
+        let fixture = try SQLiteTestFixture(label: "Bookmarks")
+        defer { fixture.cleanUp() }
 
         var paragraphID = UUID()
         var documentID = UUID()
         do {
-            let container = try await makeStore(storeURL: storeURL)
+            let container = try await makeStore(storeURL: fixture.storeURL)
+            fixture.track(container.viewContext)
             let document = try makeDocumentWithParagraphs(in: container.viewContext)
             documentID = document.id
             let store = AnnotationsStore()
@@ -97,12 +96,13 @@ final class ReadingToolsTests: XCTestCase {
                 label: nil
             ))
             try container.viewContext.save()
-            try removeStores(from: container)
+            try fixture.closeStore()
         }
 
         // Reopen: the bookmark routes back to the same paragraph and block.
-        let reopened = try await makeStore(storeURL: storeURL)
+        let reopened = try await makeStore(storeURL: fixture.storeURL)
         let context = reopened.viewContext
+        fixture.track(context)
         let request = NSFetchRequest<ReaderBookmark>(entityName: "ReaderBookmark")
         let bookmark = try XCTUnwrap(try context.fetch(request).first)
         XCTAssertEqual(bookmark.paragraphID, paragraphID)
@@ -119,7 +119,6 @@ final class ReadingToolsTests: XCTestCase {
         XCTAssertTrue(store.isBookmarked(paragraphID: paragraphID, blockIndex: 2))
         store.removeBookmark(document: routed.document!, paragraphID: paragraphID, blockIndex: 2)
         XCTAssertFalse(store.isBookmarked(paragraphID: paragraphID, blockIndex: 2))
-        try? FileManager.default.removeItem(at: directory)
     }
 
     // MARK: - Highlights and notes
@@ -348,6 +347,46 @@ final class ReadingToolsTests: XCTestCase {
         let coordinator = container.persistentStoreCoordinator
         for store in coordinator.persistentStores {
             try coordinator.remove(store)
+        }
+    }
+}
+
+/// Owns one temporary SQLite directory and the context currently using it.
+/// Tests that reopen the file close the first store before tracking the second.
+@MainActor
+final class SQLiteTestFixture {
+    let directory: URL
+    var storeURL: URL { directory.appendingPathComponent("Margen.sqlite") }
+    private var activeContext: NSManagedObjectContext?
+
+    init(label: String) throws {
+        directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("\(label)-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+    }
+
+    func track(_ context: NSManagedObjectContext) {
+        precondition(activeContext == nil, "Close the previous SQLite store before opening another.")
+        activeContext = context
+    }
+
+    func closeStore() throws {
+        guard let context = activeContext else { return }
+        let coordinator = try XCTUnwrap(context.persistentStoreCoordinator)
+        context.reset()
+        for store in coordinator.persistentStores {
+            try coordinator.remove(store)
+        }
+        activeContext = nil
+    }
+
+    func cleanUp() {
+        do {
+            try closeStore()
+            try FileManager.default.removeItem(at: directory)
+        } catch {
+            // A store that could not close keeps its files for safe teardown.
+            XCTFail("Could not clean up SQLite fixture at \(directory.lastPathComponent): \(error)")
         }
     }
 }
