@@ -1817,6 +1817,9 @@ final class ReaderViewController: UIViewController {
         help.modalPresentationStyle = .pageSheet
         if let sheet = help.sheetPresentationController {
             sheet.detents = [.medium(), .large()]
+            if traitCollection.preferredContentSizeCategory.isAccessibilityCategory {
+                sheet.selectedDetentIdentifier = .large
+            }
             sheet.prefersGrabberVisible = true
             sheet.prefersScrollingExpandsWhenScrolledToEdge = true
         }

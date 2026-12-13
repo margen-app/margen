@@ -96,11 +96,14 @@ final class ParagraphHelpViewController: UIViewController {
     private let editorContainer = UIView()
     private let explanationEditor = UITextView()
     private let explanationPlaceholder = UILabel()
-    private let consentToggle = UISwitch()
+    private let consentToggle = ExplanationConsentSwitch()
+    private let consentTarget = UIControl()
+    private lazy var consentTargetWidth = consentTarget.widthAnchor.constraint(equalToConstant: 44)
+    private lazy var consentTargetHeight = consentTarget.heightAnchor.constraint(equalToConstant: 44)
     private let consentLabel = UILabel()
     private let explanationConsentRow = UIStackView()
     private lazy var stackedConsentCopyWidth = consentLabel.widthAnchor.constraint(
-        equalTo: explanationConsentRow.layoutMarginsGuide.widthAnchor
+        equalTo: explanationConsentRow.widthAnchor
     )
     private let submitButton = UIButton(type: .system)
     private let tooLongLabel = UILabel()
@@ -144,11 +147,6 @@ final class ParagraphHelpViewController: UIViewController {
         })
         Style.styleNavigation(navigationItem)
         buildLayout()
-
-        // Prefer the expanded sheet when the text needs the room.
-        if UIApplication.shared.preferredContentSizeCategory.isAccessibilityCategory {
-            sheetPresentationController?.selectedDetentIdentifier = .large
-        }
         renderSectionContent()
     }
 
@@ -169,7 +167,8 @@ final class ParagraphHelpViewController: UIViewController {
         let toolAxis: NSLayoutConstraint.Axis = stackTools ? .vertical : .horizontal
         if toolRow.axis != toolAxis { toolRow.axis = toolAxis }
         let height = scrollView.bounds.height
-        if height < lastViewportHeight, explanationEditor.isFirstResponder {
+        if height < lastViewportHeight, explanationEditor.isFirstResponder,
+           !scrollView.isTracking, !scrollView.isDecelerating {
             let caret = explanationEditor.selectedTextRange.map { explanationEditor.caretRect(for: $0.end) }
                 ?? CGRect(x: 0, y: 0, width: 1, height: 44)
             let frame = explanationEditor.convert(caret, to: scrollView)
@@ -215,8 +214,6 @@ final class ParagraphHelpViewController: UIViewController {
             contentStack.widthAnchor.constraint(equalTo: scrollView.frameLayoutGuide.widthAnchor, constant: -MargenTheme.contentMargin * 2)
                 .withFallbackPriority(),
         ])
-
-        sheetPresentationController?.prefersScrollingExpandsWhenScrolledToEdge = true
     }
 
     private func buildFragmentHeader() {
@@ -233,6 +230,7 @@ final class ParagraphHelpViewController: UIViewController {
         fragmentTextLabel.backgroundColor = .clear
         fragmentTextLabel.textContainerInset = .zero
         fragmentTextLabel.textContainer.lineFragmentPadding = 0
+        fragmentTextLabel.accessibilityIdentifier = "paragraphHelp.original"
         fragmentTextLabel.isAccessibilityElement = true
         fragmentTextLabel.accessibilityLabel = "Fragmento original. " + paragraph
         fragmentTextLabel.translatesAutoresizingMaskIntoConstraints = false
@@ -306,12 +304,15 @@ final class ParagraphHelpViewController: UIViewController {
     private func selectTool(_ mode: Mode) {
         guard selectedTool != mode else { return }
         toolScene.artwork.stopGesture()
+        if #available(iOS 17.4, *), scrollView.isScrollAnimating { scrollView.stopScrollingAndZooming() }
         selectedTool = mode
         if mode != .explain { view.endEditing(true) }
         renderSectionContent()
         if mode == .explain {
             expandForEditor()
-            scrollToSection(explainSection)
+            // The sheet has resolved its layout. Give the editor one reveal
+            // without starting another animation on the scroll view.
+            scrollToSection(explainSection, animated: false)
         }
     }
 
@@ -346,9 +347,12 @@ final class ParagraphHelpViewController: UIViewController {
 
     private func buildExplainSection() {
         buildExplanationEditor()
+        explainSection.accessibilityIdentifier = "paragraphHelp.explanationSection"
         consentToggle.onTintColor = Style.marginal
         consentToggle.accessibilityIdentifier = "paragraphHelp.consent"
+        consentToggle.isAccessibilityElement = true
         consentToggle.accessibilityLabel = "Acepto enviar este fragmento y mi explicación a un servicio externo de IA."
+        consentToggle.accessibilityTraits.formUnion([.button, .toggleButton])
         consentToggle.addTarget(self, action: #selector(consentChanged), for: .valueChanged)
         consentToggle.setContentHuggingPriority(.required, for: .horizontal)
         consentToggle.setContentCompressionResistancePriority(.required, for: .horizontal)
@@ -358,10 +362,21 @@ final class ParagraphHelpViewController: UIViewController {
         consentLabel.isAccessibilityElement = false
         explanationConsentRow.spacing = 8
         explanationConsentRow.alignment = .center
-        explanationConsentRow.insetsLayoutMarginsFromSafeArea = false
-        explanationConsentRow.isLayoutMarginsRelativeArrangement = true
+        consentTarget.isAccessibilityElement = false
+        consentTarget.accessibilityIdentifier = "paragraphHelp.consentTarget"
+        consentTarget.addAction(UIAction { [weak self] _ in
+            self?.consentToggle.toggleFromUser()
+        }, for: .touchUpInside)
+        consentToggle.translatesAutoresizingMaskIntoConstraints = false
+        consentTarget.addSubview(consentToggle)
+        NSLayoutConstraint.activate([
+            consentTargetWidth, consentTargetHeight,
+            consentToggle.centerXAnchor.constraint(equalTo: consentTarget.centerXAnchor),
+            consentToggle.centerYAnchor.constraint(equalTo: consentTarget.centerYAnchor),
+        ])
         explanationConsentRow.addArrangedSubview(consentLabel)
-        explanationConsentRow.addArrangedSubview(consentToggle)
+        explanationConsentRow.addArrangedSubview(consentTarget)
+        explanationConsentRow.accessibilityElements = [consentToggle]
         layoutExplanationConsent()
         registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (controller: ParagraphHelpViewController, _) in
             controller.layoutExplanationConsent()
@@ -369,21 +384,26 @@ final class ParagraphHelpViewController: UIViewController {
         submitButton.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
         submitButton.accessibilityIdentifier = "paragraphHelp.submit"
         submitButton.addTarget(self, action: #selector(submitExplanation), for: .primaryActionTriggered)
+        tooLongLabel.text = "La explicación es demasiado larga."
+        tooLongLabel.font = MargenTheme.TabContent.font(.footnote)
+        tooLongLabel.textColor = Style.destructiveText
+        tooLongLabel.numberOfLines = 0
+        tooLongLabel.adjustsFontForContentSizeCategory = true
         contentStack.addArrangedSubview(explainSection)
         renderExplainContent()
     }
 
     private func layoutExplanationConsent() {
-        // UIKit positions the switch by its alignment rect. Keep its full
-        // frame inside the row, as on the separate Repaso consent screen.
+        // Reserve the full native frame plus a 44 pt minimum touch target.
+        // The surrounding padding receives taps without resizing the switch.
         let alignment = CGRect(origin: .zero, size: consentToggle.intrinsicContentSize)
         let frame = consentToggle.frame(forAlignmentRect: alignment)
         let horizontal = max(0, alignment.minX - frame.minX, frame.maxX - alignment.maxX)
         let vertical = max(0, alignment.minY - frame.minY, frame.maxY - alignment.maxY)
-        let margins = UIEdgeInsets(top: vertical, left: horizontal, bottom: vertical, right: horizontal)
-        if explanationConsentRow.layoutMargins != margins {
-            explanationConsentRow.layoutMargins = margins
-        }
+        let targetWidth = max(44, alignment.width + 2 * horizontal)
+        let targetHeight = max(44, alignment.height + 2 * vertical)
+        if consentTargetWidth.constant != targetWidth { consentTargetWidth.constant = targetWidth }
+        if consentTargetHeight.constant != targetHeight { consentTargetHeight.constant = targetHeight }
 
         let width = scrollView.bounds.width
         let stacked = (width > 0 && width < 375)
@@ -540,16 +560,9 @@ final class ParagraphHelpViewController: UIViewController {
                 errorMode == .explain ? "Reintentar explicación" : "Revisar mi explicación",
                 symbol: "checkmark", fill: Style.selection, foreground: Style.text
             )
-            submitButton.isEnabled = canSubmitExplanation
             rows.append(submitButton)
-            if trimmedExplanation.count > ReaderAPI.maxExplanationCharacters {
-                tooLongLabel.text = "La explicación es demasiado larga."
-                tooLongLabel.font = MargenTheme.TabContent.font(.footnote)
-                tooLongLabel.textColor = Style.destructiveText
-                tooLongLabel.numberOfLines = 0
-                tooLongLabel.adjustsFontForContentSizeCategory = true
-                rows.append(tooLongLabel)
-            }
+            rows.append(tooLongLabel)
+            updateExplanationForm()
         }
 
         if loadingMode == .explain {
@@ -652,9 +665,11 @@ final class ParagraphHelpViewController: UIViewController {
         errorMessage = nil
         errorMode = nil
         loadingMode = mode
+        let submittedExplanation = trimmedExplanation
         activeRequest = Task { [weak self] in
             guard let self else { return }
             do {
+                try Task.checkCancellation()
                 switch mode {
                 case .claro:
                     let result = try await self.client.clarify(self.paragraph)
@@ -666,9 +681,10 @@ final class ParagraphHelpViewController: UIViewController {
                     try Task.checkCancellation()
                     self.hint = result
                 case .explain:
+                    guard self.consentsToExplanation else { break }
                     let result = try await self.client.explain(
                         paragraph: self.paragraph,
-                        explanation: self.explanation
+                        explanation: submittedExplanation
                     )
                     try Task.checkCancellation()
                     self.feedback = result
@@ -694,7 +710,11 @@ final class ParagraphHelpViewController: UIViewController {
     }
 
     private func expandForEditor() {
-        guard let sheet = navigationController?.sheetPresentationController ?? sheetPresentationController else { return }
+        let presented = (navigationController as UIViewController?) ?? self
+        guard presented.presentingViewController?.presentedViewController === presented,
+              let sheet = presented.sheetPresentationController,
+              sheet.detents.contains(where: { $0.identifier == .large }),
+              sheet.selectedDetentIdentifier != .large else { return }
         if reduceMotionEnabled() {
             sheet.selectedDetentIdentifier = .large
         } else {
@@ -702,12 +722,13 @@ final class ParagraphHelpViewController: UIViewController {
         }
     }
 
-    private func scrollToSection(_ section: UIView?) {
-        guard let section else { return }
+    private func scrollToSection(_ section: UIView?, animated: Bool? = nil) {
+        guard let section, !section.isHidden else { return }
         view.layoutIfNeeded()
+        scrollView.layoutIfNeeded()
         let frame = section.convert(CGRect(x: 0, y: 0, width: section.bounds.width, height: 64), to: scrollView)
         scrollView.scrollRectToVisible(
-            frame.insetBy(dx: 0, dy: -12), animated: !reduceMotionEnabled()
+            frame.insetBy(dx: 0, dy: -12), animated: animated ?? !reduceMotionEnabled()
         )
     }
 
@@ -911,7 +932,12 @@ final class ParagraphHelpViewController: UIViewController {
 
     @objc private func consentChanged() {
         consentsToExplanation = consentToggle.isOn
-        renderSectionContent()
+        updateExplanationForm()
+    }
+
+    private func updateExplanationForm() {
+        submitButton.isEnabled = canSubmitExplanation
+        tooLongLabel.isHidden = trimmedExplanation.count <= ReaderAPI.maxExplanationCharacters
     }
 
     private var trimmedExplanation: String {
@@ -930,6 +956,25 @@ final class ParagraphHelpViewController: UIViewController {
     }
 }
 
+private final class ExplanationConsentSwitch: UISwitch {
+    override var accessibilityValue: String? {
+        get { super.accessibilityValue ?? (isOn ? "Activado" : "Desactivado") }
+        set { super.accessibilityValue = newValue }
+    }
+
+    override func accessibilityActivate() -> Bool {
+        toggleFromUser()
+    }
+
+    @discardableResult
+    func toggleFromUser() -> Bool {
+        guard isEnabled else { return false }
+        setOn(!isOn, animated: !UIAccessibility.isReduceMotionEnabled)
+        sendActions(for: .valueChanged)
+        return true
+    }
+}
+
 // MARK: - Editor
 
 extension ParagraphHelpViewController: UITextViewDelegate {
@@ -943,7 +988,7 @@ extension ParagraphHelpViewController: UITextViewDelegate {
         guard textView === explanationEditor else { return }
         explanation = textView.text ?? ""
         explanationPlaceholder.isHidden = !explanation.isEmpty
-        submitButton.isEnabled = canSubmitExplanation
+        updateExplanationForm()
     }
 }
 
