@@ -561,7 +561,7 @@ private final class QuizScreen: RepasoScrollScreen {
     private let counter = UILabel()
     private let progress = UIProgressView(progressViewStyle: .default)
     private let previous = UIButton(type: .system)
-    private let next = UIButton(type: .system)
+    private let nextButton = UIButton(type: .system)
     private let navigation = UIStackView()
     private let submitButton = UIButton(type: .system)
     private let hintLabel = UILabel()
@@ -678,20 +678,20 @@ private final class QuizScreen: RepasoScrollScreen {
     private func configureNavigation() {
         if navigation.arrangedSubviews.isEmpty {
             previous.configuration = ReviewStyle.action("Anterior", symbol: "chevron.backward", fill: ReviewStyle.inset, foreground: ReviewStyle.text)
-            next.configuration = ReviewStyle.action("Siguiente", symbol: "chevron.forward", fill: ReviewStyle.selection, foreground: ReviewStyle.text)
-            next.configuration?.imagePlacement = .trailing
+            nextButton.configuration = ReviewStyle.action("Siguiente", symbol: "chevron.forward", fill: ReviewStyle.selection, foreground: ReviewStyle.text)
+            nextButton.configuration?.imagePlacement = .trailing
             previous.accessibilityIdentifier = "Repaso.Anterior"
-            next.accessibilityIdentifier = "Repaso.Siguiente"
-            for button in [previous, next, submitButton] {
+            nextButton.accessibilityIdentifier = "Repaso.Siguiente"
+            for button in [previous, nextButton, submitButton] {
                 button.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).withFallbackPriority().isActive = true
             }
             previous.addAction(UIAction { [weak self] _ in self?.moveQuestion(by: -1) }, for: .primaryActionTriggered)
-            next.addAction(UIAction { [weak self] _ in self?.moveQuestion(by: 1) }, for: .primaryActionTriggered)
+            nextButton.addAction(UIAction { [weak self] _ in self?.moveQuestion(by: 1) }, for: .primaryActionTriggered)
             submitButton.addAction(UIAction { [weak self] _ in self?.onSubmit?() }, for: .primaryActionTriggered)
             navigation.spacing = 8
             navigation.distribution = .fillEqually
             navigation.addArrangedSubview(previous)
-            navigation.addArrangedSubview(next)
+            navigation.addArrangedSubview(nextButton)
         }
         layoutNavigation()
     }
@@ -749,8 +749,8 @@ private final class QuizScreen: RepasoScrollScreen {
     private func updateNavigation() {
         let canContinue = currentQuestion + 1 < totalQuestions
         previous.isHidden = currentQuestion == 0
-        next.isHidden = !canContinue
-        navigation.isHidden = previous.isHidden && next.isHidden
+        nextButton.isHidden = !canContinue
+        navigation.isHidden = previous.isHidden && nextButton.isHidden
         submitButton.isEnabled = !incomplete
         submitButton.isHidden = canContinue && incomplete
         hintLabel.isHidden = canContinue || !incomplete
