@@ -14,3 +14,7 @@ Usa las [guías de Apple](https://developer.apple.com/design/human-interface-gui
 **Evidencia.** Entrega la matriz tarea–entorno–preferencia–resultado con evidencia y pasos de repetición. Distingue inspección de Figma, contraste calculado, comprobación con VoiceOver o teclado y funciones pendientes de prueba nativa. Adjunta ratios y colores efectivos cuando mida contraste.
 
 Comparte con [diseño nativo](../margen-native-ios-design/SKILL.md) los cambios de layout o semántica y con [movimiento](../margen-motion-design/SKILL.md) sus alternativas, siguiendo la revisión previa de la [coordinadora](../margen-product-design/SKILL.md).
+
+## Interruptores nativos en una fila agrupada
+
+Distingue la propiedad de la vista, la lista de elementos accesibles que expone la fila y el foco que recibe VoiceOver. Registra nombre completo, rol, cambio de valor, acción y orden entre controles. Para agrandar el área táctil sin escalar el switch, comprueba el hit-test del margen y prueba la activación asistida por separado. La aceptación con VoiceOver se registra en Apple. [Caso documentado](../../../docs/v8-3-consent-geometry.md#accesibilidad-y-consentimiento)

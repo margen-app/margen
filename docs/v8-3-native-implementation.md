@@ -74,6 +74,10 @@ Full conserva sus 85 nombres históricos y añade diez PNG previstos (95 en tota
 
 ## Estado del candidato
 
+V8.3.1 Native incorpora la corrección de Explícalo tú en `17bfc6eef26522089f6bb95a314140c4b77d25b7`. Este SHA es la referencia de código local. El build 80.1 de abajo acredita el candidato publicado anterior. La revisión técnica independiente abarcó geometría, accesibilidad y compatibilidad de UIKit. [Estabilización y matriz de regresión](v8-3-consent-geometry.md#estabilización-v831-native)
+
+En Arch Linux se comprobaron sintaxis de 62 archivos Swift, 210 nombres de XCTest preservados, XML, manifiesto y deployment target. Se verificaron los 14 PNG de poses, los cinco hashes de APNG y la decodificación de sus 212 fotogramas. El backend pasó **71/71**, sin fallos ni omisiones, con PostgreSQL temporal 18.7 y servicios de prueba locales. CI histórico usa PostgreSQL 17. Quedan pendientes la compilación de este SHA con UIKit, los dos métodos ampliados, Reader Experience, Full y las comprobaciones de VoiceOver, Liquid Glass y capturas nativas del candidato.
+
 El único run de `1cc30d185089ddf3ac74e9d3f20ecee2b102b76d` fue [Reader Experience 80.1](https://github.com/margen-app/margen/actions/runs/49053564741), con `default`, Xcode 16.4 (16F6), SDK iOS 18.5, iPhone 16 Pro simulado con iOS 18.5 y arm64. Resolvió paquetes y compiló UIKit. El informe XCTest registró **96 aprobados, 2 fallidos y 0 omitidos de 98 ejecutados**, con siete aserciones fallidas. Quedaron **112 de los 210 métodos declarados fuera de esta selección**. El manifiesto diagnóstico solicitaba cero PNG y conservó el resumen de XCTest. Node y la exportación Appetize se omitieron por el modo. [Diagnóstico y resultado XCTest](https://github.com/margen-app/margen/actions/runs/49053564741#artifacts)
 
 | Grupo ejecutado | Aprobados / ejecutados |
@@ -102,21 +106,40 @@ Los dos Full del candidato de entrega inicial aprobaron **71/71 backend**. El á
 
 ## Orden de validación pendiente
 
-1. **Resolver primero el bloqueo de Explícalo tú en una fase posterior autorizada.** Reproducir los dos métodos con Xcode 16.4/iOS 18.5. Comparar viewport, marcos convertidos, offset y hit-testing en raíz y en hoja real a 430 pt con Dynamic Type máximo. Inspeccionar nombre, valor, foco y activación real de VoiceOver. Conservar consentimiento, revocación y borrador. Las pruebas de E10, E12, Folio y anclas ya tienen evidencia en 80.1.
-2. **Con el siguiente SHA funcional autorizado, ejecutar `reader-experience/default`.** Confirmar que las dos regresiones pasan junto con E10/E12 y anclas. Comando `gh workflow run ios.yml -R margen-app/margen --ref feat/sebastian-margen-v8-experience -f mode=reader-experience -f toolchain=default`.
-3. **Si el diagnóstico pasa, ejecutar `full/ios26`.** El Full cubre la selección Visual, añade su evidencia complementaria y prepara Appetize. Comando `gh workflow run ios.yml -R margen-app/margen --ref feat/sebastian-margen-v8-experience -f mode=full -f toolchain=ios26`. Revisar SHA, entorno, XCTest, PNG y ZIP. Inspeccionar Liquid Glass sobre iOS 26.
-4. **A continuación, ejecutar `full/default`.** Completa la suite y las evidencias de la toolchain de compatibilidad. Comando `gh workflow run ios.yml -R margen-app/margen --ref feat/sebastian-margen-v8-experience -f mode=full -f toolchain=default`. Ejecutar Visual por separado solo si falta una evidencia específica que un Full no entregó y hace falta recuperarla en esa toolchain.
-5. **Cerrar el recorrido manual de Apple.** Comparar ambos juegos de PNG del mismo SHA con V8.3.2. Revisar iOS 17 cuando esté disponible y en iPhone VoiceOver, teclado y rotación, toque y final de listas, selección y anclas, audio audible, cancelación de gestos y coste en Instruments. Appetize usa un runtime compatible con su ZIP y cubre recorridos sobre una build de simulador.
+1. **En macOS con Xcode 16.4 e iOS 18.5**, ejecutar primero los dos métodos de abajo sobre el siguiente SHA publicado o el código local equivalente. Repetir la hoja con un viewport Apple real de 430 pt cuando esté disponible. Verificar trazas, la activación táctil y la exposición en VoiceOver por separado.
+2. **Publicar solo con autorización y lanzar `reader-experience/default`.** Verificar SHA y entorno, cero fallos en Explícalo tú y las regresiones de E10/E12, Folio, borrador de Repaso, selección y anclas. Evitar un rerun de 80.1 porque conserva el SHA anterior.
+3. **Si pasa, ejecutar `full/ios26`.** Revisar resultado completo, PNG, óptica de Liquid Glass y ZIP de Appetize con runtime compatible. Full incluye las capturas de Visual.
+4. **A continuación, ejecutar `full/default`.** Cerrar la verificación de la toolchain de compatibilidad. Ejecutar Visual por separado si hace falta recuperar una evidencia concreta.
+5. **En iPhone**, verificar foco y activación en VoiceOver, teclado, área táctil, rotación, selección y anclas, audio audible y coste con Instruments. En iOS 17.0 comprobar la rama sin `isScrollAnimating`, disponible a partir de iOS 17.4.
 
-La publicación y cada ejecución requieren autorización. Antes de publicar, comprobar que `origin/main` y la referencia remota de integración sean ancestros del SHA a publicar. Usar la rama de integración existente y un avance directo. Esperar cada conclusión cuando la siguiente etapa dependa de ella. Los commits puramente documentales conservan los resultados del SHA funcional mientras permanezcan idénticos el código, los recursos, los tests y el workflow. No repetir Reader Experience sobre el SHA bloqueado para volver a acreditar los 96 métodos ya aprobados.
+Cada publicación o ejecución requiere autorización. Los modos comparten la concurrencia por rama. Esperar la conclusión y revisar el SHA antes de iniciar el siguiente. Si el primer modo falla, detener la secuencia y contrastar sus trazas con 80.1.
+
+### Publicación y ejecución autorizadas
+
+Desde la raíz del checkout, verificar que `main` contiene el código revisado y que la integración existente admite avance directo.
+
+```bash
+repo=margen-app/margen
+ref=feat/sebastian-margen-v8-experience
+test "$(git branch --show-current)" = main &&
+git diff --quiet && git diff --cached --quiet &&
+git fetch origin &&
+git merge-base --is-ancestor origin/main main &&
+git merge-base --is-ancestor "origin/$ref" main &&
+git push origin "refs/heads/main:refs/heads/$ref"
+```
+
+1. `gh workflow run ios.yml --repo margen-app/margen --ref feat/sebastian-margen-v8-experience -f mode=reader-experience -f toolchain=default`
+2. `gh workflow run ios.yml --repo margen-app/margen --ref feat/sebastian-margen-v8-experience -f mode=full -f toolchain=ios26`
+3. `gh workflow run ios.yml --repo margen-app/margen --ref feat/sebastian-margen-v8-experience -f mode=full -f toolchain=default`
 
 ### Reproducción local en macOS
 
-Seleccionar la toolchain y obtener el UUID del simulador con el runtime indicado.
+Seleccionar Xcode 16.4 y un simulador de iOS 18.5. Ejecutar primero con el iPhone de referencia y repetir en un simulador cuyo viewport real permita 430 pt. Sustituir el UUID por el que muestra `simctl` y arrancar el simulador.
 
 ```bash
 xcodebuild -version
-xcrun simctl list devices booted
+xcrun simctl list devices available
 xcodebuild -resolvePackageDependencies -project Margen.xcodeproj -scheme Margen
 results_dir="$(mktemp -d)"
 xcodebuild test -project Margen.xcodeproj -scheme Margen \

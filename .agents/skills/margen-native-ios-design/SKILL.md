@@ -14,3 +14,7 @@ Parte de la [guía de navegación](../../../docs/v8-2-liquid-glass.md), la [arqu
 **Evidencia.** Entrega componentes y estados editables, un mapa componente → clase o API y una matriz de controles por proveedor y plataforma. Anota la verificación en macOS para comportamiento, SDK y runtime. Ante una diferencia de geometría, registra montaje, insets, marcos convertidos y estado del layout. Contrasta la ventana raíz con una hoja UIKit y separa hit-testing de foco VoiceOver. Usa `docs/v8-3-native-handoff.md`, `docs/v8-3-design-system.md` y `docs/v8-3-narration-design.md` según el alcance. El [protocolo de verificación](../../../docs/v8-2-verification.md) orienta la comprobación nativa.
 
 Consulta la dirección aprobada y el [estado del candidato](../../../docs/v8-3-native-implementation.md#estado-del-candidato) antes de implementar o validar. Pasa los estados a [accesibilidad](../margen-accessibility-review/SKILL.md) y los prototipos de transición a [movimiento](../margen-motion-design/SKILL.md).
+
+## Hojas y desplazamiento del editor
+
+Distingue el controlador que se presentó de los objetos de presentación que UIKit permite configurar. `animateChanges` resuelve el layout de la hoja y sus subvistas antes de retornar. El delegate del detent solo informa cambios iniciados por el usuario. Para aislar desplazamientos competidores, registra `isScrollAnimating` desde iOS 17.4 junto a insets, altura de contenido y marcos en coordenadas del viewport. [Caso documentado](../../../docs/v8-3-consent-geometry.md#desplazamiento-y-presentación)
