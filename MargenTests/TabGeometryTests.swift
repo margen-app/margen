@@ -1,6 +1,7 @@
 import AVFoundation
 import CoreData
 import PDFKit
+import QuartzCore
 import UIKit
 import XCTest
 @testable import Margen
@@ -741,15 +742,7 @@ final class TabGeometryTests: XCTestCase {
             sheet.selectedDetentIdentifier = .medium
             sheet.prefersScrollingExpandsWhenScrolledToEdge = true
 
-            try await withCaptureWindow(root: host, name: "Explanation consent sheet") { window in
-                await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
-                    host.present(presented, animated: false) { continuation.resume() }
-                }
-                defer {
-                    help.view.endEditing(true)
-                    host.dismiss(animated: false)
-                }
-
+            try await withPresentedConsentSheet(presented, from: host) { window in
                 let scope = "sheet mediumWidth=\(help.view.bounds.width) category=\(category.rawValue) reduceMotionOverride=\(reducesMotion) navigation=\(wrappedInNavigation)"
                 XCTAssertTrue(host.presentedViewController === presented, scope)
                 XCTAssertTrue(help.view.window === window, scope)
@@ -757,38 +750,30 @@ final class TabGeometryTests: XCTestCase {
                 let consent = try explanationConsent(in: help)
                 logConsentGeometry("before-selection", scope: scope, help: help, consent: consent)
                 try selectHelpTool("explain", in: help)
-                try await waitForCapture("\(scope) large detent and settled scroll") {
-                    window.layoutIfNeeded()
-                    help.view.layoutIfNeeded()
-                    return sheet.selectedDetentIdentifier == .large
-                        && (presented.view.superview.map { !hasPendingConsentGeometry($0.layer) } ?? true)
-                        && !hasPendingConsentGeometry(presented.view.layer)
-                        && !hasPendingConsentGeometry(help.view.layer)
-                        && !hasPendingConsentGeometry(consent.scroll.layer)
-                }
+                try await waitForPresentedConsentGeometry(
+                    consent.toggle, in: consent, help: help, window: window, stage: "large detent", scope: scope
+                ) { sheet.selectedDetentIdentifier == .large }
 
                 let width = help.view.bounds.width
                 logConsentGeometry("settled-large", scope: scope, help: help, consent: consent)
                 assertExplanationReveal(consent, scope: scope)
                 assertConsentRow(consent, width: width, stacked: width < 375 || category.isAccessibilityCategory, scope: scope)
-                revealConsentControl(consent.toggle, in: consent, help: help, window: window, scope: scope)
+                try await revealPresentedConsentControl(consent.toggle, in: consent, help: help, window: window, scope: scope)
                 XCTAssertFalse(consent.toggle.isOn, scope)
                 XCTAssertFalse(consent.submit.isEnabled, scope)
-                revealConsentControl(consent.target, in: consent, help: help, window: window, scope: scope)
-                assertConsentPaddingReceivesTouch(consent, window: window, scope: scope)
+                let targetOffset = try await revealPresentedConsentControl(consent.target, in: consent, help: help, window: window, scope: scope)
+                assertConsentPaddingReceivesTouch(consent, help: help, window: window, offsetBefore: targetOffset, scope: scope)
                 consent.target.sendActions(for: .touchUpInside)
                 XCTAssertTrue(consent.toggle.isOn, scope)
                 XCTAssertFalse(consent.submit.isEnabled, "\(scope): an empty draft cannot be sent")
 
                 let heightWithoutKeyboard = consent.scroll.bounds.height
-                revealConsentControl(consent.editor, in: consent, help: help, window: window, scope: scope)
+                try await revealPresentedConsentControl(consent.editor, in: consent, help: help, window: window, scope: scope)
                 XCTAssertTrue(consent.editor.becomeFirstResponder(), scope)
-                try await waitForCapture("\(scope) software keyboard in the viewport") {
-                    window.layoutIfNeeded()
-                    help.view.layoutIfNeeded()
-                    return consent.editor.isFirstResponder
-                        && consent.scroll.bounds.height < heightWithoutKeyboard - 1
-                        && !hasPendingConsentGeometry(consent.scroll.layer)
+                try await waitForPresentedConsentGeometry(
+                    consent.editor, in: consent, help: help, window: window, stage: "keyboard open", scope: scope
+                ) {
+                    consent.editor.isFirstResponder && consent.scroll.bounds.height < heightWithoutKeyboard - 1
                 }
 
                 consent.editor.text = String(repeating: "a", count: ReaderAPI.maxExplanationCharacters + 1)
@@ -798,25 +783,49 @@ final class TabGeometryTests: XCTestCase {
                 consent.editor.text = draft
                 consent.editor.delegate?.textViewDidChange?(consent.editor)
                 XCTAssertTrue(consent.submit.isEnabled, scope)
-                revealConsentControl(consent.toggle, in: consent, help: help, window: window, scope: "\(scope) keyboard-open")
-                revealConsentControl(consent.submit, in: consent, help: help, window: window, scope: "\(scope) keyboard-open")
+                try await revealPresentedConsentControl(consent.toggle, in: consent, help: help, window: window, scope: "\(scope) keyboard-open")
+                try await revealPresentedConsentControl(consent.submit, in: consent, help: help, window: window, scope: "\(scope) keyboard-open")
 
                 XCTAssertTrue(consent.editor.resignFirstResponder(), scope)
-                try await waitForCapture("\(scope) keyboard retracted") {
-                    window.layoutIfNeeded()
-                    help.view.layoutIfNeeded()
-                    return !consent.editor.isFirstResponder
-                        && consent.scroll.bounds.height >= heightWithoutKeyboard - 1
-                        && !hasPendingConsentGeometry(consent.scroll.layer)
+                try await waitForPresentedConsentGeometry(
+                    consent.submit, in: consent, help: help, window: window, stage: "keyboard closed", scope: scope
+                ) {
+                    !consent.editor.isFirstResponder && consent.scroll.bounds.height >= heightWithoutKeyboard - 1
                 }
-                revealConsentControl(consent.submit, in: consent, help: help, window: window, scope: "\(scope) keyboard-closed")
-                revealConsentControl(consent.toggle, in: consent, help: help, window: window, scope: scope)
+                try await revealPresentedConsentControl(consent.submit, in: consent, help: help, window: window, scope: "\(scope) keyboard-closed")
+                try await revealPresentedConsentControl(consent.toggle, in: consent, help: help, window: window, scope: scope)
                 XCTAssertTrue(consent.toggle.accessibilityActivate(), scope)
                 XCTAssertFalse(consent.toggle.isOn, scope)
                 XCTAssertFalse(consent.submit.isEnabled, scope)
                 XCTAssertEqual(consent.editor.text, draft, scope)
                 XCTAssertEqual(consent.original.text, help.paragraph, scope)
             }
+        }
+    }
+
+    private func withPresentedConsentSheet(
+        _ presented: UIViewController, from host: UIViewController,
+        _ body: @MainActor (UIWindow) async throws -> Void
+    ) async throws {
+        try await withCaptureWindow(root: host, name: "Explanation consent sheet") { window in
+            await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+                host.present(presented, animated: false) { continuation.resume() }
+            }
+
+            var failure: Error?
+            do {
+                try await body(window)
+            } catch {
+                failure = error
+            }
+
+            presented.view.endEditing(true)
+            if host.presentedViewController === presented {
+                await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+                    host.dismiss(animated: false) { continuation.resume() }
+                }
+            }
+            if let failure { throw failure }
         }
     }
 
@@ -865,7 +874,8 @@ final class TabGeometryTests: XCTestCase {
     }
 
     private func assertConsentPaddingReceivesTouch(
-        _ consent: ExplanationConsentViews, window: UIWindow, scope: String
+        _ consent: ExplanationConsentViews, help: ParagraphHelpViewController, window: UIWindow,
+        offsetBefore: CGPoint, scope: String
     ) {
         let bounds = consent.target.bounds
         let switchFrame = consent.toggle.convert(consent.toggle.bounds, to: consent.target)
@@ -876,8 +886,14 @@ final class TabGeometryTests: XCTestCase {
             return
         }
         let point = CGPoint(x: bounds.midX, y: bounds.minY + topPadding / 2)
-        let hit = window.hitTest(consent.target.convert(point, to: window), with: nil)
-        XCTAssertTrue(hit === consent.target || hit === consent.toggle || hit?.isDescendant(of: consent.toggle) == true, scope)
+        let windowPoint = consent.target.convert(point, to: window)
+        let hit = window.hitTest(windowPoint, with: nil)
+        let reached = hit === consent.target || hit === consent.toggle || hit?.isDescendant(of: consent.toggle) == true
+        if !reached {
+            logConsentHit("padding", control: consent.target, windowPoint: windowPoint, hit: hit, in: consent,
+                          help: help, window: window, offsetBefore: offsetBefore, scope: scope)
+        }
+        XCTAssertTrue(reached, "\(scope): padding at \(windowPoint) hit \(describeConsentView(hit))")
     }
 
     private func assertConsentRow(
@@ -929,6 +945,33 @@ final class TabGeometryTests: XCTestCase {
         _ control: UIView, in consent: ExplanationConsentViews, help: ParagraphHelpViewController, window: UIWindow,
         scope: String, file: StaticString = #filePath, line: UInt = #line
     ) {
+        let offsetBefore = scrollToConsentControl(control, in: consent, help: help, window: window, scope: scope)
+        window.layoutIfNeeded()
+        help.view.layoutIfNeeded()
+        consent.scroll.layoutIfNeeded()
+        assertRevealedConsentControl(control, in: consent, help: help, window: window, offsetBefore: offsetBefore,
+                                     scope: scope, file: file, line: line)
+    }
+
+    @discardableResult
+    private func revealPresentedConsentControl(
+        _ control: UIView, in consent: ExplanationConsentViews, help: ParagraphHelpViewController, window: UIWindow,
+        scope: String, file: StaticString = #filePath, line: UInt = #line
+    ) async throws -> CGPoint {
+        let offsetBefore = scrollToConsentControl(control, in: consent, help: help, window: window, scope: scope)
+        try await waitForPresentedConsentGeometry(
+            control, in: consent, help: help, window: window, stage: "after scroll",
+            offsetBefore: offsetBefore, scope: scope
+        )
+        assertRevealedConsentControl(control, in: consent, help: help, window: window, offsetBefore: offsetBefore,
+                                     scope: scope, file: file, line: line)
+        return offsetBefore
+    }
+
+    private func scrollToConsentControl(
+        _ control: UIView, in consent: ExplanationConsentViews, help: ParagraphHelpViewController, window: UIWindow,
+        scope: String
+    ) -> CGPoint {
         let scroll = consent.scroll
         let name = control.accessibilityIdentifier ?? "control"
         logConsentGeometry("before-scroll target=\(name)", scope: scope, help: help, consent: consent)
@@ -936,32 +979,151 @@ final class TabGeometryTests: XCTestCase {
         help.view.layoutIfNeeded()
         scroll.layoutIfNeeded()
         let target = control.convert(control.bounds, to: scroll)
+        let offsetBefore = scroll.contentOffset
         scroll.scrollRectToVisible(target, animated: false)
         let legacyVisible = scroll.bounds.insetBy(dx: -1, dy: -1).contains(target)
         logConsentGeometry("immediate legacyVisible=\(legacyVisible)", scope: scope, help: help, consent: consent)
+        return offsetBefore
+    }
 
-        window.layoutIfNeeded()
-        help.view.layoutIfNeeded()
-        scroll.layoutIfNeeded()
+    private func assertRevealedConsentControl(
+        _ control: UIView, in consent: ExplanationConsentViews, help: ParagraphHelpViewController, window: UIWindow,
+        offsetBefore: CGPoint, scope: String, file: StaticString, line: UInt
+    ) {
+        let scroll = consent.scroll
+        let name = control.accessibilityIdentifier ?? "control"
         let resolvedFrame = control.convert(control.bounds, to: scroll)
         let viewport = scroll.bounds.inset(by: scroll.adjustedContentInset)
         let visible = viewport.insetBy(dx: -1, dy: -1).contains(resolvedFrame)
         logConsentGeometry("laid-out visible=\(visible)", scope: scope, help: help, consent: consent)
-        XCTAssertTrue(visible, "\(scope): \(name) bounds=\(resolvedFrame) viewport=\(scroll.bounds)", file: file, line: line)
+        XCTAssertTrue(visible, "\(scope): \(name) bounds=\(resolvedFrame) viewport=\(viewport)", file: file, line: line)
 
-        let point = control.convert(CGPoint(x: control.bounds.midX, y: control.bounds.midY), to: window)
+        let point = consentControlCenter(control, in: window)
         let hit = window.hitTest(point, with: nil)
+        let reached = hit === control || hit?.isDescendant(of: control) == true
+        if !visible || !reached {
+            logConsentHit("center", control: control, windowPoint: point, hit: hit, in: consent, help: help,
+                          window: window, offsetBefore: offsetBefore, scope: scope)
+        }
         XCTAssertTrue(control.isUserInteractionEnabled, scope, file: file, line: line)
         if let control = control as? UIControl {
             XCTAssertTrue(control.isEnabled, scope, file: file, line: line)
         }
-        XCTAssertTrue(hit === control || hit?.isDescendant(of: control) == true,
-                      "\(scope): center at \(point) must reach \(name)", file: file, line: line)
+        XCTAssertTrue(reached, "\(scope): center at \(point) must reach \(name), hit \(describeConsentView(hit))",
+                      file: file, line: line)
+    }
+
+    private func waitForPresentedConsentGeometry(
+        _ control: UIView, in consent: ExplanationConsentViews, help: ParagraphHelpViewController, window: UIWindow,
+        stage: String, offsetBefore: CGPoint? = nil, scope: String, until ready: @MainActor () -> Bool = { true }
+    ) async throws {
+        let presented = (help.navigationController as UIViewController?) ?? help
+        let scroll = consent.scroll
+        let initialOffset = offsetBefore ?? scroll.contentOffset
+        let name = control.accessibilityIdentifier ?? "control"
+        var previousGeometry: [CGRect]?
+        do {
+            try await waitForCapture("\(scope) \(stage) \(name)") {
+                window.layoutIfNeeded()
+                help.view.layoutIfNeeded()
+                scroll.layoutIfNeeded()
+                guard let container = presented.presentationController?.containerView,
+                      control.window === window, container.window === window,
+                      presented.transitionCoordinator == nil, help.transitionCoordinator == nil,
+                      ready(),
+                      !consentGeometryLayers(control, container: container, window: window)
+                          .contains(where: { hasPendingConsentGeometry($0) }) else {
+                    previousGeometry = nil
+                    return false
+                }
+                if #available(iOS 17.4, *), scroll.isScrollAnimating {
+                    previousGeometry = nil
+                    return false
+                }
+                let geometry = [
+                    window.bounds, container.convert(container.bounds, to: window),
+                    control.convert(control.bounds, to: window), scroll.convert(scroll.bounds, to: window),
+                    CGRect(origin: scroll.contentOffset, size: scroll.contentSize),
+                    help.view.keyboardLayoutGuide.layoutFrame,
+                ]
+                // Sample again after UIKit has had a chance to commit a layout or scroll change.
+                let stable = previousGeometry == geometry
+                previousGeometry = geometry
+                return stable
+            }
+        } catch {
+            let point = control.window === window ? consentControlCenter(control, in: window) : nil
+            let hit = point.flatMap { window.hitTest($0, with: nil) }
+            logConsentHit("timeout \(stage)", control: control, windowPoint: point, hit: hit,
+                          in: consent, help: help, window: window, offsetBefore: initialOffset, scope: scope)
+            throw error
+        }
+    }
+
+    private func consentGeometryLayers(_ control: UIView, container: UIView?, window: UIWindow) -> [CALayer] {
+        var seen = Set<ObjectIdentifier>()
+        var layers: [CALayer] = []
+        let starts: [CALayer?] = [control.layer, container?.layer]
+        for start in starts.compactMap({ $0 }) {
+            var current: CALayer? = start
+            while let layer = current, seen.insert(ObjectIdentifier(layer)).inserted {
+                layers.append(layer)
+                if layer === window.layer { break }
+                current = layer.superlayer
+            }
+        }
+        return layers
     }
 
     private func hasPendingConsentGeometry(_ layer: CALayer) -> Bool {
-        guard layer.animationKeys()?.isEmpty == false, let presentation = layer.presentation() else { return false }
+        let paths = ["bounds", "frame", "position", "transform", "sublayerTransform", "anchorPoint", "zPosition"]
+        let geometryAnimation = layer.animationKeys()?.contains { key in
+            let path = (layer.animation(forKey: key) as? CAPropertyAnimation)?.keyPath ?? key
+            return paths.contains { path == $0 || path.hasPrefix($0 + ".") }
+        } ?? false
+        if geometryAnimation { return true }
+        guard let presentation = layer.presentation() else { return false }
         return presentation.bounds != layer.bounds || presentation.position != layer.position
+            || presentation.anchorPoint != layer.anchorPoint
+            || !CATransform3DEqualToTransform(presentation.transform, layer.transform)
+            || !CATransform3DEqualToTransform(presentation.sublayerTransform, layer.sublayerTransform)
+    }
+
+    private func consentControlCenter(_ control: UIView, in window: UIWindow) -> CGPoint {
+        control.convert(CGPoint(x: control.bounds.midX, y: control.bounds.midY), to: window)
+    }
+
+    private func describeConsentView(_ view: UIView?) -> String {
+        guard let view else { return "nil" }
+        return "\(type(of: view)) id=\(view.accessibilityIdentifier ?? "none")"
+    }
+
+    private func logConsentHit(
+        _ stage: String, control: UIView, windowPoint: CGPoint?, hit: UIView?, in consent: ExplanationConsentViews,
+        help: ParagraphHelpViewController, window: UIWindow, offsetBefore: CGPoint, scope: String
+    ) {
+        let presented = (help.navigationController as UIViewController?) ?? help
+        let container = presented.presentationController?.containerView
+        let modalPoint = windowPoint.flatMap { point in
+            container.flatMap { $0.window === window ? $0.convert(point, from: window) : nil }
+        }
+        let coordinator = presented.transitionCoordinator ?? help.transitionCoordinator
+        let transition = coordinator.map {
+            "animated=\($0.isAnimated) interactive=\($0.isInteractive) progress=\($0.percentComplete) duration=\($0.transitionDuration)"
+        } ?? "none"
+        logConsentGeometry(stage, scope: scope, help: help, consent: consent)
+        captureLog("[ConsentHit] \(stage) expected=\(describeConsentView(control)) hit=\(describeConsentView(hit)) "
+            + "windowPoint=\(String(describing: windowPoint)) modalPoint=\(String(describing: modalPoint)) windowBounds=\(window.bounds) "
+            + "key=\(window.isKeyWindow) containerBounds=\(String(describing: container?.bounds)) "
+            + "transition=\(transition) offsetBefore=\(offsetBefore) offsetAfter=\(consent.scroll.contentOffset)")
+        for layer in consentGeometryLayers(control, container: container, window: window) {
+            let visible = layer.presentation()
+            let owner = (layer.delegate as? UIView).map { describeConsentView($0) } ?? String(describing: type(of: layer))
+            captureLog("[ConsentHit] layer=\(owner) keys=\(layer.animationKeys() ?? []) "
+                + "modelFrame=\(layer.frame) modelBounds=\(layer.bounds) modelPosition=\(layer.position) modelTransform=\(layer.transform) "
+                + "presentationFrame=\(String(describing: visible?.frame)) presentationBounds=\(String(describing: visible?.bounds)) "
+                + "presentationPosition=\(String(describing: visible?.position)) presentationTransform=\(String(describing: visible?.transform))")
+        }
     }
 
     private func logConsentGeometry(
