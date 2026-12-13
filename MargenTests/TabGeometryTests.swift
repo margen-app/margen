@@ -683,36 +683,220 @@ final class TabGeometryTests: XCTestCase {
             )
             help.traitOverrides.preferredContentSizeCategory = category
             try withWindow(root: help, width: width) { window in
+                let scope = "root requestedWidth=\(width) requestedCategory=\(category.rawValue)"
+                let consent = try explanationConsent(in: help)
+                logConsentGeometry("before-selection", scope: scope, help: help, consent: consent)
                 let explain = try XCTUnwrap(view("paragraphHelp.explain", in: help.view) as? UIButton)
                 UIView.performWithoutAnimation { explain.sendActions(for: .primaryActionTriggered) }
                 for _ in 0..<2 {
                     window.layoutIfNeeded()
                     help.view.layoutIfNeeded()
                 }
-                let toggle = try XCTUnwrap(view("paragraphHelp.consent", in: help.view) as? UISwitch)
-                let row = try XCTUnwrap(toggle.superview as? UIStackView)
-                let label = try XCTUnwrap(row.arrangedSubviews.first as? UILabel)
-                let scroll = try XCTUnwrap(help.view.subviews.compactMap { $0 as? UIScrollView }.first)
-                let toggleInRow = toggle.convert(toggle.bounds, to: row)
-                let labelInRow = label.convert(label.bounds, to: row)
-                XCTAssertEqual(scroll.bounds.width, width, accuracy: 1)
-                XCTAssertEqual(row.axis, stacked ? .vertical : .horizontal)
-                XCTAssertEqual(toggle.accessibilityLabel, label.text)
-                XCTAssertGreaterThan(toggleInRow.width, 0)
-                XCTAssertGreaterThan(labelInRow.width, 0)
-                XCTAssertTrue(row.bounds.insetBy(dx: -1, dy: -1).contains(toggleInRow))
-                XCTAssertTrue(row.bounds.insetBy(dx: -1, dy: -1).contains(labelInRow))
-                let toggleInScroll = toggle.convert(toggle.bounds, to: scroll)
-                scroll.scrollRectToVisible(toggleInScroll, animated: false)
-                XCTAssertTrue(scroll.bounds.insetBy(dx: -1, dy: -1).contains(toggleInScroll))
-                let submit = try XCTUnwrap(view("paragraphHelp.submit", in: help.view) as? UIButton)
-                XCTAssertFalse(toggle.isOn)
-                XCTAssertFalse(submit.isEnabled)
-                toggle.setOn(true, animated: false)
-                toggle.sendActions(for: .valueChanged)
-                XCTAssertTrue(submit.isEnabled)
+                revealConsentControl(consent.toggle, in: consent, help: help, window: window, scope: scope)
+                assertConsentRow(consent, width: width, stacked: stacked, scope: scope)
+
+                XCTAssertFalse(consent.toggle.isOn, scope)
+                XCTAssertFalse(consent.submit.isEnabled, scope)
+                consent.toggle.setOn(true, animated: false)
+                consent.toggle.sendActions(for: .valueChanged)
+                XCTAssertTrue(consent.submit.isEnabled, scope)
+                consent.toggle.setOn(false, animated: false)
+                consent.toggle.sendActions(for: .valueChanged)
+                XCTAssertFalse(consent.submit.isEnabled, scope)
             }
         }
+    }
+
+    func testExplanationConsentIsReachableInPresentedSheetWithAndWithoutKeyboard() async throws {
+        for (category, reducesMotion) in [(UIContentSizeCategory.large, false), (.accessibilityExtraExtraExtraLarge, true)] {
+            let host = UIViewController()
+            let help = ParagraphHelpViewController(
+                paragraph: "Este es el fragmento original.", client: ReaderAPI(configuredURL: nil),
+                reduceMotionEnabled: { reducesMotion }
+            )
+            help.traitOverrides.preferredContentSizeCategory = category
+            help.modalPresentationStyle = .pageSheet
+            let sheet = try XCTUnwrap(help.sheetPresentationController)
+            sheet.detents = [.medium(), .large()]
+            sheet.selectedDetentIdentifier = .medium
+            sheet.prefersScrollingExpandsWhenScrolledToEdge = true
+
+            try await withCaptureWindow(root: host, name: "Explanation consent sheet") { window in
+                await withCheckedContinuation { (presented: CheckedContinuation<Void, Never>) in
+                    host.present(help, animated: false) { presented.resume() }
+                }
+                defer {
+                    help.view.endEditing(true)
+                    host.dismiss(animated: false)
+                }
+
+                let scope = "sheet requestedCategory=\(category.rawValue) reduceMotionOverride=\(reducesMotion)"
+                XCTAssertTrue(host.presentedViewController === help, scope)
+                XCTAssertTrue(help.view.window === window, scope)
+                XCTAssertEqual(sheet.selectedDetentIdentifier, .medium, scope)
+                let consent = try explanationConsent(in: help)
+                logConsentGeometry("before-selection", scope: scope, help: help, consent: consent)
+                let explain = try XCTUnwrap(view("paragraphHelp.explain", in: help.view) as? UIButton)
+                explain.sendActions(for: .primaryActionTriggered)
+                try await waitForCapture("\(scope) large detent and settled scroll") {
+                    window.layoutIfNeeded()
+                    help.view.layoutIfNeeded()
+                    return sheet.selectedDetentIdentifier == .large
+                        && !hasPendingConsentGeometry(help.view.layer)
+                        && !hasPendingConsentGeometry(consent.scroll.layer)
+                }
+
+                let width = help.view.bounds.width
+                assertConsentRow(consent, width: width, stacked: width < 375 || category.isAccessibilityCategory, scope: scope)
+                revealConsentControl(consent.toggle, in: consent, help: help, window: window, scope: scope)
+                XCTAssertFalse(consent.toggle.isOn, scope)
+                XCTAssertFalse(consent.submit.isEnabled, scope)
+                consent.toggle.setOn(true, animated: false)
+                consent.toggle.sendActions(for: .valueChanged)
+                XCTAssertFalse(consent.submit.isEnabled, "\(scope): an empty draft cannot be sent")
+
+                let heightWithoutKeyboard = consent.scroll.bounds.height
+                revealConsentControl(consent.editor, in: consent, help: help, window: window, scope: scope)
+                XCTAssertTrue(consent.editor.becomeFirstResponder(), scope)
+                try await waitForCapture("\(scope) software keyboard in the viewport") {
+                    window.layoutIfNeeded()
+                    help.view.layoutIfNeeded()
+                    return consent.editor.isFirstResponder
+                        && consent.scroll.bounds.height < heightWithoutKeyboard - 1
+                        && !hasPendingConsentGeometry(consent.scroll.layer)
+                }
+
+                consent.editor.text = String(repeating: "a", count: ReaderAPI.maxExplanationCharacters + 1)
+                consent.editor.delegate?.textViewDidChange?(consent.editor)
+                XCTAssertFalse(consent.submit.isEnabled, "\(scope): an oversized draft cannot be sent")
+                let draft = "Mi interpretación se conserva al cambiar el consentimiento."
+                consent.editor.text = draft
+                consent.editor.delegate?.textViewDidChange?(consent.editor)
+                XCTAssertTrue(consent.submit.isEnabled, scope)
+                revealConsentControl(consent.submit, in: consent, help: help, window: window, scope: "\(scope) keyboard-open")
+
+                XCTAssertTrue(consent.editor.resignFirstResponder(), scope)
+                try await waitForCapture("\(scope) keyboard retracted") {
+                    window.layoutIfNeeded()
+                    help.view.layoutIfNeeded()
+                    return !consent.editor.isFirstResponder
+                        && consent.scroll.bounds.height >= heightWithoutKeyboard - 1
+                        && !hasPendingConsentGeometry(consent.scroll.layer)
+                }
+                revealConsentControl(consent.submit, in: consent, help: help, window: window, scope: "\(scope) keyboard-closed")
+                revealConsentControl(consent.toggle, in: consent, help: help, window: window, scope: scope)
+                consent.toggle.setOn(false, animated: false)
+                consent.toggle.sendActions(for: .valueChanged)
+                XCTAssertFalse(consent.submit.isEnabled, scope)
+                XCTAssertEqual(consent.editor.text, draft, scope)
+            }
+        }
+    }
+
+    private struct ExplanationConsentViews {
+        let scroll: UIScrollView
+        let row: UIStackView
+        let label: UILabel
+        let toggle: UISwitch
+        let editor: UITextView
+        let submit: UIButton
+    }
+
+    private func explanationConsent(in help: ParagraphHelpViewController) throws -> ExplanationConsentViews {
+        let toggle = try XCTUnwrap(view("paragraphHelp.consent", in: help.view) as? UISwitch)
+        let row = try XCTUnwrap(toggle.superview as? UIStackView)
+        return try ExplanationConsentViews(
+            scroll: XCTUnwrap(help.view.subviews.compactMap { $0 as? UIScrollView }.first),
+            row: row,
+            label: XCTUnwrap(row.arrangedSubviews.first as? UILabel),
+            toggle: toggle,
+            editor: XCTUnwrap(view("paragraphHelp.explanation", in: help.view) as? UITextView),
+            submit: XCTUnwrap(view("paragraphHelp.submit", in: help.view) as? UIButton)
+        )
+    }
+
+    private func assertConsentRow(
+        _ consent: ExplanationConsentViews, width: CGFloat, stacked: Bool, scope: String
+    ) {
+        let switchBounds = consent.toggle.convert(consent.toggle.bounds, to: consent.row)
+        let labelBounds = consent.label.convert(consent.label.bounds, to: consent.row)
+        XCTAssertEqual(consent.scroll.bounds.width, width, accuracy: 1, scope)
+        XCTAssertEqual(consent.row.axis, stacked ? .vertical : .horizontal, scope)
+        XCTAssertEqual(consent.toggle.accessibilityLabel, consent.label.text, scope)
+        XCTAssertGreaterThan(switchBounds.width, 0, scope)
+        XCTAssertGreaterThan(labelBounds.width, 0, scope)
+        XCTAssertTrue(consent.row.bounds.insetBy(dx: -1, dy: -1).contains(switchBounds), scope)
+        XCTAssertTrue(consent.row.bounds.insetBy(dx: -1, dy: -1).contains(labelBounds), scope)
+        XCTAssertFalse(consent.row.hasAmbiguousLayout, scope)
+        XCTAssertFalse(consent.toggle.hasAmbiguousLayout, scope)
+        XCTAssertTrue(consent.toggle.isAccessibilityElement, scope)
+        XCTAssertEqual(consent.label.numberOfLines, 0, scope)
+        let fittedLabel = consent.label.sizeThatFits(CGSize(width: labelBounds.width, height: CGFloat.greatestFiniteMagnitude))
+        XCTAssertGreaterThanOrEqual(labelBounds.height + 1, fittedLabel.height, scope)
+    }
+
+    private func revealConsentControl(
+        _ control: UIView, in consent: ExplanationConsentViews, help: ParagraphHelpViewController, window: UIWindow,
+        scope: String, file: StaticString = #filePath, line: UInt = #line
+    ) {
+        let scroll = consent.scroll
+        let name = control.accessibilityIdentifier ?? "control"
+        logConsentGeometry("before-scroll target=\(name)", scope: scope, help: help, consent: consent)
+        let target = control.convert(control.bounds, to: scroll)
+        scroll.scrollRectToVisible(target, animated: false)
+        let legacyVisible = scroll.bounds.insetBy(dx: -1, dy: -1).contains(target)
+        logConsentGeometry("immediate legacyVisible=\(legacyVisible)", scope: scope, help: help, consent: consent)
+
+        window.layoutIfNeeded()
+        help.view.layoutIfNeeded()
+        scroll.layoutIfNeeded()
+        let resolvedFrame = control.convert(control.bounds, to: scroll)
+        let visible = scroll.bounds.insetBy(dx: -1, dy: -1).contains(resolvedFrame)
+        logConsentGeometry("laid-out visible=\(visible)", scope: scope, help: help, consent: consent)
+        XCTAssertTrue(visible, "\(scope): \(name) bounds=\(resolvedFrame) viewport=\(scroll.bounds)", file: file, line: line)
+
+        let point = control.convert(CGPoint(x: control.bounds.midX, y: control.bounds.midY), to: window)
+        let hit = window.hitTest(point, with: nil)
+        XCTAssertTrue(control.isUserInteractionEnabled, scope, file: file, line: line)
+        if let control = control as? UIControl {
+            XCTAssertTrue(control.isEnabled, scope, file: file, line: line)
+        }
+        XCTAssertTrue(hit === control || hit?.isDescendant(of: control) == true,
+                      "\(scope): center at \(point) must reach \(name)", file: file, line: line)
+    }
+
+    private func hasPendingConsentGeometry(_ layer: CALayer) -> Bool {
+        guard layer.animationKeys()?.isEmpty == false, let presentation = layer.presentation() else { return false }
+        return presentation.bounds != layer.bounds || presentation.position != layer.position
+    }
+
+    private func logConsentGeometry(
+        _ stage: String, scope: String, help: ParagraphHelpViewController, consent: ExplanationConsentViews
+    ) {
+        let scroll = consent.scroll
+        let sheet = help.sheetPresentationController
+        let selected = sheet?.selectedDetentIdentifier?.rawValue ?? "none"
+        let detents = sheet?.detents.map { $0.identifier.rawValue } ?? []
+        let animations = [help.view.layer, scroll.layer, consent.row.layer, consent.toggle.layer]
+            .map { "\($0.animationKeys() ?? []) pending=\(hasPendingConsentGeometry($0))" }
+        let ambiguous = [scroll, consent.row, consent.label, consent.toggle].map(\.hasAmbiguousLayout)
+        let rect = consent.toggle.convert(consent.toggle.bounds, to: scroll)
+        let label = consent.label.convert(consent.label.bounds, to: consent.row)
+        let rowFrame = consent.row.convert(consent.row.bounds, to: scroll)
+        let horizontal = consent.toggle.constraintsAffectingLayout(for: .horizontal).filter { $0.priority == .required }.count
+        let vertical = consent.toggle.constraintsAffectingLayout(for: .vertical).filter { $0.priority == .required }.count
+        let message = [
+            "[ConsentGeometry] \(scope) \(stage) category=\(help.traitCollection.preferredContentSizeCategory.rawValue)",
+            "presented=\(help.presentingViewController != nil) detent=\(selected) detents=\(detents)",
+            "frame=\(scroll.frame) bounds=\(scroll.bounds) size=\(scroll.contentSize) offset=\(scroll.contentOffset)",
+            "inset=\(scroll.adjustedContentInset) keyboard=\(help.view.keyboardLayoutGuide.layoutFrame)",
+            "row=\(rowFrame) label=\(label) switchFrame=\(consent.toggle.frame) switchInScroll=\(rect)",
+            "ambiguous=\(ambiguous) requiredConstraints=[\(horizontal),\(vertical)]",
+            "animationsEnabled=\(UIView.areAnimationsEnabled) reduceMotion=\(UIAccessibility.isReduceMotionEnabled)",
+            "tracking=\(scroll.isTracking) dragging=\(scroll.isDragging) decelerating=\(scroll.isDecelerating)",
+            "animations=\(animations)\n",
+        ].joined(separator: " ")
+        FileHandle.standardError.write(Data(message.utf8))
     }
 
     func testCompanionContrastAcrossSurfaces() {

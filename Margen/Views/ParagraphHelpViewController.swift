@@ -62,6 +62,7 @@ final class ParagraphHelpViewController: UIViewController {
 
     let paragraph: String
     let client: ReaderAPI
+    private let reduceMotionEnabled: @MainActor () -> Bool
     var onDisappearCallback: (() -> Void)?
 
     // State
@@ -107,9 +108,13 @@ final class ParagraphHelpViewController: UIViewController {
 
     private var lastViewportHeight: CGFloat = 0
 
-    init(paragraph: String, client: ReaderAPI, results: Results? = nil) {
+    init(
+        paragraph: String, client: ReaderAPI, results: Results? = nil,
+        reduceMotionEnabled: @escaping @MainActor () -> Bool = { UIAccessibility.isReduceMotionEnabled }
+    ) {
         self.paragraph = paragraph
         self.client = client
+        self.reduceMotionEnabled = reduceMotionEnabled
         hint = results?.hint
         claro = results?.claro
         explanation = results?.explanation ?? ""
@@ -535,10 +540,9 @@ final class ParagraphHelpViewController: UIViewController {
                 errorMode == .explain ? "Reintentar explicación" : "Revisar mi explicación",
                 symbol: "checkmark", fill: Style.selection, foreground: Style.text
             )
-            let trimmed = explanation.trimmingCharacters(in: .whitespacesAndNewlines)
-            submitButton.isEnabled = !trimmed.isEmpty && consentsToExplanation && activeRequest == nil
+            submitButton.isEnabled = canSubmitExplanation
             rows.append(submitButton)
-            if explanation.count > ReaderAPI.maxExplanationCharacters {
+            if trimmedExplanation.count > ReaderAPI.maxExplanationCharacters {
                 tooLongLabel.text = "La explicación es demasiado larga."
                 tooLongLabel.font = MargenTheme.TabContent.font(.footnote)
                 tooLongLabel.textColor = Style.destructiveText
@@ -691,7 +695,7 @@ final class ParagraphHelpViewController: UIViewController {
 
     private func expandForEditor() {
         guard let sheet = navigationController?.sheetPresentationController ?? sheetPresentationController else { return }
-        if UIAccessibility.isReduceMotionEnabled {
+        if reduceMotionEnabled() {
             sheet.selectedDetentIdentifier = .large
         } else {
             sheet.animateChanges { sheet.selectedDetentIdentifier = .large }
@@ -703,7 +707,7 @@ final class ParagraphHelpViewController: UIViewController {
         view.layoutIfNeeded()
         let frame = section.convert(CGRect(x: 0, y: 0, width: section.bounds.width, height: 64), to: scrollView)
         scrollView.scrollRectToVisible(
-            frame.insetBy(dx: 0, dy: -12), animated: !UIAccessibility.isReduceMotionEnabled
+            frame.insetBy(dx: 0, dy: -12), animated: !reduceMotionEnabled()
         )
     }
 
@@ -910,8 +914,18 @@ final class ParagraphHelpViewController: UIViewController {
         renderSectionContent()
     }
 
+    private var trimmedExplanation: String {
+        explanation.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private var canSubmitExplanation: Bool {
+        guard consentsToExplanation, activeRequest == nil else { return false }
+        let text = trimmedExplanation
+        return !text.isEmpty && text.count <= ReaderAPI.maxExplanationCharacters
+    }
+
     @objc private func submitExplanation() {
-        guard consentsToExplanation, activeRequest == nil else { return }
+        guard canSubmitExplanation else { return }
         perform(.explain)
     }
 }
@@ -929,8 +943,7 @@ extension ParagraphHelpViewController: UITextViewDelegate {
         guard textView === explanationEditor else { return }
         explanation = textView.text ?? ""
         explanationPlaceholder.isHidden = !explanation.isEmpty
-        let trimmed = explanation.trimmingCharacters(in: .whitespacesAndNewlines)
-        submitButton.isEnabled = !trimmed.isEmpty && consentsToExplanation && activeRequest == nil
+        submitButton.isEnabled = canSubmitExplanation
     }
 }
 
