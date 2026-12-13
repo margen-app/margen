@@ -98,6 +98,12 @@ Pasaron E10 de Repaso, E12 de márgenes, título con Back, retorno Páginas → 
 
 Los dos Full del candidato de entrega inicial aprobaron **71/71 backend**. El árbol backend coincide con el de `1cc30d1`. Esos resultados sirven de referencia para el backend, con el SHA histórico registrado. El modo Full vuelve a ejecutar Node como parte del workflow. [Full histórico 77.1](https://github.com/margen-app/margen/actions/runs/49043780173) · [Full histórico 78.1](https://github.com/margen-app/margen/actions/runs/49044165304)
 
+### V8.3.2 Native — transición del fixture modal
+
+[Reader Experience 81.1](https://github.com/margen-app/margen/actions/runs/49135763377) compiló el SHA publicado `1409b7e` y registró 97/98 métodos aprobados, con 0 omitidos. Pasó la prueba de ventana raíz. El único método fallido dejó cuatro aserciones de hit-testing antes de que concluyera la geometría de la hoja con navegación, a 402 pt y Dynamic Type máximo. El cambio `f37deefe3db673e825b0db99a9c34c5e0582e1f7` se limita a `TabGeometryTests.swift`. Conserva la matriz, el hit-testing, los controles de producción y los recursos. [Diagnóstico, trazas y revisión independiente](v8-3-consent-geometry.md#build-811-y-estabilización-modal-v832-native)
+
+En Linux, el candidato pasó el análisis sintáctico de 62 archivos Swift, la comprobación del inventario de 210 métodos, XML y manifiesto, y la revisión de las catorce poses y 212 cuadros de los cinco APNG. Los **71 casos backend aprobaron** con PostgreSQL 18.7 temporal en loopback, sin omisiones. La compilación UIKit, la espera del fixture, los hit-tests y VoiceOver del nuevo SHA siguen pendientes en Apple.
+
 ### Inventario actual
 
 - 210 métodos XCTest declarados y 71 casos backend. Evidencia prevista en [el manifiesto](../.github/scripts/visual_evidence.py), Full **95**, Visual **86**, OCR **1**, Inspect **27** recuperables de una ejecución anterior. Los dos modos de regresión lectora producen diagnósticos sin cuota PNG.
@@ -106,13 +112,13 @@ Los dos Full del candidato de entrega inicial aprobaron **71/71 backend**. El á
 
 ## Orden de validación pendiente
 
-1. **En macOS con Xcode 16.4 e iOS 18.5**, ejecutar primero los dos métodos de abajo sobre el siguiente SHA publicado o el código local equivalente. Repetir la hoja con un viewport Apple real de 430 pt cuando esté disponible. Verificar trazas, la activación táctil y la exposición en VoiceOver por separado.
-2. **Publicar solo con autorización y lanzar `reader-experience/default`.** Verificar SHA y entorno, cero fallos en Explícalo tú y las regresiones de E10/E12, Folio, borrador de Repaso, selección y anclas. Evitar un rerun de 80.1 porque conserva el SHA anterior.
+1. **En macOS con Xcode 16.4 e iOS 18.5**, ejecutar primero los dos métodos de abajo sobre el siguiente SHA publicado o el código local equivalente. Repetir la hoja con un viewport Apple real de 430 pt cuando esté disponible. Verificar las trazas `[ConsentGeometry]` y `[ConsentHit]`, la activación táctil y la exposición en VoiceOver por separado.
+2. **Publicar solo con autorización y lanzar `reader-experience/default`.** Verificar SHA y entorno, cero fallos en Explícalo tú y las regresiones de E10/E12, Folio, borrador de Repaso, selección y anclas. Un rerun de 81.1 conserva el SHA anterior. Usar el comando de nueva ejecución para validar el candidato actualizado.
 3. **Si pasa, ejecutar `full/ios26`.** Revisar resultado completo, PNG, óptica de Liquid Glass y ZIP de Appetize con runtime compatible. Full incluye las capturas de Visual.
 4. **A continuación, ejecutar `full/default`.** Cerrar la verificación de la toolchain de compatibilidad. Ejecutar Visual por separado si hace falta recuperar una evidencia concreta.
 5. **En iPhone**, verificar foco y activación en VoiceOver, teclado, área táctil, rotación, selección y anclas, audio audible y coste con Instruments. En iOS 17.0 comprobar la rama sin `isScrollAnimating`, disponible a partir de iOS 17.4.
 
-Cada publicación o ejecución requiere autorización. Los modos comparten la concurrencia por rama. Esperar la conclusión y revisar el SHA antes de iniciar el siguiente. Si el primer modo falla, detener la secuencia y contrastar sus trazas con 80.1.
+Cada publicación o ejecución requiere autorización. Los modos comparten la concurrencia por rama. Esperar la conclusión y revisar el SHA antes de iniciar el siguiente. Si el primer modo falla, detener la secuencia y contrastar sus trazas con 81.1.
 
 ### Publicación y ejecución autorizadas
 
@@ -132,6 +138,8 @@ git push origin "refs/heads/main:refs/heads/$ref"
 1. `gh workflow run ios.yml --repo margen-app/margen --ref feat/sebastian-margen-v8-experience -f mode=reader-experience -f toolchain=default`
 2. `gh workflow run ios.yml --repo margen-app/margen --ref feat/sebastian-margen-v8-experience -f mode=full -f toolchain=ios26`
 3. `gh workflow run ios.yml --repo margen-app/margen --ref feat/sebastian-margen-v8-experience -f mode=full -f toolchain=default`
+
+La ejecución focalizada local reutiliza los dos selectores existentes. Un modo CI adicional ahorraría métodos ejecutados, pero compilaría el mismo target UIKit y repetiría su infraestructura. Se preservaron los seis modos y se conserva `reader-experience` como primera comprobación remota, que además verifica las regresiones de lectura.
 
 ### Reproducción local en macOS
 
