@@ -49,7 +49,51 @@ final class AuthAndAnalyticsTests: XCTestCase {
     }
 
     @MainActor
-    func testEveryEventFactoryStaysInsideTheServerAllowlist() {
+    func testActivityReferencesLinkWithinOneAccountAndNeverSendLocalIdentifiers() throws {
+        let localID = UUID()
+        let startedAt = Date(timeIntervalSince1970: 1_800_000_000)
+        let endedAt = startedAt.addingTimeInterval(60)
+        let imported = AnalyticsEventFactory.importFinished(
+            userID: userA, operationID: UUID(), format: .epub,
+            origin: .manual, result: .completed, documentID: localID
+        )
+        let read = AnalyticsEventFactory.readingInterval(
+            userID: userA, sessionID: UUID(), format: .epub,
+            startedAt: startedAt, endedAt: endedAt, documentID: localID
+        )
+        let listened = AnalyticsEventFactory.listeningInterval(
+            userID: userA, sessionID: UUID(), format: .epub, voiceEngine: .native,
+            startedAt: startedAt, endedAt: endedAt, documentID: localID
+        )
+        let otherAccount = AnalyticsEventFactory.readingInterval(
+            userID: userB, sessionID: UUID(), format: .epub,
+            startedAt: startedAt, endedAt: endedAt, documentID: localID
+        )
+        let failed = AnalyticsEventFactory.importFinished(
+            userID: userA, operationID: UUID(), format: .epub,
+            origin: .manual, result: .failed, documentID: localID
+        )
+        let review = AnalyticsEventFactory.reviewStarted(userID: userA, questionCount: 3, attemptID: localID)
+        let completed = AnalyticsEventFactory.reviewCompleted(
+            userID: userA, questionCount: 3, duration: 60, attemptID: localID
+        )
+
+        let document = try XCTUnwrap(imported.fields["documentId"])
+        XCTAssertEqual(document, read.fields["documentId"])
+        XCTAssertEqual(document, listened.fields["documentId"])
+        XCTAssertNotNil(otherAccount.fields["documentId"])
+        XCTAssertNotEqual(document, otherAccount.fields["documentId"])
+        XCTAssertNil(failed.fields["documentId"])
+        let attempt = try XCTUnwrap(review.fields["attemptId"])
+        XCTAssertEqual(attempt, completed.fields["attemptId"])
+        XCTAssertNotEqual(document, attempt)
+        guard case let .string(reference) = document else { return XCTFail("Expected an opaque reference") }
+        XCTAssertEqual(reference.count, 64)
+        XCTAssertFalse(reference.localizedCaseInsensitiveContains(localID.uuidString))
+    }
+
+    @MainActor
+    func testLegacyEventFieldsAndHelpStayInsideTheServerAllowlist() {
         let allowed: [AnalyticsEventName: Set<String>] = [
             .appActive: ["localDate", "timeZone"],
             .importFinished: ["operationId", "format", "origin", "result"],
@@ -57,6 +101,7 @@ final class AuthAndAnalyticsTests: XCTestCase {
             .listeningInterval: ["sessionId", "format", "voiceEngine", "startedAt", "endedAt", "seconds"],
             .reviewStarted: ["questionCount"],
             .reviewCompleted: ["questionCount", "durationSeconds"],
+            .helpShown: ["action"],
         ]
         let events = [
             AnalyticsEventFactory.appActive(userID: userA, at: Date()),
@@ -88,6 +133,7 @@ final class AuthAndAnalyticsTests: XCTestCase {
                 questionCount: 3,
                 duration: 120
             ),
+            AnalyticsEventFactory.helpShown(userID: userA, action: .explica),
         ]
         for event in events {
             XCTAssertEqual(Set(event.fields.keys), allowed[event.name], "\(event.name)")
@@ -184,7 +230,9 @@ final class AuthAndAnalyticsTests: XCTestCase {
             operationID: UUID(),
             format: .txt,
             origin: .manual,
-            result: .completed
+            result: .completed,
+            documentID: nil,
+            startedWith: service.activityConsent
         )
         XCTAssertEqual(service.pendingCount, 0)
         XCTAssertFalse(service.isEnabled)
@@ -276,7 +324,9 @@ final class AuthAndAnalyticsTests: XCTestCase {
             operationID: operationID,
             format: .txt,
             origin: .manual,
-            result: .completed
+            result: .completed,
+            documentID: nil,
+            startedWith: service.activityConsent
         )
         XCTAssertEqual(service.pendingCount, 2)
 
@@ -341,7 +391,9 @@ final class AuthAndAnalyticsTests: XCTestCase {
             operationID: UUID(),
             format: .txt,
             origin: .manual,
-            result: .completed
+            result: .completed,
+            documentID: nil,
+            startedWith: service.activityConsent
         )
         await service.flush()
 
@@ -444,7 +496,9 @@ final class AuthAndAnalyticsTests: XCTestCase {
             operationID: UUID(),
             format: .txt,
             origin: .manual,
-            result: .completed
+            result: .completed,
+            documentID: nil,
+            startedWith: service.activityConsent
         )
         XCTAssertEqual(service.pendingCount, 1)
 
@@ -520,7 +574,9 @@ final class AuthAndAnalyticsTests: XCTestCase {
             operationID: UUID(),
             format: .txt,
             origin: .manual,
-            result: .completed
+            result: .completed,
+            documentID: nil,
+            startedWith: service.activityConsent
         )
         XCTAssertEqual(service.pendingCount, 0, "nothing is collected before the grant is stored")
 
@@ -713,7 +769,9 @@ final class AuthAndAnalyticsTests: XCTestCase {
             operationID: UUID(),
             format: .txt,
             origin: .manual,
-            result: .completed
+            result: .completed,
+            documentID: nil,
+            startedWith: service.activityConsent
         )
         XCTAssertEqual(service.pendingCount, 1)
         // Keep the enqueue-triggered retry out of the way; the controlled flush
