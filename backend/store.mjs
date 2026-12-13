@@ -392,11 +392,12 @@ function tombstoneFromRow(row) {
 /// - otherwise the statement matches no row, the transaction reads the current
 ///   row, and the caller turns that into `consent_conflict`.
 const CONSENT_CAS_SQL = `
-  insert into analytics_consent (user_id, granted, policy_version, updated_at)
-  values ($1, $2, $3, clock_timestamp())
+  insert into analytics_consent (user_id, granted, policy_version, updated_at, first_grant_observed_at)
+  values ($1, $2, $3, clock_timestamp(), case when $2 then clock_timestamp() end)
   on conflict (user_id) do update
     set granted = excluded.granted,
         policy_version = excluded.policy_version,
+        first_grant_observed_at = coalesce(analytics_consent.first_grant_observed_at, excluded.first_grant_observed_at),
         updated_at = greatest(
           clock_timestamp(),
           analytics_consent.updated_at + interval '1 microsecond'

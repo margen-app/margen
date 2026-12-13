@@ -1334,6 +1334,7 @@ final class RepasoViewModel: ObservableObject {
         phase = .generating
         errorMessage = nil
         let requestParagraphs = sectionParagraphs
+        let activityConsent = analytics?.activityConsent
         generationTask = Task { @MainActor in
             defer { generationTask = nil }
             do {
@@ -1359,10 +1360,10 @@ final class RepasoViewModel: ObservableObject {
                 answers = Array(repeating: nil, count: generated.count)
                 phase = .quiz
                 refreshSavedSessions()
-                // Aggregate only: a count with no attempt, document, section,
-                // question, answer, citation, or score link.
                 analytics?.recordReviewStarted(
-                    questionCount: generated.count
+                    attemptID: session.id,
+                    questionCount: generated.count,
+                    startedWith: activityConsent
                 )
             } catch {
                 if !Task.isCancelled, phase == .generating {
@@ -1375,16 +1376,23 @@ final class RepasoViewModel: ObservableObject {
 
     func submit() {
         guard let context, let session = activeSession, !answers.contains(where: { $0 == nil }) else { return }
+        let previousAnswers = session.answersData
+        let previousCompletion = session.completedAt
         do {
             session.answersData = try ReviewPayloadCodec.encodeAnswers(answers)
             session.completedAt = .now
             try context.save()
             phase = .results
-            analytics?.recordReviewCompleted(
-                questionCount: questions.count,
-                duration: Date.now.timeIntervalSince(session.createdAt)
-            )
+            if previousCompletion == nil {
+                analytics?.recordReviewCompleted(
+                    attemptID: session.id,
+                    questionCount: questions.count,
+                    duration: Date.now.timeIntervalSince(session.createdAt)
+                )
+            }
         } catch {
+            session.answersData = previousAnswers
+            session.completedAt = previousCompletion
             errorMessage = error.localizedDescription
         }
     }

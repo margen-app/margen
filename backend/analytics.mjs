@@ -1,4 +1,5 @@
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const ACTIVITY_REFERENCE = /^[0-9a-f]{64}$/;
 const LOCAL_DATE = /^\d{4}-\d{2}-\d{2}$/;
 const TIME_ZONE = /^[A-Za-z][A-Za-z0-9_+-]{0,30}(\/[A-Za-z0-9_+-]{1,40}){0,2}$/;
 
@@ -15,6 +16,7 @@ const FORMATS = ['txt', 'epub', 'pdf'];
 const IMPORT_ORIGINS = ['manual', 'bundled_example'];
 const IMPORT_RESULTS = ['completed', 'failed', 'cancelled'];
 const VOICE_ENGINES = ['native', 'deepgram'];
+const HELP_ACTIONS = ['pista', 'claro', 'explica'];
 
 /// Every accepted event and its exact field set. The server rejects unknown
 /// event names, unknown fields, and free-form strings, so no imported text,
@@ -25,6 +27,7 @@ const EVENT_SCHEMA = {
     required: { localDate: 'localDate', timeZone: 'timeZone' },
   },
   import_finished: {
+    optional: { documentId: 'activityReference' },
     required: {
       operationId: 'uuid',
       format: 'format',
@@ -33,6 +36,7 @@ const EVENT_SCHEMA = {
     },
   },
   reading_interval: {
+    optional: { documentId: 'activityReference' },
     required: {
       sessionId: 'uuid',
       format: 'format',
@@ -42,6 +46,7 @@ const EVENT_SCHEMA = {
     },
   },
   listening_interval: {
+    optional: { documentId: 'activityReference' },
     required: {
       sessionId: 'uuid',
       format: 'format',
@@ -52,19 +57,30 @@ const EVENT_SCHEMA = {
     },
   },
   review_started: {
+    optional: { attemptId: 'activityReference' },
     required: { questionCount: 'smallCount' },
   },
   review_completed: {
+    optional: { attemptId: 'activityReference' },
     required: {
       questionCount: 'smallCount',
       durationSeconds: 'duration',
     },
+  },
+  help_shown: {
+    required: { action: 'helpAction' },
   },
 };
 
 const FIELD_VALIDATORS = {
   uuid(value) {
     return typeof value === 'string' && UUID.test(value) ? value.toLowerCase() : null;
+  },
+  activityReference(value) {
+    return typeof value === 'string' && ACTIVITY_REFERENCE.test(value) ? value : null;
+  },
+  helpAction(value) {
+    return HELP_ACTIONS.includes(value) ? value : null;
   },
   format(value) {
     return FORMATS.includes(value) ? value : null;
@@ -146,16 +162,21 @@ function validateEvent(input, { now }) {
 
   const schema = EVENT_SCHEMA[input.type];
   if (!isPlainObject(input.fields)) throw reject(400, 'El evento no es válido.');
+  const fieldTypes = { ...schema.required, ...schema.optional };
   const fields = {};
   for (const [name, raw] of Object.entries(input.fields)) {
-    if (!Object.hasOwn(schema.required, name)) throw reject(400, 'El evento contiene datos no permitidos.');
-    const validator = FIELD_VALIDATORS[schema.required[name]];
+    if (!Object.hasOwn(fieldTypes, name)) throw reject(400, 'El evento contiene datos no permitidos.');
+    const validator = FIELD_VALIDATORS[fieldTypes[name]];
     const value = validator(raw);
     if (value === null) throw reject(400, 'El evento contiene datos no válidos.');
     fields[name] = value;
   }
   for (const name of Object.keys(schema.required)) {
     if (!Object.hasOwn(fields, name)) throw reject(400, 'El evento está incompleto.');
+  }
+
+  if (input.type === 'import_finished' && fields.documentId && fields.result !== 'completed') {
+    throw reject(400, 'Solo una importación completada puede incluir un documento.');
   }
 
   if (Object.hasOwn(fields, 'startedAt') && Object.hasOwn(fields, 'endedAt')) {

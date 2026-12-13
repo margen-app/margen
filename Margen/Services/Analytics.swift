@@ -1,4 +1,5 @@
 import Combine
+import CryptoKit
 import Foundation
 import Network
 
@@ -12,6 +13,7 @@ enum AnalyticsEventName: String, Codable, CaseIterable, Sendable {
     case listeningInterval = "listening_interval"
     case reviewStarted = "review_started"
     case reviewCompleted = "review_completed"
+    case helpShown = "help_shown"
 }
 
 enum AnalyticsValue: Codable, Equatable, Sendable {
@@ -81,7 +83,32 @@ struct AnalyticsEventPayload: Encodable {
 
 /// Builds the whitelisted field sets. A field that is not constructed here
 /// never leaves the device.
+enum AnalyticsHelpAction: String, Sendable {
+    case pista
+    case claro
+    case explica
+}
+
 enum AnalyticsEventFactory {
+    private static let referenceKey: SymmetricKey = {
+        let defaults = UserDefaults.standard
+        let storageKey = "analytics.activityReferenceKey"
+        if let data = defaults.data(forKey: storageKey), data.count == 32 {
+            return SymmetricKey(data: data)
+        }
+        let key = SymmetricKey(size: .bits256)
+        defaults.set(key.withUnsafeBytes { Data($0) }, forKey: storageKey)
+        return key
+    }()
+
+    /// Link a local object within one account and installation. The key
+    /// stays on the device, including for examples with a predictable UUID.
+    private static func reference(_ id: UUID, account: UUID, domain: String) -> AnalyticsValue {
+        let data = Data("margen-analytics:\(domain):\(account.uuidString):\(id.uuidString)".utf8)
+        let digest = HMAC<SHA256>.authenticationCode(for: data, using: referenceKey)
+        return .string(digest.map { String(format: "%02x", $0) }.joined())
+    }
+
     private static let isoFormatter: ISO8601DateFormatter = {
         let formatter = ISO8601DateFormatter()
         formatter.formatOptions = [.withInternetDateTime]
@@ -122,17 +149,22 @@ enum AnalyticsEventFactory {
         operationID: UUID,
         format: ReadingFormat,
         origin: ImportOrigin,
-        result: ImportOutcome
+        result: ImportOutcome,
+        documentID: UUID? = nil
     ) -> AnalyticsEvent {
-        AnalyticsEvent(
+        var fields: [String: AnalyticsValue] = [
+            "operationId": .string(operationID.uuidString.lowercased()),
+            "format": .string(format.rawValue),
+            "origin": .string(origin.rawValue),
+            "result": .string(result.rawValue),
+        ]
+        if let documentID, result == .completed {
+            fields["documentId"] = reference(documentID, account: userID, domain: "document")
+        }
+        return AnalyticsEvent(
             name: .importFinished,
             userID: userID,
-            fields: [
-                "operationId": .string(operationID.uuidString.lowercased()),
-                "format": .string(format.rawValue),
-                "origin": .string(origin.rawValue),
-                "result": .string(result.rawValue),
-            ]
+            fields: fields
         )
     }
 
@@ -141,19 +173,24 @@ enum AnalyticsEventFactory {
         sessionID: UUID,
         format: ReadingFormat,
         startedAt: Date,
-        endedAt: Date
+        endedAt: Date,
+        documentID: UUID? = nil
     ) -> AnalyticsEvent {
-        AnalyticsEvent(
+        var fields: [String: AnalyticsValue] = [
+            "sessionId": .string(sessionID.uuidString.lowercased()),
+            "format": .string(format.rawValue),
+            "startedAt": .string(isoString(startedAt)),
+            "endedAt": .string(isoString(endedAt)),
+            "seconds": .integer(max(0, Int(endedAt.timeIntervalSince(startedAt).rounded()))),
+        ]
+        if let documentID {
+            fields["documentId"] = reference(documentID, account: userID, domain: "document")
+        }
+        return AnalyticsEvent(
             name: .readingInterval,
             occurredAt: startedAt,
             userID: userID,
-            fields: [
-                "sessionId": .string(sessionID.uuidString.lowercased()),
-                "format": .string(format.rawValue),
-                "startedAt": .string(isoString(startedAt)),
-                "endedAt": .string(isoString(endedAt)),
-                "seconds": .integer(max(0, Int(endedAt.timeIntervalSince(startedAt).rounded()))),
-            ]
+            fields: fields
         )
     }
 
@@ -163,44 +200,54 @@ enum AnalyticsEventFactory {
         format: ReadingFormat,
         voiceEngine: VoiceEngine,
         startedAt: Date,
-        endedAt: Date
+        endedAt: Date,
+        documentID: UUID? = nil
     ) -> AnalyticsEvent {
-        AnalyticsEvent(
+        var fields: [String: AnalyticsValue] = [
+            "sessionId": .string(sessionID.uuidString.lowercased()),
+            "format": .string(format.rawValue),
+            "voiceEngine": .string(voiceEngine.rawValue),
+            "startedAt": .string(isoString(startedAt)),
+            "endedAt": .string(isoString(endedAt)),
+            "seconds": .integer(max(0, Int(endedAt.timeIntervalSince(startedAt).rounded()))),
+        ]
+        if let documentID {
+            fields["documentId"] = reference(documentID, account: userID, domain: "document")
+        }
+        return AnalyticsEvent(
             name: .listeningInterval,
             occurredAt: startedAt,
             userID: userID,
-            fields: [
-                "sessionId": .string(sessionID.uuidString.lowercased()),
-                "format": .string(format.rawValue),
-                "voiceEngine": .string(voiceEngine.rawValue),
-                "startedAt": .string(isoString(startedAt)),
-                "endedAt": .string(isoString(endedAt)),
-                "seconds": .integer(max(0, Int(endedAt.timeIntervalSince(startedAt).rounded()))),
-            ]
+            fields: fields
         )
     }
 
-    static func reviewStarted(userID: UUID, questionCount: Int) -> AnalyticsEvent {
-        AnalyticsEvent(
-            name: .reviewStarted,
-            userID: userID,
-            fields: ["questionCount": .integer(questionCount)]
-        )
+    static func reviewStarted(userID: UUID, questionCount: Int, attemptID: UUID? = nil) -> AnalyticsEvent {
+        var fields: [String: AnalyticsValue] = ["questionCount": .integer(questionCount)]
+        if let attemptID {
+            fields["attemptId"] = reference(attemptID, account: userID, domain: "review")
+        }
+        return AnalyticsEvent(name: .reviewStarted, userID: userID, fields: fields)
     }
 
     static func reviewCompleted(
         userID: UUID,
         questionCount: Int,
-        duration: TimeInterval
+        duration: TimeInterval,
+        attemptID: UUID? = nil
     ) -> AnalyticsEvent {
-        AnalyticsEvent(
-            name: .reviewCompleted,
-            userID: userID,
-            fields: [
-                "questionCount": .integer(questionCount),
-                "durationSeconds": .integer(max(0, min(21_600, Int(duration.rounded())))),
-            ]
-        )
+        var fields: [String: AnalyticsValue] = [
+            "questionCount": .integer(questionCount),
+            "durationSeconds": .integer(max(0, min(21_600, Int(duration.rounded())))),
+        ]
+        if let attemptID {
+            fields["attemptId"] = reference(attemptID, account: userID, domain: "review")
+        }
+        return AnalyticsEvent(name: .reviewCompleted, userID: userID, fields: fields)
+    }
+
+    static func helpShown(userID: UUID, action: AnalyticsHelpAction) -> AnalyticsEvent {
+        AnalyticsEvent(name: .helpShown, userID: userID, fields: ["action": .string(action.rawValue)])
     }
 }
 
@@ -702,19 +749,39 @@ final class AnalyticsService: ObservableObject {
         enqueue(AnalyticsEventFactory.appActive(userID: userID, at: date))
     }
 
+    struct ActivityConsent: Equatable {
+        fileprivate let userID: UUID
+        fileprivate let version: String?
+        fileprivate let revision: Int
+    }
+
+    /// Capture this before work that can finish under a different account
+    /// or after the reader changes their statistics permission.
+    var activityConsent: ActivityConsent? {
+        guard let userID = enabledUser else { return nil }
+        return ActivityConsent(
+            userID: userID,
+            version: consent.record(for: userID).serverUpdatedAt,
+            revision: consentRevision(for: userID)
+        )
+    }
+
     func recordImportFinished(
         operationID: UUID,
         format: ReadingFormat,
         origin: ImportOrigin,
-        result: ImportOutcome
+        result: ImportOutcome,
+        documentID: UUID?,
+        startedWith permission: ActivityConsent?
     ) {
-        guard let userID = enabledUser else { return }
+        guard let permission, permission == activityConsent else { return }
         enqueue(AnalyticsEventFactory.importFinished(
-            userID: userID,
+            userID: permission.userID,
             operationID: operationID,
             format: format,
             origin: origin,
-            result: result
+            result: result,
+            documentID: documentID
         ))
     }
 
@@ -722,17 +789,20 @@ final class AnalyticsService: ObservableObject {
         sessionID: UUID,
         format: ReadingFormat,
         startedAt: Date,
-        endedAt: Date
+        endedAt: Date,
+        documentID: UUID,
+        startedWith permission: ActivityConsent?
     ) {
-        guard let userID = enabledUser,
+        guard let permission, permission == activityConsent,
               endedAt.timeIntervalSince(startedAt) >= 1
         else { return }
         enqueue(AnalyticsEventFactory.readingInterval(
-            userID: userID,
+            userID: permission.userID,
             sessionID: sessionID,
             format: format,
             startedAt: startedAt,
-            endedAt: endedAt
+            endedAt: endedAt,
+            documentID: documentID
         ))
     }
 
@@ -741,36 +811,46 @@ final class AnalyticsService: ObservableObject {
         format: ReadingFormat,
         voiceEngine: VoiceEngine,
         startedAt: Date,
-        endedAt: Date
+        endedAt: Date,
+        documentID: UUID,
+        startedWith permission: ActivityConsent?
     ) {
-        guard let userID = enabledUser,
+        guard let permission, permission == activityConsent,
               endedAt.timeIntervalSince(startedAt) >= 1
         else { return }
         enqueue(AnalyticsEventFactory.listeningInterval(
-            userID: userID,
+            userID: permission.userID,
             sessionID: sessionID,
             format: format,
             voiceEngine: voiceEngine,
             startedAt: startedAt,
-            endedAt: endedAt
+            endedAt: endedAt,
+            documentID: documentID
         ))
     }
 
-    func recordReviewStarted(questionCount: Int) {
-        guard let userID = enabledUser else { return }
+    func recordReviewStarted(attemptID: UUID, questionCount: Int, startedWith permission: ActivityConsent?) {
+        guard let permission, permission == activityConsent else { return }
         enqueue(AnalyticsEventFactory.reviewStarted(
-            userID: userID,
-            questionCount: questionCount
+            userID: permission.userID,
+            questionCount: questionCount,
+            attemptID: attemptID
         ))
     }
 
-    func recordReviewCompleted(questionCount: Int, duration: TimeInterval) {
+    func recordReviewCompleted(attemptID: UUID, questionCount: Int, duration: TimeInterval) {
         guard let userID = enabledUser else { return }
         enqueue(AnalyticsEventFactory.reviewCompleted(
             userID: userID,
             questionCount: questionCount,
-            duration: duration
+            duration: duration,
+            attemptID: attemptID
         ))
+    }
+
+    func recordHelpShown(_ action: AnalyticsHelpAction, startedWith permission: ActivityConsent?) {
+        guard let permission, permission == activityConsent else { return }
+        enqueue(AnalyticsEventFactory.helpShown(userID: permission.userID, action: action))
     }
 
     /// Reconciles the account-wide consent with the backend and then sends one

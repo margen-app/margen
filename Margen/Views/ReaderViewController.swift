@@ -115,8 +115,10 @@ final class ReaderViewController: UIViewController {
     // overlapping minutes are never double counted.
     private let activitySessionID = UUID()
     private var readingIntervalStartedAt: Date?
+    private var readingConsent: AnalyticsService.ActivityConsent?
     private var readingIntervalTimer: Timer?
     private var listeningIntervalStartedAt: Date?
+    private var listeningConsent: AnalyticsService.ActivityConsent?
     private var listeningEngine: VoiceEngine?
     private var isReaderVisible = false
 
@@ -576,6 +578,7 @@ final class ReaderViewController: UIViewController {
               model.document != nil
         else { return }
         readingIntervalStartedAt = Date()
+        readingConsent = analytics?.activityConsent
         let timer = Timer(timeInterval: 60, repeats: true) { [weak self] _ in
             Task { @MainActor in
                 self?.rollReadingInterval()
@@ -587,8 +590,10 @@ final class ReaderViewController: UIViewController {
 
     private func rollReadingInterval() {
         guard let startedAt = readingIntervalStartedAt else { return }
-        readingIntervalStartedAt = Date()
-        recordReadingInterval(startedAt: startedAt, endedAt: Date())
+        let now = Date()
+        readingIntervalStartedAt = now
+        recordReadingInterval(startedAt: startedAt, endedAt: now)
+        readingConsent = analytics?.activityConsent
     }
 
     private func endReadingInterval() {
@@ -597,15 +602,18 @@ final class ReaderViewController: UIViewController {
         guard let startedAt = readingIntervalStartedAt else { return }
         readingIntervalStartedAt = nil
         recordReadingInterval(startedAt: startedAt, endedAt: Date())
+        readingConsent = nil
     }
 
     private func recordReadingInterval(startedAt: Date, endedAt: Date) {
-        guard let format = model.document?.format else { return }
+        guard let document = model.document else { return }
         analytics?.recordReadingInterval(
             sessionID: activitySessionID,
-            format: format,
+            format: document.format,
             startedAt: startedAt,
-            endedAt: endedAt
+            endedAt: endedAt,
+            documentID: document.id,
+            startedWith: readingConsent
         )
     }
 
@@ -616,23 +624,26 @@ final class ReaderViewController: UIViewController {
               model.document != nil
         else { return }
         listeningIntervalStartedAt = Date()
+        listeningConsent = analytics?.activityConsent
         listeningEngine = speech.mode == .cloud ? .deepgram : .native
     }
 
     private func endListeningInterval() {
         guard let startedAt = listeningIntervalStartedAt else { return }
         listeningIntervalStartedAt = nil
-        guard let engine = listeningEngine, let format = model.document?.format else {
+        defer {
             listeningEngine = nil
-            return
+            listeningConsent = nil
         }
-        listeningEngine = nil
+        guard let engine = listeningEngine, let document = model.document else { return }
         analytics?.recordListeningInterval(
             sessionID: activitySessionID,
-            format: format,
+            format: document.format,
             voiceEngine: engine,
             startedAt: startedAt,
-            endedAt: Date()
+            endedAt: Date(),
+            documentID: document.id,
+            startedWith: listeningConsent
         )
     }
 
@@ -1743,7 +1754,7 @@ final class ReaderViewController: UIViewController {
 
     private func openHelp(block: ReadingBlock, passage: String? = nil) {
         helpReturnBlockID = block.id
-        let help = ParagraphHelpViewController(paragraph: passage ?? block.text, client: client)
+        let help = ParagraphHelpViewController(paragraph: passage ?? block.text, client: client, analytics: analytics)
         help.modalPresentationStyle = .pageSheet
         if let sheet = help.sheetPresentationController {
             sheet.detents = [.medium(), .large()]

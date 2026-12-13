@@ -20,6 +20,14 @@ final class ParagraphHelpViewController: UIViewController {
         case claro
         case explain
 
+        var analyticsAction: AnalyticsHelpAction {
+            switch self {
+            case .hint: .pista
+            case .claro: .claro
+            case .explain: .explica
+            }
+        }
+
         var title: String {
             switch self {
             case .hint: "Pista"
@@ -31,6 +39,7 @@ final class ParagraphHelpViewController: UIViewController {
 
     let paragraph: String
     let client: ReaderAPI
+    private let analytics: AnalyticsService?
     var onDisappearCallback: (() -> Void)?
 
     // State
@@ -70,9 +79,10 @@ final class ParagraphHelpViewController: UIViewController {
 
     private var lastViewportHeight: CGFloat = 0
 
-    init(paragraph: String, client: ReaderAPI, results: Results? = nil) {
+    init(paragraph: String, client: ReaderAPI, results: Results? = nil, analytics: AnalyticsService? = nil) {
         self.paragraph = paragraph
         self.client = client
+        self.analytics = analytics
         hint = results?.hint
         claro = results?.claro
         explanation = results?.explanation ?? ""
@@ -550,8 +560,10 @@ final class ParagraphHelpViewController: UIViewController {
         errorMessage = nil
         errorMode = nil
         loadingMode = mode
+        let activityConsent = analytics?.activityConsent
         activeRequest = Task { [weak self] in
             guard let self else { return }
+            let succeeded: Bool
             do {
                 switch mode {
                 case .claro:
@@ -571,8 +583,10 @@ final class ParagraphHelpViewController: UIViewController {
                     try Task.checkCancellation()
                     self.feedback = result
                 }
+                succeeded = true
             } catch {
                 guard !Task.isCancelled else { return }
+                succeeded = false
                 self.errorMessage = error.localizedDescription
                 self.errorMode = mode
             }
@@ -580,6 +594,9 @@ final class ParagraphHelpViewController: UIViewController {
             self.activeRequest = nil
             self.loadingMode = nil
             self.renderSectionContent()
+            if succeeded, self.viewIfLoaded?.window != nil {
+                self.analytics?.recordHelpShown(mode.analyticsAction, startedWith: activityConsent)
+            }
         }
         renderSectionContent()
         if mode == .hint { scrollToSection(hintSection) }

@@ -20,6 +20,7 @@ final class ImportCoordinator: ObservableObject {
         /// Structured fields for the opt-in import event. Never the file name.
         var format: ReadingFormat? = nil
         var origin: ImportOrigin = .manual
+        var activityConsent: AnalyticsService.ActivityConsent?
         /// The reader opted in during import to prepare Deepgram audio for
         /// the whole book. Recorded before consent is acted on; audio work
         /// starts only after the import finishes successfully.
@@ -140,6 +141,7 @@ final class ImportCoordinator: ObservableObject {
             errorMessage: nil,
             format: format,
             origin: origin,
+            activityConsent: analytics?.activityConsent,
             wantsBookAudio: wantsBookAudio
         )
 
@@ -148,14 +150,14 @@ final class ImportCoordinator: ObservableObject {
                 await MainActor.run { self?.apply(update) }
             }
             do {
-                _ = try await ImportEngine.importDocument(
+                let documentID = try await ImportEngine.importDocument(
                     from: url,
                     format: format,
                     into: background,
                     preferredDocumentID: preferredDocumentID,
                     progress: progress
                 )
-                await MainActor.run { self?.finishTask(error: nil, cancelled: false) }
+                await MainActor.run { self?.finishTask(error: nil, cancelled: false, documentID: documentID) }
             } catch is CancellationError {
                 await MainActor.run {
                     self?.finishTask(error: DocumentImporter.ImportError.cancelled.localizedDescription, cancelled: true)
@@ -187,7 +189,8 @@ final class ImportCoordinator: ObservableObject {
             state: .importing,
             errorMessage: nil,
             format: Self.format(of: documentID, in: context),
-            origin: origin
+            origin: origin,
+            activityConsent: analytics?.activityConsent
         )
 
         task = Task.detached(priority: .userInitiated) { [weak self] in
@@ -242,9 +245,10 @@ final class ImportCoordinator: ObservableObject {
         self.job = job
     }
 
-    private func finishTask(error: String?, cancelled: Bool) {
+    private func finishTask(error: String?, cancelled: Bool, documentID: UUID? = nil) {
         task = nil
         guard var job else { return }
+        if let documentID { job.documentID = documentID }
         if let error {
             job.state = cancelled ? .partial : .failed
             job.errorMessage = error
@@ -276,7 +280,9 @@ final class ImportCoordinator: ObservableObject {
             operationID: job.id,
             format: format,
             origin: job.origin,
-            result: result
+            result: result,
+            documentID: job.documentID,
+            startedWith: job.activityConsent
         )
     }
 
