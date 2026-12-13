@@ -2,8 +2,8 @@
 
 Implementación UIKit de Personal Ritual. La referencia artística aprobada es Umbral cálido de V8.3.2. La aplicación toma sus datos de Core Data, del importador, de la racha y del motor de audio. El material web sirve para comparar la composición y la interacción.
 
-- Base de implementación `53d28be4a0735d23a37adbb8e4c9826d52e52b3a`. Candidato de código y pruebas `f9c8ba1300d05acb024c992dc5518032b2f321aa`. El commit de cierre y de la comprobación final de encuadre se identifica con `git rev-parse HEAD`.
-- `origin/main` actualizado apuntaba a `83380bad78ce1868ccc72dc771be001e8d92de68`, ancestro de la base. La rama de integración apuntaba a `3aa4a62459ed66e1247b6bde48c232617614f645`.
+- Base de implementación `53d28be4a0735d23a37adbb8e4c9826d52e52b3a`. Entrega nativa inicial `1f2f2bab12f8e8884a96699f5eacbca9f7cffff4`. La recuperación `4740e04d448ba2f7852464907d3ec7e70458c6ed` evitó una colisión de nombre de un botón privado de Repaso con UIKit. El candidato funcional publicado de V8.3 es `1cc30d185089ddf3ac74e9d3f20ecee2b102b76d`. Incorporó trazas, una prueba en hoja UIKit y validación del borrador de Explícalo tú.
+- `origin/main` en `83380bad78ce1868ccc72dc771be001e8d92de68` es ancestro de la base. Al consolidar, `origin/feat/sebastian-margen-v8-experience` coincidía con `1cc30d185089ddf3ac74e9d3f20ecee2b102b76d`. Los commits locales posteriores de documentación y skills conservan sus entradas de compilación, pruebas y CI.
 - GitHub no devolvió ejecuciones del SHA exacto de V8.2.1. El Full histórico de `3aa4a62` pasó Node y falló el trabajo iOS. Las correcciones locales posteriores de posición y anclas se conservan como parte de la base. [Full histórico](https://github.com/margen-app/margen/actions/runs/49021416864)
 
 ## Cambios y comparación con V8.3.2
@@ -68,38 +68,62 @@ Total 13 659 613 bytes (13,03 MiB), frente a 27 139 626 bytes de las cinco maest
 
 ## Comprobaciones e inventario de evidencias
 
-Arch Linux. Pasaron el análisis sintáctico tree-sitter de 62 archivos Swift, `git diff --check`, el inventario de recursos y el manifiesto. Hay 209 métodos XCTest declarados, con los 198 originales conservados. El backend ejecutó 71 casos, 67 aprobados, cuatro integraciones de PostgreSQL omitidas por falta de su base desechable y cero fallos. Playwright MCP comprobó el entorno web local y OpenAI Docs MCP respondió a una consulta genérica. ImageMagick, Pillow y FFmpeg se usaron para verificar imagen y material revisado. No hay Xcode, simulador ni Mac autorizado en el entorno de esta entrega. La compilación UIKit, XCTest, las capturas nativas y la validación de iOS 17, 18 y 26 siguen pendientes.
+Arch Linux. Pasaron el análisis sintáctico tree-sitter de 62 archivos Swift, `git diff --check`, el inventario de recursos y el manifiesto. Hay 209 métodos XCTest declarados, con los 198 originales conservados. El backend ejecutó 71 casos, 67 aprobados, cuatro integraciones de PostgreSQL omitidas por falta de su base desechable y cero fallos. Playwright MCP comprobó el entorno web local y OpenAI Docs MCP respondió a una consulta genérica. ImageMagick, Pillow y FFmpeg se usaron para verificar imagen y material revisado. No hay Xcode, simulador ni Mac autorizado en el entorno de esta entrega. Estos resultados corresponden a la entrega inicial. La ejecución posterior de GitHub acredita la compilación y parte de XCTest en iOS 18.5, como se detalla abajo.
 
 Full conserva sus 85 nombres históricos y añade diez PNG previstos (95 en total). Visual pasa de 76 a 86. Se añadieron `MargenOffline-v8-3-{umbral,historial,estante,navegacion,folio}-{claro,oscuro}`. Las evidencias existentes de lector, estados de audio, Pista/Claro/explicación, Repaso, Cuenta, importación y OCR siguen en el manifiesto. Los ejemplos nativos nuevos de Folio usan un estado controlado y se identifican como fixture. Verificar también tamaños de 320, 375, 393, 402 y 430 pt, texto grande, contraste alto y transparencia reducida. Rehacer el cotejo de cada captura con los PNG individuales del prototipo, incluidos apertura, racha, biblioteca, perfil, lectura con selección, ajustes, compacto, Folio, ayuda, consentimiento, Repaso y OCR.
 
-## Ejecución futura autorizable
+## Estado del candidato
 
-`default` usa Xcode 16.4 e iOS 18.5 con iPhone 16 Pro preferido. `ios26` elige la versión estable 26.x más reciente instalada con SDK 26 y el runtime 26.x más reciente, con iPhone 17 Pro preferido. Full prepara el ZIP de simulador arm64 de Appetize. El entorno que lo abra necesita un runtime compatible con la ruta de compilación. En un Mac autorizado, seleccionar ambas toolchains por separado, confirmar runtime y tomar las capturas del mismo SHA. Repetir con el runtime mínimo disponible y ejecutar la revisión de accesibilidad y rendimiento en dispositivo.
+El único run de `1cc30d185089ddf3ac74e9d3f20ecee2b102b76d` fue [Reader Experience 80.1](https://github.com/margen-app/margen/actions/runs/49053564741), con `default`, Xcode 16.4 (16F6), SDK iOS 18.5, iPhone 16 Pro simulado con iOS 18.5 y arm64. Resolvió paquetes y compiló UIKit. El informe XCTest registró **96 aprobados, 2 fallidos y 0 omitidos de 98 ejecutados**, con siete aserciones fallidas. Quedaron **112 de los 210 métodos declarados fuera de esta selección**. El manifiesto diagnóstico solicitaba cero PNG y conservó el resumen de XCTest. Node y la exportación Appetize se omitieron por el modo. [Diagnóstico y resultado XCTest](https://github.com/margen-app/margen/actions/runs/49053564741#artifacts)
+
+| Grupo ejecutado | Aprobados / ejecutados |
+| --- | ---: |
+| CraftedExperienceTests | 6/6 |
+| IntegratedOfflineCaptureTests, solo narración con eventos controlados | 1/1 |
+| LibraryDeletionTests | 4/4 |
+| ReaderFolioTests | 2/2 |
+| ReaderInitialLayoutTests | 17/17 |
+| ReaderNavigationTests | 20/20 |
+| ReaderPageLayoutTests | 11/11 |
+| ReadingToolsTests | 4/4 |
+| RepasoViewTests | 6/6 |
+| SpeechAudioCacheTests | 6/6 |
+| TabGeometryTests | 19/21 |
+
+Pasaron E10 de Repaso, E12 de márgenes, título con Back, retorno Páginas → Scroll, restauración UTF-16, los dos casos de Folio, borrador de Repaso y los seis casos de identidad, poses, APNG y cancelación. Las dos pruebas fallidas fueron `testExplanationConsentFitsAtCompactAndAccessibleWidths` y `testExplanationConsentIsReachableInPresentedSheetWithAndWithoutKeyboard`. El montaje raíz de 430 pt y Dynamic Type máximo dejó el desplazamiento en cero. La hoja real a 402 pt permitió pulsar el switch y Enviar con y sin teclado. La propiedad `UISwitch.isAccessibilityElement` dio `false` en las cinco configuraciones. La causa del desplazamiento y la semántica accesible siguen abiertas. [Geometría de Explícalo tú](v8-3-consent-geometry.md) · [E01–E16](v8-issues.md) · [Auditoría EM01–EM31](emanuel-functional-audit.md)
+
+Los dos Full del candidato de entrega inicial aprobaron **71/71 backend**. El árbol backend coincide con el de `1cc30d1`. Esos resultados sirven de referencia para el backend, con el SHA histórico registrado. El modo Full vuelve a ejecutar Node como parte del workflow. [Full histórico 77.1](https://github.com/margen-app/margen/actions/runs/49043780173) · [Full histórico 78.1](https://github.com/margen-app/margen/actions/runs/49044165304)
+
+### Inventario actual
+
+- 210 métodos XCTest declarados y 71 casos backend. Evidencia prevista en [el manifiesto](../.github/scripts/visual_evidence.py), Full **95**, Visual **86**, OCR **1**, Inspect **27** recuperables de una ejecución anterior. Los dos modos de regresión lectora producen diagnósticos sin cuota PNG.
+- Seis modos en [el workflow](../.github/workflows/ios.yml), `reader-experience`, `reader-regressions`, `visual`, `full`, `ocr` e `inspect`.
+- `default` selecciona Xcode 16.4, SDK y runtime iOS 18.5, con iPhone 16 Pro preferido. `ios26` selecciona la versión estable 26.x más reciente instalada con SDK 26, el runtime iOS 26.x más reciente y preferencia por iPhone 17 Pro. Registrar la versión real de cada ejecución. Full también intenta empaquetar el ZIP de Appetize para simulador arm64.
+
+## Orden de validación pendiente
+
+1. **Resolver primero el bloqueo de Explícalo tú en una fase posterior autorizada.** Reproducir los dos métodos con Xcode 16.4/iOS 18.5. Comparar viewport, marcos convertidos, offset y hit-testing en raíz y en hoja real a 430 pt con Dynamic Type máximo. Inspeccionar nombre, valor, foco y activación real de VoiceOver. Conservar consentimiento, revocación y borrador. Las pruebas de E10, E12, Folio y anclas ya tienen evidencia en 80.1.
+2. **Con el siguiente SHA funcional autorizado, ejecutar `reader-experience/default`.** Confirmar que las dos regresiones pasan junto con E10/E12 y anclas. Comando `gh workflow run ios.yml -R margen-app/margen --ref feat/sebastian-margen-v8-experience -f mode=reader-experience -f toolchain=default`.
+3. **Si el diagnóstico pasa, ejecutar `full/ios26`.** El Full cubre la selección Visual, añade su evidencia complementaria y prepara Appetize. Comando `gh workflow run ios.yml -R margen-app/margen --ref feat/sebastian-margen-v8-experience -f mode=full -f toolchain=ios26`. Revisar SHA, entorno, XCTest, PNG y ZIP. Inspeccionar Liquid Glass sobre iOS 26.
+4. **A continuación, ejecutar `full/default`.** Completa la suite y las evidencias de la toolchain de compatibilidad. Comando `gh workflow run ios.yml -R margen-app/margen --ref feat/sebastian-margen-v8-experience -f mode=full -f toolchain=default`. Ejecutar Visual por separado solo si falta una evidencia específica que un Full no entregó y hace falta recuperarla en esa toolchain.
+5. **Cerrar el recorrido manual de Apple.** Comparar ambos juegos de PNG del mismo SHA con V8.3.2. Revisar iOS 17 cuando esté disponible y en iPhone VoiceOver, teclado y rotación, toque y final de listas, selección y anclas, audio audible, cancelación de gestos y coste en Instruments. Appetize usa un runtime compatible con su ZIP y cubre recorridos sobre una build de simulador.
+
+La publicación y cada ejecución requieren autorización. Antes de publicar, comprobar que `origin/main` y la referencia remota de integración sean ancestros del SHA a publicar. Usar la rama de integración existente y un avance directo. Esperar cada conclusión cuando la siguiente etapa dependa de ella. Los commits puramente documentales conservan los resultados del SHA funcional mientras permanezcan idénticos el código, los recursos, los tests y el workflow. No repetir Reader Experience sobre el SHA bloqueado para volver a acreditar los 96 métodos ya aprobados.
+
+### Reproducción local en macOS
+
+Seleccionar la toolchain y obtener el UUID del simulador con el runtime indicado.
 
 ```bash
 xcodebuild -version
 xcrun simctl list devices booted
 xcodebuild -resolvePackageDependencies -project Margen.xcodeproj -scheme Margen
+results_dir="$(mktemp -d)"
 xcodebuild test -project Margen.xcodeproj -scheme Margen \
   -destination 'platform=iOS Simulator,id=UUID_DEL_SIMULADOR' \
-  -parallel-testing-enabled NO -resultBundlePath /tmp/Margen-V83.xcresult
-xcrun xcresulttool export attachments --path /tmp/Margen-V83.xcresult \
-  --output-path /tmp/Margen-V83-capturas
-```
-
-Publicación y validación, únicamente con autorización posterior. Confirmar que el artefacto corresponde al SHA resuelto de `main` y esperar a que termine cada ejecución antes de disparar la siguiente.
-
-```bash
-repo=margen-app/margen
-ref=feat/sebastian-margen-v8-experience
-git fetch origin
-git merge-base --is-ancestor origin/main main &&
-  git merge-base --is-ancestor "origin/$ref" main &&
-  git push origin "refs/heads/main:refs/heads/$ref"
-
-gh workflow run ios.yml --repo "$repo" --ref "$ref" -f mode=reader-experience -f toolchain=default
-gh workflow run ios.yml --repo "$repo" --ref "$ref" -f mode=visual -f toolchain=default
-gh workflow run ios.yml --repo "$repo" --ref "$ref" -f mode=visual -f toolchain=ios26
-gh workflow run ios.yml --repo "$repo" --ref "$ref" -f mode=full -f toolchain=default
-gh workflow run ios.yml --repo "$repo" --ref "$ref" -f mode=full -f toolchain=ios26
+  -parallel-testing-enabled NO -resultBundlePath "$results_dir/Margen-V83.xcresult" \
+  -only-testing:MargenTests/TabGeometryTests/testExplanationConsentFitsAtCompactAndAccessibleWidths \
+  -only-testing:MargenTests/TabGeometryTests/testExplanationConsentIsReachableInPresentedSheetWithAndWithoutKeyboard
+xcrun xcresulttool export attachments --path "$results_dir/Margen-V83.xcresult" \
+  --output-path "$results_dir/capturas"
 ```
