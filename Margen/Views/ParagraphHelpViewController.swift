@@ -291,12 +291,11 @@ final class ParagraphHelpViewController: UIViewController {
             (.claro, claroActionButton, "paragraphHelp.claro"),
             (.explain, explainActionButton, "paragraphHelp.explain"),
         ] {
-            var appearance = Style.action(mode.title, fill: .clear, foreground: Style.text)
-            appearance.titleAlignment = .center
-            appearance.contentInsets = NSDirectionalEdgeInsets(top: 6, leading: 6, bottom: 6, trailing: 6)
-            appearance.cornerStyle = .fixed
-            appearance.background.cornerRadius = 10
-            button.configuration = appearance
+            button.registerForTraitChanges([
+                UITraitUserInterfaceStyle.self, UITraitAccessibilityContrast.self, UITraitPreferredContentSizeCategory.self,
+            ]) { [weak self] (button: UIButton, _) in
+                self?.configureToolButton(button, for: mode)
+            }
             button.contentHorizontalAlignment = .fill
             button.accessibilityIdentifier = id
             button.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
@@ -445,13 +444,9 @@ final class ParagraphHelpViewController: UIViewController {
 
     private func renderActionRow() {
         let mode = selectedTool
-        for (candidate, button) in [(Mode.hint, hintActionButton), (.claro, claroActionButton), (.explain, explainActionButton)] {
-            let selected = candidate == mode
-            button.isEnabled = activeRequest == nil || candidate == mode
-            button.configuration?.baseBackgroundColor = selected ? candidate.fill : .clear
-            button.configuration?.baseForegroundColor = selected ? candidate.accent : Style.text
-            button.accessibilityTraits = selected ? [.button, .selected] : .button
-        }
+        configureToolButton(hintActionButton, for: .hint)
+        configureToolButton(claroActionButton, for: .claro)
+        configureToolButton(explainActionButton, for: .explain)
         let showsResponse = switch mode {
         case .hint: hint != nil
         case .claro: claro != nil
@@ -463,6 +458,34 @@ final class ParagraphHelpViewController: UIViewController {
             context: mode.companion, fill: mode.fill,
             accent: mode.accent, artworkFirst: mode == .claro
         )
+    }
+
+    private func configureToolButton(_ button: UIButton, for mode: Mode) {
+        let selected = mode == selectedTool
+        let traits = button.traitCollection
+        let foreground = (selected ? mode.accent : Style.text).resolvedColor(with: traits)
+        let fill = selected ? mode.fill.resolvedColor(with: traits) : UIColor.clear
+        var title = AttributedString(mode.title)
+        title.foregroundColor = foreground
+        title.font = Style.Typography.font(.subheadline, weight: .semibold, compatibleWith: traits)
+
+        // Use one trait collection for the title and its opaque selected
+        // surface, with no default filled-button background styling.
+        var appearance = UIButton.Configuration.plain()
+        appearance.attributedTitle = title
+        appearance.baseForegroundColor = foreground
+        appearance.titleAlignment = .center
+        appearance.titleLineBreakMode = .byWordWrapping
+        appearance.contentInsets = NSDirectionalEdgeInsets(top: 6, leading: 6, bottom: 6, trailing: 6)
+        appearance.cornerStyle = .fixed
+        appearance.background = .clear()
+        appearance.background.cornerRadius = 10
+        appearance.background.backgroundColor = fill
+        appearance.background.strokeColor = selected ? foreground : .clear
+        appearance.background.strokeWidth = selected ? 1 : 0
+        button.configuration = appearance
+        button.isEnabled = activeRequest == nil || selected
+        button.accessibilityTraits = selected ? [.button, .selected] : .button
     }
 
     private func renderHintContent() {

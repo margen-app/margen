@@ -672,6 +672,61 @@ final class TabGeometryTests: XCTestCase {
         return 0.2126 * linear(red) + 0.7152 * linear(green) + 0.0722 * linear(blue)
     }
 
+    func testHelpToolSelectionUsesAnOpaqueReadablePairAndAnOutline() throws {
+        let help = ParagraphHelpViewController(
+            paragraph: "Fragmento para comparar herramientas.", client: ReaderAPI(configuredURL: nil)
+        )
+        let tools = ["hint", "claro", "explain"]
+        try withWindow(root: help, width: 320) { window in
+            var regularFontSize: CGFloat?
+            for appearance in [UIUserInterfaceStyle.light, .dark] {
+                help.overrideUserInterfaceStyle = appearance
+                for contrast in [UIAccessibilityContrast.normal, .high] {
+                    help.traitOverrides.accessibilityContrast = contrast
+                    for category in [UIContentSizeCategory.large, .accessibilityExtraExtraExtraLarge] {
+                        help.traitOverrides.preferredContentSizeCategory = category
+                        for selected in tools {
+                            try selectHelpTool(selected, in: help)
+                            window.layoutIfNeeded()
+                            for tool in tools {
+                                let scope = "\(tool), selected=\(selected), \(appearance.rawValue)/\(contrast.rawValue)/\(category.rawValue)"
+                                let button = try XCTUnwrap(view("paragraphHelp.\(tool)", in: help.view) as? UIButton, scope)
+                                let configuration = try XCTUnwrap(button.configuration, scope)
+                                let title = try XCTUnwrap(configuration.attributedTitle, scope)
+                                let foreground = try XCTUnwrap(title.foregroundColor, scope)
+                                let background = try XCTUnwrap(configuration.background.backgroundColor, scope)
+                                let traits = button.traitCollection
+                                XCTAssertEqual(traits.userInterfaceStyle, appearance, scope)
+                                XCTAssertEqual(traits.accessibilityContrast, contrast, scope)
+                                XCTAssertEqual(traits.preferredContentSizeCategory, category, scope)
+                                XCTAssertEqual(configuration.baseForegroundColor, foreground, scope)
+                                XCTAssertEqual(button.accessibilityTraits.contains(.selected), tool == selected, scope)
+                                if tool == selected {
+                                    XCTAssertEqual(background.cgColor.alpha, 1, scope)
+                                    XCTAssertGreaterThan(configuration.background.strokeWidth, 0, scope)
+                                    XCTAssertEqual(configuration.background.strokeColor, foreground, scope)
+                                } else {
+                                    XCTAssertEqual(background.cgColor.alpha, 0, scope)
+                                    XCTAssertEqual(configuration.background.strokeWidth, 0, scope)
+                                }
+                                let surface = tool == selected ? background : MargenTheme.Companion.canvas.resolvedColor(with: traits)
+                                let fg = luminance(foreground)
+                                let bg = luminance(surface)
+                                XCTAssertGreaterThanOrEqual((max(fg, bg) + 0.05) / (min(fg, bg) + 0.05), 4.5, scope)
+                                let fontSize = try XCTUnwrap(title.font, scope).pointSize
+                                if category == .large {
+                                    regularFontSize = fontSize
+                                } else {
+                                    XCTAssertGreaterThan(fontSize, try XCTUnwrap(regularFontSize), scope)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     func testExplanationConsentFitsAtCompactAndAccessibleWidths() throws {
         let original = "Este es el fragmento original."
         let draft = "Mi interpretación todavía no se ha enviado."
