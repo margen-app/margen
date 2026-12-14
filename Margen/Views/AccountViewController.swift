@@ -35,8 +35,13 @@ final class AccountViewController: UIViewController {
     private let auth: SupabaseAuthController
     private let analytics: AnalyticsService
 
-    private let scrollView = UIScrollView()
-    private let contentStack = UIStackView()
+    @IBOutlet private var scrollView: UIScrollView!
+    @IBOutlet private var contentStack: UIStackView!
+    @IBOutlet private var viewportBottomConstraint: NSLayoutConstraint!
+    @IBOutlet private var unconfiguredCard: UIStackView!
+    @IBOutlet private var unconfiguredTitle: UILabel!
+    @IBOutlet private var unconfiguredDetail: UILabel!
+
     private let emailField = UITextField()
     private let passwordField = UITextField()
     private let usernameField = UITextField()
@@ -47,28 +52,28 @@ final class AccountViewController: UIViewController {
     private var statusMessage: String?
     private var showsErrorStatus = false
 
-    init(auth: SupabaseAuthController, analytics: AnalyticsService) {
+    static func instantiate(auth: SupabaseAuthController, analytics: AnalyticsService) -> AccountViewController {
+        UIStoryboard(name: "Cuenta", bundle: nil).instantiateViewController(identifier: "AccountViewController") { coder in
+            AccountViewController(coder: coder, auth: auth, analytics: analytics)
+        }
+    }
+
+    private init?(coder: NSCoder, auth: SupabaseAuthController, analytics: AnalyticsService) {
         self.auth = auth
         self.analytics = analytics
-        super.init(nibName: nil, bundle: nil)
-        title = "Cuenta"
+        super.init(coder: coder)
     }
 
     @available(*, unavailable)
-    required init?(coder: NSCoder) { fatalError("Programmatic UI only") }
+    required init?(coder: NSCoder) { fatalError("Cuenta requires the shared account and analytics services") }
 
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = Style.canvas
         Style.styleNavigation(navigationItem)
         navigationItem.largeTitleDisplayMode = .never
-        navigationItem.rightBarButtonItem = UIBarButtonItem(
-            systemItem: .close,
-            primaryAction: UIAction { [weak self] _ in self?.dismiss(animated: true) }
-        )
-
         configureFields()
-        buildLayout()
+        configureLayout()
 
         auth.$session
             .receive(on: DispatchQueue.main)
@@ -127,35 +132,16 @@ final class AccountViewController: UIViewController {
         }
     }
 
-    private func buildLayout() {
-        scrollView.alwaysBounceVertical = true
-        scrollView.keyboardDismissMode = .interactive
-        scrollView.translatesAutoresizingMaskIntoConstraints = false
-        view.addSubview(scrollView)
+    private func configureLayout() {
+        viewportBottomConstraint.isActive = false
+        scrollView.bottomAnchor.constraint(equalTo: view.keyboardLayoutGuide.topAnchor).isActive = true
 
-        contentStack.axis = .vertical
-        contentStack.alignment = .fill
-        contentStack.spacing = MargenTheme.Spacing.l
-        contentStack.translatesAutoresizingMaskIntoConstraints = false
-        scrollView.addSubview(contentStack)
-
-        let preferredWidth = contentStack.widthAnchor.constraint(
-            equalTo: scrollView.frameLayoutGuide.widthAnchor, constant: -40
-        )
-        preferredWidth.priority = UILayoutPriority(999)
-        NSLayoutConstraint.activate([
-            scrollView.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
-            scrollView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
-            scrollView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-            scrollView.bottomAnchor.constraint(equalTo: view.keyboardLayoutGuide.topAnchor),
-            scrollView.contentLayoutGuide.widthAnchor.constraint(equalTo: scrollView.frameLayoutGuide.widthAnchor),
-
-            contentStack.topAnchor.constraint(equalTo: scrollView.contentLayoutGuide.topAnchor, constant: MargenTheme.Spacing.xl),
-            contentStack.bottomAnchor.constraint(equalTo: scrollView.contentLayoutGuide.bottomAnchor, constant: -MargenTheme.Spacing.xl),
-            contentStack.centerXAnchor.constraint(equalTo: scrollView.frameLayoutGuide.centerXAnchor),
-            contentStack.widthAnchor.constraint(lessThanOrEqualToConstant: 600),
-            preferredWidth,
-        ])
+        styleCard(unconfiguredCard, fill: Style.surface)
+        unconfiguredTitle.font = palette.font(.title3, weight: .semibold)
+        unconfiguredTitle.textColor = Style.text
+        unconfiguredTitle.accessibilityTraits = .header
+        unconfiguredDetail.font = palette.font(.footnote)
+        unconfiguredDetail.textColor = Style.muted
     }
 
     private func render() {
@@ -188,10 +174,7 @@ final class AccountViewController: UIViewController {
         }
 
         guard auth.isConfigured else {
-            contentStack.addArrangedSubview(makeCard([
-                makeHeader("Cuentas no configuradas"),
-                makeNote("Esta compilación no tiene un proyecto de Supabase. Todo el contenido local sigue disponible."),
-            ]))
+            contentStack.addArrangedSubview(unconfiguredCard)
             return
         }
 
@@ -334,6 +317,10 @@ final class AccountViewController: UIViewController {
 
     // MARK: - Actions
 
+    @IBAction private func closeAccount() {
+        dismiss(animated: true)
+    }
+
     private func submit(_ mode: Mode) {
         guard !isBusy else { return }
         view.endEditing(true)
@@ -433,10 +420,14 @@ final class AccountViewController: UIViewController {
         let stack = UIStackView(arrangedSubviews: rows)
         stack.axis = .vertical
         stack.spacing = 10
+        styleCard(stack, fill: fill ?? Style.surface)
+        return stack
+    }
+
+    private func styleCard(_ stack: UIStackView, fill: UIColor) {
         stack.isLayoutMarginsRelativeArrangement = true
         stack.directionalLayoutMargins = NSDirectionalEdgeInsets(top: 16, leading: 16, bottom: 16, trailing: 16)
-        MargenTheme.Interface.card(stack, fill: fill ?? Style.surface, radius: palette.tileRadius)
-        return stack
+        MargenTheme.Interface.card(stack, fill: fill, radius: palette.tileRadius)
     }
 
     private func makePrimaryButton(_ title: String, action: @escaping () -> Void) -> UIButton {

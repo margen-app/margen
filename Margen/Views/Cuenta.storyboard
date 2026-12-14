@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<document type="com.apple.InterfaceBuilder3.CocoaTouch.Storyboard.XIB" version="3.0" toolsVersion="23094" targetRuntime="iOS.CocoaTouch" propertyAccessControl="none" useAutolayout="YES" useTraitCollections="YES" useSafeAreas="YES" colorMatched="YES">
+    <device id="retina6_12" orientation="portrait" appearance="light"/>
+    <dependencies>
+        <deployment identifier="iOS"/>
+        <plugIn identifier="com.apple.InterfaceBuilder.IBCocoaTouchPlugin" version="23085"/>
+        <capability name="Safe area layout guides" minToolsVersion="9.0"/>
+        <capability name="documents saved in the Xcode 8 format" minToolsVersion="8.0"/>
+    </dependencies>
+    <scenes>
+        <scene sceneID="mgn-CT-001">
+            <objects>
+                <viewController storyboardIdentifier="AccountViewController" title="Cuenta" customClass="AccountViewController" customModule="Margen" customModuleProvider="target" sceneMemberID="viewController" id="mgn-CT-002">
+                    <view key="view" id="mgn-CT-003">
+                        <rect key="frame" x="0" y="0" width="393" height="852"/>
+                        <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES"/>
+                        <subviews>
+                            <scrollView translatesAutoresizingMaskIntoConstraints="NO" clipsSubviews="YES" alwaysBounceVertical="YES" keyboardDismissMode="interactive" id="mgn-CT-004">
+                                <rect key="frame" x="0" y="59" width="393" height="759"/>
+                                <subviews>
+                                    <stackView translatesAutoresizingMaskIntoConstraints="NO" axis="vertical" spacing="16" userLabel="Contenido de Cuenta" id="mgn-CT-005">
+                                        <rect key="frame" x="20" y="24" width="353" height="109"/>
+                                        <subviews>
+                                            <stackView translatesAutoresizingMaskIntoConstraints="NO" axis="vertical" spacing="10" userLabel="Cuenta sin configurar" id="mgn-CT-006">
+                                                <rect key="frame" x="0" y="0" width="353" height="109"/>
+                                                <subviews>
+                                                    <label translatesAutoresizingMaskIntoConstraints="NO" text="Cuentas no configuradas" lineBreakMode="wordWrap" numberOfLines="0" adjustsFontForContentSizeCategory="YES" id="mgn-CT-007">
+                                                        <rect key="frame" x="16" y="16" width="321" height="24"/>
+                                                        <fontDescription key="fontDescription" type="boldSystem" pointSize="20"/>
+                                                    </label>
+                                                    <label translatesAutoresizingMaskIntoConstraints="NO" text="Esta compilación no tiene un proyecto de Supabase. Todo el contenido local sigue disponible." lineBreakMode="wordWrap" numberOfLines="0" adjustsFontForContentSizeCategory="YES" id="mgn-CT-008">
+                                                        <rect key="frame" x="16" y="50" width="321" height="43"/>
+                                                        <fontDescription key="fontDescription" type="system" pointSize="13"/>
+                                                    </label>
+                                                </subviews>
+                                            </stackView>
+                                        </subviews>
+                                        <constraints>
+                                            <constraint firstAttribute="width" relation="lessThanOrEqual" constant="600" id="mgn-CT-009"/>
+                                        </constraints>
+                                    </stackView>
+                                </subviews>
+                                <constraints>
+                                    <constraint firstItem="mgn-CT-010" firstAttribute="width" secondItem="mgn-CT-011" secondAttribute="width" id="mgn-CT-012"/>
+                                    <constraint firstItem="mgn-CT-005" firstAttribute="top" secondItem="mgn-CT-010" secondAttribute="top" constant="24" id="mgn-CT-013"/>
+                                    <constraint firstItem="mgn-CT-005" firstAttribute="bottom" secondItem="mgn-CT-010" secondAttribute="bottom" constant="-24" id="mgn-CT-014"/>
+                                    <constraint firstItem="mgn-CT-005" firstAttribute="centerX" secondItem="mgn-CT-011" secondAttribute="centerX" id="mgn-CT-015"/>
+                                    <constraint firstItem="mgn-CT-005" firstAttribute="width" secondItem="mgn-CT-011" secondAttribute="width" priority="999" constant="-40" id="mgn-CT-016"/>
+                                </constraints>
+                                <viewLayoutGuide key="contentLayoutGuide" id="mgn-CT-010"/>
+                                <viewLayoutGuide key="frameLayoutGuide" id="mgn-CT-011"/>
+                            </scrollView>
+                        </subviews>
+                        <viewLayoutGuide key="safeArea" id="mgn-CT-017"/>
+                        <color key="backgroundColor" systemColor="systemBackgroundColor"/>
+                        <constraints>
+                            <constraint firstItem="mgn-CT-004" firstAttribute="top" secondItem="mgn-CT-017" secondAttribute="top" id="mgn-CT-018"/>
+                            <constraint firstItem="mgn-CT-004" firstAttribute="leading" secondItem="mgn-CT-003" secondAttribute="leading" id="mgn-CT-019"/>
+                            <constraint firstItem="mgn-CT-004" firstAttribute="trailing" secondItem="mgn-CT-003" secondAttribute="trailing" id="mgn-CT-020"/>
+                            <constraint firstItem="mgn-CT-004" firstAttribute="bottom" secondItem="mgn-CT-017" secondAttribute="bottom" id="mgn-CT-021"/>
+                        </constraints>
+                    </view>
+                    <navigationItem key="navigationItem" title="Cuenta" id="mgn-CT-022">
+                        <barButtonItem key="rightBarButtonItem" systemItem="close" id="mgn-CT-023">
+                            <connections>
+                                <action selector="closeAccount" destination="mgn-CT-002" id="mgn-CT-024"/>
+                            </connections>
+                        </barButtonItem>
+                    </navigationItem>
+                    <connections>
+                        <outlet property="scrollView" destination="mgn-CT-004" id="mgn-CT-025"/>
+                        <outlet property="contentStack" destination="mgn-CT-005" id="mgn-CT-026"/>
+                        <outlet property="viewportBottomConstraint" destination="mgn-CT-021" id="mgn-CT-027"/>
+                        <outlet property="unconfiguredCard" destination="mgn-CT-006" id="mgn-CT-028"/>
+                        <outlet property="unconfiguredTitle" destination="mgn-CT-007" id="mgn-CT-029"/>
+                        <outlet property="unconfiguredDetail" destination="mgn-CT-008" id="mgn-CT-030"/>
+                    </connections>
+                </viewController>
+                <placeholder placeholderIdentifier="IBFirstResponder" userLabel="First Responder" sceneMemberID="firstResponder" id="mgn-CT-031"/>
+            </objects>
+        </scene>
+    </scenes>
+    <resources>
+        <systemColor name="systemBackgroundColor">
+            <color white="1" alpha="1" colorSpace="custom" customColorSpace="genericGamma22GrayColorSpace"/>
+        </systemColor>
+    </resources>
+</document>

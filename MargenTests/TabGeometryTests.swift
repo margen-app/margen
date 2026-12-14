@@ -1561,7 +1561,7 @@ final class IntegratedOfflineCaptureTests: XCTestCase {
                         defaults: defaults
                     )
                     let account = UINavigationController(
-                        rootViewController: AccountViewController(auth: auth, analytics: analytics)
+                        rootViewController: AccountViewController.instantiate(auth: auth, analytics: analytics)
                     )
                     account.modalPresentationStyle = .pageSheet
                     tabs.present(account, animated: false)
@@ -1577,7 +1577,12 @@ final class IntegratedOfflineCaptureTests: XCTestCase {
                     } catch {
                         captureError = error
                     }
-                    if account.presentingViewController != nil {
+                    if captureError == nil {
+                        let close = try XCTUnwrap(account.topViewController?.navigationItem.rightBarButtonItem)
+                        let action = try XCTUnwrap(close.action)
+                        let target = try XCTUnwrap(close.target)
+                        XCTAssertTrue(UIApplication.shared.sendAction(action, to: target, from: close, for: nil))
+                    } else if account.presentingViewController != nil {
                         await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
                             account.dismiss(animated: false) { continuation.resume() }
                         }

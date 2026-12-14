@@ -307,7 +307,7 @@ final class RootContainerViewController: UIViewController {
     }
 
     private func presentAccount() {
-        let account = AccountViewController(auth: auth, analytics: analytics)
+        let account = AccountViewController.instantiate(auth: auth, analytics: analytics)
         let navigation = UINavigationController(rootViewController: account)
         navigation.modalPresentationStyle = .pageSheet
         present(navigation, animated: true)
