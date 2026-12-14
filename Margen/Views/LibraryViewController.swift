@@ -31,6 +31,7 @@ final class LibraryViewController: UIViewController {
     @IBOutlet private var viewportBottomConstraint: NSLayoutConstraint?
     @IBOutlet private var headerView: UIView! = UIView()
     @IBOutlet private var headerContent: UIStackView! = UIStackView()
+    @IBOutlet private var wordmarkLabel: UILabel! = UILabel()
     @IBOutlet private var brandIcon: UIImageView! = UIImageView()
     @IBOutlet private var headingLabel: UILabel! = UILabel()
     @IBOutlet private var summaryLabel: UILabel! = UILabel()
@@ -148,13 +149,6 @@ final class LibraryViewController: UIViewController {
             tableView.contentInsetAdjustmentBehavior = .never
         }
         headerView.insetsLayoutMarginsFromSafeArea = false
-        let margins = headerView.layoutMarginsGuide
-        NSLayoutConstraint.activate([
-            headerContent.leadingAnchor.constraint(equalTo: margins.leadingAnchor),
-            headerContent.trailingAnchor.constraint(equalTo: margins.trailingAnchor),
-            headerContent.topAnchor.constraint(equalTo: margins.topAnchor),
-            headerContent.bottomAnchor.constraint(equalTo: margins.bottomAnchor),
-        ])
         tableView.separatorStyle = .none
         tableView.rowHeight = UITableView.automaticDimension
         tableView.estimatedRowHeight = 108
@@ -165,17 +159,9 @@ final class LibraryViewController: UIViewController {
 
         Theme.styleMark(brandIcon)
         brandIcon.accessibilityIdentifier = "Biblioteca.Marca"
-        if let toolbar = brandIcon.superview as? UIStackView {
-            let wordmark = UILabel()
-            wordmark.text = "Margen"
-            wordmark.textColor = Companion.text
-            Theme.style(wordmark, as: .headline, weight: .bold, pointSize: 18)
-            wordmark.setContentHuggingPriority(.defaultHigh, for: .horizontal)
-            toolbar.insertArrangedSubview(wordmark, at: 1)
-        }
-        importButton.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
-        emptyImportButton.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
-        headingLabel.text = "Biblioteca"
+        wordmarkLabel.textColor = Companion.text
+        Theme.style(wordmarkLabel, as: .headline, weight: .bold, pointSize: 18)
+        wordmarkLabel.setContentHuggingPriority(.defaultHigh, for: .horizontal)
         headingLabel.textColor = Companion.text
         Theme.style(headingLabel, as: .largeTitle, weight: .bold, pointSize: 42)
         headingLabel.accessibilityTraits.insert(.header)
@@ -193,10 +179,7 @@ final class LibraryViewController: UIViewController {
         emptyStateView.backgroundColor = .clear
         emptyIcon.image = nil
         emptyIcon.contentMode = .scaleAspectFit
-        emptyIcon.constraints.first { $0.firstAttribute == .height && $0.secondItem == nil }?.constant = 184
         emptyIcon.accessibilityElementsHidden = true
-        emptyTitle.text = "Todavía no hay libros"
-        emptyDetail.text = "Importa un EPUB, PDF o TXT para empezar tu colección."
         Theme.style(emptyTitle, as: .title2, weight: .bold, pointSize: 25)
         Theme.style(emptyDetail, as: .subheadline, pointSize: 14)
         emptyTitle.textColor = Companion.text
@@ -240,9 +223,10 @@ final class LibraryViewController: UIViewController {
     }
 
     private func buildProgrammaticLayout() {
-        headingLabel.text = "Mi biblioteca"
-        emptyTitle.text = "Tu biblioteca está vacía"
-        emptyDetail.text = "Importa un TXT, un EPUB refluible sin DRM o un PDF digital."
+        wordmarkLabel.text = "Margen"
+        headingLabel.text = "Biblioteca"
+        emptyTitle.text = "Todavía no hay libros"
+        emptyDetail.text = "Importa un EPUB, PDF o TXT para empezar tu colección."
         emptyTitle.textAlignment = .center
         emptyDetail.textAlignment = .center
 
@@ -263,7 +247,7 @@ final class LibraryViewController: UIViewController {
 
         let spacer = UIView()
         spacer.heightAnchor.constraint(equalToConstant: 1).isActive = true
-        let toolbar = UIStackView(arrangedSubviews: [brandIcon, spacer, importButton])
+        let toolbar = UIStackView(arrangedSubviews: [brandIcon, wordmarkLabel, spacer, importButton])
         toolbar.alignment = .center
         toolbar.spacing = MargenTheme.Spacing.s
         let sections: [UIView] = [toolbar, headingLabel, summaryLabel, emptyStateView]
@@ -277,9 +261,14 @@ final class LibraryViewController: UIViewController {
         tableView.translatesAutoresizingMaskIntoConstraints = false
         let emptyBottom = emptyContent.bottomAnchor.constraint(equalTo: emptyStateView.bottomAnchor, constant: -28)
         emptyBottom.priority = UILayoutPriority(999)
+        let margins = headerView.layoutMarginsGuide
         let viewportBottom = tableView.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor)
         viewportBottomConstraint = viewportBottom
         NSLayoutConstraint.activate([
+            headerContent.leadingAnchor.constraint(equalTo: margins.leadingAnchor),
+            headerContent.trailingAnchor.constraint(equalTo: margins.trailingAnchor),
+            headerContent.topAnchor.constraint(equalTo: margins.topAnchor),
+            headerContent.bottomAnchor.constraint(equalTo: margins.bottomAnchor),
             tableView.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
             viewportBottom,
             tableView.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor),
@@ -290,7 +279,9 @@ final class LibraryViewController: UIViewController {
             emptyBottom,
             emptyContent.leadingAnchor.constraint(equalTo: emptyStateView.leadingAnchor, constant: 24),
             emptyContent.trailingAnchor.constraint(equalTo: emptyStateView.trailingAnchor, constant: -24),
-            emptyIcon.heightAnchor.constraint(equalToConstant: 142),
+            importButton.heightAnchor.constraint(greaterThanOrEqualToConstant: 44),
+            emptyImportButton.heightAnchor.constraint(greaterThanOrEqualToConstant: 44),
+            emptyIcon.heightAnchor.constraint(equalToConstant: 184),
             emptyDetail.topAnchor.constraint(equalTo: description.topAnchor),
             emptyDetail.bottomAnchor.constraint(equalTo: description.bottomAnchor),
             emptyDetail.centerXAnchor.constraint(equalTo: description.centerXAnchor),
