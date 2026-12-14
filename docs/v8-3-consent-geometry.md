@@ -71,4 +71,13 @@ Si acaba la espera por timeout o un hit-test falla, `[ConsentHit]` registra rece
 
 En Linux se descargó y examinó el registro completo del job iOS, el diagnóstico JSON y el paquete `.xcresult` de 81.1. Se verificó el inventario y la estructura del paquete. `xcresulttool` requiere macOS para inspeccionar nativamente sus datos internos. La nueva espera aún no se ha ejecutado en UIKit. [Orden de validación](v8-3-native-implementation.md#orden-de-validación-pendiente)
 
+
+## Resultado de la validación del gate
+
+[Reader Experience 82.1](https://github.com/margen-app/margen/actions/runs/49164979218) y [Full / ios26 83.1](https://github.com/margen-app/margen/actions/runs/49166098323) ejecutaron `ef9c955a04f342427b3ba5b2f42df0bd6406d710`. Ambos métodos de Explícalo tú aprobaron en los dos runtimes. El entorno 18.5 acreditó los doce montajes raíz, incluidos los sintéticos de 430 pt, y las cuatro hojas a 402 pt. El entorno iOS 26.5 también acreditó las cuatro hojas a 402 pt y ambas pruebas.
+
+En el escenario de navegación, Dynamic Type máximo y movimiento activo de 82.1, el scroll movió el offset de 136 a 815,33 y luego a 821,67 pt. Tras ambas solicitudes se observó `pending=true` y, antes de evaluar cada hit-test, `laid-out visible=true` con las capas registradas ya estables. La espera permitió comprobar el interruptor, el área ampliada y el editor, y las comprobaciones posteriores con el teclado abierto y cerrado también pasaron. Ninguno de los dos logs registra `[ConsentHit]`. Esta evidencia acredita los hit-tests del fixture. El orden anunciado y la activación con VoiceOver y la hoja real a 430 pt quedan pendientes. [Informe del gate](v8-3-native-implementation.md#gate-de-validación-de-v832-native)
+
+El fallo que detuvo 83.1 fue la persistencia del ancla del lector. Full / default quedó sin ejecutar.
+
 [Pruebas UIKit](../MargenTests/TabGeometryTests.swift) · [Controlador](../Margen/Views/ParagraphHelpViewController.swift) · [Auditoría E01–E16](v8-issues.md)
