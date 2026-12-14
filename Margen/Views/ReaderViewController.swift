@@ -3320,7 +3320,8 @@ private final class ReaderFolioCompactView: UIView {
         stopButton.setImage(UIImage(systemName: "stop.fill"), for: .normal)
         stopButton.accessibilityLabel = "Detener"
         stopButton.tintColor = Style.text
-        expandButton.setImage(UIImage(systemName: "chevron.up.chevron.up"), for: .normal)
+        let expandGlyph = UIImage(systemName: "chevron.up.2") ?? UIImage(systemName: "chevron.up")
+        expandButton.setImage(expandGlyph?.withRenderingMode(.alwaysTemplate), for: .normal)
         expandButton.accessibilityLabel = "Abrir reproductor"
         expandButton.accessibilityIdentifier = "reader.folio.expand"
         expandButton.tintColor = Style.text

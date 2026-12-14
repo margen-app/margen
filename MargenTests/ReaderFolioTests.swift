@@ -54,6 +54,39 @@ final class ReaderFolioTests: XCTestCase {
         }
     }
 
+    func testCompactFolioExpansionHasATemplateGlyphInBothAppearances() throws {
+        for appearance in [UIUserInterfaceStyle.light, .dark] {
+            let root = UIViewController()
+            root.overrideUserInterfaceStyle = appearance
+            let bar = ReaderBottomBarView()
+            root.view.addSubview(bar)
+            NSLayoutConstraint.activate([
+                bar.leadingAnchor.constraint(equalTo: root.view.leadingAnchor),
+                bar.trailingAnchor.constraint(equalTo: root.view.trailingAnchor),
+                bar.bottomAnchor.constraint(equalTo: root.view.safeAreaLayoutGuide.bottomAnchor),
+            ])
+            var state = ReaderBottomBarState.hidden
+            state.player = playback()
+            state.folio = .init(title: "Lectura de prueba", onExpand: {})
+            bar.configure(state: state)
+
+            try withWindow(root, width: 393) {
+                let open = try XCTUnwrap(element("reader.folio.expand", in: bar) as? UIButton)
+                let image = try XCTUnwrap(open.image(for: .normal))
+                XCTAssertTrue(open.isEnabled)
+                XCTAssertFalse(open.isHidden)
+                XCTAssertEqual(open.accessibilityLabel, "Abrir reproductor")
+                XCTAssertEqual(open.bounds.size, CGSize(width: 44, height: 44))
+                XCTAssertTrue(image.isSymbolImage)
+                XCTAssertEqual(image.renderingMode, .alwaysTemplate)
+                XCTAssertGreaterThan(image.size.width, 0)
+                XCTAssertGreaterThan(image.size.height, 0)
+                let expectedTint = MargenTheme.Companion.text.resolvedColor(with: open.traitCollection)
+                XCTAssertEqual(open.tintColor.resolvedColor(with: open.traitCollection), expectedTint)
+            }
+        }
+    }
+
     func testExpandedFolioWrapsTheRealTitleKeepsFollowAndPreservesTheSavedPosition() async throws {
         let container = Persistence.makeContainer(inMemory: true)
         try await Persistence.load(container)
