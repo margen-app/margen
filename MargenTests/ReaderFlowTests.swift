@@ -51,6 +51,33 @@ final class ReaderFlowTests: XCTestCase {
         XCTAssertTrue(Set(["Pista", "Claro", "Explícalo tú"]).isSubset(of: titles))
     }
 
+    @MainActor
+    func testParagraphHelpChangesPoseWithoutSendingARequest() throws {
+        let help = ParagraphHelpViewController(paragraph: "Este es el fragmento original.", client: ReaderAPI())
+        help.loadViewIfNeeded()
+
+        @MainActor func descendants(_ root: UIView) -> [UIView] {
+            root.subviews.flatMap { [$0] + descendants($0) }
+        }
+        let views = descendants(help.view)
+        let scene = try XCTUnwrap(views.compactMap { $0 as? MargiSectionScene }.first)
+        for (identifier, context) in [
+            ("paragraphHelp.claro", MargiContext.clarity),
+            ("paragraphHelp.hint", .hint),
+            ("paragraphHelp.explain", .selfExplanation),
+        ] {
+            let button = try XCTUnwrap(views.compactMap { $0 as? UIButton }.first {
+                $0.accessibilityIdentifier == identifier
+            })
+            button.sendActions(for: .primaryActionTriggered)
+            XCTAssertEqual(scene.artwork.context, context)
+            XCTAssertNil(help.presentedViewController)
+            XCTAssertTrue(button.accessibilityTraits.contains(.selected))
+        }
+        let consent = try XCTUnwrap(views.compactMap { $0 as? UISwitch }.first)
+        XCTAssertFalse(consent.isOn)
+    }
+
     func testTextImportPreservesSourceAndSplitsUnicodeParagraphs() throws {
         let directory = try temporaryDirectory()
         let url = directory.appendingPathComponent("Apuntes.TXT")
@@ -112,9 +139,9 @@ final class ReaderFlowTests: XCTestCase {
 
     @MainActor
     func testStableParagraphsAndProgressAfterReopeningStore() throws {
-        let directory = try temporaryDirectory()
-        let storeURL = directory.appendingPathComponent("Margen.sqlite")
-        let file = directory.appendingPathComponent("Reading.txt")
+        let fixture = try SQLiteTestFixture(label: "ReaderProgress")
+        defer { fixture.cleanUp() }
+        let file = fixture.directory.appendingPathComponent("Reading.txt")
         let original = "Primer párrafo.\r\n\r\nSegundo párrafo."
         try Data(original.utf8).write(to: file)
         let imported = try DocumentImporter.read(file)
@@ -122,7 +149,8 @@ final class ReaderFlowTests: XCTestCase {
         let documentID: UUID
         let savedParagraphIDs: [UUID]
         do {
-            let context = try openStore(at: storeURL)
+            let context = try openStore(at: fixture.storeURL)
+            fixture.track(context)
             try imported.save(to: context)
             let document = try fetchDocument(in: context)
             documentID = document.id
@@ -135,12 +163,11 @@ final class ReaderFlowTests: XCTestCase {
             try document.savePosition(UUID())
             XCTAssertEqual(document.lastParagraphID, lastID)
 
-            context.reset()
-            let coordinator = try XCTUnwrap(context.persistentStoreCoordinator)
-            try coordinator.remove(XCTUnwrap(coordinator.persistentStores.first))
+            try fixture.closeStore()
         }
 
-        let reopened = try openStore(at: storeURL)
+        let reopened = try openStore(at: fixture.storeURL)
+        fixture.track(reopened)
         let restored = try fetchDocument(in: reopened)
         XCTAssertEqual(restored.id, documentID)
         XCTAssertEqual(restored.originalText, original)

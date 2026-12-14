@@ -35,10 +35,42 @@ final class ParagraphHelpViewController: UIViewController {
             case .explain: "Explícalo tú"
             }
         }
+
+        var detail: String {
+            switch self {
+            case .hint: "Una indicación para volver a leer el fragmento."
+            case .claro: "Una versión más sencilla del mismo pasaje."
+            case .explain: "Cuenta con tus palabras qué entendiste."
+            }
+        }
+
+        @MainActor var accent: UIColor {
+            switch self {
+            case .hint: Style.ritualText
+            case .claro, .explain: Style.learningText
+            }
+        }
+
+        @MainActor var fill: UIColor {
+            switch self {
+            case .hint: Style.ritual
+            case .claro: Style.learningFill
+            case .explain: Style.inset
+            }
+        }
+
+        var companion: MargiContext {
+            switch self {
+            case .hint: .hint
+            case .claro: .clarity
+            case .explain: .selfExplanation
+            }
+        }
     }
 
     let paragraph: String
     let client: ReaderAPI
+    private let reduceMotionEnabled: @MainActor () -> Bool
     private let analytics: AnalyticsService?
     var onDisappearCallback: (() -> Void)?
 
@@ -55,12 +87,14 @@ final class ParagraphHelpViewController: UIViewController {
     private var errorMode: Mode?
     private var activeRequest: Task<Void, Never>?
     private var pendingConsent: Mode?
-    private var selectedTool: Mode?
+    private var selectedTool: Mode = .hint
 
     // Views
     private let scrollView = UIScrollView()
     private let contentStack = UIStackView()
     private let fragmentTextLabel = UITextView()
+    private let toolScene = MargiSectionScene(context: .hint)
+    private let toolRow = UIStackView()
     private let toggleFragmentButton = UIButton(type: .system)
     private let hintActionButton = UIButton(type: .system)
     private let claroActionButton = UIButton(type: .system)
@@ -71,24 +105,42 @@ final class ParagraphHelpViewController: UIViewController {
     private let editorContainer = UIView()
     private let explanationEditor = UITextView()
     private let explanationPlaceholder = UILabel()
-    private let consentToggle = UISwitch()
+    private let consentToggle = ExplanationConsentSwitch()
+    private let consentTarget = UIControl()
+    private lazy var consentTargetWidth = consentTarget.widthAnchor.constraint(equalToConstant: 44)
+    private lazy var consentTargetHeight = consentTarget.heightAnchor.constraint(equalToConstant: 44)
     private let consentLabel = UILabel()
+    private let explanationConsentRow = UIStackView()
+    private lazy var stackedConsentCopyWidth = consentLabel.widthAnchor.constraint(
+        equalTo: explanationConsentRow.widthAnchor
+    )
     private let submitButton = UIButton(type: .system)
     private let tooLongLabel = UILabel()
-    private let claroPicker = UISegmentedControl(items: ["Original", "Claro"])
+    private let claroPicker = UISegmentedControl(items: ["Original", "Versión clara"])
 
     private var lastViewportHeight: CGFloat = 0
 
-    init(paragraph: String, client: ReaderAPI, results: Results? = nil, analytics: AnalyticsService? = nil) {
+    init(
+        paragraph: String, client: ReaderAPI, results: Results? = nil, analytics: AnalyticsService? = nil,
+        reduceMotionEnabled: @escaping @MainActor () -> Bool = { UIAccessibility.isReduceMotionEnabled }
+    ) {
         self.paragraph = paragraph
         self.client = client
         self.analytics = analytics
+        self.reduceMotionEnabled = reduceMotionEnabled
         hint = results?.hint
         claro = results?.claro
         explanation = results?.explanation ?? ""
         feedback = results?.feedback
+        if results?.feedback != nil {
+            selectedTool = .explain
+        } else if results?.claro != nil {
+            selectedTool = .claro
+        } else if results?.hint != nil {
+            selectedTool = .hint
+        }
         super.init(nibName: nil, bundle: nil)
-        title = "Ayuda del fragmento"
+        title = "Entender"
     }
 
     @available(*, unavailable)
@@ -105,17 +157,13 @@ final class ParagraphHelpViewController: UIViewController {
         })
         Style.styleNavigation(navigationItem)
         buildLayout()
-
-        // Prefer the expanded sheet when the text needs the room.
-        if UIApplication.shared.preferredContentSizeCategory.isAccessibilityCategory {
-            sheetPresentationController?.selectedDetentIdentifier = .large
-        }
         renderSectionContent()
     }
 
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
-        if isBeingDismissed {
+        toolScene.artwork.stopGesture()
+        if isBeingDismissed || isMovingFromParent || navigationController?.isBeingDismissed == true {
             activeRequest?.cancel()
             activeRequest = nil
             onDisappearCallback?()
@@ -124,8 +172,13 @@ final class ParagraphHelpViewController: UIViewController {
 
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
+        layoutExplanationConsent()
+        let stackTools = traitCollection.preferredContentSizeCategory.isAccessibilityCategory
+        let toolAxis: NSLayoutConstraint.Axis = stackTools ? .vertical : .horizontal
+        if toolRow.axis != toolAxis { toolRow.axis = toolAxis }
         let height = scrollView.bounds.height
-        if height < lastViewportHeight, explanationEditor.isFirstResponder {
+        if height < lastViewportHeight, explanationEditor.isFirstResponder,
+           !scrollView.isTracking, !scrollView.isDecelerating {
             let caret = explanationEditor.selectedTextRange.map { explanationEditor.caretRect(for: $0.end) }
                 ?? CGRect(x: 0, y: 0, width: 1, height: 44)
             let frame = explanationEditor.convert(caret, to: scrollView)
@@ -150,8 +203,9 @@ final class ParagraphHelpViewController: UIViewController {
         contentStack.translatesAutoresizingMaskIntoConstraints = false
         scrollView.addSubview(contentStack)
 
-        buildFragmentHeader()
+        contentStack.addArrangedSubview(toolScene)
         buildActionRow()
+        buildFragmentHeader()
         buildHintSection()
         buildClaroSection()
         buildExplainSection()
@@ -170,14 +224,12 @@ final class ParagraphHelpViewController: UIViewController {
             contentStack.widthAnchor.constraint(equalTo: scrollView.frameLayoutGuide.widthAnchor, constant: -MargenTheme.contentMargin * 2)
                 .withFallbackPriority(),
         ])
-
-        sheetPresentationController?.prefersScrollingExpandsWhenScrolledToEdge = true
     }
 
     private func buildFragmentHeader() {
         let kicker = UIStackView(arrangedSubviews: [
-            icon("text.quote", 12, .secondaryLabel),
-            headerLabel("Fragmento seleccionado", style: .caption1, weight: .semibold, color: .secondaryLabel),
+            icon("text.quote", 12, Style.muted),
+            headerLabel("Fragmento original", style: .caption1, weight: .semibold, color: Style.muted),
         ])
         kicker.axis = .horizontal
         kicker.spacing = 6
@@ -188,6 +240,7 @@ final class ParagraphHelpViewController: UIViewController {
         fragmentTextLabel.backgroundColor = .clear
         fragmentTextLabel.textContainerInset = .zero
         fragmentTextLabel.textContainer.lineFragmentPadding = 0
+        fragmentTextLabel.accessibilityIdentifier = "paragraphHelp.original"
         fragmentTextLabel.isAccessibilityElement = true
         fragmentTextLabel.accessibilityLabel = "Fragmento original. " + paragraph
         fragmentTextLabel.translatesAutoresizingMaskIntoConstraints = false
@@ -224,60 +277,63 @@ final class ParagraphHelpViewController: UIViewController {
         section.axis = .vertical
         section.spacing = MargenTheme.Spacing.s
         section.isLayoutMarginsRelativeArrangement = true
-        section.directionalLayoutMargins = NSDirectionalEdgeInsets(top: 14, leading: 16, bottom: 8, trailing: 16)
+        section.directionalLayoutMargins = NSDirectionalEdgeInsets(top: 2, leading: 14, bottom: 4, trailing: 4)
         let margin = UIView()
         margin.backgroundColor = Style.marginal
         margin.widthAnchor.constraint(equalToConstant: 3).isActive = true
         let quotation = UIStackView(arrangedSubviews: [margin, section])
-        MargenTheme.Interface.card(quotation, fill: Style.surface, radius: 3)
-        quotation.clipsToBounds = true
         contentStack.addArrangedSubview(quotation)
     }
 
     private func buildActionRow() {
-        func tool(_ title: String, _ detail: String, symbol: String, button: UIButton, id: String) {
-            var appearance = Style.action(title, symbol: symbol, fill: .clear, foreground: Style.text)
-            appearance.subtitle = detail
-            appearance.subtitleLineBreakMode = .byWordWrapping
-            appearance.subtitleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { attributes in
-                var attributes = attributes
-                attributes.font = Style.Typography.font(.footnote)
-                attributes.foregroundColor = Style.muted
-                return attributes
+        for (mode, button, id) in [
+            (Mode.hint, hintActionButton, "paragraphHelp.hint"),
+            (.claro, claroActionButton, "paragraphHelp.claro"),
+            (.explain, explainActionButton, "paragraphHelp.explain"),
+        ] {
+            button.registerForTraitChanges([
+                UITraitUserInterfaceStyle.self, UITraitAccessibilityContrast.self, UITraitPreferredContentSizeCategory.self,
+            ]) { [weak self] (button: UIButton, _) in
+                self?.configureToolButton(button, for: mode)
             }
-            appearance.cornerStyle = .fixed
-            appearance.background.cornerRadius = 7
-            appearance.imagePadding = 12
-            appearance.titlePadding = 3
-            appearance.contentInsets = NSDirectionalEdgeInsets(top: 9, leading: 9, bottom: 9, trailing: 9)
-            button.configuration = appearance
             button.contentHorizontalAlignment = .fill
             button.accessibilityIdentifier = id
-            button.heightAnchor.constraint(greaterThanOrEqualToConstant: 48).isActive = true
+            button.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
+            button.addAction(UIAction { [weak self] _ in
+                self?.selectTool(mode)
+            }, for: .primaryActionTriggered)
+            toolRow.addArrangedSubview(button)
         }
-        tool("Pista", "Encuentra una idea para volver al texto.", symbol: "lightbulb",
-             button: hintActionButton, id: "paragraphHelp.hint")
-        tool("Claro", "Compara el original con una versión más sencilla.", symbol: "text.alignleft",
-             button: claroActionButton, id: "paragraphHelp.claro")
-        tool("Explícalo tú", "Escribe tu interpretación y contrástala con el original.", symbol: "square.and.pencil",
-             button: explainActionButton, id: "paragraphHelp.explain")
+        toolRow.spacing = 4
+        toolRow.distribution = .fillEqually
+        contentStack.addArrangedSubview(toolRow)
+        contentStack.addArrangedSubview(Style.divider())
+    }
 
-        hintActionButton.addAction(UIAction { [weak self] _ in self?.requestWithConsent(.hint) }, for: .primaryActionTriggered)
-        claroActionButton.addAction(UIAction { [weak self] _ in self?.requestWithConsent(.claro) }, for: .primaryActionTriggered)
-        explainActionButton.addAction(UIAction { [weak self] _ in
-            guard let self else { return }
-            self.selectedTool = .explain
-            self.renderActionRow()
-            self.expandForEditor()
-            self.scrollToSection(self.explainSection)
-        }, for: .primaryActionTriggered)
+    private func selectTool(_ mode: Mode) {
+        guard selectedTool != mode else { return }
+        toolScene.artwork.stopGesture()
+        if #available(iOS 17.4, *), scrollView.isScrollAnimating { scrollView.stopScrollingAndZooming() }
+        selectedTool = mode
+        if mode != .explain { view.endEditing(true) }
+        renderSectionContent()
+        if mode == .explain {
+            expandForEditor()
+            // The sheet has resolved its layout. Give the editor one reveal
+            // without starting another animation on the scroll view.
+            scrollToSection(explainSection, animated: false)
+        }
+    }
 
-        let actions = UIStackView(arrangedSubviews: [
-            hintActionButton, Style.divider(), claroActionButton, Style.divider(), explainActionButton,
-        ])
-        actions.axis = .vertical
-        actions.spacing = 3
-        contentStack.addArrangedSubview(actions)
+    private func requestButton(_ mode: Mode, title: String, symbol: String) -> UIButton {
+        let foreground = mode == .hint ? Style.ink : Style.text
+        let fill = mode == .hint ? Style.marker : Style.selection
+        let button = UIButton(configuration: Style.action(title, symbol: symbol, fill: fill, foreground: foreground))
+        button.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
+        button.isEnabled = activeRequest == nil
+        button.accessibilityIdentifier = mode == .hint ? "paragraphHelp.requestHint" : "paragraphHelp.requestClaro"
+        button.addAction(UIAction { [weak self] _ in self?.requestWithConsent(mode) }, for: .primaryActionTriggered)
+        return button
     }
 
     private func buildHintSection() {
@@ -300,15 +356,76 @@ final class ParagraphHelpViewController: UIViewController {
 
     private func buildExplainSection() {
         buildExplanationEditor()
+        explainSection.accessibilityIdentifier = "paragraphHelp.explanationSection"
         consentToggle.onTintColor = Style.marginal
         consentToggle.accessibilityIdentifier = "paragraphHelp.consent"
+        consentToggle.isAccessibilityElement = true
         consentToggle.accessibilityLabel = "Acepto enviar este fragmento y mi explicación a un servicio externo de IA."
+        consentToggle.accessibilityTraits.formUnion([.button, .toggleButton])
         consentToggle.addTarget(self, action: #selector(consentChanged), for: .valueChanged)
+        consentToggle.setContentHuggingPriority(.required, for: .horizontal)
+        consentToggle.setContentCompressionResistancePriority(.required, for: .horizontal)
+        consentLabel.text = consentToggle.accessibilityLabel
+        Style.Typography.style(consentLabel, as: .footnote)
+        consentLabel.textColor = Style.text
+        consentLabel.isAccessibilityElement = false
+        explanationConsentRow.spacing = 8
+        explanationConsentRow.alignment = .center
+        consentTarget.isAccessibilityElement = false
+        consentTarget.accessibilityIdentifier = "paragraphHelp.consentTarget"
+        consentTarget.addAction(UIAction { [weak self] _ in
+            self?.consentToggle.toggleFromUser()
+        }, for: .touchUpInside)
+        consentToggle.translatesAutoresizingMaskIntoConstraints = false
+        consentTarget.addSubview(consentToggle)
+        NSLayoutConstraint.activate([
+            consentTargetWidth, consentTargetHeight,
+            consentToggle.centerXAnchor.constraint(equalTo: consentTarget.centerXAnchor),
+            consentToggle.centerYAnchor.constraint(equalTo: consentTarget.centerYAnchor),
+        ])
+        explanationConsentRow.addArrangedSubview(consentLabel)
+        explanationConsentRow.addArrangedSubview(consentTarget)
+        explanationConsentRow.accessibilityElements = [consentToggle]
+        layoutExplanationConsent()
+        registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (controller: ParagraphHelpViewController, _) in
+            controller.layoutExplanationConsent()
+        }
         submitButton.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
         submitButton.accessibilityIdentifier = "paragraphHelp.submit"
         submitButton.addTarget(self, action: #selector(submitExplanation), for: .primaryActionTriggered)
+        tooLongLabel.text = "La explicación es demasiado larga."
+        tooLongLabel.font = MargenTheme.TabContent.font(.footnote)
+        tooLongLabel.textColor = Style.destructiveText
+        tooLongLabel.numberOfLines = 0
+        tooLongLabel.adjustsFontForContentSizeCategory = true
         contentStack.addArrangedSubview(explainSection)
         renderExplainContent()
+    }
+
+    private func layoutExplanationConsent() {
+        // Reserve the full native frame plus a 44 pt minimum touch target.
+        // The surrounding padding receives taps without resizing the switch.
+        let alignment = CGRect(origin: .zero, size: consentToggle.intrinsicContentSize)
+        let frame = consentToggle.frame(forAlignmentRect: alignment)
+        let horizontal = max(0, alignment.minX - frame.minX, frame.maxX - alignment.maxX)
+        let vertical = max(0, alignment.minY - frame.minY, frame.maxY - alignment.maxY)
+        let targetWidth = max(44, alignment.width + 2 * horizontal)
+        let targetHeight = max(44, alignment.height + 2 * vertical)
+        if consentTargetWidth.constant != targetWidth { consentTargetWidth.constant = targetWidth }
+        if consentTargetHeight.constant != targetHeight { consentTargetHeight.constant = targetHeight }
+
+        let width = scrollView.bounds.width
+        let stacked = (width > 0 && width < 375)
+            || traitCollection.preferredContentSizeCategory.isAccessibilityCategory
+        if stacked && explanationConsentRow.axis == .horizontal {
+            explanationConsentRow.axis = .vertical
+            explanationConsentRow.alignment = .leading
+            stackedConsentCopyWidth.isActive = true
+        } else if !stacked && explanationConsentRow.axis == .vertical {
+            stackedConsentCopyWidth.isActive = false
+            explanationConsentRow.axis = .horizontal
+            explanationConsentRow.alignment = .center
+        }
     }
 
     // MARK: - Section renderers
@@ -326,16 +443,49 @@ final class ParagraphHelpViewController: UIViewController {
     }
 
     private func renderActionRow() {
-        let busy = activeRequest != nil
-        hintActionButton.configuration?.title = hint == nil ? "Pista" : "Otra pista"
-        claroActionButton.configuration?.title = claro == nil ? "Claro" : "Otro Claro"
-        hintActionButton.isEnabled = !busy
-        claroActionButton.isEnabled = !busy
-        for (mode, button) in [(Mode.hint, hintActionButton), (.claro, claroActionButton), (.explain, explainActionButton)] {
-            let selected = mode == selectedTool
-            button.configuration?.baseBackgroundColor = selected ? Style.selection : .clear
-            button.accessibilityTraits = selected ? [.button, .selected] : .button
+        let mode = selectedTool
+        configureToolButton(hintActionButton, for: .hint)
+        configureToolButton(claroActionButton, for: .claro)
+        configureToolButton(explainActionButton, for: .explain)
+        let showsResponse = switch mode {
+        case .hint: hint != nil
+        case .claro: claro != nil
+        case .explain: feedback != nil
         }
+        toolScene.isHidden = showsResponse && loadingMode == nil && errorMode != mode
+        toolScene.update(
+            title: mode.title, detail: mode.detail,
+            context: mode.companion, fill: mode.fill,
+            accent: mode.accent, artworkFirst: mode == .claro
+        )
+    }
+
+    private func configureToolButton(_ button: UIButton, for mode: Mode) {
+        let selected = mode == selectedTool
+        let traits = button.traitCollection
+        let foreground = (selected ? mode.accent : Style.text).resolvedColor(with: traits)
+        let fill = selected ? mode.fill.resolvedColor(with: traits) : UIColor.clear
+        var title = AttributedString(mode.title)
+        title.foregroundColor = foreground
+        title.font = Style.Typography.font(.subheadline, weight: .semibold, compatibleWith: traits)
+
+        // Use one trait collection for the title and its opaque selected
+        // surface, with no default filled-button background styling.
+        var appearance = UIButton.Configuration.plain()
+        appearance.attributedTitle = title
+        appearance.baseForegroundColor = foreground
+        appearance.titleAlignment = .center
+        appearance.titleLineBreakMode = .byWordWrapping
+        appearance.contentInsets = NSDirectionalEdgeInsets(top: 6, leading: 6, bottom: 6, trailing: 6)
+        appearance.cornerStyle = .fixed
+        appearance.background = .clear()
+        appearance.background.cornerRadius = 10
+        appearance.background.backgroundColor = fill
+        appearance.background.strokeColor = selected ? foreground : .clear
+        appearance.background.strokeWidth = selected ? 1 : 0
+        button.configuration = appearance
+        button.isEnabled = activeRequest == nil || selected
+        button.accessibilityTraits = selected ? [.button, .selected] : .button
     }
 
     private func renderHintContent() {
@@ -350,8 +500,11 @@ final class ParagraphHelpViewController: UIViewController {
         if errorMode == .hint {
             rows.append(errorRow { [weak self] in self?.requestWithConsent(.hint) })
         }
+        if loadingMode != .hint && errorMode != .hint {
+            rows.append(requestButton(.hint, title: hint == nil ? "Solicitar pista" : "Otra pista", symbol: "lightbulb"))
+        }
         hintSection.replaceContent(rows)
-        hintSection.isHidden = rows.isEmpty
+        hintSection.isHidden = selectedTool != .hint
     }
 
     private func renderClaroContent() {
@@ -378,8 +531,11 @@ final class ParagraphHelpViewController: UIViewController {
         if errorMode == .claro {
             rows.append(errorRow { [weak self] in self?.requestWithConsent(.claro) })
         }
+        if loadingMode != .claro && errorMode != .claro {
+            rows.append(requestButton(.claro, title: claro == nil ? "Pedir versión clara" : "Otro Claro", symbol: "text.alignleft"))
+        }
         claroSection.replaceContent(rows)
-        claroSection.isHidden = rows.isEmpty
+        claroSection.isHidden = selectedTool != .claro
     }
 
     private func buildExplanationEditor() {
@@ -428,37 +584,18 @@ final class ParagraphHelpViewController: UIViewController {
         if explanationEditor.text != explanation { explanationEditor.text = explanation }
         rows.append(editorContainer)
 
-        consentLabel.text = "Acepto enviar este fragmento y mi explicación a un servicio externo de IA."
-        consentLabel.font = MargenTheme.TabContent.font(.footnote)
-        consentLabel.numberOfLines = 0
-        consentLabel.textColor = Style.text
-        consentLabel.adjustsFontForContentSizeCategory = true
-
-        consentLabel.isAccessibilityElement = false
-        let consentRow = UIStackView(arrangedSubviews: [consentToggle, consentLabel])
-        consentRow.axis = .horizontal
-        consentRow.alignment = .top
-        consentRow.spacing = 8
-        rows.append(consentRow)
+        rows.append(explanationConsentRow)
 
         if let feedback {
             rows.append(feedbackView(feedback))
         } else {
             submitButton.configuration = Style.action(
                 errorMode == .explain ? "Reintentar explicación" : "Revisar mi explicación",
-                symbol: "checkmark"
+                symbol: "checkmark", fill: Style.selection, foreground: Style.text
             )
-            let trimmed = explanation.trimmingCharacters(in: .whitespacesAndNewlines)
-            submitButton.isEnabled = !trimmed.isEmpty && consentsToExplanation && activeRequest == nil
             rows.append(submitButton)
-            if explanation.count > ReaderAPI.maxExplanationCharacters {
-                tooLongLabel.text = "La explicación es demasiado larga."
-                tooLongLabel.font = MargenTheme.TabContent.font(.footnote)
-                tooLongLabel.textColor = Style.destructiveText
-                tooLongLabel.numberOfLines = 0
-                tooLongLabel.adjustsFontForContentSizeCategory = true
-                rows.append(tooLongLabel)
-            }
+            rows.append(tooLongLabel)
+            updateExplanationForm()
         }
 
         if loadingMode == .explain {
@@ -468,6 +605,7 @@ final class ParagraphHelpViewController: UIViewController {
             rows.append(errorRow(nil))
         }
         explainSection.replaceContent(rows)
+        explainSection.isHidden = selectedTool != .explain
 
         consentToggle.isOn = consentsToExplanation
         explanationPlaceholder.isHidden = !explanation.isEmpty
@@ -528,7 +666,7 @@ final class ParagraphHelpViewController: UIViewController {
     private func requestWithConsent(_ mode: Mode) {
         guard activeRequest == nil else { return }
         selectedTool = mode
-        renderActionRow()
+        renderSectionContent()
         pendingConsent = mode
         presentConsent(mode)
     }
@@ -548,7 +686,7 @@ final class ParagraphHelpViewController: UIViewController {
             self?.pendingConsent = nil
         })
         if let popover = alert.popoverPresentationController {
-            let source: UIButton = mode == .hint ? hintActionButton : claroActionButton
+            let source = mode == .hint ? hintActionButton : claroActionButton
             popover.sourceView = source
             popover.sourceRect = source.bounds
         }
@@ -560,64 +698,78 @@ final class ParagraphHelpViewController: UIViewController {
         errorMessage = nil
         errorMode = nil
         loadingMode = mode
+        let submittedExplanation = trimmedExplanation
         let activityConsent = analytics?.activityConsent
         activeRequest = Task { [weak self] in
             guard let self else { return }
-            let succeeded: Bool
+            var succeeded = false
             do {
+                try Task.checkCancellation()
                 switch mode {
                 case .claro:
                     let result = try await self.client.clarify(self.paragraph)
                     try Task.checkCancellation()
                     self.claro = result
                     self.showsOriginal = false
+                    succeeded = true
                 case .hint:
                     let result = try await self.client.hint(self.paragraph)
                     try Task.checkCancellation()
                     self.hint = result
+                    succeeded = true
                 case .explain:
+                    guard self.consentsToExplanation else { break }
                     let result = try await self.client.explain(
                         paragraph: self.paragraph,
-                        explanation: self.explanation
+                        explanation: submittedExplanation
                     )
                     try Task.checkCancellation()
                     self.feedback = result
+                    succeeded = true
                 }
-                succeeded = true
             } catch {
                 guard !Task.isCancelled else { return }
-                succeeded = false
                 self.errorMessage = error.localizedDescription
                 self.errorMode = mode
             }
             guard !Task.isCancelled else { return }
+            self.toolScene.artwork.stopGesture()
             self.activeRequest = nil
             self.loadingMode = nil
             self.renderSectionContent()
+            if mode == .hint { self.scrollToSection(self.hintSection) }
             if succeeded, self.viewIfLoaded?.window != nil {
                 self.analytics?.recordHelpShown(mode.analyticsAction, startedWith: activityConsent)
             }
         }
         renderSectionContent()
-        if mode == .hint { scrollToSection(hintSection) }
+        if mode == .hint {
+            scrollView.setContentOffset(CGPoint(x: 0, y: -scrollView.adjustedContentInset.top), animated: false)
+            toolScene.artwork.play(.thinking)
+        }
         if mode == .claro { scrollToSection(claroSection) }
     }
 
     private func expandForEditor() {
-        guard let sheet = navigationController?.sheetPresentationController ?? sheetPresentationController else { return }
-        if UIAccessibility.isReduceMotionEnabled {
+        let presented = (navigationController as UIViewController?) ?? self
+        guard presented.presentingViewController?.presentedViewController === presented,
+              let sheet = presented.sheetPresentationController,
+              sheet.detents.contains(where: { $0.identifier == .large }),
+              sheet.selectedDetentIdentifier != .large else { return }
+        if reduceMotionEnabled() {
             sheet.selectedDetentIdentifier = .large
         } else {
             sheet.animateChanges { sheet.selectedDetentIdentifier = .large }
         }
     }
 
-    private func scrollToSection(_ section: UIView?) {
-        guard let section else { return }
+    private func scrollToSection(_ section: UIView?, animated: Bool? = nil) {
+        guard let section, !section.isHidden else { return }
         view.layoutIfNeeded()
+        scrollView.layoutIfNeeded()
         let frame = section.convert(CGRect(x: 0, y: 0, width: section.bounds.width, height: 64), to: scrollView)
         scrollView.scrollRectToVisible(
-            frame.insetBy(dx: 0, dy: -12), animated: !UIAccessibility.isReduceMotionEnabled
+            frame.insetBy(dx: 0, dy: -12), animated: animated ?? !reduceMotionEnabled()
         )
     }
 
@@ -772,6 +924,7 @@ final class ParagraphHelpViewController: UIViewController {
         cancel.addAction(UIAction { [weak self] _ in
             guard let self else { return }
             self.activeRequest?.cancel()
+            self.toolScene.artwork.stopGesture()
             self.activeRequest = nil
             self.loadingMode = nil
             self.renderSectionContent()
@@ -820,12 +973,46 @@ final class ParagraphHelpViewController: UIViewController {
 
     @objc private func consentChanged() {
         consentsToExplanation = consentToggle.isOn
-        renderSectionContent()
+        updateExplanationForm()
+    }
+
+    private func updateExplanationForm() {
+        submitButton.isEnabled = canSubmitExplanation
+        tooLongLabel.isHidden = trimmedExplanation.count <= ReaderAPI.maxExplanationCharacters
+    }
+
+    private var trimmedExplanation: String {
+        explanation.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private var canSubmitExplanation: Bool {
+        guard consentsToExplanation, activeRequest == nil else { return false }
+        let text = trimmedExplanation
+        return !text.isEmpty && text.count <= ReaderAPI.maxExplanationCharacters
     }
 
     @objc private func submitExplanation() {
-        guard consentsToExplanation, activeRequest == nil else { return }
+        guard canSubmitExplanation else { return }
         perform(.explain)
+    }
+}
+
+private final class ExplanationConsentSwitch: UISwitch {
+    override var accessibilityValue: String? {
+        get { super.accessibilityValue ?? (isOn ? "Activado" : "Desactivado") }
+        set { super.accessibilityValue = newValue }
+    }
+
+    override func accessibilityActivate() -> Bool {
+        toggleFromUser()
+    }
+
+    @discardableResult
+    func toggleFromUser() -> Bool {
+        guard isEnabled else { return false }
+        setOn(!isOn, animated: !UIAccessibility.isReduceMotionEnabled)
+        sendActions(for: .valueChanged)
+        return true
     }
 }
 
@@ -842,8 +1029,7 @@ extension ParagraphHelpViewController: UITextViewDelegate {
         guard textView === explanationEditor else { return }
         explanation = textView.text ?? ""
         explanationPlaceholder.isHidden = !explanation.isEmpty
-        let trimmed = explanation.trimmingCharacters(in: .whitespacesAndNewlines)
-        submitButton.isEnabled = !trimmed.isEmpty && consentsToExplanation && activeRequest == nil
+        updateExplanationForm()
     }
 }
 
@@ -904,5 +1090,102 @@ extension NSLayoutConstraint {
     func withFallbackPriority() -> NSLayoutConstraint {
         priority = UILayoutPriority(999)
         return self
+    }
+}
+
+/// A contextual illustration with a readable title and room to reflow at accessibility sizes.
+@MainActor
+final class MargiSectionScene: UIView {
+    let artwork: MargiView
+
+    private let heading = UILabel()
+    private let subtitle = UILabel()
+    private let copy = UIStackView()
+    private let layout = UIStackView()
+    private let artSize: CGFloat
+    private var illustrationFirst = false
+
+    init(context: MargiContext, artSize: CGFloat = 104) {
+        self.artSize = artSize
+        artwork = MargiView(context: context)
+        super.init(frame: .zero)
+        artwork.translatesAutoresizingMaskIntoConstraints = false
+        artwork.accessibilityIdentifier = "Margi.Escena"
+        NSLayoutConstraint.activate([
+            artwork.widthAnchor.constraint(equalToConstant: artSize),
+            artwork.heightAnchor.constraint(equalToConstant: artSize),
+        ])
+
+        MargenTheme.Companion.Typography.style(heading, as: .title2, weight: .bold)
+        heading.accessibilityTraits = .header
+        MargenTheme.Companion.Typography.style(subtitle, as: .footnote)
+        subtitle.textColor = MargenTheme.Companion.muted
+        copy.axis = .vertical
+        copy.spacing = MargenTheme.Spacing.xs
+        copy.addArrangedSubview(heading)
+        copy.addArrangedSubview(subtitle)
+
+        layout.spacing = MargenTheme.Spacing.s
+        layout.addArrangedSubview(copy)
+        layout.addArrangedSubview(artwork)
+        layout.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(layout)
+        NSLayoutConstraint.activate([
+            layout.topAnchor.constraint(equalTo: topAnchor, constant: 12),
+            layout.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 14),
+            layout.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -14),
+            layout.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -12).withFallbackPriority(),
+        ])
+
+        layer.cornerRadius = MargenTheme.TabContent.rowRadius
+        layer.cornerCurve = .continuous
+        establishAxis()
+        registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (scene: MargiSectionScene, _) in
+            scene.establishAxis()
+        }
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("Programmatic UI only") }
+
+    override func layoutSubviews() {
+        establishAxis()
+        super.layoutSubviews()
+    }
+
+    func update(
+        title: String,
+        detail: String?,
+        context: MargiContext,
+        fill: UIColor,
+        accent: UIColor? = nil,
+        artworkFirst: Bool = false,
+        detailStyle: UIFont.TextStyle = .footnote
+    ) {
+        let foreground = accent ?? MargenTheme.Companion.text
+        heading.text = title
+        heading.textColor = foreground
+        subtitle.text = detail
+        MargenTheme.Companion.Typography.style(
+            subtitle, as: detailStyle, weight: detailStyle == .footnote ? .regular : .bold
+        )
+        subtitle.textColor = detailStyle == .footnote ? MargenTheme.Companion.muted : foreground
+        subtitle.isHidden = detail == nil
+        backgroundColor = fill
+        artwork.setContext(context)
+        if illustrationFirst != artworkFirst {
+            illustrationFirst = artworkFirst
+            layout.removeArrangedSubview(artwork)
+            layout.insertArrangedSubview(artwork, at: artworkFirst ? 0 : 1)
+        }
+    }
+
+    private func establishAxis() {
+        let vertical = traitCollection.preferredContentSizeCategory.isAccessibilityCategory
+            || (bounds.width > 0 && bounds.width < artSize + 160)
+        let axis: NSLayoutConstraint.Axis = vertical ? .vertical : .horizontal
+        let alignment: UIStackView.Alignment = vertical ? .leading : .center
+        if layout.axis != axis { layout.axis = axis }
+        if layout.alignment != alignment { layout.alignment = alignment }
     }
 }

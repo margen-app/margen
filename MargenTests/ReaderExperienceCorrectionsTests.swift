@@ -27,6 +27,28 @@ final class ReaderExperienceCorrectionsTests: XCTestCase {
         try? FileManager.default.removeItem(at: cacheDirectory)
     }
 
+    func testMargiUsesDecorativeArtworkForActualReviewOutcomes() throws {
+        let artwork = MargiView(context: .reviewPreparation)
+        XCTAssertEqual(artwork.context.assetName, "MargiStudying")
+        XCTAssertNotNil(try XCTUnwrap(artwork.image).cgImage)
+        let studyAsset = try XCTUnwrap(UIImage(named: "MargiStudying"))
+        XCTAssertEqual(artwork.image, studyAsset)
+        XCTAssertFalse(artwork.isAccessibilityElement)
+        XCTAssertTrue(artwork.accessibilityElementsHidden)
+        XCTAssertFalse(artwork.isUserInteractionEnabled)
+        XCTAssertEqual(artwork.contentMode, .scaleAspectFit)
+
+        artwork.setContext(.reviewResult(hasMistakes: false), animated: false)
+        XCTAssertEqual(artwork.context.assetName, "MargiCelebrating")
+        XCTAssertNotNil(artwork.image)
+        XCTAssertEqual(artwork.image, try XCTUnwrap(UIImage(named: "MargiCelebrating")))
+
+        artwork.setContext(.reviewResult(hasMistakes: true), animated: false)
+        XCTAssertEqual(artwork.context.assetName, "MargiEncouraging")
+        XCTAssertNotNil(artwork.image)
+        XCTAssertEqual(artwork.image, try XCTUnwrap(UIImage(named: "MargiEncouraging")))
+    }
+
     // MARK: - Store helpers
 
     private func makeStore() async throws -> NSPersistentContainer {

@@ -1,13 +1,14 @@
 import AVFoundation
 import CoreData
 import PDFKit
+import QuartzCore
 import UIKit
 import XCTest
 @testable import Margen
 
 @MainActor
 final class TabGeometryTests: XCTestCase {
-    private let widths: [CGFloat] = [320, 375, 393, 402, 430, 700]
+    private let widths: [CGFloat] = [320, 375, 390, 393, 402, 430, 700]
     private let categories: [UIContentSizeCategory] = [.large, .accessibilityExtraExtraExtraLarge]
 
     func testInicioColumnAndShortcutsFitBothConstructionPaths() async throws {
@@ -26,17 +27,20 @@ final class TabGeometryTests: XCTestCase {
                     for category in categories {
                         let home = makeHome(container.viewContext, streak: streak, storyboard: storyboard)
                         home.traitOverrides.preferredContentSizeCategory = category
-                        try withWindow(root: home, width: width) { _ in
+                        try withWindow(root: home, width: width) { window in
                             let column = try view("Inicio.Contenido", in: home.view)
                             let scroll = try XCTUnwrap(column.superview as? UIScrollView)
                             assertColumn(column, in: home.view, width: width)
                             XCTAssertEqual(scroll.contentSize.width, width, accuracy: 1)
                             let card = try view(hasDocuments ? "Inicio.Continuar" : "Inicio.PrimeraLectura", in: column)
                             XCTAssertFalse(card.isHidden)
-                            XCTAssertEqual(card.frame.width, column.bounds.width, accuracy: 1)
-                            XCTAssertFalse(try view("Inicio.Título", in: column).hasAmbiguousLayout)
+                            XCTAssertEqual(card.bounds.width, column.bounds.width, accuracy: 1)
+                            XCTAssertFalse(card.hasAmbiguousLayout)
+                            let title = try XCTUnwrap(view("Inicio.Título", in: column) as? UILabel)
+                            XCTAssertFalse(title.hasAmbiguousLayout)
+                            XCTAssertEqual(title.text, hasDocuments ? "Vuelve a tu historia" : "Tu primera historia")
                             let intro = try XCTUnwrap(view("Inicio.Descripción", in: column) as? UILabel)
-                            XCTAssertEqual(intro.text, hasDocuments ? "Continúa donde lo dejaste." : "Tu espacio para entender más.")
+                            XCTAssertEqual(intro.text, hasDocuments ? "Continúa donde lo dejaste." : "Tu biblioteca empieza con un libro.")
                             let importButton = try view("Inicio.Importar", in: column)
                             let library = try view("Inicio.Biblioteca", in: column)
                             let review = try view("Inicio.Repaso", in: column)
@@ -52,6 +56,7 @@ final class TabGeometryTests: XCTestCase {
                             let margi = try view("Inicio.Margi", in: column)
                             XCTAssertTrue(margi.accessibilityElementsHidden)
                             XCTAssertFalse(margi.hasAmbiguousLayout)
+                            XCTAssertEqual((margi as? MargiView)?.context, .reading)
                             if hasDocuments {
                                 let cover = try view("Inicio.Portada", in: card)
                                 let position = try XCTUnwrap(view("Inicio.PosiciónGuardada", in: card) as? UILabel)
@@ -61,16 +66,32 @@ final class TabGeometryTests: XCTestCase {
                                 XCTAssertEqual(position.numberOfLines, category.isAccessibilityCategory ? 0 : 1)
                                 XCTAssertTrue(card.accessibilityLabel?.contains(savedPlace) == true)
                                 XCTAssertGreaterThanOrEqual(cover.bounds.height, 116)
-                                XCTAssertGreaterThanOrEqual(libraryFrame.minY + 1, card.frame.maxY)
-                                XCTAssertGreaterThanOrEqual(reviewFrame.minY + 1, libraryFrame.maxY)
+                                XCTAssertGreaterThanOrEqual(libraryFrame.minY + 1, max(importFrame.maxY, reviewFrame.maxY))
                             }
-                            XCTAssertGreaterThanOrEqual(importFrame.minY + 1, reviewFrame.maxY)
+                            let readingFrame = card.convert(card.bounds, to: column)
+                            XCTAssertGreaterThanOrEqual(min(importFrame.minY, reviewFrame.minY) + 1, readingFrame.maxY)
+                            if category.isAccessibilityCategory {
+                                XCTAssertGreaterThanOrEqual(reviewFrame.minY + 1, importFrame.maxY)
+                            } else {
+                                XCTAssertEqual(importFrame.minY, reviewFrame.minY, accuracy: 1)
+                                XCTAssertGreaterThanOrEqual(reviewFrame.minX + 1, importFrame.maxX)
+                            }
                             let week = try XCTUnwrap(view("Inicio.Semana", in: column) as? UIStackView)
                             XCTAssertEqual(week.arrangedSubviews.count, 7)
                             let heatmap = try XCTUnwrap(view("Inicio.Calendario", in: column) as? UIStackView)
                             XCTAssertEqual(heatmap.arrangedSubviews.count, 13)
+                            let historyButton = try XCTUnwrap(view("Inicio.Historial", in: column) as? UIButton)
+                            let history = try XCTUnwrap(heatmap.superview?.superview)
+                            XCTAssertTrue(history.isHidden)
+                            historyButton.sendActions(for: .primaryActionTriggered)
+                            window.layoutIfNeeded()
+                            XCTAssertFalse(history.isHidden)
+                            XCTAssertEqual(heatmap.arrangedSubviews.count, 13)
                             XCTAssertLessThan(week.convert(week.bounds, to: column).maxY, heatmap.convert(heatmap.bounds, to: column).minY)
                             XCTAssertLessThanOrEqual(heatmap.convert(heatmap.bounds, to: column).maxX, column.bounds.maxX + 1)
+                            historyButton.sendActions(for: .primaryActionTriggered)
+                            window.layoutIfNeeded()
+                            XCTAssertTrue(history.isHidden)
                             let action = try view("Inicio.AcciónLectura", in: card)
                             let actionFrame = action.convert(action.bounds, to: scroll)
                             scroll.scrollRectToVisible(actionFrame, animated: false)
@@ -371,7 +392,10 @@ final class TabGeometryTests: XCTestCase {
         let container = try await store(populated: true)
         let home = makeHome(container.viewContext, streak: try makeStreak(), storyboard: true)
         let library = makeLibrary(container.viewContext, storyboard: true)
-        let tabs = makeTabs(home: home, library: library)
+        let repaso = RepasoHomeViewController(
+            context: container.viewContext, onOpenLibrary: {}, onOpenRepaso: { _ in }, onOpenReader: { _, _ in }
+        )
+        let tabs = makeTabs(home: home, library: library, repaso: repaso)
         tabs.traitOverrides.verticalSizeClass = .regular
         tabs.traitOverrides.horizontalSizeClass = .compact
 
@@ -393,6 +417,17 @@ final class TabGeometryTests: XCTestCase {
                 XCTAssertFalse(capsule.isUserInteractionEnabled)
                 XCTAssertTrue(capsule.accessibilityElementsHidden)
                 XCTAssertNotNil(bar.standardAppearance.selectionIndicatorImage)
+                tabs.traitOverrides.accessibilityContrast = .high
+                tabs.updateCapsuleMaterial(reduceTransparency: false)
+                XCTAssertNil(capsule.effect)
+                XCTAssertGreaterThanOrEqual(selection.layer.borderWidth, 1)
+                let border = UIColor(cgColor: try XCTUnwrap(selection.layer.borderColor))
+                let fill = try XCTUnwrap(selection.backgroundColor)
+                let borderLight = luminance(border)
+                let fillLight = luminance(fill.resolvedColor(with: tabs.traitCollection))
+                XCTAssertGreaterThanOrEqual((max(borderLight, fillLight) + 0.05) / (min(borderLight, fillLight) + 0.05), 3)
+                tabs.traitOverrides.accessibilityContrast = .normal
+                tabs.updateCapsuleMaterial()
                 assertCapsuleFits(capsule, selection: selection, in: bar)
                 legacyPresentation = (capsule, selection)
             }
@@ -408,6 +443,12 @@ final class TabGeometryTests: XCTestCase {
                 window.layoutIfNeeded()
                 bar.layoutIfNeeded()
                 XCTAssertEqual(bar.selectedItem?.title, tab.title)
+                if #available(iOS 26.0, *) {
+                    let navigation = try XCTUnwrap(tabs.selectedViewController as? UINavigationController)
+                    let root = try XCTUnwrap(navigation.topViewController?.view)
+                    let scroll = try XCTUnwrap(findSubview(in: root) { $0 is UIScrollView } as? UIScrollView)
+                    assertViewportExtendsUnderTabBar(scroll, in: root)
+                }
                 if let selection = legacyPresentation?.selection {
                     if let previousPosition {
                         XCTAssertGreaterThan(selection.frame.midX, previousPosition)
@@ -436,11 +477,29 @@ final class TabGeometryTests: XCTestCase {
             if let legacyPresentation {
                 assertCapsuleFits(legacyPresentation.capsule, selection: legacyPresentation.selection, in: bar)
             }
-            let table = try view("Biblioteca.Lista", in: library.view)
-            let contentBottom = table.convert(table.bounds, to: window).maxY
-            let tabTop = try tabContentBoundary(of: tabs, in: window)
-            XCTAssertLessThanOrEqual(contentBottom, tabTop + 1)
+            let table = try XCTUnwrap(view("Biblioteca.Lista", in: library.view) as? UITableView)
+            if #available(iOS 26.0, *) {
+                assertViewportExtendsUnderTabBar(table, in: library.view)
+            } else {
+                let contentBottom = table.convert(table.bounds, to: window).maxY
+                let tabTop = try tabContentBoundary(of: tabs, in: window)
+                XCTAssertLessThanOrEqual(contentBottom, tabTop + 1)
+            }
         }
+    }
+
+    private func assertViewportExtendsUnderTabBar(_ scroll: UIScrollView, in root: UIView) {
+        let frame = scroll.convert(scroll.bounds, to: root)
+        let safe = root.safeAreaLayoutGuide.layoutFrame
+        XCTAssertEqual(frame.maxY, root.bounds.maxY, accuracy: 1)
+        XCTAssertEqual(frame.minY, safe.minY, accuracy: 1)
+        XCTAssertEqual(
+            scroll.adjustedContentInset.bottom - scroll.contentInset.bottom,
+            frame.maxY - safe.maxY,
+            accuracy: 1,
+            "The native tab bar's safe area must be added once."
+        )
+        XCTAssertEqual(scroll.adjustedContentInset.top, scroll.contentInset.top, accuracy: 1)
     }
 
     private func assertNativeTabTitleIsCentered(on selection: UIView, in bar: UITabBar, window: UIWindow) throws {
@@ -613,10 +672,553 @@ final class TabGeometryTests: XCTestCase {
         return 0.2126 * linear(red) + 0.7152 * linear(green) + 0.0722 * linear(blue)
     }
 
+    func testHelpToolSelectionUsesAnOpaqueReadablePairAndAnOutline() throws {
+        let help = ParagraphHelpViewController(
+            paragraph: "Fragmento para comparar herramientas.", client: ReaderAPI(configuredURL: nil)
+        )
+        let tools = ["hint", "claro", "explain"]
+        try withWindow(root: help, width: 320) { window in
+            var regularFontSize: CGFloat?
+            for appearance in [UIUserInterfaceStyle.light, .dark] {
+                help.overrideUserInterfaceStyle = appearance
+                for contrast in [UIAccessibilityContrast.normal, .high] {
+                    help.traitOverrides.accessibilityContrast = contrast
+                    for category in [UIContentSizeCategory.large, .accessibilityExtraExtraExtraLarge] {
+                        help.traitOverrides.preferredContentSizeCategory = category
+                        for selected in tools {
+                            try selectHelpTool(selected, in: help)
+                            window.layoutIfNeeded()
+                            for tool in tools {
+                                let scope = "\(tool), selected=\(selected), \(appearance.rawValue)/\(contrast.rawValue)/\(category.rawValue)"
+                                let button = try XCTUnwrap(view("paragraphHelp.\(tool)", in: help.view) as? UIButton, scope)
+                                let configuration = try XCTUnwrap(button.configuration, scope)
+                                let title = try XCTUnwrap(configuration.attributedTitle, scope)
+                                let foreground = try XCTUnwrap(title.uiKit.foregroundColor, scope)
+                                let background = try XCTUnwrap(configuration.background.backgroundColor, scope)
+                                let traits = button.traitCollection
+                                XCTAssertEqual(traits.userInterfaceStyle, appearance, scope)
+                                XCTAssertEqual(traits.accessibilityContrast, contrast, scope)
+                                XCTAssertEqual(traits.preferredContentSizeCategory, category, scope)
+                                XCTAssertEqual(configuration.baseForegroundColor, foreground, scope)
+                                XCTAssertEqual(button.accessibilityTraits.contains(.selected), tool == selected, scope)
+                                if tool == selected {
+                                    XCTAssertEqual(background.cgColor.alpha, 1, scope)
+                                    XCTAssertGreaterThan(configuration.background.strokeWidth, 0, scope)
+                                    XCTAssertEqual(configuration.background.strokeColor, foreground, scope)
+                                } else {
+                                    XCTAssertEqual(background.cgColor.alpha, 0, scope)
+                                    XCTAssertEqual(configuration.background.strokeWidth, 0, scope)
+                                }
+                                let surface = tool == selected ? background : MargenTheme.Companion.canvas.resolvedColor(with: traits)
+                                let fg = luminance(foreground)
+                                let bg = luminance(surface)
+                                XCTAssertGreaterThanOrEqual((max(fg, bg) + 0.05) / (min(fg, bg) + 0.05), 4.5, scope)
+                                let fontSize = try XCTUnwrap(title.uiKit.font, scope).pointSize
+                                if category == .large {
+                                    regularFontSize = fontSize
+                                } else {
+                                    XCTAssertGreaterThan(fontSize, try XCTUnwrap(regularFontSize), scope)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    func testExplanationConsentFitsAtCompactAndAccessibleWidths() throws {
+        let original = "Este es el fragmento original."
+        let draft = "Mi interpretación todavía no se ha enviado."
+        for width in [320, 375, 390, 393, 402, 430] as [CGFloat] {
+            for category in [UIContentSizeCategory.large, .accessibilityExtraExtraExtraLarge] {
+                let help = ParagraphHelpViewController(
+                    paragraph: original, client: ReaderAPI(configuredURL: nil),
+                    results: .init(explanation: draft), reduceMotionEnabled: { false }
+                )
+                help.traitOverrides.preferredContentSizeCategory = category
+                try withWindow(root: help, width: width) { window in
+                    let scope = "root requestedWidth=\(width) actualWidth=\(help.view.bounds.width) category=\(category.rawValue)"
+                    let consent = try explanationConsent(in: help)
+                    let initialDetent = help.sheetPresentationController?.selectedDetentIdentifier
+                    logConsentGeometry("before-selection", scope: scope, help: help, consent: consent)
+                    try selectHelpTool("explain", in: help)
+                    window.layoutIfNeeded()
+                    XCTAssertEqual(help.sheetPresentationController?.selectedDetentIdentifier, initialDetent, scope)
+                    assertExplanationReveal(consent, scope: scope)
+                    revealConsentControl(consent.toggle, in: consent, help: help, window: window, scope: scope)
+                    assertConsentRow(consent, width: width, stacked: width < 375 || category.isAccessibilityCategory, scope: scope)
+
+                    XCTAssertFalse(consent.toggle.isOn, scope)
+                    XCTAssertFalse(consent.submit.isEnabled, scope)
+                    let offValue = try XCTUnwrap(consent.toggle.accessibilityValue, scope)
+                    XCTAssertTrue(consent.toggle.accessibilityActivate(), scope)
+                    XCTAssertTrue(consent.toggle.isOn, scope)
+                    let onValue = try XCTUnwrap(consent.toggle.accessibilityValue, scope)
+                    XCTAssertNotEqual(onValue, offValue, scope)
+                    XCTAssertTrue(consent.submit.isEnabled, scope)
+                    XCTAssertTrue(consent.toggle.accessibilityActivate(), scope)
+                    XCTAssertFalse(consent.toggle.isOn, scope)
+                    XCTAssertEqual(consent.toggle.accessibilityValue, offValue, scope)
+                    XCTAssertFalse(consent.submit.isEnabled, scope)
+
+                    try selectHelpTool("hint", in: help)
+                    try selectHelpTool("claro", in: help)
+                    XCTAssertTrue(consent.section.isHidden, scope)
+                    try selectHelpTool("explain", in: help)
+                    window.layoutIfNeeded()
+                    assertExplanationReveal(consent, scope: scope)
+                    XCTAssertEqual(consent.original.text, original, scope)
+                    XCTAssertEqual(consent.editor.text, draft, scope)
+                    XCTAssertFalse(consent.toggle.isOn, scope)
+                    XCTAssertFalse(consent.submit.isEnabled, scope)
+                }
+            }
+        }
+    }
+
+    func testExplanationConsentIsReachableInPresentedSheetWithAndWithoutKeyboard() async throws {
+        let configurations: [(UIContentSizeCategory, Bool, Bool)] = [
+            (.large, false, false), (.accessibilityExtraExtraExtraLarge, true, false),
+            (.large, true, true), (.accessibilityExtraExtraExtraLarge, false, true),
+        ]
+        for (category, reducesMotion, wrappedInNavigation) in configurations {
+            let host = UIViewController()
+            let help = ParagraphHelpViewController(
+                paragraph: "Este es el fragmento original.", client: ReaderAPI(configuredURL: nil),
+                reduceMotionEnabled: { reducesMotion }
+            )
+            help.traitOverrides.preferredContentSizeCategory = category
+            let presented: UIViewController = wrappedInNavigation
+                ? UINavigationController(rootViewController: help) : help
+            presented.modalPresentationStyle = .pageSheet
+            let sheet = try XCTUnwrap(presented.sheetPresentationController)
+            sheet.detents = [.medium(), .large()]
+            sheet.selectedDetentIdentifier = .medium
+            sheet.prefersScrollingExpandsWhenScrolledToEdge = true
+
+            try await withPresentedConsentSheet(presented, from: host) { window in
+                let scope = "sheet mediumWidth=\(help.view.bounds.width) category=\(category.rawValue) reduceMotionOverride=\(reducesMotion) navigation=\(wrappedInNavigation)"
+                XCTAssertTrue(host.presentedViewController === presented, scope)
+                XCTAssertTrue(help.view.window === window, scope)
+                XCTAssertEqual(sheet.selectedDetentIdentifier, .medium, scope)
+                let consent = try explanationConsent(in: help)
+                logConsentGeometry("before-selection", scope: scope, help: help, consent: consent)
+                try selectHelpTool("explain", in: help)
+                try await waitForPresentedConsentGeometry(
+                    consent.toggle, in: consent, help: help, window: window, stage: "large detent", scope: scope
+                ) { sheet.selectedDetentIdentifier == .large }
+
+                let width = help.view.bounds.width
+                logConsentGeometry("settled-large", scope: scope, help: help, consent: consent)
+                assertExplanationReveal(consent, scope: scope)
+                assertConsentRow(consent, width: width, stacked: width < 375 || category.isAccessibilityCategory, scope: scope)
+                try await revealPresentedConsentControl(consent.toggle, in: consent, help: help, window: window, scope: scope)
+                XCTAssertFalse(consent.toggle.isOn, scope)
+                XCTAssertFalse(consent.submit.isEnabled, scope)
+                let targetOffset = try await revealPresentedConsentControl(consent.target, in: consent, help: help, window: window, scope: scope)
+                assertConsentPaddingReceivesTouch(consent, help: help, window: window, offsetBefore: targetOffset, scope: scope)
+                consent.target.sendActions(for: .touchUpInside)
+                XCTAssertTrue(consent.toggle.isOn, scope)
+                XCTAssertFalse(consent.submit.isEnabled, "\(scope): an empty draft cannot be sent")
+
+                let heightWithoutKeyboard = consent.scroll.bounds.height
+                try await revealPresentedConsentControl(consent.editor, in: consent, help: help, window: window, scope: scope)
+                XCTAssertTrue(consent.editor.becomeFirstResponder(), scope)
+                try await waitForPresentedConsentGeometry(
+                    consent.editor, in: consent, help: help, window: window, stage: "keyboard open", scope: scope
+                ) {
+                    consent.editor.isFirstResponder && consent.scroll.bounds.height < heightWithoutKeyboard - 1
+                }
+
+                consent.editor.text = String(repeating: "a", count: ReaderAPI.maxExplanationCharacters + 1)
+                consent.editor.delegate?.textViewDidChange?(consent.editor)
+                XCTAssertFalse(consent.submit.isEnabled, "\(scope): an oversized draft cannot be sent")
+                let draft = "Mi interpretación se conserva al cambiar el consentimiento."
+                consent.editor.text = draft
+                consent.editor.delegate?.textViewDidChange?(consent.editor)
+                XCTAssertTrue(consent.submit.isEnabled, scope)
+                try await revealPresentedConsentControl(consent.toggle, in: consent, help: help, window: window, scope: "\(scope) keyboard-open")
+                try await revealPresentedConsentControl(consent.submit, in: consent, help: help, window: window, scope: "\(scope) keyboard-open")
+
+                XCTAssertTrue(consent.editor.resignFirstResponder(), scope)
+                try await waitForPresentedConsentGeometry(
+                    consent.submit, in: consent, help: help, window: window, stage: "keyboard closed", scope: scope
+                ) {
+                    !consent.editor.isFirstResponder && consent.scroll.bounds.height >= heightWithoutKeyboard - 1
+                }
+                try await revealPresentedConsentControl(consent.submit, in: consent, help: help, window: window, scope: "\(scope) keyboard-closed")
+                try await revealPresentedConsentControl(consent.toggle, in: consent, help: help, window: window, scope: scope)
+                XCTAssertTrue(consent.toggle.accessibilityActivate(), scope)
+                XCTAssertFalse(consent.toggle.isOn, scope)
+                XCTAssertFalse(consent.submit.isEnabled, scope)
+                XCTAssertEqual(consent.editor.text, draft, scope)
+                XCTAssertEqual(consent.original.text, help.paragraph, scope)
+            }
+        }
+    }
+
+    private func withPresentedConsentSheet(
+        _ presented: UIViewController, from host: UIViewController,
+        _ body: @MainActor (UIWindow) async throws -> Void
+    ) async throws {
+        try await withCaptureWindow(root: host, name: "Explanation consent sheet") { window in
+            await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+                host.present(presented, animated: false) { continuation.resume() }
+            }
+
+            var failure: Error?
+            do {
+                try await body(window)
+            } catch {
+                failure = error
+            }
+
+            presented.view.endEditing(true)
+            if host.presentedViewController === presented {
+                await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+                    host.dismiss(animated: false) { continuation.resume() }
+                }
+            }
+            if let failure { throw failure }
+        }
+    }
+
+    private struct ExplanationConsentViews {
+        let scroll: UIScrollView
+        let section: HelpSectionView
+        let row: UIStackView
+        let label: UILabel
+        let target: UIControl
+        let toggle: UISwitch
+        let original: UITextView
+        let editor: UITextView
+        let submit: UIButton
+    }
+
+    private func explanationConsent(in help: ParagraphHelpViewController) throws -> ExplanationConsentViews {
+        let toggle = try XCTUnwrap(view("paragraphHelp.consent", in: help.view) as? UISwitch)
+        let target = try XCTUnwrap(view("paragraphHelp.consentTarget", in: help.view) as? UIControl)
+        let row = try XCTUnwrap(target.superview as? UIStackView)
+        return try ExplanationConsentViews(
+            scroll: XCTUnwrap(help.view.subviews.compactMap { $0 as? UIScrollView }.first),
+            section: XCTUnwrap(view("paragraphHelp.explanationSection", in: help.view) as? HelpSectionView),
+            row: row,
+            label: XCTUnwrap(row.arrangedSubviews.first as? UILabel),
+            target: target,
+            toggle: toggle,
+            original: XCTUnwrap(view("paragraphHelp.original", in: help.view) as? UITextView),
+            editor: XCTUnwrap(view("paragraphHelp.explanation", in: help.view) as? UITextView),
+            submit: XCTUnwrap(view("paragraphHelp.submit", in: help.view) as? UIButton)
+        )
+    }
+
+    private func selectHelpTool(_ tool: String, in help: ParagraphHelpViewController) throws {
+        let button = try XCTUnwrap(view("paragraphHelp.\(tool)", in: help.view) as? UIButton)
+        button.sendActions(for: .primaryActionTriggered)
+    }
+
+    private func assertExplanationReveal(_ consent: ExplanationConsentViews, scope: String) {
+        let start = CGRect(x: 0, y: 0, width: consent.section.bounds.width, height: 32)
+        let frame = consent.section.convert(start, to: consent.scroll)
+        let viewport = consent.scroll.bounds.inset(by: consent.scroll.adjustedContentInset)
+        XCTAssertTrue(viewport.insetBy(dx: -1, dy: -1).contains(frame), scope)
+        if #available(iOS 17.4, *) {
+            XCTAssertFalse(consent.scroll.isScrollAnimating, scope)
+        }
+    }
+
+    private func assertConsentPaddingReceivesTouch(
+        _ consent: ExplanationConsentViews, help: ParagraphHelpViewController, window: UIWindow,
+        offsetBefore: CGPoint, scope: String
+    ) {
+        let bounds = consent.target.bounds
+        let switchFrame = consent.toggle.convert(consent.toggle.bounds, to: consent.target)
+        let topPadding = switchFrame.minY - bounds.minY
+        guard topPadding > 1 else {
+            // A native switch can fill a 44 pt target on a different runtime.
+            XCTAssertGreaterThanOrEqual(switchFrame.height, 44 - 1, scope)
+            return
+        }
+        let point = CGPoint(x: bounds.midX, y: bounds.minY + topPadding / 2)
+        let windowPoint = consent.target.convert(point, to: window)
+        let hit = window.hitTest(windowPoint, with: nil)
+        let reached = hit === consent.target || hit === consent.toggle || hit?.isDescendant(of: consent.toggle) == true
+        if !reached {
+            logConsentHit("padding", control: consent.target, windowPoint: windowPoint, hit: hit, in: consent,
+                          help: help, window: window, offsetBefore: offsetBefore, scope: scope)
+        }
+        XCTAssertTrue(reached, "\(scope): padding at \(windowPoint) hit \(describeConsentView(hit))")
+    }
+
+    private func assertConsentRow(
+        _ consent: ExplanationConsentViews, width: CGFloat, stacked: Bool, scope: String
+    ) {
+        let switchBounds = consent.toggle.convert(consent.toggle.bounds, to: consent.row)
+        let labelBounds = consent.label.convert(consent.label.bounds, to: consent.row)
+        XCTAssertEqual(consent.scroll.bounds.width, width, accuracy: 1, scope)
+        XCTAssertEqual(consent.row.axis, stacked ? .vertical : .horizontal, scope)
+        XCTAssertEqual(consent.toggle.accessibilityLabel, consent.label.text, scope)
+        XCTAssertEqual(consent.toggle.accessibilityLabel, "Acepto enviar este fragmento y mi explicación a un servicio externo de IA.", scope)
+        let exposed = consent.row.accessibilityElements as? [UIView]
+        XCTAssertEqual(exposed?.count, 1, scope)
+        XCTAssertTrue(exposed?.first === consent.toggle, scope)
+        XCTAssertFalse(consent.target.isAccessibilityElement, scope)
+        XCTAssertFalse(consent.label.isAccessibilityElement, scope)
+        XCTAssertTrue(consent.toggle.accessibilityTraits.contains([.button, .toggleButton]), scope)
+        let controls = consent.section.contentStack.arrangedSubviews
+        let editor = controls.firstIndex { consent.editor.isDescendant(of: $0) }
+        let row = controls.firstIndex(of: consent.row)
+        let send = controls.firstIndex(of: consent.submit)
+        if let editor, let row, let send {
+            XCTAssertLessThan(editor, row, scope)
+            XCTAssertLessThan(row, send, scope)
+        } else {
+            XCTFail("\(scope): editor, consent and submit must be in reading order")
+        }
+        let targetBounds = consent.target.convert(consent.target.bounds, to: consent.row)
+        XCTAssertGreaterThanOrEqual(targetBounds.width, 44, scope)
+        XCTAssertGreaterThanOrEqual(targetBounds.height, 44, scope)
+        XCTAssertTrue(consent.row.bounds.insetBy(dx: -1, dy: -1).contains(targetBounds), scope)
+        XCTAssertTrue(targetBounds.insetBy(dx: -1, dy: -1).contains(switchBounds), scope)
+        let aligned = consent.toggle.alignmentRect(forFrame: consent.toggle.frame).size
+        XCTAssertEqual(aligned.width, consent.toggle.intrinsicContentSize.width, accuracy: 1, scope)
+        XCTAssertEqual(aligned.height, consent.toggle.intrinsicContentSize.height, accuracy: 1, scope)
+        XCTAssertGreaterThan(switchBounds.width, 0, scope)
+        XCTAssertGreaterThan(labelBounds.width, 0, scope)
+        XCTAssertTrue(consent.row.bounds.insetBy(dx: -1, dy: -1).contains(switchBounds), scope)
+        XCTAssertTrue(consent.row.bounds.insetBy(dx: -1, dy: -1).contains(labelBounds), scope)
+        XCTAssertFalse(consent.row.hasAmbiguousLayout, scope)
+        XCTAssertFalse(consent.toggle.hasAmbiguousLayout, scope)
+        XCTAssertTrue(consent.toggle.isAccessibilityElement, scope)
+        XCTAssertEqual(consent.label.numberOfLines, 0, scope)
+        let fittedLabel = consent.label.sizeThatFits(CGSize(width: labelBounds.width, height: CGFloat.greatestFiniteMagnitude))
+        XCTAssertGreaterThanOrEqual(labelBounds.height + 1, fittedLabel.height, scope)
+    }
+
+    private func revealConsentControl(
+        _ control: UIView, in consent: ExplanationConsentViews, help: ParagraphHelpViewController, window: UIWindow,
+        scope: String, file: StaticString = #filePath, line: UInt = #line
+    ) {
+        let offsetBefore = scrollToConsentControl(control, in: consent, help: help, window: window, scope: scope)
+        window.layoutIfNeeded()
+        help.view.layoutIfNeeded()
+        consent.scroll.layoutIfNeeded()
+        assertRevealedConsentControl(control, in: consent, help: help, window: window, offsetBefore: offsetBefore,
+                                     scope: scope, file: file, line: line)
+    }
+
+    @discardableResult
+    private func revealPresentedConsentControl(
+        _ control: UIView, in consent: ExplanationConsentViews, help: ParagraphHelpViewController, window: UIWindow,
+        scope: String, file: StaticString = #filePath, line: UInt = #line
+    ) async throws -> CGPoint {
+        let offsetBefore = scrollToConsentControl(control, in: consent, help: help, window: window, scope: scope)
+        try await waitForPresentedConsentGeometry(
+            control, in: consent, help: help, window: window, stage: "after scroll",
+            offsetBefore: offsetBefore, scope: scope
+        )
+        assertRevealedConsentControl(control, in: consent, help: help, window: window, offsetBefore: offsetBefore,
+                                     scope: scope, file: file, line: line)
+        return offsetBefore
+    }
+
+    private func scrollToConsentControl(
+        _ control: UIView, in consent: ExplanationConsentViews, help: ParagraphHelpViewController, window: UIWindow,
+        scope: String
+    ) -> CGPoint {
+        let scroll = consent.scroll
+        let name = control.accessibilityIdentifier ?? "control"
+        logConsentGeometry("before-scroll target=\(name)", scope: scope, help: help, consent: consent)
+        window.layoutIfNeeded()
+        help.view.layoutIfNeeded()
+        scroll.layoutIfNeeded()
+        let target = control.convert(control.bounds, to: scroll)
+        let offsetBefore = scroll.contentOffset
+        scroll.scrollRectToVisible(target, animated: false)
+        let legacyVisible = scroll.bounds.insetBy(dx: -1, dy: -1).contains(target)
+        logConsentGeometry("immediate legacyVisible=\(legacyVisible)", scope: scope, help: help, consent: consent)
+        return offsetBefore
+    }
+
+    private func assertRevealedConsentControl(
+        _ control: UIView, in consent: ExplanationConsentViews, help: ParagraphHelpViewController, window: UIWindow,
+        offsetBefore: CGPoint, scope: String, file: StaticString, line: UInt
+    ) {
+        let scroll = consent.scroll
+        let name = control.accessibilityIdentifier ?? "control"
+        let resolvedFrame = control.convert(control.bounds, to: scroll)
+        let viewport = scroll.bounds.inset(by: scroll.adjustedContentInset)
+        let visible = viewport.insetBy(dx: -1, dy: -1).contains(resolvedFrame)
+        logConsentGeometry("laid-out visible=\(visible)", scope: scope, help: help, consent: consent)
+        XCTAssertTrue(visible, "\(scope): \(name) bounds=\(resolvedFrame) viewport=\(viewport)", file: file, line: line)
+
+        let point = consentControlCenter(control, in: window)
+        let hit = window.hitTest(point, with: nil)
+        let reached = hit === control || hit?.isDescendant(of: control) == true
+        if !visible || !reached {
+            logConsentHit("center", control: control, windowPoint: point, hit: hit, in: consent, help: help,
+                          window: window, offsetBefore: offsetBefore, scope: scope)
+        }
+        XCTAssertTrue(control.isUserInteractionEnabled, scope, file: file, line: line)
+        if let control = control as? UIControl {
+            XCTAssertTrue(control.isEnabled, scope, file: file, line: line)
+        }
+        XCTAssertTrue(reached, "\(scope): center at \(point) must reach \(name), hit \(describeConsentView(hit))",
+                      file: file, line: line)
+    }
+
+    private func waitForPresentedConsentGeometry(
+        _ control: UIView, in consent: ExplanationConsentViews, help: ParagraphHelpViewController, window: UIWindow,
+        stage: String, offsetBefore: CGPoint? = nil, scope: String, until ready: @MainActor () -> Bool = { true }
+    ) async throws {
+        let presented = (help.navigationController as UIViewController?) ?? help
+        let scroll = consent.scroll
+        let initialOffset = offsetBefore ?? scroll.contentOffset
+        let name = control.accessibilityIdentifier ?? "control"
+        var previousGeometry: [CGRect]?
+        do {
+            try await waitForCapture("\(scope) \(stage) \(name)") {
+                window.layoutIfNeeded()
+                help.view.layoutIfNeeded()
+                scroll.layoutIfNeeded()
+                guard let container = presented.presentationController?.containerView,
+                      control.window === window, container.window === window,
+                      presented.transitionCoordinator == nil, help.transitionCoordinator == nil,
+                      ready(),
+                      !consentGeometryLayers(control, container: container, window: window)
+                          .contains(where: { hasPendingConsentGeometry($0) }) else {
+                    previousGeometry = nil
+                    return false
+                }
+                if #available(iOS 17.4, *), scroll.isScrollAnimating {
+                    previousGeometry = nil
+                    return false
+                }
+                let geometry = [
+                    window.bounds, container.convert(container.bounds, to: window),
+                    control.convert(control.bounds, to: window), scroll.convert(scroll.bounds, to: window),
+                    CGRect(origin: scroll.contentOffset, size: scroll.contentSize),
+                    help.view.keyboardLayoutGuide.layoutFrame,
+                ]
+                // Sample again after UIKit has had a chance to commit a layout or scroll change.
+                let stable = previousGeometry == geometry
+                previousGeometry = geometry
+                return stable
+            }
+        } catch {
+            let point = control.window === window ? consentControlCenter(control, in: window) : nil
+            let hit = point.flatMap { window.hitTest($0, with: nil) }
+            logConsentHit("timeout \(stage)", control: control, windowPoint: point, hit: hit,
+                          in: consent, help: help, window: window, offsetBefore: initialOffset, scope: scope)
+            throw error
+        }
+    }
+
+    private func consentGeometryLayers(_ control: UIView, container: UIView?, window: UIWindow) -> [CALayer] {
+        var seen = Set<ObjectIdentifier>()
+        var layers: [CALayer] = []
+        let starts: [CALayer?] = [control.layer, container?.layer]
+        for start in starts.compactMap({ $0 }) {
+            var current: CALayer? = start
+            while let layer = current, seen.insert(ObjectIdentifier(layer)).inserted {
+                layers.append(layer)
+                if layer === window.layer { break }
+                current = layer.superlayer
+            }
+        }
+        return layers
+    }
+
+    private func hasPendingConsentGeometry(_ layer: CALayer) -> Bool {
+        let paths = ["bounds", "frame", "position", "transform", "sublayerTransform", "anchorPoint", "zPosition"]
+        let geometryAnimation = layer.animationKeys()?.contains { key in
+            let path = (layer.animation(forKey: key) as? CAPropertyAnimation)?.keyPath ?? key
+            return paths.contains { path == $0 || path.hasPrefix($0 + ".") }
+        } ?? false
+        if geometryAnimation { return true }
+        guard let presentation = layer.presentation() else { return false }
+        return presentation.bounds != layer.bounds || presentation.position != layer.position
+            || presentation.anchorPoint != layer.anchorPoint
+            || !CATransform3DEqualToTransform(presentation.transform, layer.transform)
+            || !CATransform3DEqualToTransform(presentation.sublayerTransform, layer.sublayerTransform)
+    }
+
+    private func consentControlCenter(_ control: UIView, in window: UIWindow) -> CGPoint {
+        control.convert(CGPoint(x: control.bounds.midX, y: control.bounds.midY), to: window)
+    }
+
+    private func describeConsentView(_ view: UIView?) -> String {
+        guard let view else { return "nil" }
+        return "\(type(of: view)) id=\(view.accessibilityIdentifier ?? "none")"
+    }
+
+    private func logConsentHit(
+        _ stage: String, control: UIView, windowPoint: CGPoint?, hit: UIView?, in consent: ExplanationConsentViews,
+        help: ParagraphHelpViewController, window: UIWindow, offsetBefore: CGPoint, scope: String
+    ) {
+        let presented = (help.navigationController as UIViewController?) ?? help
+        let container = presented.presentationController?.containerView
+        let modalPoint = windowPoint.flatMap { point in
+            container.flatMap { $0.window === window ? $0.convert(point, from: window) : nil }
+        }
+        let coordinator = presented.transitionCoordinator ?? help.transitionCoordinator
+        let transition = coordinator.map {
+            "animated=\($0.isAnimated) interactive=\($0.isInteractive) progress=\($0.percentComplete) duration=\($0.transitionDuration)"
+        } ?? "none"
+        logConsentGeometry(stage, scope: scope, help: help, consent: consent)
+        captureLog("[ConsentHit] \(stage) expected=\(describeConsentView(control)) hit=\(describeConsentView(hit)) "
+            + "windowPoint=\(String(describing: windowPoint)) modalPoint=\(String(describing: modalPoint)) windowBounds=\(window.bounds) "
+            + "key=\(window.isKeyWindow) containerBounds=\(String(describing: container?.bounds)) "
+            + "transition=\(transition) offsetBefore=\(offsetBefore) offsetAfter=\(consent.scroll.contentOffset)")
+        for layer in consentGeometryLayers(control, container: container, window: window) {
+            let visible = layer.presentation()
+            let owner = (layer.delegate as? UIView).map { describeConsentView($0) } ?? String(describing: type(of: layer))
+            captureLog("[ConsentHit] layer=\(owner) keys=\(layer.animationKeys() ?? []) "
+                + "modelFrame=\(layer.frame) modelBounds=\(layer.bounds) modelPosition=\(layer.position) modelTransform=\(layer.transform) "
+                + "presentationFrame=\(String(describing: visible?.frame)) presentationBounds=\(String(describing: visible?.bounds)) "
+                + "presentationPosition=\(String(describing: visible?.position)) presentationTransform=\(String(describing: visible?.transform))")
+        }
+    }
+
+    private func logConsentGeometry(
+        _ stage: String, scope: String, help: ParagraphHelpViewController, consent: ExplanationConsentViews
+    ) {
+        let scroll = consent.scroll
+        let presented = (help.navigationController as UIViewController?) ?? help
+        let sheet = presented.sheetPresentationController
+        let selected = sheet?.selectedDetentIdentifier?.rawValue ?? "none"
+        let detents = sheet?.detents.map { $0.identifier.rawValue } ?? []
+        let animations = [help.view.layer, scroll.layer, consent.row.layer, consent.toggle.layer]
+            .map { "\($0.animationKeys() ?? []) pending=\(hasPendingConsentGeometry($0))" }
+        let ambiguous = [scroll, consent.row, consent.label, consent.toggle].map(\.hasAmbiguousLayout)
+        let rect = consent.toggle.convert(consent.toggle.bounds, to: scroll)
+        let label = consent.label.convert(consent.label.bounds, to: consent.row)
+        let rowFrame = consent.row.convert(consent.row.bounds, to: scroll)
+        let horizontal = consent.toggle.constraintsAffectingLayout(for: .horizontal).filter { $0.priority == .required }.count
+        let vertical = consent.toggle.constraintsAffectingLayout(for: .vertical).filter { $0.priority == .required }.count
+        var scrollAnimating = "unavailable"
+        if #available(iOS 17.4, *) { scrollAnimating = String(scroll.isScrollAnimating) }
+        let message = [
+            "[ConsentGeometry] \(scope) \(stage) category=\(help.traitCollection.preferredContentSizeCategory.rawValue)",
+            "width=\(help.view.bounds.width) presented=\(presented.presentingViewController != nil) detent=\(selected) detents=\(detents)",
+            "frame=\(scroll.frame) bounds=\(scroll.bounds) size=\(scroll.contentSize) offset=\(scroll.contentOffset)",
+            "inset=\(scroll.adjustedContentInset) keyboard=\(help.view.keyboardLayoutGuide.layoutFrame)",
+            "row=\(rowFrame) label=\(label) switchFrame=\(consent.toggle.frame) switchInScroll=\(rect)",
+            "ambiguous=\(ambiguous) requiredConstraints=[\(horizontal),\(vertical)]",
+            "animationsEnabled=\(UIView.areAnimationsEnabled) reduceMotion=\(UIAccessibility.isReduceMotionEnabled)",
+            "tracking=\(scroll.isTracking) dragging=\(scroll.isDragging) decelerating=\(scroll.isDecelerating) scrollAnimating=\(scrollAnimating)",
+            "animations=\(animations)\n",
+        ].joined(separator: " ")
+        FileHandle.standardError.write(Data(message.utf8))
+    }
+
     func testCompanionContrastAcrossSurfaces() {
         let palette = MargenTheme.Companion.self
-        for appearance in [UIUserInterfaceStyle.light, .dark] {
-            let traits = UITraitCollection(userInterfaceStyle: appearance)
+        for (appearance, contrast) in [(UIUserInterfaceStyle.light, UIAccessibilityContrast.normal),
+                                       (.dark, .normal), (.light, .high), (.dark, .high)] {
+            let traits = UITraitCollection(traitsFrom: [UITraitCollection(userInterfaceStyle: appearance),
+                                                       UITraitCollection(accessibilityContrast: contrast)])
             for (foreground, background) in [
                 (palette.text, palette.canvas), (palette.muted, palette.canvas),
                 (palette.text, palette.lilac), (palette.muted, palette.lilac),
@@ -631,7 +1233,8 @@ final class TabGeometryTests: XCTestCase {
             ] {
                 let fg = luminance(foreground.resolvedColor(with: traits))
                 let bg = luminance(background.resolvedColor(with: traits))
-                XCTAssertGreaterThanOrEqual((max(fg, bg) + 0.05) / (min(fg, bg) + 0.05), 4.5)
+                XCTAssertGreaterThanOrEqual((max(fg, bg) + 0.05) / (min(fg, bg) + 0.05), 4.5,
+                                            "\(appearance.rawValue)/\(contrast.rawValue), \(foreground) on \(background)")
             }
         }
     }
@@ -997,15 +1600,23 @@ final class IntegratedOfflineCaptureTests: XCTestCase {
                               !table.visibleCells.isEmpty else {
                             throw CaptureError.notReady("Biblioteca mounted with the bundled documents")
                         }
-                        let visibleTitles = Set(table.visibleCells.flatMap { cell in
-                            books.values.compactMap { book in
+                        let origin = table.contentOffset
+                        defer {
+                            table.setContentOffset(origin, animated: false)
+                            window.layoutIfNeeded()
+                        }
+                        var discovered = Set<String>()
+                        for row in 0..<table.numberOfRows(inSection: 0) {
+                            let index = IndexPath(row: row, section: 0)
+                            table.scrollToRow(at: index, at: .middle, animated: false)
+                            window.layoutIfNeeded()
+                            let cell = try XCTUnwrap(table.cellForRow(at: index))
+                            discovered.formUnion(books.values.compactMap { book in
                                 findSubview(in: cell) { ($0 as? UILabel)?.text == book.title } != nil
                                     ? book.title : nil
-                            }
-                        })
-                        guard visibleTitles == Set(books.values.map(\.title)) else {
-                            throw CaptureError.notReady("Bundled EPUB, PDF and TXT visible in Biblioteca")
+                            })
                         }
+                        XCTAssertEqual(discovered, Set(books.values.map(\.title)))
                     }
                     try await self.capture("MargenOffline-biblioteca-epub-pdf-txt", window: window, validate: verifyLibrary)
                 }
@@ -1099,11 +1710,98 @@ final class IntegratedOfflineCaptureTests: XCTestCase {
                         for id in ["Inicio.Repaso", "Inicio.Importar"] {
                             let control = try view(id, in: scroll)
                             let frame = control.convert(control.bounds, to: scroll)
+                            scroll.scrollRectToVisible(frame.insetBy(dx: 0, dy: -12), animated: false)
+                            window.layoutIfNeeded()
                             XCTAssertTrue(scroll.bounds.insetBy(dx: -1, dy: -1).contains(frame), id)
                             XCTAssertGreaterThanOrEqual(frame.height, 44, id)
                             XCTAssertLessThanOrEqual(control.convert(control.bounds, to: window).maxY, tabTop, id)
                         }
                     }
+                    window.overrideUserInterfaceStyle = .dark
+                    home.traitOverrides.accessibilityContrast = .high
+                    home.traitOverrides.preferredContentSizeCategory = .accessibilityMedium
+                    scroll.setContentOffset(.zero, animated: false)
+                    try await self.capture("MargenOffline-v8-2-inicio-oscuro-contraste-fixture", window: window) {
+                        let account = try view("Inicio.Cuenta", in: home.view)
+                        XCTAssertEqual(account.traitCollection.accessibilityContrast, .high)
+                        XCTAssertEqual(account.traitCollection.preferredContentSizeCategory, .accessibilityMedium)
+                        XCTAssertGreaterThanOrEqual(account.bounds.width, 44)
+                        XCTAssertGreaterThanOrEqual(account.bounds.height, 44)
+                    }
+                }
+            }
+        }
+    }
+
+    func testCaptureCraftedExperience() async {
+        await runGroup("v83-native-crafted-experience") {
+            try await self.withLibrary([.epub, .pdf, .txt]) { context, defaults, books, _ in
+                let book = try XCTUnwrap(books[.epub])
+                let session = try self.savedRepasoFixture(book: book, context: context)
+                try book.savePosition(session.lastParagraphID)
+                book.lastOpenedAt = .now
+                try context.save()
+                let streak = ReadingStreak(defaults: defaults)
+                streak.recordOpen()
+                let home = makeHome(context, streak: streak, storyboard: true, onOpenAccount: {})
+                let library = makeLibrary(context, storyboard: true)
+                let repaso = RepasoHomeViewController(
+                    context: context, onOpenLibrary: {}, onOpenRepaso: { _ in }, onOpenReader: { _, _ in }
+                )
+                let tabs = makeTabs(home: home, library: library, repaso: repaso)
+
+                try await withCaptureWindow(root: tabs) { window in
+                    for (style, suffix) in [(UIUserInterfaceStyle.light, "claro"), (.dark, "oscuro")] {
+                        window.overrideUserInterfaceStyle = style
+                        tabs.selectedIndex = AppTab.inicio.index
+                        try await waitForCapture("Umbral cálido with its cover and static pose") {
+                            let artwork = findSubview(in: home.view) { $0 is CompanionDocumentArtworkView }
+                                as? CompanionDocumentArtworkView
+                            let margi = findSubview(in: home.view) { $0.accessibilityIdentifier == "Inicio.Margi" }
+                                as? MargiView
+                            return artwork?.hasPreview == true && margi?.activeGesture == nil
+                        }
+                        let scroll = try XCTUnwrap(view("Inicio.Contenido", in: home.view).superview as? UIScrollView)
+                        scroll.setContentOffset(CGPoint(x: 0, y: -scroll.adjustedContentInset.top), animated: false)
+                        try await self.capture("MargenOffline-v8-3-umbral-\(suffix)", window: window)
+
+                        let history = try XCTUnwrap(view("Inicio.Historial", in: home.view) as? UIButton)
+                        history.sendActions(for: .primaryActionTriggered)
+                        window.layoutIfNeeded()
+                        let calendar = try view("Inicio.Calendario", in: home.view)
+                        scroll.scrollRectToVisible(calendar.convert(calendar.bounds, to: scroll).insetBy(dx: 0, dy: -12), animated: false)
+                        try await self.capture("MargenOffline-v8-3-historial-\(suffix)", window: window)
+                        history.sendActions(for: .primaryActionTriggered)
+
+                        tabs.selectedIndex = AppTab.biblioteca.index
+                        let table = try XCTUnwrap(view("Biblioteca.Lista", in: library.view) as? UITableView)
+                        try await waitForCapture("Actual books are mounted in Biblioteca") {
+                            !table.visibleCells.isEmpty
+                        }
+                        if table.numberOfRows(inSection: 0) > 1 {
+                            table.scrollToRow(at: IndexPath(row: 1, section: 0), at: .bottom, animated: false)
+                        }
+                        try await self.capture("MargenOffline-v8-3-estante-\(suffix)", window: window)
+
+                        tabs.selectedIndex = AppTab.repaso.index
+                        try await waitForCapture("Mi repaso visible for Signature") { repaso.viewIfLoaded?.window === window }
+                        try await self.capture("MargenOffline-v8-3-navegacion-\(suffix)", window: window)
+                    }
+                }
+
+                for (style, suffix) in [(UIUserInterfaceStyle.light, "claro"), (.dark, "oscuro")] {
+                    let folio = ReaderFolioViewController(document: book, onFollowChange: { _ in })
+                    var state = ReaderBottomBarState.hidden
+                    state.player = .init(
+                        speed: 1, speedOptions: [0.75, 1, 1.25], elapsed: 6, remaining: nil,
+                        isLoading: false, isPlaying: style == .light, isFinished: false,
+                        canSkipBack: false, canSkipForward: false, onSpeed: { _ in },
+                        onSkipBack: {}, onPlayPause: {}, onSkipForward: {}, onStop: {},
+                        supportsSeeking: false, sourceLabel: "Voz del iPhone", isNarrating: true
+                    )
+                    folio.configure(state: state, section: nil, followsNarration: style == .light)
+                    try await self.capture("MargenOffline-v8-3-folio-\(suffix)",
+                                           root: UINavigationController(rootViewController: folio), style: style)
                 }
             }
         }
@@ -1191,6 +1889,24 @@ final class IntegratedOfflineCaptureTests: XCTestCase {
                 let tabs = makeTabs(home: home, library: library, repaso: repaso)
                 try await self.withReaderState(in: context) {
                     try await withCaptureWindow(root: tabs) { window in
+                        tabs.selectedIndex = AppTab.biblioteca.index
+                        try await self.capture("MargenOffline-v8-2-navegacion-claro", window: window) {
+                            XCTAssertEqual(tabs.tabBar.selectedItem?.title, AppTab.biblioteca.title)
+                            XCTAssertEqual(tabs.viewControllers?.count, 3)
+                        }
+                        window.overrideUserInterfaceStyle = .dark
+                        tabs.traitOverrides.accessibilityContrast = .high
+                        try await self.capture("MargenOffline-v8-2-navegacion-oscuro-contraste", window: window) {
+                            XCTAssertEqual(tabs.tabBar.selectedItem?.title, AppTab.biblioteca.title)
+                            XCTAssertEqual(tabs.tabBar.traitCollection.accessibilityContrast, .high)
+                            if #available(iOS 26.0, *) {
+                                XCTAssertNil(findSubview(in: tabs.tabBar) { $0.accessibilityIdentifier == "Margen.TabCapsule" })
+                            } else {
+                                let material = try XCTUnwrap(view("Margen.TabCapsule", in: tabs.tabBar) as? UIVisualEffectView)
+                                XCTAssertNil(material.effect)
+                            }
+                        }
+                        tabs.traitOverrides.accessibilityContrast = .normal
                         tabs.selectedIndex = AppTab.repaso.index
                         window.overrideUserInterfaceStyle = .dark
                         try await self.capture("MargenOffline-navegacion-repaso-oscuro", window: window) {
@@ -1199,8 +1915,17 @@ final class IntegratedOfflineCaptureTests: XCTestCase {
                             XCTAssertEqual(tabs.tabBar.selectedItem?.title, "Repaso")
                         }
                         tabs.selectedIndex = AppTab.biblioteca.index
-                        tabs.updateCapsuleMaterial(reduceTransparency: true)
-                        try await self.capture("MargenOffline-navegacion-opaca", window: window) {
+                        let fixtureReduceTransparency: Bool?
+                        if #available(iOS 26.0, *) {
+                            fixtureReduceTransparency = nil
+                        } else {
+                            tabs.updateCapsuleMaterial(reduceTransparency: true)
+                            fixtureReduceTransparency = true
+                        }
+                        try await self.capture(
+                            "MargenOffline-navegacion-opaca", window: window, traitSource: tabs.tabBar,
+                            fixtureReduceTransparency: fixtureReduceTransparency
+                        ) {
                             if #available(iOS 26.0, *) {
                                 XCTAssertNil(findSubview(in: tabs.tabBar) { $0.accessibilityIdentifier == "Margen.TabCapsule" })
                                 captureLog("Native tab material follows system Reduce Transparency: \(UIAccessibility.isReduceTransparencyEnabled)")
@@ -1365,7 +2090,7 @@ final class IntegratedOfflineCaptureTests: XCTestCase {
             onSpeed: { _ in }, onSkipBack: {}, onPlayPause: {}, onSkipForward: {}, onStop: {}
         )
         bottom.configure(state: accessible)
-        try await capture("MargenOffline-v62-escuchar-texto-grande-fixture", window: window) {
+        try await capture("MargenOffline-v62-escuchar-texto-grande-fixture", window: window, traitSource: bottom) {
             try verifyNavigation()
             XCTAssertLessThanOrEqual(bottom.bounds.height, 250)
             for (identifier, value) in [("reader.audio.elapsed", "60:01"), ("reader.audio.remaining", "-63:00")] {
@@ -1698,16 +2423,24 @@ final class IntegratedOfflineCaptureTests: XCTestCase {
                 let audio = BookAudioSheetViewController(documentID: book.id, context: context,
                                                          client: self.client, preparation: BookAudioPreparation())
                 let audioNavigation = UINavigationController(rootViewController: audio)
-                try await self.capture("MargenOffline-audio-sin-descarga", root: audioNavigation)
-                try await self.capture("MargenOffline-audio-oscuro", root: audioNavigation, style: .dark)
+                try await withCaptureWindow(root: audioNavigation) { window in
+                    try await waitForCapture("Local cover in Audio del libro") {
+                        descendants(of: audio.view).compactMap { $0 as? CompanionDocumentArtworkView }.contains { $0.hasPreview }
+                    }
+                    try await self.capture("MargenOffline-audio-sin-descarga", window: window)
+                    window.overrideUserInterfaceStyle = .dark
+                    try await self.capture("MargenOffline-audio-oscuro", window: window)
+                }
                 let excerpt = try self.readingExcerpt(from: book, in: context)
                 let help = ParagraphHelpViewController(paragraph: excerpt.text, client: self.client)
                 try await withCaptureWindow(root: UINavigationController(rootViewController: help)) { window in
-                    try await self.capture("MargenOffline-ayuda-fragmento-sin-enviar", window: window) {
-                        try self.assertHelpEditorFits(help)
-                    }
+                    try await self.capture("MargenOffline-ayuda-fragmento-sin-enviar", window: window)
                     window.overrideUserInterfaceStyle = .dark
                     try await self.capture("MargenOffline-ayuda-fragmento-oscuro", window: window)
+                    let explain = try XCTUnwrap(view("paragraphHelp.explain", in: help.view) as? UIButton)
+                    explain.sendActions(for: .primaryActionTriggered)
+                    window.layoutIfNeeded()
+                    try self.assertHelpEditorFits(help)
                     let editor = try view("paragraphHelp.explanation", in: help.view)
                     let scroll = try XCTUnwrap(help.view.subviews.compactMap { $0 as? UIScrollView }.first)
                     let target = editor.convert(editor.bounds, to: scroll).insetBy(dx: 0, dy: -32)
@@ -1793,6 +2526,8 @@ final class IntegratedOfflineCaptureTests: XCTestCase {
         let offlineFixture = ReaderAPI(configuredURL: "https://margen-fixture.invalid", token: nil, session: session)
         let help = ParagraphHelpViewController(paragraph: paragraph, client: offlineFixture)
         try await withCaptureWindow(root: UINavigationController(rootViewController: help), style: .dark) { window in
+            let explain = try XCTUnwrap(view("paragraphHelp.explain", in: help.view) as? UIButton)
+            explain.sendActions(for: .primaryActionTriggered)
             let editor = try XCTUnwrap(view("paragraphHelp.explanation", in: help.view) as? UITextView)
             editor.text = "El aviso presenta las condiciones de uso de la edición."
             help.textViewDidChange(editor)
@@ -2057,7 +2792,34 @@ final class IntegratedOfflineCaptureTests: XCTestCase {
         captureLog("group ocr-dark: complete")
     }
 
-    private func captureOCR(named name: String, style: UIUserInterfaceStyle = .light) async throws -> Data {
+    func testCaptureUnsupportedImportWithReadableError() async throws {
+        try await withLibrary([]) { context, _, _, scratch in
+            let importer = ImportCoordinator()
+            let unsupported = scratch.appendingPathComponent("Documento no compatible.rtf")
+            XCTAssertFalse(importer.start(url: unsupported, context: context))
+            XCTAssertFalse(importer.hasActiveJob)
+            let progress = ImportProgressViewController(importer: importer, context: context) { _ in
+                XCTFail("An unsupported document must not open")
+            }
+            let navigation = UINavigationController(rootViewController: progress)
+            let message = "No se pudo completar la importación"
+            try await withCaptureWindow(root: navigation, style: .dark) { window in
+                try await waitForCapture("Unsupported import error") {
+                    findSubview(in: progress.view) { ($0 as? UILabel)?.text == message } != nil
+                }
+                try await self.capture("MargenOffline-v8-2-importacion-error-fixture", window: window) {
+                    let label = try XCTUnwrap(findSubview(in: progress.view) { ($0 as? UILabel)?.text == message })
+                    let frame = label.convert(label.bounds, to: window)
+                    XCTAssertEqual(label.traitCollection.userInterfaceStyle, .dark)
+                    XCTAssertFalse(label.isHidden)
+                    XCTAssertFalse(frame.isEmpty)
+                    XCTAssertTrue(window.bounds.contains(frame))
+                }
+            }
+        }
+    }
+
+    private func captureOCR(named name: String, style: UIUserInterfaceStyle = .light) async throws -> CapturedEvidence {
         try await withLibrary([]) { context, _, _, scratch in
             let url = scratch.appendingPathComponent("Pagina escaneada.pdf")
             let id = UUID()
@@ -2375,10 +3137,21 @@ private final class HelpEvidenceURLProtocol: URLProtocol, @unchecked Sendable {
     override func stopLoading() {}
 }
 
+private struct CapturedEvidence {
+    let png: Data
+    let appearance: String
+    let textCategory: String
+    let contrast: String
+    let reduceTransparency: String
+    let transparencySource: String
+    let systemTransparency: String
+}
+
 @MainActor
 private func capturePNG(
-    named name: String, in window: UIWindow, validate: (@MainActor () throws -> Void)? = nil
-) async throws -> Data {
+    named name: String, in window: UIWindow, traitSource: UIView? = nil,
+    fixtureReduceTransparency: Bool? = nil, validate: (@MainActor () throws -> Void)? = nil
+) async throws -> CapturedEvidence {
     captureLog("\(name): verify window begin")
     var visibleController = window.rootViewController
     while let presented = visibleController?.presentedViewController {
@@ -2421,25 +3194,56 @@ private func capturePNG(
         return data
     }
     guard let png else { throw CaptureError.image(name) }
-    return png
+    // Resolve the visible view after layout so a reader's theme or a sheet's
+    // text override is recorded. A capture of a specific component can supply its view.
+    var displayed = window.rootViewController
+    while let controller = displayed {
+        if let next = controller.presentedViewController
+            ?? (controller as? UITabBarController)?.selectedViewController
+            ?? (controller as? UINavigationController)?.visibleViewController {
+            displayed = next
+        } else {
+            break
+        }
+    }
+    let traits = (traitSource ?? displayed?.viewIfLoaded)?.traitCollection ?? window.traitCollection
+    let systemReduced = UIAccessibility.isReduceTransparencyEnabled
+    let capturedReduced = fixtureReduceTransparency ?? systemReduced
+    return CapturedEvidence(
+        png: png,
+        appearance: traits.userInterfaceStyle == .dark ? "dark" : "light",
+        textCategory: traits.preferredContentSizeCategory.rawValue,
+        contrast: traits.accessibilityContrast == .high ? "high" : "normal",
+        reduceTransparency: capturedReduced ? "reduced" : "standard",
+        transparencySource: fixtureReduceTransparency == nil ? "system" : "fixture",
+        systemTransparency: systemReduced ? "reduced" : "standard"
+    )
 }
 
 private extension XCTestCase {
     @MainActor
-    func capture(_ name: String, window: UIWindow, validate: (@MainActor () throws -> Void)? = nil) async throws {
-        let png = try await capturePNG(named: name, in: window, validate: validate)
+    func capture(
+        _ name: String, window: UIWindow, traitSource: UIView? = nil,
+        fixtureReduceTransparency: Bool? = nil, validate: (@MainActor () throws -> Void)? = nil
+    ) async throws {
+        let png = try await capturePNG(
+            named: name, in: window, traitSource: traitSource,
+            fixtureReduceTransparency: fixtureReduceTransparency, validate: validate
+        )
         attachCapture(png, named: name)
     }
 
     @MainActor
-    func attachCapture(_ png: Data, named name: String) {
+    func attachCapture(_ evidence: CapturedEvidence, named name: String) {
         captureLog("\(name): XCTAttachment init begin")
-        let attachment = XCTAttachment(data: png, uniformTypeIdentifier: "public.png")
+        let attachment = XCTAttachment(data: evidence.png, uniformTypeIdentifier: "public.png")
         captureLog("\(name): XCTAttachment init complete")
-        attachment.name = name
+        attachment.name = [name, evidence.appearance, evidence.textCategory, evidence.contrast,
+                           evidence.reduceTransparency, evidence.transparencySource, evidence.systemTransparency]
+            .joined(separator: "__")
         attachment.lifetime = .keepAlways
         captureLog("\(name): add(attachment) begin")
         add(attachment)
-        captureLog("\(name): add(attachment) complete (\(png.count) bytes)")
+        captureLog("\(name): add(attachment) complete (\(evidence.png.count) bytes)")
     }
 }

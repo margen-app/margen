@@ -47,7 +47,7 @@ final class RepasoHomeViewController: UIViewController {
         super.viewDidLoad()
         title = "Repaso"
         navigationItem.largeTitleDisplayMode = .never
-        MargenTheme.Interface.styleNavigation(navigationItem, background: Style.canvas, foreground: Style.text)
+        Style.styleNavigation(navigationItem)
         view.backgroundColor = Style.canvas
         view.tintColor = Style.text
         contentStack.accessibilityIdentifier = "Repaso.Contenido"
@@ -56,14 +56,21 @@ final class RepasoHomeViewController: UIViewController {
         }
 
         scrollView.alwaysBounceVertical = true
-        scrollView.contentInsetAdjustmentBehavior = .never
+        let viewportBottom: NSLayoutYAxisAnchor
+        if #available(iOS 26.0, *) {
+            viewportBottom = view.bottomAnchor
+            scrollView.contentInsetAdjustmentBehavior = .always
+        } else {
+            viewportBottom = view.safeAreaLayoutGuide.bottomAnchor
+            scrollView.contentInsetAdjustmentBehavior = .never
+        }
         scrollView.accessibilityIdentifier = "Repaso.Desplazamiento"
         scrollView.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(scrollView)
 
         contentStack.axis = .vertical
         contentStack.alignment = .fill
-        contentStack.spacing = 18
+        contentStack.spacing = 24
         contentStack.translatesAutoresizingMaskIntoConstraints = false
         scrollView.addSubview(contentStack)
 
@@ -77,7 +84,7 @@ final class RepasoHomeViewController: UIViewController {
             scrollView.topAnchor.constraint(equalTo: safe.topAnchor),
             scrollView.leadingAnchor.constraint(equalTo: safe.leadingAnchor),
             scrollView.trailingAnchor.constraint(equalTo: safe.trailingAnchor),
-            scrollView.bottomAnchor.constraint(equalTo: safe.bottomAnchor),
+            scrollView.bottomAnchor.constraint(equalTo: viewportBottom),
             scrollView.contentLayoutGuide.widthAnchor.constraint(equalTo: scrollView.frameLayoutGuide.widthAnchor),
             contentStack.topAnchor.constraint(
                 equalTo: scrollView.contentLayoutGuide.topAnchor,
@@ -171,15 +178,17 @@ final class RepasoHomeViewController: UIViewController {
         mark.widthAnchor.constraint(equalToConstant: 32).isActive = true
         mark.heightAnchor.constraint(equalToConstant: 32).isActive = true
 
-        let heading = makeHeader("Mi repaso")
-        Style.Typography.style(heading, as: .largeTitle, weight: .bold, pointSize: 42)
-        heading.accessibilityIdentifier = "Repaso.Título"
-        let subtitle = note("Vuelve a tus lecturas y revisa lo que recuerdas.")
-        let header = UIStackView(arrangedSubviews: [identity, heading, subtitle])
-        header.axis = .vertical
-        header.spacing = 10
-        header.setCustomSpacing(3, after: heading)
-        contentStack.addArrangedSubview(header)
+        contentStack.addArrangedSubview(identity)
+        let introduction = MargiSectionScene(context: .reviewPreparation)
+        introduction.update(
+            title: "Mi repaso",
+            detail: "Tres preguntas sobre una sección que ya leíste.",
+            context: .reviewPreparation,
+            fill: Style.learningFill,
+            accent: Style.learningText
+        )
+        introduction.accessibilityIdentifier = "Repaso.Título"
+        contentStack.addArrangedSubview(introduction)
 
         if documents.isEmpty {
             contentStack.addArrangedSubview(makeEmptyLibraryView())
@@ -241,11 +250,7 @@ final class RepasoHomeViewController: UIViewController {
     // MARK: - Sections
 
     private func makeEmptyLibraryView() -> UIView {
-        let artwork = Style.margi()
-        artwork.heightAnchor.constraint(equalToConstant: 103).isActive = true
-        artwork.accessibilityIdentifier = "Repaso.Margi"
         let stack = UIStackView(arrangedSubviews: [
-            artwork,
             makeHeader("Primero, una lectura"),
             note("Abre un texto y vuelve a repasar cuando hayas leído una sección."),
             prominentButton(title: "Ir a Biblioteca") { [weak self] in self?.onOpenLibrary() },
@@ -257,15 +262,17 @@ final class RepasoHomeViewController: UIViewController {
     }
 
     private func makeNextStepCard(_ document: ReadingDocument) -> UIView {
-        let (card, stack) = makeCard(fill: Style.journal)
+        let (card, stack) = makeCard(fill: Style.surface)
         card.accessibilityIdentifier = "Repaso.Avance"
-        let prompt = note("Desde tu lectura")
+        let prompt = note("Última lectura")
         Style.Typography.style(prompt, as: .caption1, weight: .bold)
-        prompt.textColor = Style.olive
+        prompt.textColor = Style.marginal
+        stack.addArrangedSubview(prompt)
+
         let section = savedSectionTitle(for: document)
         let heading = makeHeader(document.title)
         Style.Typography.style(heading, as: .title2, weight: .bold)
-        let ruledCopy = UIStackView(arrangedSubviews: [prompt, heading, note(subtitle(document))])
+        let ruledCopy = UIStackView(arrangedSubviews: [heading, note(subtitle(document))])
         ruledCopy.axis = .vertical
         ruledCopy.spacing = 5
         if let section {
@@ -278,13 +285,18 @@ final class RepasoHomeViewController: UIViewController {
             }
             ruledCopy.addArrangedSubview(position)
         }
-        let accent = UIView()
-        accent.backgroundColor = Style.olive
-        accent.layer.cornerRadius = 2
-        accent.widthAnchor.constraint(equalToConstant: 3).isActive = true
-        let entry = UIStackView(arrangedSubviews: [accent, ruledCopy])
-        entry.spacing = 10
+        let cover = CompanionDocumentArtworkView()
+        cover.configure(document)
+        cover.widthAnchor.constraint(equalToConstant: 58).isActive = true
+        cover.heightAnchor.constraint(equalToConstant: 79).isActive = true
+        let entry = UIStackView(arrangedSubviews: [cover, ruledCopy])
+        let stacked = traitCollection.preferredContentSizeCategory.isAccessibilityCategory
+        entry.axis = stacked ? .vertical : .horizontal
+        entry.alignment = stacked ? .leading : .center
+        if stacked { ruledCopy.widthAnchor.constraint(equalTo: entry.widthAnchor).isActive = true }
+        entry.spacing = 13
         stack.addArrangedSubview(entry)
+        stack.setCustomSpacing(18, after: entry)
         stack.addArrangedSubview(prominentButton(title: "Elegir sección para repasar") { [weak self] in
             self?.openRepaso(document, session: nil)
         })
@@ -295,10 +307,15 @@ final class RepasoHomeViewController: UIViewController {
     }
 
     private func makeNoReadCard() -> UIView {
-        let (card, stack) = makeCard(fill: Style.journal)
+        let (card, stack) = makeCard(fill: Style.surface)
         card.accessibilityIdentifier = "Repaso.SinAvance"
-        stack.addArrangedSubview(makeHeader("Aún no hay una sección leída"))
-        stack.addArrangedSubview(note("Abre un texto para guardar tu avance. Luego podrás elegir qué repasar."))
+        let copy = UIStackView(arrangedSubviews: [
+            makeHeader("Aún no hay una sección leída"),
+            note("Abre un texto para guardar tu avance. Luego podrás elegir qué repasar."),
+        ])
+        copy.axis = .vertical
+        copy.spacing = 4
+        stack.addArrangedSubview(copy)
         if let first = documents.first {
             stack.addArrangedSubview(prominentButton(title: "Abrir \(first.title)") { [weak self] in
                 self?.onOpenReader(first.id, nil)
@@ -378,12 +395,13 @@ final class RepasoHomeViewController: UIViewController {
     }
 
     private func makeSavedAttempts() -> UIView {
-        let (journal, container) = makeCard(fill: Style.lilac)
+        let container = UIStackView()
+        container.axis = .vertical
         container.spacing = MargenTheme.Spacing.s
 
         let heading = makeHeader("Repasos guardados")
         MargenTheme.TabContent.style(heading, as: .title3, weight: .bold)
-        journal.accessibilityIdentifier = "Repaso.Guardados"
+        container.accessibilityIdentifier = "Repaso.Guardados"
         container.addArrangedSubview(heading)
 
         let savedSessions = sessions.filter { $0.document != nil }
@@ -412,7 +430,7 @@ final class RepasoHomeViewController: UIViewController {
             }
             container.addArrangedSubview(list)
         }
-        return journal
+        return container
     }
 }
 
@@ -465,7 +483,10 @@ private func prominentButton(
     systemImage: String? = nil,
     action: @escaping () -> Void
 ) -> UIButton {
-    let configuration = MargenTheme.Companion.primary(title, symbol: systemImage ?? "arrow.right")
+    let configuration = MargenTheme.Companion.action(
+        title, symbol: systemImage ?? "arrow.right", fill: MargenTheme.Companion.selection,
+        foreground: MargenTheme.Companion.text
+    )
     let button = UIButton(configuration: configuration, primaryAction: UIAction { _ in action() })
     button.translatesAutoresizingMaskIntoConstraints = false
     button.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
@@ -527,13 +548,14 @@ private func rowButton(
         configuration.attributedSubtitle = AttributedString(subtitle, attributes: subtitleAttributes)
     } else {
         configuration.title = title
-        configuration.baseForegroundColor = MargenTheme.Companion.text
     }
+    configuration.baseForegroundColor = MargenTheme.Companion.text
     if chevron {
         configuration.image = UIImage(systemName: "chevron.right")
         configuration.imagePlacement = .trailing
         configuration.imagePadding = 8
-        configuration.baseForegroundColor = .tertiaryLabel
+        let indicator = MargenTheme.Companion.muted
+        configuration.imageColorTransformer = UIConfigurationColorTransformer { _ in indicator }
         configuration.preferredSymbolConfigurationForImage = UIImage.SymbolConfiguration(
             textStyle: .caption1
         )

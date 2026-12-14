@@ -31,6 +31,7 @@ final class ScannedPagesViewController: UIViewController {
     private let previewView = UIView()
     private let savingView = UIView()
     private let failedView = UIView()
+    private let workingScene = MargiSectionScene(context: .scanning)
     private let workingProgress = UIProgressView(progressViewStyle: .default)
     private let workingLabel = UILabel()
     private let previewStack = UIStackView()
@@ -154,28 +155,11 @@ final class ScannedPagesViewController: UIViewController {
         stack.alignment = .fill
         stack.spacing = 14
 
-        let illustration = UIImageView(image: UIImage(named: "ImportPapers"))
-        illustration.contentMode = .scaleAspectFit
-        illustration.accessibilityElementsHidden = true
-        illustration.heightAnchor.constraint(equalToConstant: 66).isActive = true
-        illustration.widthAnchor.constraint(equalToConstant: 116).isActive = true
-
-        let heading = headline("Reconocimiento en el dispositivo", symbol: "text.viewfinder", horizontalPadding: 24)
         let list = pages.map { String($0 + 1) }.joined(separator: ", ")
-        let pending = UILabel()
-        MargenTheme.TabContent.style(pending, as: .footnote, weight: .semibold)
-        pending.textAlignment = .center
-        pending.textColor = PageToolStyle.muted
-        pending.text = pages.count == 1 ? "Página pendiente: \(list)" : "Páginas pendientes: \(list)"
-        let hero = UIStackView(arrangedSubviews: [heading, pending, illustration])
-        hero.axis = .vertical
-        hero.alignment = .center
-        hero.spacing = 10
-        hero.isLayoutMarginsRelativeArrangement = true
-        hero.directionalLayoutMargins = NSDirectionalEdgeInsets(top: 14, leading: 12, bottom: 16, trailing: 12)
-        MargenTheme.Interface.card(hero, fill: PageToolStyle.journal)
-        phaseWidthConstraints.append(pending.widthAnchor.constraint(lessThanOrEqualTo: contentStack.widthAnchor, constant: -24))
-        stack.addArrangedSubview(hero)
+        let detail = pages.count == 1 ? "Página pendiente: \(list)" : "Páginas pendientes: \(list)"
+        stack.addArrangedSubview(scanScene(
+            "Reconocimiento en el dispositivo", detail: detail, context: .scanning
+        ))
 
         stack.addArrangedSubview(noteLabel(
             "El iPhone reconoce el texto sin conexión. Las imágenes se quedan en el dispositivo."
@@ -198,12 +182,15 @@ final class ScannedPagesViewController: UIViewController {
             total > 0 ? Float(done) / Float(max(total, 1)) : 0,
             animated: !UIAccessibility.isReduceMotionEnabled
         )
+        workingScene.update(title: "Reconociendo el texto…", detail: nil, context: .scanning, fill: PageToolStyle.inset)
+        stack.addArrangedSubview(workingScene)
+        phaseWidthConstraints.append(workingScene.widthAnchor.constraint(equalTo: contentStack.widthAnchor))
         workingLabel.text = total == 1 ? "Reconociendo la página…"
             : "Página \(min(done + 1, total)) de \(total)…"
         phaseWidthConstraints.append(workingProgress.widthAnchor.constraint(equalTo: contentStack.widthAnchor))
         stack.addArrangedSubview(workingProgress)
         stack.addArrangedSubview(workingLabel)
-        stack.addArrangedSubview(borderButton("Cancelar", destructive: true) { [weak self] in
+        stack.addArrangedSubview(borderButton("Cancelar", destructive: false) { [weak self] in
             guard let self else { return }
             self.task?.cancel()
             self.task = nil
@@ -219,7 +206,10 @@ final class ScannedPagesViewController: UIViewController {
         stack.alignment = .leading
         stack.spacing = 16
 
-        stack.addArrangedSubview(headline("Texto reconocido", symbol: "checkmark.circle"))
+        stack.addArrangedSubview(scanScene(
+            "Texto reconocido", detail: "Vista previa",
+            context: .reviewResult(hasMistakes: false), fill: PageToolStyle.successFill
+        ))
         for page in results.keys.sorted() {
             let column = UIStackView()
             column.axis = .vertical
@@ -268,6 +258,9 @@ final class ScannedPagesViewController: UIViewController {
         stack.alignment = .leading
         stack.spacing = 12
 
+        stack.addArrangedSubview(scanScene(
+            "Revisa el reconocimiento", context: .reviewResult(hasMistakes: true), fill: PageToolStyle.warningFill
+        ))
         failedLabel.text = message
         let row = UIStackView(arrangedSubviews: [icon("exclamationmark.circle", 14, PageToolStyle.destructiveText), failedLabel])
         row.axis = .horizontal
@@ -370,22 +363,14 @@ final class ScannedPagesViewController: UIViewController {
         return row
     }
 
-    private func headline(_ text: String, symbol: String, horizontalPadding: CGFloat = 0) -> UIView {
-        let label = UILabel()
-        label.text = text
-        label.textColor = PageToolStyle.text
-        label.accessibilityTraits = .header
-        label.font = MargenTheme.TabContent.font(.headline, weight: .bold)
-        label.numberOfLines = 0
-        label.adjustsFontForContentSizeCategory = true
-        phaseWidthConstraints.append(label.widthAnchor.constraint(
-            lessThanOrEqualTo: contentStack.widthAnchor, constant: -22 - horizontalPadding
-        ))
-        let row = UIStackView(arrangedSubviews: [icon(symbol, 14, PageToolStyle.marginal), label])
-        row.axis = .horizontal
-        row.alignment = .center
-        row.spacing = 8
-        return row
+    private func scanScene(
+        _ title: String, detail: String? = nil,
+        context: MargiContext, fill: UIColor? = nil
+    ) -> MargiSectionScene {
+        let scene = MargiSectionScene(context: context)
+        scene.update(title: title, detail: detail, context: context, fill: fill ?? PageToolStyle.inset)
+        phaseWidthConstraints.append(scene.widthAnchor.constraint(equalTo: contentStack.widthAnchor))
+        return scene
     }
 
     private func noteLabel(_ text: String, style: UIFont.TextStyle = .footnote) -> UILabel {

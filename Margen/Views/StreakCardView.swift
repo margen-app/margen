@@ -1,179 +1,204 @@
 import UIKit
 
-/// The reading streak card on **Inicio**: the current streak, the record and
-/// a small Anki-style calendar of the last 13 weeks. It answers "¿vengo
-/// leyendo?" at a glance and rewards coming back day after day.
+/// Reading streak and a collapsible view of the last thirteen weeks.
 final class StreakCardView: UIView {
     private typealias Theme = MargenTheme.TabContent
     private typealias Style = MargenTheme.Companion
-    private let flameView: UIImageView = {
-        let image = UIImage(systemName: "flame.fill", withConfiguration: UIImage.SymbolConfiguration(pointSize: 19, weight: .medium))
-        let view = UIImageView(image: image)
-        view.tintColor = Style.ink
-        view.backgroundColor = Style.marker
-        view.contentMode = .center
-        view.layer.cornerRadius = 17
-        view.layer.cornerCurve = .continuous
-        view.accessibilityElementsHidden = true
-        return view
-    }()
 
-    private let overline: UILabel = {
-        let label = UILabel()
-        label.text = "Racha de lectura"
-        Theme.style(label, as: .caption1, weight: .semibold)
-        label.textColor = Style.muted
-        return label
-    }()
-
-    private let titleLabel: UILabel = {
-        let label = UILabel()
-        label.font = Theme.font(.title3, weight: .bold, pointSize: 22)
-        label.textColor = Style.text
-        label.adjustsFontForContentSizeCategory = true
-        label.numberOfLines = 0
-        return label
-    }()
-
-    private let detailLabel: UILabel = {
-        let label = UILabel()
-        label.font = Theme.font(.footnote)
-        label.textColor = Style.muted
-        label.adjustsFontForContentSizeCategory = true
-        label.numberOfLines = 0
-        return label
-    }()
-
-    private let todayBadge: UILabel = {
-        let label = UILabel()
-        label.font = Theme.font(.caption1, weight: .semibold)
-        label.textColor = Style.olive
-        label.adjustsFontForContentSizeCategory = true
-        label.numberOfLines = 0
-        return label
-    }()
-
-    private let heatmapStack: UIStackView = {
-        let stack = UIStackView()
-        stack.axis = .horizontal
-        stack.alignment = .top
-        stack.distribution = .fillEqually
-        stack.spacing = 3
-        stack.accessibilityIdentifier = "Inicio.Calendario"
-        stack.isAccessibilityElement = false
-        stack.accessibilityElementsHidden = true
-        return stack
-    }()
-
-    private let weekTitle: UILabel = {
-        let label = UILabel()
-        label.text = "Últimos 7 días"
-        Theme.style(label, as: .footnote, weight: .semibold)
-        label.textColor = Style.olive
-        return label
-    }()
-
-    private let weekStack: UIStackView = {
-        let stack = UIStackView()
-        stack.distribution = .fillEqually
-        stack.spacing = 3
-        stack.accessibilityIdentifier = "Inicio.Semana"
-        return stack
-    }()
-
-    private let footnoteLabel: UILabel = {
-        let label = UILabel()
-        label.text = "Últimas 13 semanas"
-        label.font = Theme.font(.caption1)
-        label.textColor = Style.muted
-        label.adjustsFontForContentSizeCategory = true
-        label.numberOfLines = 0
-        return label
-    }()
-
+    private let titleLabel = UILabel()
+    private let detailLabel = UILabel()
+    private let headline = UILabel()
+    private let progressHeader = UIStackView()
+    private let footer = UIStackView()
+    private let weekStack = UIStackView()
+    private let heatmapStack = UIStackView()
+    private let history = UIStackView()
+    private let historyContainer = UIView()
+    private let historyButton = UIButton(type: .system)
+    private let milestoneArt = MargiView(context: .reviewResult(hasMistakes: false))
+    private let milestoneLabel = UILabel()
+    private let milestoneGroup = UIStackView()
     private let streak: ReadingStreak
-    private var displayedStreak: Int?
+    private var displayedDays: [ReadingHeatDay] = []
+    private var isHistoryExpanded = false
 
     init(streak: ReadingStreak) {
         self.streak = streak
         super.init(frame: .zero)
 
-        let titleDetail = UIStackView(arrangedSubviews: [overline, titleLabel, detailLabel])
-        titleDetail.axis = .vertical
-        titleDetail.alignment = .leading
-        titleDetail.spacing = 3
-
-        let header = UIStackView(arrangedSubviews: [flameView, titleDetail])
-        header.alignment = .top
-        header.spacing = MargenTheme.Spacing.m
-
-        todayBadge.text = "Hoy"
-        let footer = UIStackView(arrangedSubviews: [footnoteLabel, todayBadge])
-        footer.alignment = .center
-        footer.spacing = MargenTheme.Spacing.s
-        todayBadge.setContentHuggingPriority(.required, for: .horizontal)
-
-        let content = UIStackView(arrangedSubviews: [header, weekTitle, weekStack, Style.divider(), footer, heatmapStack])
-        content.axis = .vertical
-        content.alignment = .fill
-        content.spacing = MargenTheme.Spacing.m
-        content.setCustomSpacing(6, after: weekTitle)
-        content.setCustomSpacing(6, after: footer)
-        content.translatesAutoresizingMaskIntoConstraints = false
-        addSubview(content)
-
-        backgroundColor = Style.journal
-        layer.cornerRadius = 14
+        backgroundColor = Style.inset
+        layer.cornerRadius = 21
         layer.cornerCurve = .continuous
+        accessibilityIdentifier = "Inicio.Racha"
 
+        headline.text = "Tu racha"
+        Theme.style(headline, as: .subheadline, weight: .bold)
+        Theme.style(titleLabel, as: .title2, weight: .bold)
+        Theme.style(detailLabel, as: .footnote)
+        Theme.style(milestoneLabel, as: .footnote, weight: .semibold)
+        headline.textColor = Style.text
+        titleLabel.textColor = Style.text
+        detailLabel.textColor = Style.muted
+        milestoneLabel.textColor = Style.successText
+
+        let flame = UIImageView(image: UIImage(
+            systemName: "flame.fill",
+            withConfiguration: UIImage.SymbolConfiguration(pointSize: 20, weight: .semibold)
+        ))
+        flame.contentMode = .center
+        flame.tintColor = Style.successText
+        flame.backgroundColor = Style.successFill
+        flame.layer.cornerRadius = 12
+        flame.layer.cornerCurve = .continuous
+        flame.accessibilityElementsHidden = true
         NSLayoutConstraint.activate([
-            flameView.widthAnchor.constraint(equalToConstant: 40),
-            flameView.heightAnchor.constraint(equalToConstant: 40),
-            content.leadingAnchor.constraint(equalTo: leadingAnchor, constant: MargenTheme.Spacing.l),
-            content.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -MargenTheme.Spacing.l),
-            content.topAnchor.constraint(equalTo: topAnchor, constant: MargenTheme.Spacing.l),
-            content.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -MargenTheme.Spacing.l),
+            flame.widthAnchor.constraint(equalToConstant: 39),
+            flame.heightAnchor.constraint(equalToConstant: 39),
         ])
 
-        isAccessibilityElement = true
-        accessibilityIdentifier = "Inicio.Racha"
+        let numbers = UIStackView(arrangedSubviews: [headline, titleLabel])
+        numbers.axis = .vertical
+        numbers.spacing = 2
+        progressHeader.addArrangedSubview(flame)
+        progressHeader.addArrangedSubview(numbers)
+        progressHeader.alignment = .center
+        progressHeader.spacing = 10
+        progressHeader.isAccessibilityElement = true
+        progressHeader.accessibilityTraits = .header
+
+        weekStack.distribution = .fillEqually
+        weekStack.spacing = 3
+        weekStack.accessibilityIdentifier = "Inicio.Semana"
+        weekStack.accessibilityElementsHidden = true
+
+        footer.addArrangedSubview(detailLabel)
+        footer.addArrangedSubview(historyButton)
+        footer.spacing = 7
+        footer.alignment = .center
+        historyButton.accessibilityIdentifier = "Inicio.Historial"
+        historyButton.addAction(UIAction { [weak self] _ in self?.toggleHistory() }, for: .primaryActionTriggered)
+        historyButton.setContentHuggingPriority(.required, for: .horizontal)
+        historyButton.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
+        historyButton.widthAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
+
+        let historyTitle = UILabel()
+        historyTitle.text = "Últimas 13 semanas"
+        Theme.style(historyTitle, as: .footnote, weight: .semibold)
+        historyTitle.textColor = Style.text
+        historyTitle.accessibilityTraits.insert(.header)
+        heatmapStack.distribution = .fillEqually
+        heatmapStack.alignment = .top
+        heatmapStack.spacing = 3
+        heatmapStack.accessibilityIdentifier = "Inicio.Calendario"
+        history.addArrangedSubview(historyTitle)
+        history.addArrangedSubview(heatmapStack)
+        history.axis = .vertical
+        history.spacing = 7
+        historyContainer.clipsToBounds = true
+        history.translatesAutoresizingMaskIntoConstraints = false
+        historyContainer.addSubview(history)
+        let historyBottom = history.bottomAnchor.constraint(equalTo: historyContainer.bottomAnchor)
+        historyBottom.priority = UILayoutPriority(999)
+        NSLayoutConstraint.activate([
+            history.leadingAnchor.constraint(equalTo: historyContainer.leadingAnchor),
+            history.trailingAnchor.constraint(equalTo: historyContainer.trailingAnchor),
+            history.topAnchor.constraint(equalTo: historyContainer.topAnchor),
+            historyBottom,
+        ])
+
+        milestoneGroup.addArrangedSubview(milestoneArt)
+        milestoneGroup.addArrangedSubview(milestoneLabel)
+        milestoneGroup.alignment = .center
+        milestoneGroup.spacing = 6
+        milestoneGroup.isHidden = true
+        milestoneArt.widthAnchor.constraint(equalToConstant: 72).isActive = true
+        let milestoneHeight = milestoneArt.heightAnchor.constraint(equalToConstant: 64)
+        milestoneHeight.priority = UILayoutPriority(999)
+        milestoneHeight.isActive = true
+
+        let content = UIStackView(arrangedSubviews: [
+            progressHeader, milestoneGroup, weekStack, Style.divider(), footer, historyContainer,
+        ])
+        content.axis = .vertical
+        content.spacing = 8
+        content.directionalLayoutMargins = .init(top: 13, leading: 13, bottom: 8, trailing: 13)
+        content.isLayoutMarginsRelativeArrangement = true
+        content.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(content)
+        NSLayoutConstraint.activate([
+            content.leadingAnchor.constraint(equalTo: leadingAnchor),
+            content.trailingAnchor.constraint(equalTo: trailingAnchor),
+            content.topAnchor.constraint(equalTo: topAnchor),
+            content.bottomAnchor.constraint(equalTo: bottomAnchor),
+        ])
+
+        updateLayoutForTextSize()
+        updateHistoryVisibility()
         update()
+        registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (card: StreakCardView, _) in
+            card.updateLayoutForTextSize()
+        }
     }
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("Programmatic UI only") }
 
-    /// Refreshes every label and the calendar from the streak snapshot.
     func update() {
         let snapshot = streak.snapshot
-
-        let title: String = {
-            if snapshot.currentStreak == 0 { return "Empieza hoy" }
-            return snapshot.currentStreak == 1 ? "1 día seguido" : "\(snapshot.currentStreak) días seguidos"
-        }()
-        if let displayedStreak, displayedStreak != snapshot.currentStreak,
-           window != nil, !UIAccessibility.isReduceMotionEnabled {
-            UIView.transition(with: titleLabel, duration: 0.16, options: .transitionCrossDissolve) {
-                self.titleLabel.text = title
-            }
-        } else {
-            titleLabel.text = title
-        }
-        displayedStreak = snapshot.currentStreak
-
-        if snapshot.activeDays == 0 {
-            detailLabel.text = "Abre la app cada día para sumar"
-        } else {
-            let days = "\(snapshot.activeDays) \(snapshot.activeDays == 1 ? "día" : "días") en total"
-            detailLabel.text = ["Récord: \(snapshot.longestStreak)", days].joined(separator: " · ")
-        }
-
-        todayBadge.isHidden = !snapshot.todayActive
+        titleLabel.text = snapshot.currentStreak == 1
+            ? "1 día seguido"
+            : "\(snapshot.currentStreak) días seguidos"
+        detailLabel.text = "Récord: \(snapshot.longestStreak) · " +
+            "\(snapshot.activeDays) \(snapshot.activeDays == 1 ? "día" : "días") en total"
 
         let days = streak.heatmap(weeks: 13)
-        rebuildWeek(days.suffix(7))
-        rebuildHeatmap(days)
-        accessibilityLabel = accessibilitySummary
+        if days != displayedDays {
+            rebuildWeek(days.suffix(7))
+            rebuildHeatmap(days)
+            displayedDays = days
+        }
+
+        let recentCount = displayedDays.suffix(7).filter(\.isActive).count
+        progressHeader.accessibilityLabel = [
+            headline.text,
+            titleLabel.text,
+            "Últimos siete días: \(recentCount) \(recentCount == 1 ? "día" : "días") con registro.",
+            snapshot.todayActive ? "Hoy ya está registrado." : nil,
+        ].compactMap { $0 }.joined(separator: ". ")
+    }
+
+    func presentMilestone(_ count: Int, animated: Bool) {
+        milestoneLabel.text = "Hito de \(count) días"
+        milestoneGroup.isHidden = false
+        if animated {
+            layoutIfNeeded()
+            milestoneArt.play(.streak)
+        }
+    }
+
+    func stopCelebrationAnimation() {
+        milestoneArt.stopGesture()
+    }
+
+    private func updateLayoutForTextSize() {
+        let large = traitCollection.preferredContentSizeCategory.isAccessibilityCategory
+        footer.axis = large ? .vertical : .horizontal
+        footer.alignment = large ? .fill : .center
+    }
+
+    private func toggleHistory() {
+        isHistoryExpanded.toggle()
+        updateHistoryVisibility()
+    }
+
+    private func updateHistoryVisibility() {
+        historyContainer.isHidden = !isHistoryExpanded
+        historyContainer.accessibilityElementsHidden = !isHistoryExpanded
+        historyButton.configuration = Style.link(
+            "Historial", symbol: isHistoryExpanded ? "chevron.down" : "chevron.right"
+        )
+        historyButton.accessibilityValue = isHistoryExpanded ? "Expandido" : "Contraído"
+        historyButton.accessibilityHint = isHistoryExpanded ? "Oculta las últimas trece semanas." : "Muestra las últimas trece semanas."
     }
 
     private func rebuildWeek(_ days: ArraySlice<ReadingHeatDay>) {
@@ -181,170 +206,53 @@ final class StreakCardView: UIView {
         for day in days {
             let marker = UIImageView(image: UIImage(
                 systemName: day.isActive ? "checkmark" : "minus",
-                withConfiguration: UIImage.SymbolConfiguration(pointSize: 11, weight: .bold)
+                withConfiguration: UIImage.SymbolConfiguration(pointSize: 10, weight: .bold)
             ))
             marker.contentMode = .center
-            marker.tintColor = day.isActive ? Style.ink : Style.olive
-            marker.backgroundColor = day.isActive ? Style.marker : Style.inactiveDay
-            marker.layer.cornerRadius = 10
+            marker.tintColor = Style.successText
+            marker.backgroundColor = day.isActive ? Style.successFill : Style.inactiveDay
+            marker.layer.cornerRadius = 8
             marker.layer.cornerCurve = .continuous
-            marker.heightAnchor.constraint(equalToConstant: 25).isActive = true
+            NSLayoutConstraint.activate([
+                marker.widthAnchor.constraint(equalToConstant: 23),
+                marker.heightAnchor.constraint(equalToConstant: 23),
+            ])
             let label = UILabel()
             label.text = day.day.formatted(.dateTime.weekday(.narrow))
             label.textAlignment = .center
             label.font = Theme.unscaledFont(11, weight: day.isToday ? .bold : .medium)
-            label.textColor = Style.olive
-            let entry = UIStackView(arrangedSubviews: [marker, label])
+            label.textColor = day.isToday ? Style.text : Style.muted
+
+            let entry = UIStackView(arrangedSubviews: [label, marker])
             entry.axis = .vertical
-            entry.spacing = 3
+            entry.alignment = .center
+            entry.spacing = 4
             weekStack.addArrangedSubview(entry)
         }
     }
 
     private func rebuildHeatmap(_ days: [ReadingHeatDay]) {
         heatmapStack.arrangedSubviews.forEach { $0.removeFromSuperview() }
-        var dayCursor = 0
-        let todayColor = Style.olive
-        while dayCursor < days.count {
+        for index in stride(from: 0, to: days.count, by: 7) {
+            let week = days[index..<min(index + 7, days.count)]
             let column = UIStackView()
             column.axis = .vertical
             column.spacing = 3
-            for day in days[dayCursor..<min(dayCursor + 7, days.count)] {
+            let activeDates = week.filter(\.isActive).map { $0.day.formatted(.dateTime.weekday(.wide).day().month()) }
+            let start = days[index].day.formatted(.dateTime.day().month())
+            column.isAccessibilityElement = true
+            column.accessibilityLabel = "Semana del \(start). " +
+                (activeDates.isEmpty ? "Sin días registrados." : "Lecturas: \(activeDates.joined(separator: ", ")).")
+            for day in week {
                 let cell = UIView()
                 cell.translatesAutoresizingMaskIntoConstraints = false
-                cell.backgroundColor = day.isActive
-                    ? (day.isToday ? todayColor : Style.marker)
-                    : Style.inactiveDay
+                cell.backgroundColor = day.isActive ? Style.olive : Style.inactiveDay
                 cell.layer.cornerRadius = day.isToday ? 4 : 2
                 cell.layer.cornerCurve = .continuous
                 column.addArrangedSubview(cell)
-                cell.heightAnchor.constraint(equalToConstant: 9).isActive = true
+                cell.heightAnchor.constraint(equalToConstant: 7).isActive = true
             }
             heatmapStack.addArrangedSubview(column)
-            dayCursor += 7
         }
-    }
-
-    private var accessibilitySummary: String {
-        let snapshot = streak.snapshot
-        guard snapshot.activeDays > 0 else {
-            return "Racha de lectura: todavía no hay días registrados."
-        }
-        let today = snapshot.todayActive ? " Hoy ya está registrado." : ""
-        let recent = streak.heatmap(weeks: 2).suffix(7).filter(\.isActive).count
-        return "Racha de lectura: \(snapshot.currentStreak) días seguidos. " +
-            "Mejor racha \(snapshot.longestStreak) días. \(snapshot.activeDays) días leyendo. " +
-            "Últimos siete días: \(recent) \(recent == 1 ? "día" : "días") con registro." + today
-    }
-}
-
-/// One-time celebration when the streak reaches a milestone: a compact
-/// overlay card on **Inicio**, dismissed with one tap. Motion stays gentle
-/// and disappears entirely under Reduce Motion.
-final class StreakCelebrationView: UIView {
-    private typealias Theme = MargenTheme.TabContent
-    let milestone: Int
-    private let onDismiss: () -> Void
-    private let reduceMotion: Bool
-
-    init(milestone: Int, onDismiss: @escaping () -> Void) {
-        self.milestone = milestone
-        self.onDismiss = onDismiss
-        self.reduceMotion = UIAccessibility.isReduceMotionEnabled
-        super.init(frame: .zero)
-
-        let flame = UIImageView(image: UIImage(systemName: "flame.fill"))
-        flame.tintColor = Theme.accentText
-        flame.contentMode = .center
-        flame.accessibilityElementsHidden = true
-
-        let title = UILabel()
-        title.text = "¡\(milestone) días seguidos!"
-        Theme.style(title, as: .title2, weight: .heavy)
-        title.accessibilityTraits.insert(.header)
-        title.textAlignment = .center
-        title.numberOfLines = 0
-        title.adjustsFontForContentSizeCategory = true
-
-        let detail = UILabel()
-        detail.text = "Tu racha de lectura sigue creciendo. Vuelve mañana para sumar otro día."
-        detail.font = MargenTheme.sans(.footnote)
-        detail.textColor = .secondaryLabel
-        detail.textAlignment = .center
-        detail.numberOfLines = 0
-        detail.adjustsFontForContentSizeCategory = true
-
-        let button = UIButton(type: .system, primaryAction: UIAction { [weak self] _ in
-            self?.onDismiss()
-        })
-        button.configuration = Theme.button("Seguir leyendo", symbol: "arrow.forward", fill: Theme.orange)
-        button.translatesAutoresizingMaskIntoConstraints = false
-        button.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
-
-        let card = UIStackView(arrangedSubviews: [flame, title, detail, button])
-        card.axis = .vertical
-        card.alignment = .center
-        card.spacing = MargenTheme.Spacing.m
-        card.translatesAutoresizingMaskIntoConstraints = false
-        card.isLayoutMarginsRelativeArrangement = true
-        card.layoutMargins = UIEdgeInsets(
-            top: MargenTheme.Spacing.xl,
-            left: MargenTheme.Spacing.xl,
-            bottom: MargenTheme.Spacing.xl,
-            right: MargenTheme.Spacing.xl
-        )
-
-        let cardContainer = UIView()
-        cardContainer.backgroundColor = Theme.surface
-        cardContainer.layer.cornerRadius = Theme.radius
-        cardContainer.layer.cornerCurve = .continuous
-        cardContainer.translatesAutoresizingMaskIntoConstraints = false
-        cardContainer.addSubview(card)
-
-        backgroundColor = UIColor.black.withAlphaComponent(0.35)
-        addSubview(cardContainer)
-
-        let tap = UITapGestureRecognizer(target: self, action: #selector(tapped))
-        addGestureRecognizer(tap)
-
-        let preferredWidth = cardContainer.widthAnchor.constraint(equalTo: widthAnchor, constant: -48)
-        preferredWidth.priority = .defaultHigh
-        NSLayoutConstraint.activate([
-            preferredWidth,
-            flame.heightAnchor.constraint(equalToConstant: 48),
-            cardContainer.widthAnchor.constraint(lessThanOrEqualToConstant: 368),
-            cardContainer.widthAnchor.constraint(lessThanOrEqualTo: widthAnchor, constant: -MargenTheme.Spacing.xl * 2),
-            cardContainer.centerXAnchor.constraint(equalTo: centerXAnchor),
-            cardContainer.centerYAnchor.constraint(equalTo: centerYAnchor),
-            card.leadingAnchor.constraint(equalTo: cardContainer.leadingAnchor),
-            card.trailingAnchor.constraint(equalTo: cardContainer.trailingAnchor),
-            card.topAnchor.constraint(equalTo: cardContainer.topAnchor),
-            card.bottomAnchor.constraint(equalTo: cardContainer.bottomAnchor),
-        ])
-
-        accessibilityViewIsModal = true
-    }
-
-    @available(*, unavailable)
-    required init?(coder: NSCoder) { fatalError("Programmatic UI only") }
-
-    @objc private func tapped() { onDismiss() }
-
-    override func didMoveToWindow() {
-        super.didMoveToWindow()
-        guard window != nil, !reduceMotion else { return }
-        transform = CGAffineTransform(scaleX: 0.9, y: 0.9)
-        alpha = 0
-        UIView.animate(
-            withDuration: 0.35,
-            delay: 0,
-            usingSpringWithDamping: 0.8,
-            initialSpringVelocity: 0,
-            options: [],
-            animations: {
-                self.transform = .identity
-                self.alpha = 1
-            }
-        )
     }
 }

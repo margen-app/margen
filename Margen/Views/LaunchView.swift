@@ -5,13 +5,8 @@ import UIKit
 /// Villa's animation when it becomes available.
 final class LaunchOverlayView: UIView {
     private static func makeArtwork() -> UIView {
-        let artwork = UIImageView(image: UIImage(named: "MargiPresentation") ?? UIImage(named: "MargiOfficial"))
-        artwork.contentMode = .scaleAspectFit
+        let artwork = MargiView(context: .reading)
         artwork.accessibilityIdentifier = "Margen.MargiArtwork"
-        artwork.layer.cornerCurve = .continuous
-        artwork.layer.cornerRadius = 24
-        artwork.clipsToBounds = true
-        artwork.accessibilityElementsHidden = true
         return artwork
     }
 

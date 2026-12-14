@@ -28,14 +28,12 @@ final class ReaderSettingsViewController: UIViewController, UITableViewDataSourc
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = Style.canvas
+        applyPaperChrome()
         navigationItem.largeTitleDisplayMode = .never
-        Style.styleNavigation(navigationItem)
         navigationItem.rightBarButtonItem = UIBarButtonItem(title: "Listo", primaryAction: UIAction { [weak self] _ in
             self?.dismiss(animated: true)
         })
 
-        table.backgroundColor = Style.canvas
         table.separatorStyle = .none
         table.cellLayoutMarginsFollowReadableWidth = true
         table.dataSource = self
@@ -56,12 +54,31 @@ final class ReaderSettingsViewController: UIViewController, UITableViewDataSourc
         super.traitCollectionDidChange(previous)
         guard isViewLoaded, let previous else { return }
         if previous.preferredContentSizeCategory != traitCollection.preferredContentSizeCategory
-            || previous.userInterfaceStyle != traitCollection.userInterfaceStyle {
+            || previous.userInterfaceStyle != traitCollection.userInterfaceStyle
+            || previous.accessibilityContrast != traitCollection.accessibilityContrast {
+            applyPaperChrome()
             table.reloadData()
         }
     }
 
+    private func applyPaperChrome() {
+        let (paper, ink) = colors(for: settings.theme)
+        view.backgroundColor = paper
+        table.backgroundColor = paper
+        Interface.styleNavigation(navigationItem, background: paper, foreground: ink)
+        navigationController?.navigationBar.tintColor = ink
+    }
+
     func numberOfSections(in tableView: UITableView) -> Int { Section.allCases.count }
+
+    func tableView(_ tableView: UITableView, titleForHeaderInSection section: Int) -> String? {
+        switch Section(rawValue: section) {
+        case .layout: "Papel y márgenes"
+        case .text: "Tipografía"
+        case .movement: "Navegación del texto"
+        case .preview, .guide, .storage, .none: nil
+        }
+    }
 
     func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int {
         switch Section(rawValue: section) {
@@ -79,7 +96,7 @@ final class ReaderSettingsViewController: UIViewController, UITableViewDataSourc
         case .text:
             switch indexPath.row {
             case 0:
-                return choices("Tipografía", id: "font", field: \.fontChoice,
+                return choices("Fuente", id: "font", field: \.fontChoice,
                                values: ReaderSettings.FontChoice.allCases, name: { $0.displayName },
                                sample: { self.fontSample($0) })
             case 1:
@@ -137,6 +154,8 @@ final class ReaderSettingsViewController: UIViewController, UITableViewDataSourc
     private func apply(animatePreview: Bool = false) {
         settings.save(defaults: defaults)
         onChange?(settings)
+        navigationController?.overrideUserInterfaceStyle = settings.interfaceStyle
+        applyPaperChrome()
         if animatePreview, table.window != nil, !UIAccessibility.isReduceMotionEnabled {
             UIView.transition(
                 with: table, duration: 0.15, options: [.transitionCrossDissolve, .allowUserInteraction]
@@ -156,7 +175,8 @@ final class ReaderSettingsViewController: UIViewController, UITableViewDataSourc
         var preview = settings
         preview.theme = theme
         let traits = preview.interfaceStyle == .unspecified
-            ? traitCollection : UITraitCollection(userInterfaceStyle: preview.interfaceStyle)
+            ? traitCollection
+            : UITraitCollection(traitsFrom: [traitCollection, UITraitCollection(userInterfaceStyle: preview.interfaceStyle)])
         return (
             preview.backgroundOverride ?? UIColor.systemBackground.resolvedColor(with: traits),
             UIColor.label.resolvedColor(with: traits)
@@ -171,7 +191,10 @@ final class ReaderSettingsViewController: UIViewController, UITableViewDataSourc
 
     private func themeSample(_ theme: ReaderSettings.Theme) -> Sample {
         let (paper, ink) = colors(for: theme)
-        return Sample(font: readingFont(settings.fontChoice, style: .title2), paper: paper, ink: ink)
+        return Sample(
+            font: readingFont(settings.fontChoice, style: .title2, scale: settings.textSize.scale),
+            paper: paper, ink: ink
+        )
     }
 
     private func fontSample(_ choice: ReaderSettings.FontChoice) -> Sample {
@@ -199,6 +222,8 @@ final class ReaderSettingsViewController: UIViewController, UITableViewDataSourc
         let margin = settings.margins.inset
         preview.directionalLayoutMargins = NSDirectionalEdgeInsets(top: 16, leading: margin, bottom: 16, trailing: margin)
         Interface.card(preview, fill: paper, radius: 14)
+        preview.layer.borderWidth = 1
+        preview.layer.borderColor = ink.withAlphaComponent(0.35).cgColor
         return cell([label("Vista previa"), preview])
     }
 
@@ -214,6 +239,7 @@ final class ReaderSettingsViewController: UIViewController, UITableViewDataSourc
         // must not steal the space needed for «Normales» on compact phones.
         let singleColumn = id == "margins" || traitCollection.preferredContentSizeCategory.isAccessibilityCategory
         let columns = singleColumn ? 1 : 2
+        let (currentPaper, currentInk) = colors(for: settings.theme)
         let rows = stride(from: 0, to: values.count, by: columns).map { start in
             let buttons = values[start..<min(start + columns, values.count)].enumerated().map { offset, value in
                 let selected = value == settings[keyPath: field]
@@ -222,12 +248,13 @@ final class ReaderSettingsViewController: UIViewController, UITableViewDataSourc
                 var config = Interface.action(
                     title,
                     symbol: selected && visual == nil ? "checkmark" : nil,
-                    fill: visual?.paper ?? (selected ? Style.selection : Style.inset),
-                    foreground: visual?.ink ?? Style.text
+                    fill: visual?.paper ?? (selected ? Style.selection : currentPaper),
+                    foreground: visual?.ink ?? (selected ? Style.text : currentInk)
                 )
-                config.cornerStyle = visual == nil ? .capsule : .fixed
-                config.background.cornerRadius = 12
-                config.background.strokeColor = selected ? Style.marginal : Style.rule
+                config.cornerStyle = .fixed
+                config.background.cornerRadius = visual == nil ? 10 : 12
+                config.background.strokeColor = visual.map { selected ? $0.ink : $0.ink.withAlphaComponent(0.24) }
+                    ?? (selected ? Style.marginal : Style.rule)
                 config.background.strokeWidth = selected ? 2 : 1
                 config.contentInsets = NSDirectionalEdgeInsets(top: 8, leading: 6, bottom: 8, trailing: 6)
                 config.titleAlignment = .center
@@ -266,7 +293,8 @@ final class ReaderSettingsViewController: UIViewController, UITableViewDataSourc
         let label = UILabel()
         Palette.style(label, as: secondary ? .footnote : .headline, weight: secondary ? .regular : .bold)
         label.text = text
-        label.textColor = secondary ? Style.muted : Style.text
+        let (_, ink) = colors(for: settings.theme)
+        label.textColor = secondary ? ink.withAlphaComponent(0.78) : ink
         if !secondary { label.accessibilityTraits = .header }
         return label
     }
@@ -275,7 +303,10 @@ final class ReaderSettingsViewController: UIViewController, UITableViewDataSourc
         let cell = UITableViewCell()
         cell.selectionStyle = .none
         cell.backgroundColor = .clear
-        let stack = UIStackView(arrangedSubviews: views + [Style.divider()])
+        let (_, ink) = colors(for: settings.theme)
+        let rule = Style.divider()
+        rule.backgroundColor = ink.withAlphaComponent(0.17)
+        let stack = UIStackView(arrangedSubviews: views + [rule])
         stack.axis = .vertical
         stack.spacing = 8
         stack.translatesAutoresizingMaskIntoConstraints = false

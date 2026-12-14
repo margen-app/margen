@@ -128,6 +128,7 @@
                     </view>
                     <connections>
                         <outlet property="tableView" destination="mgn-LB-006" id="mgn-LB-034" />
+                        <outlet property="viewportBottomConstraint" destination="mgn-LB-033" id="mgn-LB-099" />
                         <outlet property="headerView" destination="mgn-LB-007" id="mgn-LB-035" />
                         <outlet property="headerContent" destination="mgn-LB-008" id="mgn-LB-050" />
                         <outlet property="brandIcon" destination="mgn-LB-045" id="mgn-LB-051" />
