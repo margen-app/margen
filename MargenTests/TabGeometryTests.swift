@@ -392,7 +392,7 @@ final class TabGeometryTests: XCTestCase {
         let container = try await store(populated: true)
         let home = makeHome(container.viewContext, streak: try makeStreak(), storyboard: true)
         let library = makeLibrary(container.viewContext, storyboard: true)
-        let repaso = RepasoHomeViewController(
+        let repaso = RepasoHomeViewController.instantiate(
             context: container.viewContext, onOpenLibrary: {}, onOpenRepaso: { _ in }, onOpenReader: { _, _ in }
         )
         let tabs = makeTabs(home: home, library: library, repaso: repaso)
@@ -1299,7 +1299,7 @@ final class TabGeometryTests: XCTestCase {
         }
         try context.save()
 
-        let review = RepasoHomeViewController(
+        let review = RepasoHomeViewController.instantiate(
             context: context, onOpenLibrary: {}, onOpenRepaso: { _ in }, onOpenReader: { _, _ in }
         )
         review.traitOverrides.preferredContentSizeCategory = .accessibilityExtraExtraExtraLarge
@@ -1336,7 +1336,7 @@ final class TabGeometryTests: XCTestCase {
         }
         try context.save()
         for category in categories {
-            let repaso = RepasoHomeViewController(
+            let repaso = RepasoHomeViewController.instantiate(
                 context: context, onOpenLibrary: {}, onOpenRepaso: { _ in }, onOpenReader: { _, _ in }
             )
             repaso.traitOverrides.preferredContentSizeCategory = category
@@ -1643,7 +1643,7 @@ final class IntegratedOfflineCaptureTests: XCTestCase {
                 streak.dismissCelebration()
                 let home = makeHome(context, streak: streak, storyboard: true, onOpenAccount: {})
                 let library = makeLibrary(context, storyboard: true)
-                let repaso = RepasoHomeViewController(
+                let repaso = RepasoHomeViewController.instantiate(
                     context: context, onOpenLibrary: {}, onOpenRepaso: { _ in }, onOpenReader: { _, _ in }
                 )
                 let tabs = makeTabs(home: home, library: library, repaso: repaso)
@@ -1745,7 +1745,7 @@ final class IntegratedOfflineCaptureTests: XCTestCase {
                 streak.recordOpen()
                 let home = makeHome(context, streak: streak, storyboard: true, onOpenAccount: {})
                 let library = makeLibrary(context, storyboard: true)
-                let repaso = RepasoHomeViewController(
+                let repaso = RepasoHomeViewController.instantiate(
                     context: context, onOpenLibrary: {}, onOpenRepaso: { _ in }, onOpenReader: { _, _ in }
                 )
                 let tabs = makeTabs(home: home, library: library, repaso: repaso)
@@ -1814,7 +1814,7 @@ final class IntegratedOfflineCaptureTests: XCTestCase {
                 let excerpt = try self.readingExcerpt(from: book, in: context)
                 let home = makeHome(context, streak: ReadingStreak(defaults: defaults), storyboard: true)
                 let library = makeLibrary(context, storyboard: true)
-                let repaso = RepasoHomeViewController(context: context, onOpenLibrary: {}, onOpenRepaso: { _ in },
+                let repaso = RepasoHomeViewController.instantiate(context: context, onOpenLibrary: {}, onOpenRepaso: { _ in },
                                                       onOpenReader: { _, _ in })
                 let tabs = makeTabs(home: home, library: library, repaso: repaso)
                 tabs.selectedIndex = AppTab.biblioteca.index
@@ -1884,7 +1884,7 @@ final class IntegratedOfflineCaptureTests: XCTestCase {
                 let excerpt = try self.readingExcerpt(from: book, in: context)
                 let home = makeHome(context, streak: ReadingStreak(defaults: defaults), storyboard: true)
                 let library = makeLibrary(context, storyboard: true)
-                let repaso = RepasoHomeViewController(context: context, onOpenLibrary: {}, onOpenRepaso: { _ in },
+                let repaso = RepasoHomeViewController.instantiate(context: context, onOpenLibrary: {}, onOpenRepaso: { _ in },
                                                      onOpenReader: { _, _ in })
                 let tabs = makeTabs(home: home, library: library, repaso: repaso)
                 try await self.withReaderState(in: context) {
@@ -2586,7 +2586,7 @@ final class IntegratedOfflineCaptureTests: XCTestCase {
     func testCaptureRepaso() async {
         await runGroup("repaso") {
             try await self.withLibrary([.epub]) { context, defaults, books, _ in
-                let repaso = RepasoHomeViewController(context: context, onOpenLibrary: {}, onOpenRepaso: { _ in },
+                let repaso = RepasoHomeViewController.instantiate(context: context, onOpenLibrary: {}, onOpenRepaso: { _ in },
                                                       onOpenReader: { _, _ in })
                 let tabs = makeTabs(home: makeHome(context, streak: ReadingStreak(defaults: defaults), storyboard: true),
                                     library: makeLibrary(context, storyboard: true), repaso: repaso)

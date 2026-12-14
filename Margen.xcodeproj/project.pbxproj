@@ -58,6 +58,7 @@
 		7DFF5836108146938F648256 /* ReadiumStreamer in Frameworks */ = {isa = PBXBuildFile; productRef = 2D0E658FC8A247AAAF533C7D /* ReadiumStreamer */; };
 		0189424A5A60FED329FA86A1 /* Inicio.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 0189424A5A60FED329FA86B1 /* Inicio.storyboard */; };
 		0189424A5A60FED329FA86A2 /* Biblioteca.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 0189424A5A60FED329FA86B2 /* Biblioteca.storyboard */; };
+		0189424A5A60FED329FA86C2 /* Repaso.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 0189424A5A60FED329FA86C1 /* Repaso.storyboard */; };
 		0189424A5A60FED329FA86A3 /* ReadingArtwork.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 0189424A5A60FED329FA86B3 /* ReadingArtwork.xcassets */; };
 		0189424A5A60FED329FA86A4 /* TabGeometryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0189424A5A60FED329FA86B4 /* TabGeometryTests.swift */; };
 		AC420000000000000000A001 /* PlusJakartaSans-Regular.ttf in Resources */ = {isa = PBXBuildFile; fileRef = AC420000000000000000B001 /* PlusJakartaSans-Regular.ttf */; };
@@ -139,6 +140,7 @@
 		C1A0DE0011223344556677B6 /* ReaderPageLayoutTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReaderPageLayoutTests.swift; sourceTree = "<group>"; };
 		0189424A5A60FED329FA86B1 /* Inicio.storyboard */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; path = Inicio.storyboard; sourceTree = "<group>"; };
 		0189424A5A60FED329FA86B2 /* Biblioteca.storyboard */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; path = Biblioteca.storyboard; sourceTree = "<group>"; };
+		0189424A5A60FED329FA86C1 /* Repaso.storyboard */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; path = Repaso.storyboard; sourceTree = "<group>"; };
 		0189424A5A60FED329FA86B3 /* ReadingArtwork.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = ReadingArtwork.xcassets; sourceTree = "<group>"; };
 		0189424A5A60FED329FA86B4 /* TabGeometryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TabGeometryTests.swift; sourceTree = "<group>"; };
 		AC420000000000000000B001 /* PlusJakartaSans-Regular.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "PlusJakartaSans-Regular.ttf"; sourceTree = "<group>"; };
@@ -294,6 +296,7 @@
 				F630C9A21E7B459A993B9012 /* CompanionDocumentArtworkView.swift */,
 				18BA218C723C9A3DF45CDD32 /* MargiGesture.swift */,
 				0189424A5A60FED329FA86B2 /* Biblioteca.storyboard */,
+				0189424A5A60FED329FA86C1 /* Repaso.storyboard */,
 				0189424A5A60FED329FA86B1 /* Inicio.storyboard */,
 				0189424A5A60FED329FA86B3 /* ReadingArtwork.xcassets */,
 				E7E0B7EBD9B94DAEBB976E98 /* LaunchView.swift */,
@@ -414,6 +417,7 @@
 			files = (
 				0189424A5A60FED329FA86A1 /* Inicio.storyboard in Resources */,
 				0189424A5A60FED329FA86A2 /* Biblioteca.storyboard in Resources */,
+				0189424A5A60FED329FA86C2 /* Repaso.storyboard in Resources */,
 				0189424A5A60FED329FA86A3 /* ReadingArtwork.xcassets in Resources */,
 				95CEF218612B783DED12A4F6 /* MargiGestures in Resources */,
 				AC420000000000000000A001 /* PlusJakartaSans-Regular.ttf in Resources */,

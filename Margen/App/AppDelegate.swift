@@ -249,7 +249,7 @@ final class RootContainerViewController: UIViewController {
             navigation.delegate = self
             navigation.setNavigationBarHidden(true, animated: false)
         }
-        let repaso = UINavigationController(rootViewController: RepasoHomeViewController(
+        let repaso = UINavigationController(rootViewController: RepasoHomeViewController.instantiate(
             context: context,
             onOpenLibrary: { [weak self] in self?.selectTab(.biblioteca) },
             onOpenRepaso: { [weak self] route in self?.pushRepasoRoute(route) },
