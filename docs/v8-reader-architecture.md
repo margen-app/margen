@@ -10,6 +10,20 @@ En Curl, UIKit aplica una transición entre imágenes de la página saliente y l
 
 Un `UIPageViewController` con `.pageCurl` aportaría arrastre interactivo y cancelación de hoja nativa. Su data source y ciclo de vida tendrían que coordinarse con la ventana de documento, el cambio de altura del reproductor, el rango seleccionado y la guía. V8 conserva esos contratos y usa Curl discreto por gesto o zona táctil. Cualquier sustitución debe comparar las tres transiciones, los inicios/finales y la estabilidad del ancla en el mismo dispositivo. [UIPageViewController](https://developer.apple.com/documentation/uikit/uipageviewcontroller)
 
+## Confirmación del ancla en V8.3.3
+
+| Estado | Autoridad y ciclo de vida |
+| --- | --- |
+| Página visible | La posición del viewport del paginador y sus vistas montadas. Durante un gesto o una animación se pueden ver partes de dos páginas. |
+| Página objetivo | El índice solicitado y la identidad de su vista montada, capturados al empezar un giro por toque. Para un swipe de Slide se toma la página alcanzada al terminar el arrastre o la desaceleración. |
+| Página confirmada | El paginador publica la identidad cuando UIKit termina el giro y el offset coincide con el destino. La composición, la alineación programática y una cancelación no generan avance. Una nueva geometría de viewport puede cancelar el giro y recomponer desde el ancla vigente. |
+| Primer fragmento | El compositor mantiene el orden editorial. La identidad de página combina el ID del primer bloque compuesto con el inicio UTF-16 de su porción renderizada. El fixture de texto coteja ese inicio con el primer fragmento que intersecta el viewport, teniendo en cuenta el recorte de sus ancestros. |
+| Ancla de sesión y persistencia | El controlador comprueba que la página confirmada todavía coincide con la composición. Guarda el bloque y offset de sesión y pide al modelo persistir el ID del párrafo original en Core Data. Al cambiar a Scroll, el lector restaura el bloque y su offset de sesión. Una reapertura usa el párrafo guardado, según el esquema existente. |
+
+La recuperación de un giro cancelado solicita layout en la raíz del lector para aplicar los cambios que se hubieran diferido. Durante la transición a Scroll, la restauración explícita precede al seguimiento normal del scroll. Las trazas de depuración registran origen de confirmación, índice, offset y valores de guardado con IDs privados. El fixture añade estado de transición, geometría e identidades sintéticas cuando falla.
+
+El [build 83.1](https://github.com/margen-app/margen/actions/runs/49166098323) mostró el párrafo 15 en Páginas y documentó el 16 en el guardado anterior a Scroll. El contrato nuevo corrige la dependencia del índice calculado en un callback y la falta de una identidad ligada al giro. Para atribuir el fallo histórico a una ruta concreta hace falta la reproducción con trazas de UIKit. [Diagnóstico y validación pendiente](v8-3-native-implementation.md#v833-native--integridad-lectora-y-ajustes-visuales)
+
 ## Qué se conserva del EPUB
 
 Margen usa Readium Swift Toolkit 3.11.1 con ReadiumShared y ReadiumStreamer fijados en el proyecto. El importador consume la secuencia de lectura y los locators del contenido para generar párrafos persistentes. La extracción de texto de esa versión presenta elementos con rol de cuerpo, y un selector `#id` puede ocultar que el elemento de origen es un `h1–h6` o un `blockquote`. También corta en saltos `br`. El lector no reproduce las CSS del EPUB, sus páginas fijas ni todos los pies, separadores y listas con estilo editorial.

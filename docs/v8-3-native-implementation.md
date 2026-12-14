@@ -104,7 +104,7 @@ Los dos Full del candidato de entrega inicial aprobaron **71/71 backend**. El á
 
 En Linux, el candidato pasó el análisis sintáctico de 62 archivos Swift, la comprobación del inventario de 210 métodos, XML y manifiesto, y la revisión de las catorce poses y 212 cuadros de los cinco APNG. Los **71 casos backend aprobaron** con PostgreSQL 18.7 temporal en loopback, sin omisiones. La compilación UIKit, la espera del fixture, los hit-tests y VoiceOver del nuevo SHA siguen pendientes en Apple.
 
-### Inventario actual
+### Inventario de V8.3.2
 
 - 210 métodos XCTest declarados y 71 casos backend. Evidencia prevista en [el manifiesto](../.github/scripts/visual_evidence.py), Full **95**, Visual **86**, OCR **1**, Inspect **27** recuperables de una ejecución anterior. Los dos modos de regresión lectora producen diagnósticos sin cuota PNG.
 - Seis modos en [el workflow](../.github/workflows/ios.yml), `reader-experience`, `reader-regressions`, `visual`, `full`, `ocr` e `inspect`.
@@ -142,9 +142,9 @@ El ZIP offline de Appetize 83.1 tiene 26 695 167 bytes y SHA-256 `8534d99138e5f2
 
 La revisión independiente de UIKit situó la discrepancia de ancla antes del retorno a Scroll y confirmó la estabilidad del consentimiento. QA cotejó logs, resultados XCTest, backend, los 95 PNG y el ZIP. Diseño comparó la galería nativa, los adjuntos de Reader Experience y los PNG de V8.3.2, y registró los dos hallazgos P1. Sigue pendiente el cotejo de ambas galerías Full. En iPhone quedan la hoja real a 430 pt, VoiceOver y su foco, teclado y rotación, toque físico del objetivo ampliado, persistencia tras reabrir, audio audible y rendimiento.
 
-## Orden de validación pendiente
+## Orden de validación previsto para V8.3.2
 
-La secuencia de esta publicación se detuvo en 83.1. Los comandos de abajo se conservan como procedimiento para una autorización posterior, tras resolver el bloqueo y los hallazgos visuales.
+La secuencia de esta publicación se detuvo en 83.1. Se conserva el procedimiento original. La [secuencia para V8.3.3](#orden-de-validación-de-v833) comienza con iOS 26.
 
 1. **En macOS con Xcode 16.4 e iOS 18.5**, ejecutar primero los dos métodos de abajo sobre el siguiente SHA publicado o el código local equivalente. Repetir la hoja con un viewport Apple real de 430 pt cuando esté disponible. Verificar las trazas `[ConsentGeometry]` y `[ConsentHit]`, la activación táctil y la exposición en VoiceOver por separado.
 2. **Publicar solo con autorización y lanzar `reader-experience/default`.** Verificar SHA y entorno, cero fallos en Explícalo tú y las regresiones de E10/E12, Folio, borrador de Repaso, selección y anclas. Un rerun de 81.1 conserva el SHA anterior. Usar el comando de nueva ejecución para validar el candidato actualizado.
@@ -192,3 +192,42 @@ xcodebuild test -project Margen.xcodeproj -scheme Margen \
 xcrun xcresulttool export attachments --path "$results_dir/Margen-V83.xcresult" \
   --output-path "$results_dir/capturas"
 ```
+
+
+## V8.3.3 Native · Integridad lectora y ajustes visuales
+
+La base publicada fue `ef9c955a04f342427b3ba5b2f42df0bd6406d710`. El informe del gate quedó en `c5fd4db` y el merge local `1a33ff7` incorporó `87ffd0704ad3db0a17c8ed94e37fd8771fb28639`. El conflicto en Explícalo tú se resolvió conservando el consentimiento explícito de la consulta y la comprobación separada del permiso de estadísticas antes de registrar una ayuda mostrada. Se incorporaron la actividad de lectura, escucha, importación, ayudas y repaso, las referencias opacas por instalación y cuenta, la lista de campos permitidos y la migración 003. La analítica del lector observa sus intervalos y sus ayudas. La persistencia del ancla sigue en el modelo del lector. [PR #19](https://github.com/margen-app/margen/pull/19)
+
+| Incidencia | Resultado de la investigación | Cambio y revisión local |
+| --- | --- | --- |
+| RI-01 | En 83.1 el párrafo 16 ya constaba como guardado mientras Páginas mostraba el 15. Al volver, Scroll abrió el 16 y lo mantuvo. Los registros no atribuyen el salto a un callback concreto. Slide recalculaba el índice de página desde el offset y el controlador resolvía ese índice sobre una composición mutable. Las esperas fijas del fixture también podían muestrear estados distintos entre runtimes. | `b007a4a` confirma la identidad de la vista montada al acabar el giro, preserva el ancla ante cancelaciones y restaura Scroll antes de volver a seguir sus callbacks. La prueba usa geometría en dos muestras consecutivas y consulta un SQLite temporal desde un contexto nuevo antes y después del cambio de modo. Se añadió la prueba de identidad del giro en ambos sentidos en los cuatro modos. [Arquitectura](v8-reader-architecture.md#confirmación-del-ancla-en-v833) |
+| VP-01 | En los PNG 82.1 y 83.1 la zona del botón está dibujada y su glifo está ausente. El lookup opcional sin alternativa de `chevron.up.chevron.up` es la hipótesis principal. Falta comprobar el valor devuelto por UIKit en esos runtimes. | `43eb0e1` elige `chevron.up.2` con alternativa `chevron.up` y modo plantilla. El test comprueba recurso, tinte, etiqueta y 44 × 44 pt. Se conserva la acción y el test que abre el reproductor. |
+| VP-02 | El PNG oscuro convertido a sRGB dio aproximadamente 1,05:1, con fondo muestreado `#EEE2F7` y glifo `#EEDAFD`. El par nominal oscuro `#2D2634` / `#EEDAFC` da aproximadamente 11,17:1 por cálculo. La discrepancia aparece en el estilo de configuración de UIKit. El PNG por sí solo no permite atribuirla a una transformación interna concreta. | `1a79ae4` aplica un fondo opaco y un título atribuido desde los mismos traits con un contorno de selección. El test comprueba 4,5:1 para los colores configurados, ambas apariencias, contraste aumentado y el crecimiento del título con Dynamic Type. El contraste efectivo y Reducir transparencia requieren captura del candidato. |
+
+Las referencias históricas conservan el mismo alcance. [Full 73.1](https://github.com/margen-app/margen/actions/runs/49021416864) registró el salto 15 → 16 al volver. [Reader Experience 81.1](https://github.com/margen-app/margen/actions/runs/49135763377) documentó el fallo del fixture modal por separado. [Reader Experience 82.1](https://github.com/margen-app/margen/actions/runs/49164979218) pasó el método de RI-01 y ambos casos de consentimiento. [Full 83.1](https://github.com/margen-app/margen/actions/runs/49166098323) pasó el consentimiento y registró las cuatro aserciones de RI-01.
+
+**Validación local en Arch Linux.** Pasaron el análisis sintáctico de los 62 Swift, `git diff --check`, los cuatro XML, el análisis OpenStep del proyecto Xcode y el cotejo de sus fuentes y del deployment target 17.0. Se comprobaron los seis modos y dos toolchains, la sintaxis Bash de los pasos del workflow y los recuentos del manifiesto. Se decodificaron 14 poses y los 212 cuadros de los cinco APNG, con hashes de APNG y ZIP maestro coincidentes. Los recursos, el proyecto y CI coinciden byte a byte con el candidato publicado.
+
+El inventario es de **214 métodos XCTest**. El merge llevó los 210 históricos a 211 al ampliar las comprobaciones de analítica. Se añadieron tres métodos de regresión y se ampliaron los de identidad programática y regreso a Scroll. Pasaron **72/72 casos backend**, sin omisiones, en PostgreSQL 18.7 temporal, con verificación de revocación, listas permitidas y campos privados. Se aplicaron las migraciones 001, 002 y 003 en una base separada. La segunda ejecución omitió las tres versiones ya registradas y se comprobó `analytics_consent.first_grant_observed_at`. La validación de Linux no compila con UIKit ni ejecuta XCTest.
+
+Se completaron las revisiones independientes de lectura, integración/backend, diseño/accesibilidad y QA. La revisión QA señaló que cancelar un giro debe invalidar el layout en la raíz para aplicar una recomposición diferida. Se incorporó esa corrección antes del commit RI-01. Las evidencias previstas siguen siendo **95 Full**, **86 Visual**, **1 OCR** y **27 recuperables con Inspect**. Los dos modos lectores exportan diagnósticos sin cuota PNG.
+
+### Orden de validación de V8.3.3
+
+Con autorización y después de comprobar ambos ancestros, publicar el `main` local por avance directo en la integración existente. Lanzar un modo por vez. Confirmar el SHA y el runtime efectivo de cada ejecución y detenerse si falla la etapa anterior.
+
+```bash
+integration=feat/sebastian-margen-v8-experience
+test "$(git branch --show-current)" = main &&
+git diff --quiet && git diff --cached --quiet &&
+git fetch origin &&
+git merge-base --is-ancestor origin/main main &&
+git merge-base --is-ancestor "origin/$integration" main &&
+git push origin "refs/heads/main:refs/heads/$integration"
+```
+
+1. `gh workflow run ios.yml --repo margen-app/margen --ref feat/sebastian-margen-v8-experience -f mode=reader-experience -f toolchain=ios26`. Incluye `ReaderInitialLayoutTests`, `ReaderFolioTests` y `TabGeometryTests`. Revisar las trazas de RI-01 con el runtime iOS 26.5 del fallo cuando esté disponible. `reader-regressions` solo incluye dos casos del reproductor y la guía de línea.
+2. `gh workflow run ios.yml --repo margen-app/margen --ref feat/sebastian-margen-v8-experience -f mode=full -f toolchain=ios26`. Revisar las capturas del chevrón y del selector, medir el par renderizado en oscuro, confirmar el resto de la experiencia nativa y verificar el ZIP de simulador.
+3. `gh workflow run ios.yml --repo margen-app/margen --ref feat/sebastian-margen-v8-experience -f mode=full -f toolchain=default`. Acreditar Xcode 16.4/iOS 18.5 sobre el nuevo SHA y cotejar ambas galerías Full. Usar Visual por separado solo si hace falta recuperar evidencia de una superficie.
+
+Quedan pendientes como recorridos separados la ejecución en Appetize, VoiceOver, el viewport real de 430 pt, la rotación y cancelación de un giro, la persistencia tras reabrir, el audio audible y rendimiento con Instruments. El test de estilos comprueba la identidad confirmada. La animación real de Curl y la transición con Reducir movimiento requieren una ejecución nativa.
