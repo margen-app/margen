@@ -2,9 +2,18 @@
 
 **14 de diciembre de 2026. Candidato apto para entregar:** `898d2c9959728ae32b8e46b39a025f30a0609569`. La etiqueta local `margen-cibertec-aprobado-898d2c9` apunta al mismo commit. El manifiesto del Full 89.1 registra éxito de XCTest para ese SHA, con Xcode 26.6 (17F113), SDK y simulador iOS 26.5 en iPhone 17 Pro. El recuento de referencia de la entrega es **214/214 XCTest** y la apertura manual del proyecto en ese simulador fue informada por el equipo. En esta auditoría se volvieron a ejecutar **72/72 pruebas backend**, incluidas las cuatro de integración contra PostgreSQL temporal, sin omisiones. [Full 89.1](https://github.com/margen-app/margen/actions/runs/49359091851/attempts/1).
 
-**Adaptaciones en main local, pendientes de validación en macOS:** `8c9e131` (Inicio y acceso a Cuenta) y `7a6e4b2` (Biblioteca). El HEAD que incorpora las adaptaciones todavía no sustituye al candidato etiquetado.
+**Validación académica.** Los commits `8c9e131` (Inicio y acceso a Cuenta) y `7a6e4b2` (Biblioteca) se publicaron por fast-forward en la rama de integración existente desde `5cf955b`. La primera ejecución fue [Reader Experience con iOS 26](https://github.com/margen-app/margen/actions/runs/49390067902), sobre el árbol exacto de Inicio y Biblioteca. Todo SHA académico debe completar Full con iOS 26 antes de sustituir al candidato etiquetado.
 
-La referencia local almacenada para `origin/main` era `87ffd0704ad3db0a17c8ed94e37fd8771fb28639`, merge del PR #19, antepasado del candidato. Al comenzar había 30 commits locales por delante y ninguno por detrás de esa referencia. El historial local no acredita el merge del PR #20. La actualización remota no obtuvo autorización y queda pendiente confirmar el estado actual del PR y de `origin/main`. El ref de origen que registra el artefacto Full acredita dónde se ejecutó CI, no la integración del PR.
+El último `git fetch` verificó que `origin/main` apuntaba a `fe22dd2bcca6bb65cce8f2223ea5f49fb8df9755`, merge del PR #20. Ese merge y `898d2c9` tienen el mismo árbol. El merge local `5cf955b` incorpora el historial de `origin/main` sin cambiar el árbol de las adaptaciones ni publicar en la rama principal.
+
+Desde esa primera validación se prepararon dos cambios independientes. Esta tabla describe las escenas implementadas. La sección histórica más abajo conserva la evidencia de la adaptación inicial.
+
+| Escena nueva | Controlador | Parte fija en Interface Builder | Parte que construye UIKit en código |
+| --- | --- | --- | --- |
+| [Repaso.storyboard](../Margen/Views/Repaso.storyboard), `61f8dce` | [RepasoHomeViewController](../Margen/Views/RepasoHomeView.swift) | Scroll, columna, marca y estado vacío, con `openLibrary` conectado a la pestaña Biblioteca. | Introducción animada de Margi, última lectura, selección de documentos y sesiones. Usa el mismo `NSManagedObjectContext` y las rutas originales. |
+| [Cuenta.storyboard](../Margen/Views/Cuenta.storyboard), `ee112c2` | [AccountViewController](../Margen/Views/AccountViewController.swift) | Scroll, columna, tarjeta cuando la cuenta no está configurada y acción de cerrar la hoja. | Presentación de invitado, formulario o sesión según el estado real, teclado y estadísticas con consentimiento. Usa los servicios compartidos. |
+
+La raíz todavía construye `UITabBarController` y tres `UINavigationController` con dependencias inyectadas. Las rutas hacia el lector y Repaso pasan identificadores en lugar de usar segues, y el modelo Core Data se define en código con sus migraciones originales. El lector conserva su contenedor y paginador. Estas diferencias con ViajesApp y TareasAppCCD quedan pendientes de una intervención separada con validación nativa.
 
 ## Qué exige la rúbrica
 
