@@ -140,11 +140,12 @@ recalcula cuando llega la confirmación.
 | Evento | Cuándo | Campos exactos |
 | --- | --- | --- |
 | `app_active` | Al activarse la app, como máximo una vez por día local y cuenta | `localDate` (`AAAA-MM-DD`), `timeZone` (identificador de zona) |
-| `import_finished` | Al terminar, fallar o cancelarse una importación manual o de ejemplo | `operationId`, `format` (`txt`/`epub`/`pdf`), `origin` (`manual`/`bundled_example`), `result` (`completed`/`failed`/`cancelled`) |
-| `reading_interval` | Cada 60 s con el lector visible en primer plano y al salir o pasar a segundo plano | `sessionId`, `format`, `startedAt`, `endedAt`, `seconds` |
-| `listening_interval` | Durante reproducción efectiva y al pausar, detener o cambiar de motor | `sessionId`, `format`, `voiceEngine` (`native`/`deepgram`), `startedAt`, `endedAt`, `seconds` |
-| `review_started` | Al guardar las preguntas de un intento | `questionCount` (sin ID de intento) |
-| `review_completed` | Al terminar un intento con la puntuación local | `questionCount`, `durationSeconds` (sin ID de intento) |
+| `import_finished` | Al terminar, fallar o cancelarse una importación manual o de ejemplo | `operationId`, `format` (`txt`/`epub`/`pdf`), `origin` (`manual`/`bundled_example`), `result` (`completed`/`failed`/`cancelled`), `documentId` opcional para importaciones completadas |
+| `reading_interval` | Cada 60 s con el lector visible en primer plano y al salir o pasar a segundo plano | `sessionId`, `format`, `startedAt`, `endedAt`, `seconds`, `documentId` opcional |
+| `listening_interval` | Durante reproducción efectiva y al pausar, detener o cambiar de motor | `sessionId`, `format`, `voiceEngine` (`native`/`deepgram`), `startedAt`, `endedAt`, `seconds`, `documentId` opcional |
+| `review_started` | Al guardar las preguntas de un intento | `questionCount`, `attemptId` opcional |
+| `review_completed` | Al completar por primera vez un intento guardado | `questionCount`, `durationSeconds`, `attemptId` opcional |
+| `help_shown` | Al mostrar un resultado nuevo en la hoja de ayuda visible | `action` (`pista`/`claro`/`explica`) |
 | `provider_usage` | En el backend por cada intento que llega al proveedor | `attemptId`, cuenta con consentimiento activo o `null` (decidido en la misma transacción que la inserción), `action`, `provider`, `model`, `outcome`, `latencyMs`, tokens informados y `usageKnown` |
 
 Nunca se envían ni se guardan nombres de archivo, títulos, rutas, párrafos,
@@ -158,6 +159,45 @@ La app no calcula un total combinado, así que los minutos solapados no se
 cuentan dos veces. La racha sigue la regla local existente de una apertura por
 día; el servidor puede unir días locales distintos sin recibir el historial del
 dispositivo.
+
+### Datos para el panel
+
+La app añade referencias opacas de documento e intento por cuenta e
+instalación. Las calcula con HMAC-SHA-256 y una clave que queda en el iPhone,
+con ámbitos distintos para documentos y repasos. El contrato v1 admite
+eventos de versiones anteriores sin esas referencias. Los eventos conservan
+su deduplicación por cuenta e ID de envío. En producción se aplica primero la
+[migración 003](../backend/migrations/003_activity_statistics.sql) con el backend,
+antes de distribuir la app que emite los nuevos eventos.
+
+- **Días de lectura o escucha y última actividad.** Usa la unión de intervalos
+  positivos de ambos tipos. Agrupa por día en la zona del panel y recorta los
+  intervalos que cruzan los límites del período.
+- **Adopción de voz, Repaso y ayudas.** Cuenta usuarios distintos por motor de
+  escucha, inicio o cierre de Repaso y acción de `help_shown`. Usa como base a
+  los lectores con actividad de lectura o escucha si la etiqueta dice «de los
+  lectores». Los intentos a proveedores siguen en `provider_usage`.
+- **Primera lectura y retorno en la segunda semana.** Para primera lectura tras
+  activar estadísticas, une el primer intervalo positivo a
+  `analytics_consent.first_grant_observed_at` y cuenta cohortes cuya ventana de
+  siete días cerró. La fecha se guarda en el primer otorgamiento observado por
+  el backend actualizado y se conserva en otorgamientos posteriores. Los
+  consentimientos históricos carecen de esta fecha hasta un nuevo
+  otorgamiento. Para retorno en la segunda semana, observa si una cuenta
+  vuelve a leer o escuchar entre los días 7 y 13 después de su primera
+  actividad observada y usa cohortes con la ventana completa.
+- **Documentos retomados y conversión por formato.** Une importaciones
+  completadas e intervalos por cuenta y `documentId`. Para retomados, busca
+  actividad en otro día en los siete días siguientes al primer uso observado.
+  Para conversión, cuenta los documentos importados con algún intervalo
+  asociado, incluso si se leyó la primera parte mientras terminaba la
+  importación. Los intervalos también cubren documentos que ya estaban en la
+  biblioteca.
+- **Finalización de Repaso.** Une inicios con cierres posteriores por cuenta y
+  `attemptId`. Agrupa por fecha de inicio. Un repaso antiguo puede tener un
+  cierre con referencia y un inicio histórico sin referencia. Calcula las
+  tasas de documentos y repasos sobre cohortes con las referencias
+  correspondientes y permite que el cierre caiga fuera del período de inicio.
 
 El consumo de IA se registra en el backend con los tokens que devuelve el
 proveedor. Se lee `usage` **antes** de validar el contenido generado: una

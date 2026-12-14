@@ -6,6 +6,7 @@ import { createPostgresStoreFromPool } from '../store.mjs';
 
 const connectionString = process.env.MARGEN_TEST_DATABASE_URL?.trim() || '';
 const migration = await readFile(new URL('../migrations/001_analytics.sql', import.meta.url), 'utf8');
+const activityMigration = await readFile(new URL('../migrations/003_activity_statistics.sql', import.meta.url), 'utf8');
 const statusMigration = await readFile(
   new URL('../migrations/002_account_status.sql', import.meta.url),
   'utf8'
@@ -31,6 +32,7 @@ test('PostgreSQL schema enforces account dedupe, consent, and anonymous spend re
   try {
     await pool.query(migration);
     await pool.query(statusMigration);
+    await pool.query(activityMigration);
 
     const store = createPostgresStoreFromPool(pool);
     const userA = randomUUID();
@@ -57,6 +59,26 @@ test('PostgreSQL schema enforces account dedupe, consent, and anonymous spend re
     assert.equal(consent.policyVersion, '2026-12-09');
     assert.match(consent.updatedAt, /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z$/);
 
+    const firstGrant = async () => (await pool.query(
+      'select first_grant_observed_at from analytics_consent where user_id = $1', [userA]
+    )).rows[0].first_grant_observed_at;
+    const initialGrantAt = await firstGrant();
+    assert.ok(initialGrantAt instanceof Date);
+
+    const help = await store.insertEvents({
+      userId: userA,
+      policyVersion: '2026-12-09',
+      events: [{
+        id: randomUUID(),
+        type: 'help_shown',
+        schemaVersion: 1,
+        occurredAt: new Date().toISOString(),
+        fields: { action: 'explica' },
+      }],
+    });
+    assert.equal(help.inserted, 1);
+    await pool.query("delete from analytics_events where event_type = 'help_shown'");
+
     // An idempotent grant retry keeps the observed version stable.
     const retriedGrant = await store.compareAndSetConsent({
       userId: userA,
@@ -77,6 +99,7 @@ test('PostgreSQL schema enforces account dedupe, consent, and anonymous spend re
       expectedUpdatedAt: consent.updatedAt,
     });
     assert.equal(revoked.outcome, 'applied');
+    assert.deepEqual(await firstGrant(), initialGrantAt);
     assert.equal(revoked.consent.granted, false);
     // These fixed-width UTC tokens preserve PostgreSQL microseconds.
     assert.ok(revoked.consent.updatedAt > consent.updatedAt);
@@ -113,6 +136,7 @@ test('PostgreSQL schema enforces account dedupe, consent, and anonymous spend re
       expectedUpdatedAt: revokedAgain.consent.updatedAt,
     });
     assert.equal(regranted.outcome, 'applied');
+    assert.deepEqual(await firstGrant(), initialGrantAt);
 
     // A retry of the active grant is unchanged if it gets the lock first.
     // If the revocation gets there first, the retry must lose the version check.
@@ -313,6 +337,7 @@ test('PostgreSQL consent gate serializes event inserts and usage attribution aga
   try {
     await pool.query(migration);
     await pool.query(statusMigration);
+    await pool.query(activityMigration);
     store = createPostgresStoreFromPool(pool);
     assert.ok(store);
 
@@ -512,6 +537,7 @@ test('PostgreSQL moderation bans, deletes, and keeps a tombstone that blocks res
   try {
     await pool.query(migration);
     await pool.query(statusMigration);
+    await pool.query(activityMigration);
     // The migration is additive and re-runnable: the server applies it on every
     // boot, and the version table only records it once.
     await pool.query(statusMigration);
@@ -693,6 +719,7 @@ test('PostgreSQL never recreates a tombstoned account from a late write', {
   try {
     await pool.query(migration);
     await pool.query(statusMigration);
+    await pool.query(activityMigration);
     const store = createPostgresStoreFromPool(pool);
 
     await store.beginAccountDeletion({ userId });

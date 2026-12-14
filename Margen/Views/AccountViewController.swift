@@ -214,10 +214,10 @@ final class AccountViewController: UIViewController {
 
         var statistics: [UIView] = [makeHeader("Estadísticas de uso")]
         statistics.append(makeNote(
-            "Si lo activas, Margen envía a su servidor solo actividad estructurada: días que abres la app, importaciones terminadas o fallidas por formato, segundos de lectura y de escucha, intentos de Repaso sin respuestas ni nota, y metadatos de las solicitudes de IA con el consumo real que informa el proveedor."
+            "Si lo activas, Margen envía a su servidor solo actividad estructurada: días que abres la app, importaciones por formato, segundos de lectura y de escucha, intentos de Repaso sin respuestas ni nota, ayudas que recibes y metadatos de las solicitudes de IA con el consumo real que informa el proveedor."
         ))
         statistics.append(makeNote(
-            "Nunca envía títulos, nombres de archivo, rutas, párrafos, texto reconocido, explicaciones, preguntas, respuestas, citas ni tu puntuación. Este permiso es independiente de la ayuda del fragmento, el audio en la nube y Repaso."
+            "Usa códigos por cuenta para reconocer el mismo documento o intento de Repaso. Nunca envía títulos, nombres de archivo, rutas, párrafos, texto reconocido, explicaciones, preguntas, respuestas, citas ni tu puntuación. Este permiso es independiente de la ayuda del fragmento, el audio en la nube y Repaso."
         ))
 
         let consentSwitch = UISwitch()

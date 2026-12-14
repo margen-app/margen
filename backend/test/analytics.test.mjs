@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createHmac, generateKeyPairSync, sign as signWithKey } from 'node:crypto';
+import { createHmac, generateKeyPairSync, randomUUID, sign as signWithKey } from 'node:crypto';
 import { createMargenServer } from '../app.mjs';
 import { createAnalyticsService } from '../analytics.mjs';
 import { createMemoryStore, createPostgresStoreFromPool } from '../store.mjs';
@@ -257,6 +257,48 @@ test('Repaso analytics accept aggregate counts without a review or source link',
 
   const [stored] = [...store.events.values()];
   assert.deepEqual(stored.fields, { questionCount: 3 });
+});
+
+test('analytics links imports, reading, listening, and review without source content', async (t) => {
+  const { base, store } = await start(t);
+  const token = identityToken();
+  const documentId = 'a'.repeat(64);
+  const attemptId = 'b'.repeat(64);
+  const startedAt = new Date(Date.now() - 60_000).toISOString();
+  const endedAt = new Date().toISOString();
+  const interval = { sessionId: USER_ID, format: 'epub', startedAt, endedAt, seconds: 60, documentId };
+  const imported = { operationId: USER_ID, format: 'epub', origin: 'manual', result: 'completed', documentId };
+  const events = [
+    event({ type: 'import_finished', fields: imported }),
+    event({ type: 'reading_interval', occurredAt: startedAt, fields: interval }),
+    event({ type: 'listening_interval', occurredAt: startedAt, fields: { ...interval, voiceEngine: 'native' } }),
+    event({ type: 'review_started', fields: { attemptId, questionCount: 3 } }),
+    event({ type: 'review_completed', fields: { attemptId, questionCount: 3, durationSeconds: 60 } }),
+    event({ type: 'help_shown', fields: { action: 'pista' } }),
+  ].map(item => ({ ...item, id: randomUUID() }));
+  assert.equal((await post(base, '/v1/analytics/events', { events }, token)).status, 403);
+  await grantConsent(base, token);
+
+  const first = await post(base, '/v1/analytics/events', { events }, token);
+  assert.equal(first.status, 200);
+  assert.deepEqual(await first.json(), { accepted: 6, inserted: 6 });
+  const retry = await post(base, '/v1/analytics/events', { events }, token);
+  assert.deepEqual(await retry.json(), { accepted: 6, inserted: 0 });
+
+  const stored = [...store.events.values()];
+  assert.deepEqual(stored.map(e => e.fields.documentId).filter(Boolean), Array(3).fill(documentId));
+  assert.deepEqual(stored.map(e => e.fields.attemptId).filter(Boolean), Array(2).fill(attemptId));
+  assert.deepEqual(stored.find(e => e.type === 'help_shown').fields, { action: 'pista' });
+
+  for (const invalid of [
+    event({ type: 'import_finished', fields: { ...imported, result: 'failed' } }),
+    event({ type: 'reading_interval', fields: { ...interval, documentId: USER_ID } }),
+    event({ type: 'review_started', fields: { attemptId, questionCount: 3, documentId } }),
+    event({ type: 'help_shown', fields: { action: 'repaso' } }),
+    event({ type: 'help_shown', fields: { action: 'claro', text: 'contenido' } }),
+  ]) {
+    assert.equal((await post(base, '/v1/analytics/events', { events: [invalid] }, token)).status, 400);
+  }
 });
 
 test('analytics bounds batches, event names, and consent policy versions', async (t) => {
