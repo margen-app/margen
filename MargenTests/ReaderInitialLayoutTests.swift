@@ -159,18 +159,30 @@ final class ReaderInitialLayoutTests: XCTestCase {
 
     @MainActor
     func testPageModeShowsVisiblePagesFlipsToADistinguishablePageAndReturnsToTheSameBlock() async throws {
-        let store = try await makeStore()
+        let previousSettings = ReaderSettings.load()
+        defer { previousSettings.save() }
+        var settings = previousSettings
+        settings.pageTurn = .slide
+        settings.save()
+
+        let storeURL = try temporaryDirectory().appendingPathComponent("reader.sqlite")
+        let store = Persistence.makeContainer(storeURL: storeURL)
+        try await Persistence.load(store)
+        AppServices.context = store.viewContext
         let id = try await importTXT(into: store, paragraphs: 60)
         let reader = try await makeWindowedReader(documentID: id)
-        await settle(seconds: 0.3)
+        let table = try XCTUnwrap(findView(ofType: UITableView.self, in: reader.view))
+        try await waitForGeometry("initial Scroll", layout: reader.view, diagnostic: { reader.positionDiagnostic }) {
+            reader.isChangingReadingMode || reader.isRestoringScrollPosition ? nil : self.visibleScrollGeometry(table)
+        }
 
         let scrollTopBefore = try firstVisibleRowText(in: reader)
 
         try switchMode(in: reader)
-        await settle(seconds: 0.8)
-        reader.view.layoutIfNeeded()
-
         let pager = try XCTUnwrap(findView(ofType: PagedReaderView.self, in: reader.view), "Pager is missing in page mode.")
+        try await waitForGeometry("opening Páginas", layout: reader.view, diagnostic: { reader.positionDiagnostic }) {
+            reader.isChangingReadingMode ? nil : self.visiblePageGeometry(pager, at: 0)
+        }
         XCTAssertFalse(pager.isHidden)
         XCTAssertGreaterThan(pager.bounds.height, 300, "Pager collapsed.")
         let pageScroll = try XCTUnwrap(scrollView(in: pager), "Pager has no scroll surface.")
@@ -204,8 +216,9 @@ final class ReaderInitialLayoutTests: XCTestCase {
         // Flip forward with the real edge tap zone: the next page must be a
         // different, fully laid-out page whose text is inside the viewport.
         reader.flipPage(at: CGPoint(x: pager.bounds.width * 0.9, y: 20), in: pager.bounds.size)
-        await settle(seconds: 0.4)
-        reader.view.layoutIfNeeded()
+        try await waitForGeometry("forward flip", layout: reader.view, diagnostic: { reader.positionDiagnostic }) {
+            self.visiblePageGeometry(pager, at: 1)
+        }
 
         XCTAssertEqual(pageScroll.contentOffset.x, pager.bounds.width, accuracy: 2, "The flip did not advance one full page.")
         let secondPage = try XCTUnwrap(
@@ -227,24 +240,36 @@ final class ReaderInitialLayoutTests: XCTestCase {
             XCTAssertGreaterThan(frame.height, 6, "Entered-page text \(text.prefix(24)) collapsed vertically.")
             XCTAssertTrue(frame.intersects(reader.view.bounds), "Entered text \(text.prefix(24)) sits outside the viewport: \(frame)")
         }
-        let enteredFirstText = try XCTUnwrap(secondPageTexts.first)
-        let pageContent = try XCTUnwrap(findView(ofType: ReaderBlockContentView.self, in: secondPage))
+        let pageContent = try XCTUnwrap(firstVisiblePageText(in: secondPage, viewport: pager))
+        let enteredFirstText = try XCTUnwrap(pageContent.readingTextView?.text)
         let enteredBlock = try XCTUnwrap(pageContent.block)
-        let document = try fetchDocument(id: id, in: store.viewContext)
-        XCTAssertEqual(document.lastParagraphID, enteredBlock.paragraphID, "The flip did not save the entered page.")
+        XCTAssertEqual(enteredFirstText, secondPageTexts.first)
+        let expected = ReaderPageID(firstBlockID: enteredBlock.id, firstTextOffset: enteredBlock.startUTF16)
+        XCTAssertEqual(secondPage.pageID, expected, "Composed versus rendered. \(reader.positionDiagnostic)")
+        let beforeScroll = try await readPersistedParagraph(id: id, in: store)
+        XCTAssertEqual(
+            beforeScroll, enteredBlock.paragraphID,
+            "The flip did not save the entered page. Visible \(expected). \(reader.positionDiagnostic)"
+        )
 
         // Back to scroll: the anchor must land on the block the flip left
         // current, not on the top of the book.
         try switchMode(in: reader)
-        await settle(seconds: 0.8)
+        try await waitForGeometry("return to Scroll", layout: reader.view, diagnostic: { reader.positionDiagnostic }) {
+            reader.isChangingReadingMode || reader.isRestoringScrollPosition ? nil : self.visibleScrollGeometry(table)
+        }
 
         let scrollTopAfter = try XCTUnwrap(firstVisibleRow(in: reader))
         XCTAssertEqual(
             scrollTopAfter.readingTextView?.text, enteredFirstText,
-            "Returning to scroll mode jumped to another block than the entered page."
+            "Returning to Scroll jumped to another block. Visible \(expected). \(reader.positionDiagnostic)"
         )
-        XCTAssertEqual(scrollTopAfter.block?.id, enteredBlock.id)
-        XCTAssertEqual(document.lastParagraphID, enteredBlock.paragraphID, "Restoring Scroll overwrote the saved position.")
+        XCTAssertEqual(scrollTopAfter.block?.id, enteredBlock.id, reader.positionDiagnostic)
+        let afterScroll = try await readPersistedParagraph(id: id, in: store)
+        XCTAssertEqual(
+            afterScroll, enteredBlock.paragraphID,
+            "Scroll did not retain the entered page. Stored before \(String(describing: beforeScroll)). \(reader.positionDiagnostic)"
+        )
     }
 
     func testSplitPageRestoresItsUTF16PositionInScrollWithSafeAreas() async throws {
@@ -440,7 +465,7 @@ final class ReaderInitialLayoutTests: XCTestCase {
         }
         let pages = ReaderPageLayout.pages(for: paragraphs, width: pager.bounds.width, height: pager.bounds.height)
         XCTAssertGreaterThan(pages.count, 2)
-        var committed: [Int] = []
+        var committed: [PagedReaderView.PageChange] = []
         pager.onPageChange = { committed.append($0) }
         pager.layoutIfNeeded()
         pager.recompose(pages: pages, anchor: 1)
@@ -448,7 +473,51 @@ final class ReaderInitialLayoutTests: XCTestCase {
         pager.setPage(2, animated: false)
         XCTAssertTrue(committed.isEmpty)
         pager.setPage(1)
-        XCTAssertEqual(committed, [1])
+        XCTAssertEqual(committed.map(\.index), [1])
+        XCTAssertEqual(committed.map(\.anchor), [pages[1].id])
+        let scroll = try XCTUnwrap(scrollView(in: pager))
+        pager.recompose(pages: Array(pages.dropFirst()), anchor: 0)
+        pager.scrollViewDidEndScrollingAnimation(scroll)
+        pager.scrollViewDidEndDecelerating(scroll)
+        XCTAssertEqual(committed.count, 1, "An unrelated callback reported progress for a new composition.")
+    }
+
+    func testPagerConfirmsTheRenderedPageInBothDirectionsForEveryTurnStyle() async throws {
+        let root = UIViewController()
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 393, height: 852))
+        self.window = window
+        window.rootViewController = root
+        window.makeKeyAndVisible()
+        let pager = PagedReaderView(frame: CGRect(x: 0, y: 0, width: 393, height: 520))
+        root.view.addSubview(pager)
+        pager.layoutIfNeeded()
+        let items = (0..<20).map { index -> ReaderDisplayItem in
+            let text = "Fragmento \(index) " + String(repeating: "para leer ", count: 24)
+            let block = ReadingBlock(
+                paragraphID: UUID(), index: 0, startUTF16: 0, endUTF16: text.utf16.count, text: text
+            )
+            return ReaderDisplayItem(block: block, kind: .body)
+        }
+        let pages = ReaderPageLayout.pages(for: items, width: pager.bounds.width, height: pager.bounds.height)
+        XCTAssertGreaterThan(pages.count, 2)
+
+        for style in ReaderSettings.PageTurn.allCases {
+            pager.turnStyle = style
+            var committed: [PagedReaderView.PageChange] = []
+            pager.onPageChange = { committed.append($0) }
+            pager.recompose(pages: pages, anchor: 1)
+            XCTAssertTrue(committed.isEmpty)
+            for index in [2, 1] {
+                pager.setPage(index)
+                try await waitForGeometry("\(style.rawValue) to page \(index)", layout: root.view, diagnostic: { pager.positionDiagnostic }) {
+                    self.visiblePageGeometry(pager, at: index)
+                }
+                let visible = try XCTUnwrap(pageViews(in: pager)[safe: index])
+                XCTAssertEqual(visible.pageID, pages[index].id)
+                XCTAssertEqual(committed.last?.anchor, visible.pageID, pager.positionDiagnostic)
+            }
+            XCTAssertEqual(committed.map(\.index), [2, 1], style.rawValue)
+        }
     }
 
     func testSpeechHighlightKeepsTheNativeSelectionAndRestoresTheAnnotation() throws {
@@ -996,6 +1065,77 @@ final class ReaderInitialLayoutTests: XCTestCase {
                   !text.convert(text.bounds, to: table).intersection(viewport).isEmpty else { return nil }
             return cell.content
         }.first
+    }
+
+    private func waitForGeometry(
+        _ step: String, layout: UIView, diagnostic: @MainActor () -> String,
+        observe: @MainActor () -> [CGRect]?
+    ) async throws {
+        let clock = ContinuousClock()
+        let deadline = clock.now + .seconds(5)
+        var previous: [CGRect]?
+        while clock.now < deadline {
+            layout.layoutIfNeeded()
+            let geometry = observe()
+            if let geometry, geometry == previous { return }
+            previous = geometry
+            // Observe a later run-loop turn without consulting the saved ID.
+            try await clock.sleep(for: .milliseconds(25))
+        }
+        throw ReaderGeometryTimeout(step: step, details: diagnostic())
+    }
+
+    private struct ReaderGeometryTimeout: LocalizedError {
+        let step: String
+        let details: String
+        var errorDescription: String? { "Reader geometry did not settle for \(step). \(details)" }
+    }
+
+    private func visiblePageGeometry(_ pager: PagedReaderView, at index: Int) -> [CGRect]? {
+        guard !pager.isHidden, !pager.hasPageTurnInProgress,
+              let scroll = scrollView(in: pager), pager.bounds.width > 0,
+              abs(scroll.contentOffset.x - pager.bounds.width * CGFloat(index)) <= 2,
+              let page = pageViews(in: pager)[safe: index],
+              let first = firstVisiblePageText(in: page, viewport: pager) else { return nil }
+        if #available(iOS 17.4, *), scroll.isScrollAnimating { return nil }
+        return [scroll.bounds, page.convert(page.bounds, to: pager), first.convert(first.bounds, to: pager)]
+    }
+
+    private func visibleScrollGeometry(_ table: UITableView) -> [CGRect]? {
+        let viewport = table.bounds.inset(by: table.adjustedContentInset)
+        guard !table.isHidden, table.bounds.height > 0,
+              let first = table.indexPathsForVisibleRows?.min(by: { $0.row < $1.row }),
+              let cell = table.cellForRow(at: first), !cell.isHidden,
+              !cell.frame.intersection(viewport).isEmpty else { return nil }
+        if #available(iOS 17.4, *), table.isScrollAnimating { return nil }
+        return [table.bounds, cell.frame, CGRect(origin: .zero, size: table.contentSize)]
+    }
+
+    private func firstVisiblePageText(in page: ReaderPageContentView, viewport: UIView) -> ReaderBlockContentView? {
+        var visible: [(ReaderBlockContentView, CGFloat)] = []
+        @MainActor func visit(_ view: UIView, clip: CGRect) {
+            guard !view.isHidden else { return }
+            let clip = view.clipsToBounds ? view.convert(view.bounds, to: viewport).intersection(clip) : clip
+            guard !clip.isEmpty else { return }
+            if let block = view as? ReaderBlockContentView, let text = block.readingTextView,
+               !text.isHidden, !text.text.isEmpty {
+                let frame = text.convert(text.bounds, to: viewport).intersection(clip)
+                if !frame.isEmpty { visible.append((block, frame.minY)) }
+            }
+            for child in view.subviews { visit(child, clip: clip) }
+        }
+        visit(page, clip: viewport.bounds)
+        return visible.min { $0.1 < $1.1 }?.0
+    }
+
+    private func readPersistedParagraph(id: UUID, in store: NSPersistentContainer) async throws -> UUID? {
+        let context = store.newBackgroundContext()
+        return try await context.perform {
+            let request = NSFetchRequest<ReadingDocument>(entityName: "ReadingDocument")
+            request.predicate = NSPredicate(format: "id == %@", id as CVarArg)
+            request.fetchLimit = 1
+            return try XCTUnwrap(context.fetch(request).first).lastParagraphID
+        }
     }
 
     @MainActor

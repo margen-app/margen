@@ -30,6 +30,7 @@ struct ReaderSpeechMark {
 /// reused unchanged from the previous interface.
 final class ReaderViewController: UIViewController {
     private static let timing = OSLog(subsystem: "Margen", category: .pointsOfInterest)
+    private static let positionLog = Logger(subsystem: "Margen", category: "ReaderPosition")
     private var audioStart: OSSignpostID?
     private var reportedFirstPage = false
     private var speechRenderScheduled = false
@@ -144,6 +145,7 @@ final class ReaderViewController: UIViewController {
     private var selectedBlockID: ReadingBlockID?
     private var pages: [ReaderPage] = []
     private var visiblePageIndex = 0
+    private var modeTransition: UUID?
     private var pageAnchor: ReaderPageID?
     private var annotationReturnAnchor: (block: ReadingBlockID, page: ReaderPageID?)?
     private var lastSpeechRequest: SpeechRequest?
@@ -251,6 +253,7 @@ final class ReaderViewController: UIViewController {
 
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
+        pager.cancelPageTurn()
         if hasReaderBarTint {
             navigationController?.navigationBar.tintColor = previousBarTint
             hasReaderBarTint = false
@@ -359,7 +362,8 @@ final class ReaderViewController: UIViewController {
         containerView.addSubview(tableView)
 
         pager.translatesAutoresizingMaskIntoConstraints = false
-        pager.onPageChange = { [weak self] index in self?.handlePageChange(index) }
+        pager.onPageChange = { [weak self] change in self?.handlePageChange(change) }
+        pager.onPageTurnCancelled = { [weak self] in self?.view.setNeedsLayout() }
         pager.onPageSwipe = { [weak self] direction in self?.flipPage(by: direction) }
         pager.onBlockTap = { [weak self] block, kind in
             guard kind != .image else { return }
@@ -806,9 +810,13 @@ final class ReaderViewController: UIViewController {
     /// geometry actually changed, like the previous page-signature task.
     private func recomposePagesIfChanged() {
         guard displayMode == .page else { return }
-        let items = model.displayItems()
         let width = pager.bounds.width
         let safeHeight = view.safeAreaLayoutGuide.layoutFrame.height
+        // A turn holds its composition through intermediate layouts. A new
+        // viewport cancels the turn and rebuilds from the last valid anchor.
+        if pager.hasPageTurnInProgress, let previous = lastPageSignature,
+           previous.width == width, previous.safeHeight == safeHeight { return }
+        let items = model.displayItems()
         let controlsArePresent = speech.activeBlockID != nil || isFindingNarration || speech.errorMessage != nil
             || selectedBlockID != nil || selectionActions != nil
         let height: CGFloat
@@ -965,6 +973,10 @@ final class ReaderViewController: UIViewController {
             lastReportedTopBlock = request.blockID
             lastScrollViewportHeight = tableView.bounds.height
             lastHandledScrollRequest = request
+            if isChangingReadingMode {
+                let saved = model.document?.lastParagraphID
+                Self.positionLog.debug("Restored Scroll with stored paragraph \(String(describing: saved), privacy: .private)")
+            }
         }
         guard let pageAnchor, pageAnchor.firstBlockID == request.blockID,
               let text = cell.content.readingTextView else { return }
@@ -1236,16 +1248,19 @@ final class ReaderViewController: UIViewController {
         } ?? pages.firstIndex(where: { !$0.items.isEmpty })
     }
 
-    private func handlePageChange(_ index: Int) {
-        guard displayMode == .page, pages.indices.contains(index) else { return }
+    private func handlePageChange(_ change: PagedReaderView.PageChange) {
+        let index = change.index
+        guard displayMode == .page, pages.indices.contains(index),
+              pages[index].id == change.anchor else { return }
+        let previous = model.document?.lastParagraphID
         visiblePageIndex = index
-        let page = pages[index]
-        pageAnchor = page.id
+        pageAnchor = change.anchor
         selectedBlockID = nil
         hideSelectionBar()
-        if let first = page.items.first {
-            model.didScroll(to: first.id)
-        }
+        model.didScroll(to: change.anchor.firstBlockID)
+        let stored = model.document?.lastParagraphID
+        Self.positionLog.debug("Page confirmed by \(change.source.rawValue, privacy: .public), index \(index), offset \(change.anchor.firstTextOffset), stored before \(String(describing: previous), privacy: .private), after \(String(describing: stored), privacy: .private)")
+        view.setNeedsLayout()
         if index >= pages.count - 1 {
             model.loadMoreAfter()
         }
@@ -1314,6 +1329,17 @@ final class ReaderViewController: UIViewController {
 
     // MARK: - Modes
 
+    var isChangingReadingMode: Bool { modeTransition != nil }
+    var isRestoringScrollPosition: Bool {
+        displayMode == .scroll && model.blockScrollRequest != lastHandledScrollRequest
+    }
+
+    var positionDiagnostic: String {
+        "mode=\(displayMode.rawValue) transitioning=\(isChangingReadingMode) restoring=\(isRestoringScrollPosition) index=\(visiblePageIndex) "
+            + "anchor=\(String(describing: pageAnchor)) block=\(String(describing: model.currentBlockID)) "
+            + "saved=\(String(describing: model.document?.lastParagraphID)) \(pager.positionDiagnostic)"
+    }
+
     @objc private func switchDisplayMode() {
         selectedBlockID = nil
         hideSelectionBar()
@@ -1321,6 +1347,8 @@ final class ReaderViewController: UIViewController {
         let trace = OSSignpostID(log: Self.timing)
         os_signpost(.begin, log: Self.timing, name: "Reading mode transition", signpostID: trace)
         let next: DisplayMode = displayMode == .scroll ? .page : .scroll
+        let transition = UUID()
+        modeTransition = transition
         if next == .scroll {
             model.revealCurrentBlock()
         }
@@ -1347,6 +1375,7 @@ final class ReaderViewController: UIViewController {
             }
         } completion: { _ in
             os_signpost(.end, log: Self.timing, name: "Reading mode transition", signpostID: trace)
+            if self.modeTransition == transition { self.modeTransition = nil }
         }
     }
 
@@ -2276,7 +2305,7 @@ extension ReaderViewController: UITableViewDelegate {
     /// scroll-position binding: only when the visible block changes.
     func scrollViewDidScroll(_ scrollView: UIScrollView) {
         guard scrollView === tableView,
-              displayMode == .scroll,
+              displayMode == .scroll, !isChangingReadingMode,
               !tableView.isHidden, !isApplyingReload,
               model.blockScrollRequest == lastHandledScrollRequest,
               scrollView.bounds.height > 0
@@ -2319,7 +2348,7 @@ extension ReaderViewController: UITableViewDelegate {
     }
 
     func scrollViewDidScrollToTop(_ scrollView: UIScrollView) {
-        guard scrollView === tableView, displayMode == .scroll,
+        guard scrollView === tableView, displayMode == .scroll, !isChangingReadingMode,
               !tableView.isHidden, !isApplyingReload,
               model.blockScrollRequest == lastHandledScrollRequest,
               let row = tableView.indexPathsForVisibleRows?.min(by: { $0.row < $1.row }),
@@ -2382,7 +2411,18 @@ final class PagedReaderView: UIView {
     var paperColor: UIColor = .systemBackground {
         didSet { scrollView.backgroundColor = paperColor }
     }
-    var onPageChange: ((Int) -> Void)?
+    struct PageChange {
+        enum Source: String {
+            case slide, paperTransition, instant, swipe
+        }
+
+        let index: Int
+        let anchor: ReaderPageID
+        let source: Source
+    }
+
+    var onPageChange: ((PageChange) -> Void)?
+    var onPageTurnCancelled: (() -> Void)?
     var onBlockTap: ((ReadingBlock, ParagraphKind) -> Void)?
     var onSelectParagraph: ((ReadingBlock) -> Void)?
     var onSurfaceTap: ((CGPoint) -> Void)?
@@ -2394,7 +2434,19 @@ final class PagedReaderView: UIView {
         didSet { scrollView.panGestureRecognizer.isEnabled = turnStyle == .slide }
     }
     private var transitionSurface: UIView?
-    private var pendingScrollIndex: Int?
+    private var pendingTurn: PageChange?
+    private var isDraggingPages = false
+    private var settledIndex: Int?
+    private var lastConfirmation: PageChange?
+
+    var hasPageTurnInProgress: Bool { pendingTurn != nil || isDraggingPages }
+
+    var positionDiagnostic: String {
+        "visible=\(visibleIndex()) target=\(String(describing: pendingTurn?.index)) "
+            + "settled=\(String(describing: settledIndex)) confirmed=\(String(describing: lastConfirmation?.index)) "
+            + "callback=\(lastConfirmation?.source.rawValue ?? "none") offset=\(scrollView.contentOffset) "
+            + "size=\(bounds.size) turn=\(turnStyle.rawValue) paperTransition=\(transitionSurface != nil) drag=\(isDraggingPages)"
+    }
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -2444,6 +2496,7 @@ final class PagedReaderView: UIView {
         isRecomposing = true
         defer { isRecomposing = false }
         cancelTransition()
+        settledIndex = nil
         installedPageIndices.removeAll()
         pageViews.forEach { $0.removeFromSuperview() }
         pageViews = pages.enumerated().map { index, page in
@@ -2485,30 +2538,40 @@ final class PagedReaderView: UIView {
         guard animated else {
             cancelTransition()
             preparePages(around: index)
+            settledIndex = index
             scrollView.setContentOffset(target, animated: false)
             return
         }
-        let previous = visibleIndex()
-        guard transitionSurface == nil, pendingScrollIndex == nil, previous != index else { return }
+        let previous = settledIndex ?? visibleIndex()
+        guard !hasPageTurnInProgress, previous != index else { return }
+        let style = UIAccessibility.isReduceMotionEnabled ? ReaderSettings.PageTurn.none : turnStyle
+        let anchor = pageViews[index].pageID
         preparePages(around: index)
-        switch UIAccessibility.isReduceMotionEnabled ? ReaderSettings.PageTurn.none : turnStyle {
+        switch style {
         case .slide:
-            pendingScrollIndex = index
-            scrollView.setContentOffset(target, animated: true)
+            let change = PageChange(index: index, anchor: anchor, source: .slide)
+            pendingTurn = change
+            if abs(scrollView.contentOffset.x - target.x) <= 1 {
+                confirmPage(change)
+            } else {
+                scrollView.setContentOffset(target, animated: true)
+            }
         case .curl, .fade:
-            let effect: UIView.AnimationOptions = turnStyle == .fade ? .transitionCrossDissolve
+            let change = PageChange(index: index, anchor: anchor, source: .paperTransition)
+            pendingTurn = change
+            let effect: UIView.AnimationOptions = style == .fade ? .transitionCrossDissolve
                 : index > previous ? .transitionCurlUp : .transitionCurlDown
-            turnPaper(to: target, index: index, style: effect)
+            turnPaper(to: target, change: change, style: effect)
         case .none:
             scrollView.setContentOffset(target, animated: false)
-            onPageChange?(index)
+            confirmPage(PageChange(index: index, anchor: anchor, source: .instant))
         }
     }
 
     /// UIKit transitions between two paper surfaces. The outgoing paper
     /// covers the live view while the incoming page is placed and drawn.
     /// The reader commits progress only once the new paper is visible.
-    private func turnPaper(to target: CGPoint, index: Int, style: UIView.AnimationOptions) {
+    private func turnPaper(to target: CGPoint, change: PageChange, style: UIView.AnimationOptions) {
         let outgoing = scrollView.snapshotView(afterScreenUpdates: false)
         let surface = UIView(frame: bounds)
         surface.backgroundColor = paperColor
@@ -2523,7 +2586,7 @@ final class PagedReaderView: UIView {
         scrollView.layoutIfNeeded()
         guard let outgoing, let incoming = scrollView.snapshotView(afterScreenUpdates: true) else {
             surface.removeFromSuperview()
-            onPageChange?(index)
+            confirmPage(change)
             return
         }
         incoming.frame = surface.bounds
@@ -2532,15 +2595,48 @@ final class PagedReaderView: UIView {
             from: outgoing, to: incoming,
             duration: style == .transitionCrossDissolve ? 0.22 : 0.38,
             options: [style, .curveEaseInOut]
-        ) { [weak self, weak surface] _ in
+        ) { [weak self, weak surface] finished in
             guard let self, let surface, self.transitionSurface === surface else { return }
-            self.cancelTransition()
-            self.onPageChange?(index)
+            if finished {
+                self.confirmPage(change)
+            } else {
+                self.restoreSettledPage()
+            }
         }
     }
 
+    private func confirmPage(_ change: PageChange) {
+        let expectedOffset = bounds.width * CGFloat(change.index)
+        guard !isRecomposing, pageViews.indices.contains(change.index),
+              pageViews[change.index].pageID == change.anchor,
+              abs(scrollView.contentOffset.x - expectedOffset) <= 1 else {
+            restoreSettledPage()
+            return
+        }
+        cancelTransition()
+        preparePages(around: change.index)
+        settledIndex = change.index
+        lastConfirmation = change
+        onPageChange?(change)
+    }
+
+    func cancelPageTurn() {
+        guard hasPageTurnInProgress else { return }
+        restoreSettledPage()
+    }
+
+    private func restoreSettledPage() {
+        if let settledIndex {
+            setPage(settledIndex, animated: false)
+        } else {
+            cancelTransition()
+        }
+        onPageTurnCancelled?()
+    }
+
     private func cancelTransition() {
-        pendingScrollIndex = nil
+        pendingTurn = nil
+        isDraggingPages = false
         transitionSurface?.removeFromSuperview()
         transitionSurface = nil
     }
@@ -2589,21 +2685,32 @@ extension PagedReaderView: UIScrollViewDelegate {
     }
 
     func scrollViewWillBeginDragging(_ scrollView: UIScrollView) {
-        pendingScrollIndex = nil
+        guard !isRecomposing else { return }
+        pendingTurn = nil
+        isDraggingPages = true
     }
 
     func scrollViewDidEndDecelerating(_ scrollView: UIScrollView) {
-        onPageChange?(visibleIndex())
+        confirmDraggedPage()
     }
 
     func scrollViewDidEndDragging(_ scrollView: UIScrollView, willDecelerate decelerate: Bool) {
-        if !decelerate { onPageChange?(visibleIndex()) }
+        if !decelerate { confirmDraggedPage() }
     }
 
     func scrollViewDidEndScrollingAnimation(_ scrollView: UIScrollView) {
-        guard pendingScrollIndex != nil else { return }
-        pendingScrollIndex = nil
-        onPageChange?(visibleIndex())
+        guard let pendingTurn, pendingTurn.source == .slide else { return }
+        confirmPage(pendingTurn)
+    }
+
+    private func confirmDraggedPage() {
+        guard isDraggingPages, !isRecomposing else { return }
+        let index = visibleIndex()
+        guard pageViews.indices.contains(index), index != settledIndex else {
+            restoreSettledPage()
+            return
+        }
+        confirmPage(PageChange(index: index, anchor: pageViews[index].pageID, source: .swipe))
     }
 }
 
@@ -2627,6 +2734,7 @@ final class ReaderPageContentView: UIView {
     private var contentViews: [(view: ReaderBlockContentView, item: ReaderPageItem)] = []
     private var overflowView: UIScrollView?
     private let page: ReaderPage
+    var pageID: ReaderPageID { page.id }
     private let annotationsByBlock: [ReadingBlockID: [NSRange]]
 
     init(
