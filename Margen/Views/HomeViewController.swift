@@ -206,12 +206,23 @@ final class HomeViewController: UIViewController {
             return
         }
         let button: UIButton = accountButton
-        var appearance = UIButton.Configuration.plain()
-        appearance.image = UIImage(systemName: "person.crop.circle")
-        appearance.baseForegroundColor = Companion.text
-        appearance.background.backgroundColor = Companion.inset
-        appearance.cornerStyle = .capsule
-        button.configuration = appearance
+        button.setTitle(nil, for: .normal)
+        button.backgroundColor = Companion.inset
+        button.layer.cornerRadius = 22
+        button.layer.cornerCurve = .continuous
+
+        let symbol = UIImage.SymbolConfiguration(pointSize: 20)
+        let icon = UIImageView(image: UIImage(systemName: "person.crop.circle", withConfiguration: symbol))
+        icon.tintColor = Companion.text
+        icon.isUserInteractionEnabled = false
+        icon.isAccessibilityElement = false
+        icon.accessibilityIdentifier = "Inicio.Cuenta.Icono"
+        icon.translatesAutoresizingMaskIntoConstraints = false
+        button.addSubview(icon)
+        NSLayoutConstraint.activate([
+            icon.centerXAnchor.constraint(equalTo: button.centerXAnchor),
+            icon.centerYAnchor.constraint(equalTo: button.centerYAnchor),
+        ])
         button.accessibilityLabel = "Cuenta"
         button.accessibilityIdentifier = "Inicio.Cuenta"
         button.accessibilityHint = "Abre el inicio de sesión y las estadísticas opcionales."

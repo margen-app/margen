@@ -1551,6 +1551,10 @@ final class IntegratedOfflineCaptureTests: XCTestCase {
                     let button = try XCTUnwrap(view("Inicio.Cuenta", in: home.view) as? UIButton)
                     XCTAssertGreaterThanOrEqual(button.bounds.width, 44)
                     XCTAssertGreaterThanOrEqual(button.bounds.height, 44)
+                    let icon = try XCTUnwrap(view("Inicio.Cuenta.Icono", in: button) as? UIImageView)
+                    XCTAssertNotNil(icon.image)
+                    XCTAssertFalse(icon.bounds.isEmpty)
+                    XCTAssertTrue(button.bounds.contains(icon.frame))
                     button.sendActions(for: .primaryActionTriggered)
                     XCTAssertTrue(requestedAccount)
 
