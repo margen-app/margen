@@ -1289,6 +1289,9 @@ final class ReaderViewController: UIViewController {
     }
 
     private func flipPage(by offset: Int) {
+        guard displayMode == .page, !pager.hasPageTurnInProgress else { return }
+        view.layoutIfNeeded()
+        recomposePagesIfChanged()
         let next = visiblePageIndex + offset
         if pages.indices.contains(next) {
             pager.setPage(next)
@@ -1337,7 +1340,8 @@ final class ReaderViewController: UIViewController {
     var positionDiagnostic: String {
         "mode=\(displayMode.rawValue) transitioning=\(isChangingReadingMode) restoring=\(isRestoringScrollPosition) index=\(visiblePageIndex) "
             + "anchor=\(String(describing: pageAnchor)) block=\(String(describing: model.currentBlockID)) "
-            + "saved=\(String(describing: model.document?.lastParagraphID)) \(pager.positionDiagnostic)"
+            + "saved=\(String(describing: model.document?.lastParagraphID)) "
+            + "compositionHeight=\(String(describing: lastPageSignature?.height)) \(pager.positionDiagnostic)"
     }
 
     @objc private func switchDisplayMode() {
@@ -1362,6 +1366,10 @@ final class ReaderViewController: UIViewController {
             // Apply the bar's new height before restoring a table position or
             // composing a page for the new viewport.
             self.bottomBar.configure(state: self.bottomBarState())
+            if next == .page {
+                self.view.setNeedsLayout()
+                self.view.layoutIfNeeded()
+            }
             self.renderContent(animated: true)
             if next == .scroll {
                 // Discard an unfinished turn and leave the hidden pager on
@@ -2203,7 +2211,9 @@ final class ReaderViewController: UIViewController {
             if let contextLabel = model.sectionContextLabel {
                 state.sectionCue = (label: contextLabel, isPDF: model.format == .pdf)
             }
-            if !pages.isEmpty { state.pageNumber = "Pág. \(visiblePageIndex + 1) del tramo" }
+            // Reserve the indicator before composing the first page. Using
+            // pages here would size that composition with the Scroll viewport.
+            if model.currentBlockID != nil { state.pageNumber = "Pág. \(visiblePageIndex + 1) del tramo" }
         }
         // The selected block's actions sit in the same predictable place in
         // both modes: this bottom bar row.

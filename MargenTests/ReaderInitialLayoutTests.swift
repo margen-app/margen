@@ -215,6 +215,8 @@ final class ReaderInitialLayoutTests: XCTestCase {
 
         // Flip forward with the real edge tap zone: the next page must be a
         // different, fully laid-out page whose text is inside the viewport.
+        let initialSize = pager.bounds.size
+        let destinationBeforeTurn = try XCTUnwrap(pages[safe: 1]).pageID
         reader.flipPage(at: CGPoint(x: pager.bounds.width * 0.9, y: 20), in: pager.bounds.size)
         try await waitForGeometry("forward flip", layout: reader.view, diagnostic: { reader.positionDiagnostic }) {
             self.visiblePageGeometry(pager, at: 1)
@@ -227,6 +229,8 @@ final class ReaderInitialLayoutTests: XCTestCase {
             },
             "The flipped page is missing from the viewport."
         )
+        XCTAssertEqual(pager.bounds.size, initialSize, reader.positionDiagnostic)
+        XCTAssertEqual(secondPage.pageID, destinationBeforeTurn, "The destination changed during the turn. \(reader.positionDiagnostic)")
         let secondPageTexts = texts(in: secondPage).filter { !$0.isEmpty }
         XCTAssertFalse(secondPageTexts.isEmpty, "The entered page shows no text.")
         XCTAssertNotEqual(
