@@ -72,6 +72,11 @@ final class AccountViewController: UIViewController {
         view.backgroundColor = Style.canvas
         Style.styleNavigation(navigationItem)
         navigationItem.largeTitleDisplayMode = .never
+        navigationItem.rightBarButtonItem = UIBarButtonItem(
+            barButtonSystemItem: .close,
+            target: self,
+            action: #selector(closeAccount)
+        )
         configureFields()
         configureLayout()
 
@@ -317,7 +322,7 @@ final class AccountViewController: UIViewController {
 
     // MARK: - Actions
 
-    @IBAction private func closeAccount() {
+    @objc private func closeAccount() {
         dismiss(animated: true)
     }
 

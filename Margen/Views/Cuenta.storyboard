@@ -24,11 +24,11 @@
                                             <stackView translatesAutoresizingMaskIntoConstraints="NO" axis="vertical" spacing="10" userLabel="Cuenta sin configurar" id="mgn-CT-006">
                                                 <rect key="frame" x="0" y="0" width="353" height="109"/>
                                                 <subviews>
-                                                    <label translatesAutoresizingMaskIntoConstraints="NO" text="Cuentas no configuradas" lineBreakMode="wordWrap" numberOfLines="0" adjustsFontForContentSizeCategory="YES" id="mgn-CT-007">
+                                                    <label translatesAutoresizingMaskIntoConstraints="NO" opaque="NO" text="Cuentas no configuradas" lineBreakMode="wordWrap" numberOfLines="0" adjustsFontForContentSizeCategory="YES" id="mgn-CT-007">
                                                         <rect key="frame" x="16" y="16" width="321" height="24"/>
                                                         <fontDescription key="fontDescription" type="boldSystem" pointSize="20"/>
                                                     </label>
-                                                    <label translatesAutoresizingMaskIntoConstraints="NO" text="Esta compilación no tiene un proyecto de Supabase. Todo el contenido local sigue disponible." lineBreakMode="wordWrap" numberOfLines="0" adjustsFontForContentSizeCategory="YES" id="mgn-CT-008">
+                                                    <label translatesAutoresizingMaskIntoConstraints="NO" opaque="NO" text="Esta compilación no tiene un proyecto de Supabase. Todo el contenido local sigue disponible." lineBreakMode="wordWrap" numberOfLines="0" adjustsFontForContentSizeCategory="YES" id="mgn-CT-008">
                                                         <rect key="frame" x="16" y="50" width="321" height="43"/>
                                                         <fontDescription key="fontDescription" type="system" pointSize="13"/>
                                                     </label>
@@ -60,13 +60,7 @@
                             <constraint firstItem="mgn-CT-004" firstAttribute="bottom" secondItem="mgn-CT-017" secondAttribute="bottom" id="mgn-CT-021"/>
                         </constraints>
                     </view>
-                    <navigationItem key="navigationItem" title="Cuenta" id="mgn-CT-022">
-                        <barButtonItem key="rightBarButtonItem" systemItem="close" id="mgn-CT-023">
-                            <connections>
-                                <action selector="closeAccount" destination="mgn-CT-002" id="mgn-CT-024"/>
-                            </connections>
-                        </barButtonItem>
-                    </navigationItem>
+                    <navigationItem key="navigationItem" title="Cuenta" id="mgn-CT-022"/>
                     <connections>
                         <outlet property="scrollView" destination="mgn-CT-004" id="mgn-CT-025"/>
                         <outlet property="contentStack" destination="mgn-CT-005" id="mgn-CT-026"/>

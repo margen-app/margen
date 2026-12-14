@@ -31,7 +31,7 @@
                                                             <constraint firstAttribute="height" constant="32" id="mgn-RP-009"/>
                                                         </constraints>
                                                     </imageView>
-                                                    <label translatesAutoresizingMaskIntoConstraints="NO" text="Margen" lineBreakMode="wordWrap" numberOfLines="0" adjustsFontForContentSizeCategory="YES" id="mgn-RP-010">
+                                                    <label translatesAutoresizingMaskIntoConstraints="NO" opaque="NO" text="Margen" lineBreakMode="wordWrap" numberOfLines="0" adjustsFontForContentSizeCategory="YES" id="mgn-RP-010">
                                                         <rect key="frame" x="41" y="8" width="320" height="16"/>
                                                         <fontDescription key="fontDescription" type="boldSystem" pointSize="13"/>
                                                     </label>
@@ -40,11 +40,11 @@
                                             <stackView translatesAutoresizingMaskIntoConstraints="NO" axis="vertical" spacing="11" userLabel="Biblioteca vacía" id="mgn-RP-011">
                                                 <rect key="frame" x="0" y="56" width="361" height="118"/>
                                                 <subviews>
-                                                    <label translatesAutoresizingMaskIntoConstraints="NO" text="Primero, una lectura" lineBreakMode="wordWrap" numberOfLines="0" adjustsFontForContentSizeCategory="YES" id="mgn-RP-012">
+                                                    <label translatesAutoresizingMaskIntoConstraints="NO" opaque="NO" text="Primero, una lectura" lineBreakMode="wordWrap" numberOfLines="0" adjustsFontForContentSizeCategory="YES" id="mgn-RP-012">
                                                         <rect key="frame" x="0" y="0" width="361" height="21"/>
                                                         <fontDescription key="fontDescription" type="boldSystem" pointSize="17"/>
                                                     </label>
-                                                    <label translatesAutoresizingMaskIntoConstraints="NO" text="Abre un texto y vuelve a repasar cuando hayas leído una sección." lineBreakMode="wordWrap" numberOfLines="0" adjustsFontForContentSizeCategory="YES" id="mgn-RP-013">
+                                                    <label translatesAutoresizingMaskIntoConstraints="NO" opaque="NO" text="Abre un texto y vuelve a repasar cuando hayas leído una sección." lineBreakMode="wordWrap" numberOfLines="0" adjustsFontForContentSizeCategory="YES" id="mgn-RP-013">
                                                         <rect key="frame" x="0" y="32" width="361" height="31"/>
                                                         <fontDescription key="fontDescription" type="system" pointSize="13"/>
                                                     </label>

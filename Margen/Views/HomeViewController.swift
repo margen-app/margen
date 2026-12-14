@@ -615,6 +615,10 @@ final class HomeRitualScene: UIView {
 
     override func awakeFromNib() {
         super.awakeFromNib()
+        // The decoration reads the laid-out hero height. Start without the
+        // canvas frames so the preview cannot define its first clipping area.
+        content.frame = .zero
+        content.arrangedSubviews.first?.frame = .zero
         styleBackdrop()
     }
 
