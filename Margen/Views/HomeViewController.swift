@@ -46,12 +46,16 @@ final class HomeViewController: UIViewController {
     @IBOutlet private var reviewButton: UIButton! = UIButton(type: .system)
     @IBOutlet private var streakContainer: UIStackView! = UIStackView()
 
-    private let welcome = UIStackView()
-    private let ritualScene = HomeRitualScene()
+    @IBOutlet private var accountButton: UIButton! = UIButton(type: .system)
+    @IBOutlet private var identityDivider: UIView! = UIView()
+    @IBOutlet private var ritualScene: HomeRitualScene! = HomeRitualScene()
+    @IBOutlet private var welcome: UIStackView! = UIStackView()
+    @IBOutlet private var welcomeArtwork: UIView! = UIView()
+    @IBOutlet private var contentLeading: NSLayoutConstraint?
+    @IBOutlet private var contentTrailing: NSLayoutConstraint?
+
     private let welcomeMargi = MargiView(context: .reading)
-    private var welcomeArtworkWidth: NSLayoutConstraint?
-    private var contentLeading: NSLayoutConstraint?
-    private var contentTrailing: NSLayoutConstraint?
+    @IBOutlet private var welcomeArtworkWidth: NSLayoutConstraint?
 
     private let streakCard: StreakCardView
     private let importBanner = UIView()
@@ -124,9 +128,9 @@ final class HomeViewController: UIViewController {
         if contentStack.superview == nil {
             buildProgrammaticLayout()
         }
-        constrainScrollContent()
+        configureScrolling()
         styleLayout()
-        installAccountButton()
+        styleAccountButton()
 
         try? fetchedResultsController.performFetch()
 
@@ -196,9 +200,12 @@ final class HomeViewController: UIViewController {
 
     // MARK: - Layout
 
-    private func installAccountButton() {
-        guard let onOpenAccount, let brand = wordmarkLabel.superview as? UIStackView else { return }
-        let button = UIButton(type: .system, primaryAction: UIAction { _ in onOpenAccount() })
+    private func styleAccountButton() {
+        guard onOpenAccount != nil else {
+            accountButton.removeFromSuperview()
+            return
+        }
+        let button: UIButton = accountButton
         var appearance = UIButton.Configuration.plain()
         appearance.image = UIImage(systemName: "person.crop.circle")
         appearance.baseForegroundColor = Companion.text
@@ -209,14 +216,9 @@ final class HomeViewController: UIViewController {
         button.accessibilityIdentifier = "Inicio.Cuenta"
         button.accessibilityHint = "Abre el inicio de sesión y las estadísticas opcionales."
         wordmarkLabel.setContentHuggingPriority(.defaultLow, for: .horizontal)
-        brand.addArrangedSubview(button)
-        NSLayoutConstraint.activate([
-            button.widthAnchor.constraint(equalToConstant: 44),
-            button.heightAnchor.constraint(equalToConstant: 44),
-        ])
     }
 
-    private func constrainScrollContent() {
+    private func configureScrolling() {
         if #available(iOS 26.0, *) {
             // Extend only the lower edge. UIKit adds the tab bar's safe area
             // once, so the last control can scroll above the glass.
@@ -228,21 +230,6 @@ final class HomeViewController: UIViewController {
         }
         scrollView.contentInset.bottom = 40
         scrollView.clipsToBounds = true
-
-        // Both content edges are required so stack/button fitting cannot shrink the column.
-        contentStack.translatesAutoresizingMaskIntoConstraints = false
-        let content = scrollView.contentLayoutGuide
-        let leading = contentStack.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: Theme.margin)
-        let trailing = contentStack.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -Theme.margin)
-        contentLeading = leading
-        contentTrailing = trailing
-        NSLayoutConstraint.activate([
-            content.widthAnchor.constraint(equalTo: scrollView.frameLayoutGuide.widthAnchor),
-            leading,
-            trailing,
-            contentStack.topAnchor.constraint(equalTo: content.topAnchor, constant: 16),
-            contentStack.bottomAnchor.constraint(equalTo: content.bottomAnchor),
-        ])
     }
 
     private func styleLayout() {
@@ -260,7 +247,8 @@ final class HomeViewController: UIViewController {
         Theme.style(introLabel, as: .subheadline)
         introLabel.textColor = Companion.ritualDetail
         introLabel.accessibilityIdentifier = "Inicio.Descripción"
-        installWelcome()
+        identityDivider.backgroundColor = Companion.rule
+        installWelcomeArtwork()
         emptyLibraryCard.apply(
             title: "Tu primera lectura",
             detail: "Encuentra tus documentos e importa nuevos textos.",
@@ -290,67 +278,31 @@ final class HomeViewController: UIViewController {
         }
     }
 
-    private func installWelcome() {
-        guard let identity = headingLabel.superview as? UIStackView,
-              let index = contentStack.arrangedSubviews.firstIndex(of: continueCard) else { return }
-        headingLabel.removeFromSuperview()
-        introLabel.removeFromSuperview()
-        continueCard.removeFromSuperview()
-        emptyLibraryCard.removeFromSuperview()
-
-        let copy = UIStackView(arrangedSubviews: [headingLabel, introLabel])
-        copy.axis = .vertical
-        copy.spacing = 7
-        copy.alignment = .fill
-        let art = makeWelcomeArtwork()
-        welcome.addArrangedSubview(copy)
-        welcome.addArrangedSubview(art)
-        welcome.spacing = 6
+    private func installWelcomeArtwork() {
         welcome.isLayoutMarginsRelativeArrangement = true
         welcome.directionalLayoutMargins = .init(top: 17, leading: 15, bottom: 9, trailing: 15)
-        welcomeArtworkWidth = art.widthAnchor.constraint(equalTo: welcome.layoutMarginsGuide.widthAnchor, multiplier: 0.4)
-        ritualScene.content.addArrangedSubview(welcome)
-        ritualScene.content.addArrangedSubview(continueCard)
-        ritualScene.content.addArrangedSubview(emptyLibraryCard)
-        contentStack.insertArrangedSubview(ritualScene, at: index)
-        identity.addArrangedSubview(Companion.divider())
-        identity.spacing = 8
-    }
-
-    private func makeWelcomeArtwork() -> UIView {
-        let scene = UIView()
-        scene.accessibilityElementsHidden = true
+        welcomeArtwork.accessibilityElementsHidden = true
         let art = welcomeMargi
         art.accessibilityIdentifier = "Inicio.Margi"
         art.translatesAutoresizingMaskIntoConstraints = false
-        scene.addSubview(art)
-        let preferredArtWidth = art.widthAnchor.constraint(equalTo: scene.widthAnchor)
+        welcomeArtwork.addSubview(art)
+        let preferredArtWidth = art.widthAnchor.constraint(equalTo: welcomeArtwork.widthAnchor)
         preferredArtWidth.priority = .defaultHigh
         NSLayoutConstraint.activate([
-            scene.heightAnchor.constraint(equalToConstant: 146),
-            art.centerXAnchor.constraint(equalTo: scene.centerXAnchor),
-            art.widthAnchor.constraint(lessThanOrEqualTo: scene.widthAnchor),
+            art.centerXAnchor.constraint(equalTo: welcomeArtwork.centerXAnchor),
+            art.widthAnchor.constraint(lessThanOrEqualTo: welcomeArtwork.widthAnchor),
             art.widthAnchor.constraint(lessThanOrEqualToConstant: 172),
             preferredArtWidth,
-            art.topAnchor.constraint(equalTo: scene.topAnchor),
-            art.bottomAnchor.constraint(equalTo: scene.bottomAnchor),
+            art.topAnchor.constraint(equalTo: welcomeArtwork.topAnchor),
+            art.bottomAnchor.constraint(equalTo: welcomeArtwork.bottomAnchor),
         ])
-        return scene
     }
 
     private func installReadingActions() {
         let buttons: [UIButton] = [importShortcut, goToLibraryButton, reviewButton]
         for button in buttons {
-            button.removeFromSuperview()
             button.setTitle(nil, for: .normal)
             button.contentHorizontalAlignment = .leading
-        }
-        shortcuts.addArrangedSubview(importShortcut)
-        shortcuts.addArrangedSubview(reviewButton)
-        shortcuts.removeFromSuperview()
-        if let sceneIndex = contentStack.arrangedSubviews.firstIndex(of: ritualScene) {
-            contentStack.insertArrangedSubview(shortcuts, at: sceneIndex + 1)
-            contentStack.insertArrangedSubview(goToLibraryButton, at: sceneIndex + 2)
         }
         contentStack.setCustomSpacing(12, after: ritualScene)
         contentStack.setCustomSpacing(4, after: shortcuts)
@@ -384,21 +336,33 @@ final class HomeViewController: UIViewController {
     /// controls laid out in the Inicio scene.
     private func buildProgrammaticLayout() {
         wordmarkLabel.text = "Margen"
-        headingLabel.text = "Mi Margen"
-        introLabel.text = "Tu espacio para entender más."
 
         let brand = UIStackView(arrangedSubviews: [brandIcon, wordmarkLabel])
         brand.alignment = .center
         brand.spacing = MargenTheme.Spacing.s
-        let header = UIStackView(arrangedSubviews: [brand, headingLabel, introLabel])
+        brand.addArrangedSubview(accountButton)
+        let header = UIStackView(arrangedSubviews: [brand, identityDivider])
         header.axis = .vertical
-        header.spacing = 12
-        let shortcutButtons: [UIButton] = [importShortcut, goToLibraryButton, reviewButton]
+        header.spacing = 8
+
+        let copy = UIStackView(arrangedSubviews: [headingLabel, introLabel])
+        copy.axis = .vertical
+        copy.spacing = 7
+        welcome.addArrangedSubview(copy)
+        welcome.addArrangedSubview(welcomeArtwork)
+        welcome.spacing = 6
+        welcomeArtworkWidth = welcomeArtwork.widthAnchor.constraint(
+            equalTo: welcome.layoutMarginsGuide.widthAnchor, multiplier: 0.4
+        )
+        ritualScene.content.addArrangedSubview(welcome)
+        ritualScene.content.addArrangedSubview(continueCard)
+        ritualScene.content.addArrangedSubview(emptyLibraryCard)
+        let shortcutButtons: [UIButton] = [importShortcut, reviewButton]
         shortcutButtons.forEach(shortcuts.addArrangedSubview)
         shortcuts.spacing = 7
         streakContainer.axis = .vertical
 
-        let sections: [UIView] = [header, continueCard, emptyLibraryCard, streakContainer, shortcuts]
+        let sections: [UIView] = [header, ritualScene, shortcuts, goToLibraryButton, streakContainer]
         sections.forEach(contentStack.addArrangedSubview)
         contentStack.axis = .vertical
         contentStack.spacing = MargenTheme.Spacing.l
@@ -409,7 +373,21 @@ final class HomeViewController: UIViewController {
 
         let viewportBottom = scrollView.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor)
         viewportBottomConstraint = viewportBottom
+        let content = scrollView.contentLayoutGuide
+        let leading = contentStack.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: Theme.margin)
+        let trailing = contentStack.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -Theme.margin)
+        contentLeading = leading
+        contentTrailing = trailing
         NSLayoutConstraint.activate([
+            content.widthAnchor.constraint(equalTo: scrollView.frameLayoutGuide.widthAnchor),
+            leading,
+            trailing,
+            contentStack.topAnchor.constraint(equalTo: content.topAnchor, constant: 16),
+            contentStack.bottomAnchor.constraint(equalTo: content.bottomAnchor),
+            identityDivider.heightAnchor.constraint(equalToConstant: 1),
+            welcomeArtwork.heightAnchor.constraint(equalToConstant: 146),
+            accountButton.widthAnchor.constraint(equalToConstant: 44),
+            accountButton.heightAnchor.constraint(equalToConstant: 44),
             brandIcon.widthAnchor.constraint(equalToConstant: 32),
             brandIcon.heightAnchor.constraint(equalToConstant: 32),
             scrollView.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
@@ -417,6 +395,7 @@ final class HomeViewController: UIViewController {
             scrollView.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor),
             scrollView.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor),
         ])
+        accountButton.addTarget(self, action: #selector(openAccount), for: .primaryActionTriggered)
         continueCard.addTarget(self, action: #selector(openLatest), for: .touchUpInside)
         emptyLibraryCard.addTarget(self, action: #selector(openLibrary), for: .touchUpInside)
         importShortcut.addTarget(self, action: #selector(importFile), for: .touchUpInside)
@@ -526,6 +505,8 @@ final class HomeViewController: UIViewController {
 
     // MARK: - Actions
 
+    @IBAction private func openAccount() { onOpenAccount?() }
+
     @IBAction private func openLibrary() { onOpenLibrary() }
 
     @IBAction private func importFile() { (onImport ?? onOpenLibrary)() }
@@ -609,13 +590,35 @@ extension HomeViewController: NSFetchedResultsControllerDelegate {
 }
 
 /// The warm folio keeps the hero and its reading action in one surface.
-private final class HomeRitualScene: UIView {
-    let content = UIStackView()
+final class HomeRitualScene: UIView {
+    @IBOutlet private(set) var content: UIStackView! = UIStackView()
     private let backdrop = UIView()
     private let heroBackdrop = UIView()
 
     override init(frame: CGRect) {
         super.init(frame: frame)
+        content.axis = .vertical
+        content.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(content)
+        NSLayoutConstraint.activate([
+            content.leadingAnchor.constraint(equalTo: leadingAnchor),
+            content.trailingAnchor.constraint(equalTo: trailingAnchor),
+            content.topAnchor.constraint(equalTo: topAnchor),
+            content.bottomAnchor.constraint(equalTo: bottomAnchor),
+        ])
+        styleBackdrop()
+    }
+
+    required init?(coder: NSCoder) {
+        super.init(coder: coder)
+    }
+
+    override func awakeFromNib() {
+        super.awakeFromNib()
+        styleBackdrop()
+    }
+
+    private func styleBackdrop() {
         backgroundColor = MargenTheme.Companion.ritual
         layer.cornerRadius = 23
         layer.cornerCurve = .continuous
@@ -626,21 +629,8 @@ private final class HomeRitualScene: UIView {
         heroBackdrop.accessibilityElementsHidden = true
         backdrop.backgroundColor = MargenTheme.Companion.ritualShade
         heroBackdrop.addSubview(backdrop)
-        addSubview(heroBackdrop)
-
-        content.axis = .vertical
-        content.translatesAutoresizingMaskIntoConstraints = false
-        addSubview(content)
-        NSLayoutConstraint.activate([
-            content.leadingAnchor.constraint(equalTo: leadingAnchor),
-            content.trailingAnchor.constraint(equalTo: trailingAnchor),
-            content.topAnchor.constraint(equalTo: topAnchor),
-            content.bottomAnchor.constraint(equalTo: bottomAnchor),
-        ])
+        insertSubview(heroBackdrop, belowSubview: content)
     }
-
-    @available(*, unavailable)
-    required init?(coder: NSCoder) { fatalError("Programmatic UI only") }
 
     override func layoutSubviews() {
         super.layoutSubviews()
