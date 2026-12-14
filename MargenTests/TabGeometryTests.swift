@@ -693,7 +693,7 @@ final class TabGeometryTests: XCTestCase {
                                 let button = try XCTUnwrap(view("paragraphHelp.\(tool)", in: help.view) as? UIButton, scope)
                                 let configuration = try XCTUnwrap(button.configuration, scope)
                                 let title = try XCTUnwrap(configuration.attributedTitle, scope)
-                                let foreground = try XCTUnwrap(title.foregroundColor, scope)
+                                let foreground = try XCTUnwrap(title.uiKit.foregroundColor, scope)
                                 let background = try XCTUnwrap(configuration.background.backgroundColor, scope)
                                 let traits = button.traitCollection
                                 XCTAssertEqual(traits.userInterfaceStyle, appearance, scope)
@@ -713,7 +713,7 @@ final class TabGeometryTests: XCTestCase {
                                 let fg = luminance(foreground)
                                 let bg = luminance(surface)
                                 XCTAssertGreaterThanOrEqual((max(fg, bg) + 0.05) / (min(fg, bg) + 0.05), 4.5, scope)
-                                let fontSize = try XCTUnwrap(title.font, scope).pointSize
+                                let fontSize = try XCTUnwrap(title.uiKit.font, scope).pointSize
                                 if category == .large {
                                     regularFontSize = fontSize
                                 } else {
