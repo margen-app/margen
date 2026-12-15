@@ -2,7 +2,32 @@
 
 [Plan general](README.md) · [Preparación y entrega](integracion.md)
 
-Empieza por [Inicio](../Margen/Views/Inicio.storyboard) y [Biblioteca](../Margen/Views/Biblioteca.storyboard). Las dos escenas ya se cargan desde [AppDelegate](../Margen/App/AppDelegate.swift). Revisa qué controles están conectados y qué jerarquía se vuelve a montar en Swift antes de mover restricciones. Los puntos de revisión visual se deben confirmar en Xcode.
+Inicio, Biblioteca, Cuenta y Mi Repaso ya están implementadas en la base
+`9a91be3`. Conserva ese avance y revisa sus acabados en los recorridos de
+entrega. Tus tres pantallas restantes tienen borradores publicados en el
+[paquete de Sebas](recuperacion.md#procedencia-y-descarga).
+
+## Material y primera entrega
+
+El paquete incluye tres grupos de cambios Swift sobre ReaderSheets,
+LibraryViewController y RepasoView. Lee el [mapa de adaptación](recuperacion.md#mapa-de-adaptación)
+y su `Abrir-primero.md`. Comienza por Opciones y Progreso mientras preparas
+los estados del cuestionario.
+
+| Responsabilidad | Estado en la base | Trabajo concreto |
+| --- | --- | --- |
+| Inicio | Implementada | Revisar scroll, racha y acabados con datos reales |
+| Biblioteca | Implementada, LibraryDocumentCell.xib registrada | Revisar celdas, estado vacío e importación |
+| Opciones | Borrador ImportOptionsView.xib | Adaptar a Importacion.storyboard tras extraer la clase |
+| Progreso | Borrador ImportProgressView.xib | Adaptar la segunda escena de Importacion |
+| Cuenta | Implementada | Revisar formulario, sesión y estados opcionales |
+| Mi Repaso | Implementada | Revisar documento reciente e intentos guardados |
+| Cuestionario | RepasoFlujo.storyboard y seis XIB | Añadir la escena sin reemplazar Mi Repaso |
+
+Los colores Flow del paquete requieren revisar su uso junto con los Assets
+ya integrados. RepasoPregunta y RepasoRespuesta requieren comprobar clases
+y conexiones antes de registrarse. Las casillas siguientes registran la
+aceptación completa, incluyendo revisión visual.
 
 ## Orden de trabajo
 
@@ -14,7 +39,7 @@ El nombre de cada clase es también el Storyboard ID propuesto. Los enlaces apun
 
 - [ ] **2. Biblioteca** en `Biblioteca.storyboard` · [`LibraryViewController`](../Margen/Views/LibraryViewController.swift)
 
-  Completar tabla, encabezado, resumen, importación, estado vacío y celdas de lista y estantería. Revisar portadas, menú, reanudación y eliminación. Mantener contexto, importador, cliente y onOpenReader con el ID elegido. Comprobar que la última fila no queda tapada por las pestañas.
+  Revisar la tabla, encabezado, resumen, importación, estado vacío y celdas de lista y estantería existentes. Revisar portadas, menú, reanudación y eliminación. Mantener contexto, importador, cliente y onOpenReader con el ID elegido. Comprobar que la última fila no queda tapada por las pestañas.
 
 - [ ] **3. Opciones de importación** en `Importacion.storyboard` · [`ImportOptionsViewController`](../Margen/Views/ReaderSheets.swift)
 
@@ -44,7 +69,7 @@ Referencias de comportamiento en [importación](../MargenTests/ImportAndMigratio
 
 ## Registro de entrega
 
-Pendiente de implementación y revisión. Añadir una fila por escena o bloqueo.
+Cuatro escenas implementadas y tres borradores disponibles. Registrar la revisión pendiente de cada una.
 
 | Escena | Revisión Git y entorno | Recorrido | Resultado y evidencia |
 | --- | --- | --- | --- |

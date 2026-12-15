@@ -2,7 +2,39 @@
 
 [Plan general](README.md) · [Preparación y entrega](integracion.md)
 
-Completa primero la [separación de archivos](integracion.md#preparación-a-cargo-de-cristopher). Tu primera entrega desbloquea a Villa y la importación de Sebas. Centraliza el registro en Xcode y los cambios de navegación. Comprueba los dos puntos de entrada de Repaso y la presentación de imagen desde ReaderBlockViews.
+Conserva el Tab Bar y los Navigation Controllers de
+[Main.storyboard](../Margen/Views/Main.storyboard), ya integrados en
+`9a91be3`. El contenedor y lanzamiento siguen parcialmente programáticos.
+Hay borradores para tus otras cinco pantallas en el
+[paquete de Cristopher](recuperacion.md#procedencia-y-descarga).
+
+## Material y primera entrega
+
+Completa primero la [separación de archivos](integracion.md#preparación-a-cargo-de-cristopher)
+y comunica a los otros dos integrantes las rutas que pueden editar. Conserva
+el arranque y `MainStoryboardDependencies` actuales, incluido su ámbito de
+decodificación para cargar referencias entre storyboards.
+
+| Responsabilidad | Estado en la base | Trabajo concreto |
+| --- | --- | --- |
+| Contenedor y lanzamiento | Parcial | Mantener su funcionamiento y decidir el traslado de su estructura visual al cerrar la integración |
+| Tab Bar y Navigation Controllers | Implementados | Conservar Main y revisar regresiones de navegación |
+| Lector | Lector.storyboard recuperado | Revisar constructores, páginas, selección y persistencia |
+| Ajustes | AjustesLector.storyboard recuperado | Adaptar a Ajustes.storyboard y revisar inyección |
+| Ayuda | Entender.xib recuperado | Adaptar a AyudaIA.storyboard y preservar estados |
+| Audio | BookAudioSheetView.xib recuperado | Adaptar a Audio.storyboard en la clase extraída |
+| OCR | ScannedPagesView.xib recuperado | Adaptar a OCR.storyboard y conservar previsualización |
+
+`Referencia-validada/Arranque.patch` es histórico. Conservar el Main de la
+base y adaptar los puntos de creación del lector y Ajustes, evitando copiar
+la antigua estrategia de selectores de relaciones. El parche también afecta
+tres pruebas. Revisar sus adaptaciones de constructores sin perder sus
+comprobaciones.
+
+Tu primera entrega separa las clases y conecta Notas desde el lector actual.
+Luego migra Ajustes como primera pantalla propia y trabaja el lector en
+paralelo con los módulos del equipo. Las casillas de abajo representan el
+cierre completo, incluida la revisión de las escenas ya implementadas.
 
 ## Orden de trabajo
 
@@ -10,11 +42,11 @@ El nombre de cada clase es también el Storyboard ID propuesto. Los enlaces apun
 
 - [ ] **1. Contenedor y lanzamiento** en `Main.storyboard` · [`RootContainerViewController`](../Margen/App/AppDelegate.swift)
 
-  Mantener la creación de la ventana en SceneDelegate y cargar la escena con sus dependencias. Evitar un segundo arranque automático desde Info.plist. Conservar persistence, importer, client, defaultLibrary, auth y analytics. Mostrar [lanzamiento](../Margen/Views/LaunchView.swift), error de apertura y contenido cuando haya contexto. Evitar duplicar observadores e importaciones.
+  Revisar la estructura visual pendiente del contenedor conservando la creación de la ventana en SceneDelegate y sus dependencias. Evitar un segundo arranque automático desde Info.plist. Conservar persistence, importer, client, defaultLibrary, auth y analytics. Mostrar [lanzamiento](../Margen/Views/LaunchView.swift), error de apertura y contenido cuando haya contexto. Evitar duplicar observadores e importaciones.
 
 - [ ] **2. Pestañas** en `Main.storyboard` · [`MargenTabBarController`](../Margen/App/AppDelegate.swift)
 
-  Conservar [orden y rutas](../Margen/App/AppNavigation.swift) de Inicio, Biblioteca y Repaso con un UINavigationController independiente por pestaña. Reutilizar las raíces de Sebas con sus dependencias. Verificar selección, retorno y ocultación de la barra al leer.
+  Conservar [orden y rutas](../Margen/App/AppNavigation.swift) de Inicio, Biblioteca y Repaso con un UINavigationController independiente por pestaña. Conservar las referencias a las raíces de Sebas y MainStoryboardDependencies con sus dependencias. Verificar selección, retorno y ocultación de la barra al leer.
 
 - [ ] **3. Lector** en `Lector.storyboard` · [`ReaderViewController`](../Margen/Views/ReaderViewController.swift)
 
@@ -44,7 +76,7 @@ Consultar [primer diseño del lector](../MargenTests/ReaderInitialLayoutTests.sw
 
 ## Registro de entrega
 
-Pendiente de implementación y revisión. Añadir una fila por escena o bloqueo.
+Navegación implementada, contenedor parcial y cinco borradores disponibles. Registrar por separado código integrado y revisión visual.
 
 | Escena | Revisión Git y entorno | Recorrido | Resultado y evidencia |
 | --- | --- | --- | --- |

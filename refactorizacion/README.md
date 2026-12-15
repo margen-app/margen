@@ -1,40 +1,103 @@
-# Margen · Migración a Storyboard
+# Margen · Plan de migración a Storyboard
 
-El objetivo es que las 21 escenas propias de Margen se puedan abrir y editar en Interface Builder. Seguimos usando UIKit, Swift e iOS 17+. La composición visual estable pasa a Storyboard. Swift conserva datos, navegación, acciones, estados y dibujo dinámico.
+Este plan conserva las siete responsabilidades de cada integrante y aprovecha
+los avances y borradores de Sebas. La revisión del 15 de diciembre de 2026 usa
+`main` en `9a91be3` y los paquetes publicados en `db3cdfb`.
 
-**Punto de partida en `939ef59`** — 19 controladores se crean por código y 2 tienen escenas parciales. El total incluye 19 pantallas y 2 contenedores. Inicio y Biblioteca siguen pendientes de revisión visual. Los 16 storyboards de este plan incluyen los dos existentes. Los nombres restantes son propuestas. Este directorio documenta el trabajo pendiente.
+Seguimos usando UIKit, Swift e iOS 17+. Trasladamos la estructura visual estable
+a escenas editables de Storyboard. Swift conserva datos, acciones, navegación,
+estados y dibujo dinámico. Los XIB recuperados sirven como material para las
+escenas y para componentes reutilizables.
 
-## Por dónde empezar
+## Base común y avance
 
-1. Lee la [guía de integración](integracion.md) y abre tu ficha. Cada ficha es la lista de seguimiento de sus siete escenas.
-2. Cristopher prepara los archivos compartidos. Mientras tanto, Sebas puede reparar Inicio y Biblioteca. Villa puede diseñar las escenas de Notas en su archivo propio y consultar los inicializadores actuales.
-3. Después de la separación, sincronizar antes de editar clases extraídas. Integrar una escena pequeña de cada módulo primero para comprobar el paso de datos.
-4. Marcar cada casilla solo después de completar la [revisión de entrega](integracion.md#entrega). Anotar evidencia o bloqueos en la ficha.
+La base de desarrollo es `9a91be3`, que contiene el PR #23 de Sebas y el plan
+del PR #22. El código de la app coincide con `0a93584`. Los ZIP de `db3cdfb`
+están publicados en su rama y todavía no están en `main`. Se pueden descargar
+por los enlaces de [recuperación](recuperacion.md) sin cambiar la base.
 
-| Responsable | Recorrido | Archivos storyboard previstos | Escenas |
+| Responsable | Implementado en la base | Pendiente de migración | Responsabilidades |
 | --- | --- | --- | --- |
-| [Sebas](sebas.md) | Inicio, Biblioteca, importación, cuenta y Repaso | Inicio, Biblioteca, Importacion, Cuenta, Repaso | 7 |
-| [Villa](villa.md) | Notas, imágenes, PDF, búsqueda, contenidos y narración | Notas, Visualizadores, Busqueda, Contenidos, Narracion | 7 |
-| [Cristopher](cristopher.md) | Arranque, pestañas, lector, ajustes, ayuda, audio y OCR | Main, Lector, Ajustes, AyudaIA, Audio, OCR | 7 |
+| [Sebas](sebas.md) | Inicio, Biblioteca, Cuenta y Mi Repaso | Opciones, progreso y cuestionario | 7 |
+| [Villa](villa.md) | Ninguna de sus escenas migrada | Notas, detalle, imagen, PDF, búsqueda, contenidos y narración | 7 |
+| [Cristopher](cristopher.md) | Tab Bar y Navigation Controllers | Contenedor parcialmente resuelto y cinco herramientas centrales | 7 |
 
-## Orden de trabajo en paralelo
+El total comprende 19 pantallas y 2 contenedores. Hay cinco responsabilidades
+con implementación en Interface Builder, una parcialmente resuelta y quince
+con borradores. Los acabados visuales y la aceptación de cada recorrido se
+registran por separado. No reconstruir las cuatro escenas de Sebas ni el grafo
+de `Main.storyboard`.
 
-| Etapa | Sebas | Villa | Cristopher | Condición para avanzar |
+## Qué puede empezar cada uno
+
+Cada integrante puede descargar su ZIP y revisar el diseño inmediatamente.
+La separación inicial afecta a las clases compartidas, por eso se realiza
+antes de integrar sus modificaciones Swift.
+
+1. Cristopher prepara una entrega pequeña con la separación de clases, los
+   nombres de archivos acordados y la compilación de la base resultante.
+2. Sebas revisa sus cuatro escenas existentes y prepara la adaptación de
+   importación y cuestionario en sus propios recursos. Tras la extracción,
+   integra los cambios de Opciones en su clase asignada.
+3. Villa revisa `NoteEditorView.xib` y `ReaderNoteDetailView.xib`, prepara
+   `Notas.storyboard` y adapta los hunks a las clases extraídas cuando estén
+   disponibles. Después sigue con imagen y PDF.
+4. Cristopher conecta una escena de Notas desde el lector actual y comienza
+   Ajustes y el lector usando sus borradores. Conserva Main y su inyección de
+   dependencias.
+5. Cada uno entrega escenas pequeñas con datos, acciones y evidencia del
+   recorrido. Cristopher integra y registra recursos de forma centralizada.
+
+## Secuencia de entregas
+
+Las entregas coordinan dependencias sin cambiar el reparto de trabajo.
+
+| Entrega | Sebas | Villa | Cristopher | Resultado que revisar |
 | --- | --- | --- | --- | --- |
-| 0. Preparación | Revisar las dos escenas existentes | Revisar entradas y salidas de Notas | Separar clases y registrar recursos | Cada archivo tiene un único responsable |
-| 1. Primera conexión | Inicio y Biblioteca | Editor y detalle de nota | Contenedor y pestañas | Se abren las tres pestañas y se puede abrir y guardar una nota desde el lector actual |
-| 2. Documentos | Opciones y progreso de importación | Imagen y página PDF | Lector y sus dos modos | Importar, abrir y volver al mismo punto funciona |
-| 3. Herramientas | Cuenta y Mi Repaso | Búsqueda y Contenidos | Ajustes y ayuda | Buscar, abrir una nota y pedir ayuda conserva el texto seleccionado |
-| 4. Cierre de escenas | Cuestionario | Narración | Audio del libro y OCR | Se puede volver de cada pantalla manteniendo el estado |
-| 5. Integración | Importación y citas | Herramientas y retornos | Navegación y revisión conjunta | Los recorridos de entrega quedan documentados |
+| 0. Base | Revisar las cuatro escenas integradas y su ZIP | Revisar el ZIP y preparar Notas | Separar clases y resolver rutas de recursos | Clases y archivos asignados, base que compila |
+| 1. Primera escena | Opciones y progreso de importación | Editor y detalle | Conectar Notas y migrar Ajustes | Importar sin audio, guardar una nota, cambiar ajustes |
+| 2. Lectura | Estados internos del cuestionario | Imagen y PDF | Lector y posición en ambos modos | Leer, ampliar imagen, abrir PDF y volver al punto |
+| 3. Herramientas | Repaso desde pestaña y hoja | Buscar y Contenidos | Ayuda con IA | Cita vuelve al resultado, búsqueda localiza, ayuda respeta el fragmento |
+| 4. Cierre | Acabados y errores de sus siete vistas | Narración | Audio, OCR y cierre del contenedor | Consentimientos, pausa, continuación, descarte y retorno |
+| 5. Revisión conjunta | Importación y Repaso | Herramientas y notas | Integración y comparación visual | Recorridos y evidencia de entrega registrados |
 
-Las etapas ordenan las dependencias. Cada integrante puede seguir con su siguiente escena mientras otro termina la suya. El lector y Repaso concentran más estados internos. Conviene reservar tiempo para ambos desde el primer día.
+El lector y el cuestionario son los frentes más complejos. Revisar sus
+borradores desde la primera entrega aunque la integración llegue después.
 
-## Alcance y referencias
+## Guías de trabajo
 
-Las tarjetas, celdas, barras, vistas de carga, errores y estados vacíos pertenecen a su escena. Los selectores de archivos, alertas, menús y la hoja de compartir de iOS se conservan como controles del sistema. Los nombres y rutas de las fichas corresponden a la base inicial. Quien mueva un archivo debe actualizar su enlace.
+Cada ficha conserva los datos, callbacks y criterios de sus siete vistas.
+Los nombres propuestos se mantienen para que los módulos tengan referencias
+estables. Acordar cualquier cambio de nombre con quien conecta la pantalla.
+
+- [Sebas](sebas.md)
+- [Villa](villa.md)
+- [Cristopher](cristopher.md)
+- [Borradores y evidencia revisada](recuperacion.md)
+- [Separación, navegación e integración](integracion.md)
+
+## Verificación y límites
+
+Se confirmó el resultado completo de `0a93584` en iOS 26 con 216 pruebas iOS
+y 72 del backend aprobadas. También existen ejecuciones fallidas que se
+documentan en [recuperación](recuperacion.md#evidencia-de-ci). Los borradores
+solo pasaron comprobaciones estáticas durante esta revisión. La fidelidad
+visual y la apertura en Interface Builder siguen pendientes.
+
+Linux puede ejecutar los agentes y revisar XML y parches. Xcode, simulador
+y pruebas nativas se ejecutan en macOS local o GitHub Actions. Centralizar
+esas compilaciones para evitar siete trabajos Xcode simultáneos en el Mac.
+Este plan no inicia agentes ni cambia las reglas de ramas del repositorio.
+
+## Contexto de producto
+
+Preservar lectura local, texto original, posición y voz del iPhone sin red.
+Mantener las tres pestañas y su navegación independiente. Pedir consentimiento
+por acción para IA y audio, y por separado para Repaso y audio del libro.
+Mantener Explícalo tú opcional. Las tarjetas, estados y celdas pertenecen
+a su pantalla. Los selectores, alertas y hoja de compartir siguen usando iOS.
 
 - [Comportamiento y privacidad](../docs/product.md)
 - [Arquitectura y datos](../docs/architecture.md)
-- [Preparar Xcode y el entorno local](../docs/development.md#run-locally)
+- [Preparar Xcode](../docs/development.md#run-locally)
 - [Reglas del repositorio](../AGENTS.md)

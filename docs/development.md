@@ -5,9 +5,9 @@ interface, and a local REST server. Use Xcode 16 or later on macOS and an iOS 17
 or later simulator. The REST server uses Node.js 22 or later and only its
 built-in HTTP and fetch APIs.
 
-> **Interface:** Inicio and Biblioteca use Storyboard scenes with additional
-> layout in Swift. See the [migration plan](../refactorizacion/README.md) for
-> the remaining work. The UIKit page records the simulator build and test
+> **Interface:** Inicio, Biblioteca, Cuenta, and Mi Repaso use Storyboard
+> scenes. Main defines tabs and navigation controllers. See the
+> [migration plan](../refactorizacion/README.md) for the remaining work. The UIKit page records the simulator build and test
 > result from its integration baseline; run the checks below for evidence about
 > the checkout you intend to ship. Device smoke checks remain separate.
 > [Programmatic UIKit interface](uikit-migration.md)

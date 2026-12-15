@@ -8,10 +8,11 @@ implementation.
 
 > **Implementation status:** the repository contains the data layer, import
 > pipeline, REST contract, and UIKit interface described here.
-> Inicio and Biblioteca combine storyboard scenes with Swift layout. The
+> Inicio, Biblioteca, Cuenta, and Mi Repaso use storyboard scenes. Main defines
+> tabs and navigation controllers. The
 > [migration plan](../refactorizacion/README.md) covers the remaining controllers.
-> UIKit also provides dynamic
-> colors, page layout, PDF rendering, and Vision OCR. Historical build and test
+> UIKit also provides dynamic colors, page layout, PDF rendering, and Vision
+> OCR. Historical build and test
 > results are recorded in the
 > [UIKit status](uikit-migration.md#current-status); consult
 > [development checks](development.md#automated-checks) before treating them as

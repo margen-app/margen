@@ -1,8 +1,9 @@
 # Programmatic UIKit interface
 
 > **Historical baseline.** The [Storyboard migration plan](../refactorizacion/README.md)
-> supersedes the layout decision below. Inicio and Biblioteca already load
-> storyboard scenes. The remaining work is tracked in the team guides.
+> supersedes the layout decision below. Inicio, Biblioteca, Cuenta, and
+> Mi Repaso load storyboard scenes. Main defines tabs and navigation
+> controllers. The remaining work is tracked in the team guides.
 
 The following record describes the original UIKit implementation and the
 behavior to preserve. The integration baseline recorded a simulator build
