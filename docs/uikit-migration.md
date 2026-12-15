@@ -1,15 +1,12 @@
 # Programmatic UIKit interface
 
-The course instructor requires UIKit, and the team builds the Margen interface
-with programmatic UIKit. This page records that decision, the UIKit foundation
-already in the repository, the behavior the interface must preserve, and the
-verification evidence available from the integration baseline.
+> **Historical baseline.** The [Storyboard migration plan](../refactorizacion/README.md)
+> supersedes the layout decision below. Inicio and Biblioteca already load
+> storyboard scenes. The remaining work is tracked in the team guides.
 
-> **Status:** the interface technology is programmatic UIKit: views are created
-> and constrained in Swift code inside the existing iPhone target. The
-> integration baseline records a simulator build and 57 passing XCTest cases.
-> This is a historical result, not a fresh verification of every change in the
-> current repository. Physical-device smoke checks are pending.
+The following record describes the original UIKit implementation and the
+behavior to preserve. The integration baseline recorded a simulator build
+and 57 passing XCTest cases. Verify later changes separately.
 
 ## Decision
 
@@ -109,9 +106,8 @@ checkpoints, not as class names or a promised file layout.
 
 ## Programmatic constraints
 
-Build views in code, use Auto Layout or safe-area and stack-based layout, and
-keep the existing target and scheme. Storyboards and XIBs are not the source of
-truth for this interface unless the team revisits the decision.
+The original implementation built views and constraints in Swift. During the
+migration, keep the existing target, scheme, safe areas, and Auto Layout behavior.
 
 Keep the app at iOS 17 or later and avoid adding a UI dependency. UIKit code can
 reuse the existing view models, services, and Core Data objects. When a view
@@ -178,7 +174,7 @@ the 50% delivery and remains useful context for the report.
 
 | Item | Status |
 | --- | --- |
-| Programmatic UIKit decision | Active for the course delivery |
+| Programmatic UIKit decision | Historical baseline, superseded by the Storyboard plan |
 | Baseline commit recorded | `757fb11931fd72b63ac1312c9cea821696f979e5` |
 | Recorded test environment | iPhone 17 Pro simulator, iOS 26.3; Xcode version not recorded |
 | UIKit interface implementation | Integrated |
