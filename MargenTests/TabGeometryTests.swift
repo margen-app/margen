@@ -2704,7 +2704,9 @@ final class IntegratedOfflineCaptureTests: XCTestCase {
                 XCTAssertFalse(toggle.isOn)
                 XCTAssertFalse(generate.isEnabled)
                 XCTAssertEqual(toggle.accessibilityLabel, label.text)
-                XCTAssertTrue(row.bounds.contains(toggle.convert(toggle.bounds, to: row)))
+                let toggleFrame = toggle.convert(toggle.bounds, to: row)
+                XCTAssertTrue(row.bounds.contains(toggleFrame),
+                              "Repaso consent switch \(toggleFrame) extends beyond row \(row.bounds)")
                 let viewport = consent.view.safeAreaLayoutGuide.layoutFrame
                 XCTAssertTrue(viewport.contains(toggle.convert(toggle.bounds, to: consent.view)))
                 XCTAssertTrue(viewport.contains(label.convert(label.bounds, to: consent.view)))

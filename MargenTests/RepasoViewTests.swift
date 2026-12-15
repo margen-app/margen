@@ -477,7 +477,7 @@ final class RepasoViewTests: XCTestCase {
         currentParagraphID: UUID,
         onOpenCitation: @escaping (UUID) -> Void = { _ in }
     ) -> RepasoViewController {
-        RepasoViewController(
+        RepasoViewController.instantiate(
             context: context,
             documentID: documentID,
             client: client,
