@@ -437,7 +437,7 @@ final class LibraryViewController: UIViewController {
 
     private func presentImportProgress() {
         importer.beginManualPresentation()
-        let controller = ImportProgressViewController(
+        let controller = ImportProgressViewController.instantiate(
             importer: importer,
             context: context,
             consumeFirstAnimation: { [weak self] id in
@@ -1195,25 +1195,63 @@ final class ImportProgressViewController: UIViewController {
     private let context: NSManagedObjectContext
     private let onOpen: (UUID) -> Void
 
-    private let stateIcon = UIImageView()
+    @IBOutlet private var stateIcon: UIImageView! = UIImageView()
     private let artwork = MargiView(context: .importing)
-    private let copy = UIStackView()
-    private let previewCard = UIStackView()
-    private let stateLabel = UILabel()
-    private let titleLabel = UILabel()
-    private let progressBar = UIProgressView(progressViewStyle: .default)
-    private let progressLabel = UILabel()
-    private let spinner = UIActivityIndicatorView(style: .medium)
-    private let detailLabel = UILabel()
-    private let primaryButton = UIButton(type: .system)
-    private let secondaryButton = UIButton(type: .system)
-    private let cancelButton = UIButton(type: .system)
-    private let contentStack = UIStackView()
+    @IBOutlet private var copy: UIStackView! = UIStackView()
+    @IBOutlet private var previewCard: UIStackView! = UIStackView()
+    @IBOutlet private var stateLabel: UILabel! = UILabel()
+    @IBOutlet private var titleLabel: UILabel! = UILabel()
+    @IBOutlet private var progressBar: UIProgressView! = UIProgressView(progressViewStyle: .default)
+    @IBOutlet private var progressLabel: UILabel! = UILabel()
+    @IBOutlet private var spinner: UIActivityIndicatorView! = UIActivityIndicatorView(style: .medium)
+    @IBOutlet private var detailLabel: UILabel! = UILabel()
+    @IBOutlet private var primaryButton: UIButton! = UIButton(type: .system)
+    @IBOutlet private var secondaryButton: UIButton! = UIButton(type: .system)
+    @IBOutlet private var cancelButton: UIButton! = UIButton(type: .system)
+    @IBOutlet private var contentStack: UIStackView! = UIStackView()
+
+    @IBOutlet private var artworkHost: UIView?
+    @IBOutlet private var previewArtwork: UIImageView?
+    private var primaryAction: (() -> Void)?
+    private var secondaryAction: (() -> Void)?
 
     private let consumeFirstAnimation: ((UUID) -> Bool)?
     private var isShowingProgress = false
     private var lastAnimatedJobID: UUID?
     private var cancellables: Set<AnyCancellable> = []
+
+    static func instantiate(
+        importer: ImportCoordinator, context: NSManagedObjectContext,
+        consumeFirstAnimation: ((UUID) -> Bool)? = nil,
+        onOpen: @escaping (UUID) -> Void
+    ) -> ImportProgressViewController {
+        if Bundle.main.url(forResource: "Importacion", withExtension: "storyboardc") == nil {
+            return ImportProgressViewController(
+                importer: importer, context: context,
+                consumeFirstAnimation: consumeFirstAnimation, onOpen: onOpen
+            )
+        }
+        return UIStoryboard(name: "Importacion", bundle: nil)
+            .instantiateViewController(identifier: "ImportProgressViewController") { coder in
+                ImportProgressViewController(
+                    coder: coder, importer: importer, context: context,
+                    consumeFirstAnimation: consumeFirstAnimation, onOpen: onOpen
+                )
+            }
+    }
+
+    private init?(
+        coder: NSCoder, importer: ImportCoordinator, context: NSManagedObjectContext,
+        consumeFirstAnimation: ((UUID) -> Bool)?,
+        onOpen: @escaping (UUID) -> Void
+    ) {
+        self.importer = importer
+        self.context = context
+        self.onOpen = onOpen
+        self.consumeFirstAnimation = consumeFirstAnimation
+        super.init(coder: coder)
+        title = "Importar"
+    }
 
     init(
         importer: ImportCoordinator, context: NSManagedObjectContext,
@@ -1229,7 +1267,7 @@ final class ImportProgressViewController: UIViewController {
     }
 
     @available(*, unavailable)
-    required init?(coder: NSCoder) { fatalError("Programmatic UI only") }
+    required init?(coder: NSCoder) { fatalError("Use the initializer that receives the import job.") }
 
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
@@ -1253,7 +1291,7 @@ final class ImportProgressViewController: UIViewController {
         navigationItem.rightBarButtonItem = UIBarButtonItem(title: "Cerrar", primaryAction: UIAction { [weak self] _ in
             self?.dismiss(animated: true)
         })
-        buildLayout()
+        configureLayout()
 
         importer.$job
             .receive(on: DispatchQueue.main)
@@ -1275,30 +1313,29 @@ final class ImportProgressViewController: UIViewController {
         render()
     }
 
-    private func buildLayout() {
+    private func configureLayout() {
         view.backgroundColor = Theme.canvas
-
-        let scrollView = UIScrollView()
-        scrollView.translatesAutoresizingMaskIntoConstraints = false
-        view.addSubview(scrollView)
-
-        contentStack.axis = .vertical
-        contentStack.spacing = MargenTheme.Spacing.m
-        contentStack.translatesAutoresizingMaskIntoConstraints = false
-        scrollView.addSubview(contentStack)
-
-        let state = UIStackView(arrangedSubviews: [stateIcon, stateLabel])
-        state.spacing = MargenTheme.Spacing.s
-        state.alignment = .center
-        copy.addArrangedSubview(state)
-        copy.addArrangedSubview(titleLabel)
-        copy.axis = .vertical
-        copy.spacing = 5
         artwork.accessibilityIdentifier = "Importación.Margi"
-        previewCard.addArrangedSubview(copy)
-        previewCard.addArrangedSubview(artwork)
-        previewCard.alignment = .center
-        previewCard.spacing = 10
+        if let artworkHost {
+            previewArtwork?.removeFromSuperview()
+            artwork.translatesAutoresizingMaskIntoConstraints = false
+            artworkHost.addSubview(artwork)
+            NSLayoutConstraint.activate([
+                artwork.leadingAnchor.constraint(equalTo: artworkHost.leadingAnchor),
+                artwork.trailingAnchor.constraint(equalTo: artworkHost.trailingAnchor),
+                artwork.topAnchor.constraint(equalTo: artworkHost.topAnchor),
+                artwork.bottomAnchor.constraint(equalTo: artworkHost.bottomAnchor),
+                copy.widthAnchor.constraint(lessThanOrEqualTo: previewCard.layoutMarginsGuide.widthAnchor),
+            ])
+        } else {
+            buildLegacyLayout()
+        }
+
+        let buttons: [UIButton] = [primaryButton, secondaryButton, cancelButton]
+        for button in buttons {
+            button.setTitle(nil, for: .normal)
+            button.backgroundColor = .clear
+        }
         previewCard.backgroundColor = Theme.importSurface
         previewCard.layer.cornerRadius = 20
         previewCard.layer.cornerCurve = .continuous
@@ -1325,11 +1362,46 @@ final class ImportProgressViewController: UIViewController {
         cancelButton.configuration = .bordered()
         cancelButton.configuration?.title = "Cancelar importación"
         cancelButton.configuration?.baseForegroundColor = .systemRed
-        for button in [primaryButton, secondaryButton, cancelButton] {
+        contentStack.setCustomSpacing(6, after: progressBar)
+
+        updateLayoutForTextSize()
+        registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (controller: ImportProgressViewController, _) in
+            controller.updateLayoutForTextSize()
+        }
+    }
+
+    /// The old callers remain available until Importacion is copied into the target.
+    private func buildLegacyLayout() {
+        let scrollView = UIScrollView()
+        scrollView.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(scrollView)
+
+        contentStack.axis = .vertical
+        contentStack.spacing = MargenTheme.Spacing.m
+        contentStack.translatesAutoresizingMaskIntoConstraints = false
+        scrollView.addSubview(contentStack)
+
+        let state = UIStackView(arrangedSubviews: [stateIcon, stateLabel])
+        state.spacing = MargenTheme.Spacing.s
+        state.alignment = .center
+        copy.addArrangedSubview(state)
+        copy.addArrangedSubview(titleLabel)
+        copy.axis = .vertical
+        copy.spacing = 5
+        artwork.accessibilityIdentifier = "Importación.Margi"
+        previewCard.addArrangedSubview(copy)
+        previewCard.addArrangedSubview(artwork)
+        previewCard.alignment = .center
+        previewCard.spacing = 10
+        let buttons: [UIButton] = [primaryButton, secondaryButton, cancelButton]
+        for button in buttons {
             let height = button.heightAnchor.constraint(greaterThanOrEqualToConstant: 44)
             height.priority = UILayoutPriority(999)
             height.isActive = true
         }
+        primaryButton.addTarget(self, action: #selector(primaryTapped), for: .primaryActionTriggered)
+        secondaryButton.addTarget(self, action: #selector(secondaryTapped), for: .primaryActionTriggered)
+        cancelButton.addTarget(self, action: #selector(cancelTapped), for: .primaryActionTriggered)
 
         contentStack.addArrangedSubview(previewCard)
         contentStack.addArrangedSubview(progressBar)
@@ -1339,12 +1411,6 @@ final class ImportProgressViewController: UIViewController {
         contentStack.addArrangedSubview(primaryButton)
         contentStack.addArrangedSubview(secondaryButton)
         contentStack.addArrangedSubview(cancelButton)
-        contentStack.setCustomSpacing(6, after: progressBar)
-
-        updateLayoutForTextSize()
-        registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (controller: ImportProgressViewController, _) in
-            controller.updateLayoutForTextSize()
-        }
         let artworkHeight = artwork.heightAnchor.constraint(equalToConstant: 122)
         artworkHeight.priority = UILayoutPriority(999)
         NSLayoutConstraint.activate([
@@ -1363,6 +1429,15 @@ final class ImportProgressViewController: UIViewController {
         ])
     }
 
+    @IBAction private func primaryTapped() { primaryAction?() }
+    @IBAction private func secondaryTapped() { secondaryAction?() }
+
+    @IBAction private func cancelTapped() {
+        guard importer.job?.state == .importing else { return }
+        artwork.stopGesture()
+        importer.cancel()
+    }
+
     private func updateLayoutForTextSize() {
         let large = traitCollection.preferredContentSizeCategory.isAccessibilityCategory
         previewCard.axis = large ? .vertical : .horizontal
@@ -1378,8 +1453,8 @@ final class ImportProgressViewController: UIViewController {
             spinner.isHidden = true
             spinner.stopAnimating()
             progressLabel.isHidden = true
-            primaryButton.isHidden = true
-            secondaryButton.isHidden = true
+            setButton(primaryButton, title: nil)
+            setButton(secondaryButton, title: nil)
             cancelButton.isHidden = true
             return
         }
@@ -1412,11 +1487,6 @@ final class ImportProgressViewController: UIViewController {
             }
             setButton(secondaryButton, title: nil)
             cancelButton.isHidden = false
-            cancelButton.removeTarget(nil, action: nil, for: .primaryActionTriggered)
-            cancelButton.addAction(UIAction { [weak self] _ in
-                self?.artwork.stopGesture()
-                self?.importer.cancel()
-            }, for: .primaryActionTriggered)
 
         case .ready:
             applyHeader(symbol: "checkmark.circle.fill", text: "Listo", color: .label)
@@ -1521,15 +1591,12 @@ final class ImportProgressViewController: UIViewController {
     }
 
     private func setButton(_ button: UIButton, title: String?, action: (() -> Void)? = nil) {
-        guard let title else {
-            button.isHidden = true
-            return
+        if button === primaryButton {
+            primaryAction = action
+        } else {
+            secondaryAction = action
         }
-        button.isHidden = false
+        button.isHidden = title == nil
         button.configuration?.title = title
-        button.removeTarget(nil, action: nil, for: .primaryActionTriggered)
-        if let action {
-            button.addAction(UIAction { _ in action() }, for: .primaryActionTriggered)
-        }
     }
 }
