@@ -298,7 +298,7 @@
                     </view>
                     <connections>
                         <outlet property="contentStack" destination="IMP-000-011" id="IMP-000-041" />
-                        <outlet property="copy" destination="IMP-000-018" id="IMP-000-042" />
+                        <outlet property="previewCopy" destination="IMP-000-018" id="IMP-000-042" />
                         <outlet property="previewCard" destination="IMP-000-017" id="IMP-000-043" />
                         <outlet property="stateIcon" destination="IMP-000-020" id="IMP-000-044" />
                         <outlet property="stateLabel" destination="IMP-000-021" id="IMP-000-045" />

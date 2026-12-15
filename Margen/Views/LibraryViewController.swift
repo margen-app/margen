@@ -1197,7 +1197,7 @@ final class ImportProgressViewController: UIViewController {
 
     @IBOutlet private var stateIcon: UIImageView! = UIImageView()
     private let artwork = MargiView(context: .importing)
-    @IBOutlet private var copy: UIStackView! = UIStackView()
+    @IBOutlet private var previewCopy: UIStackView! = UIStackView()
     @IBOutlet private var previewCard: UIStackView! = UIStackView()
     @IBOutlet private var stateLabel: UILabel! = UILabel()
     @IBOutlet private var titleLabel: UILabel! = UILabel()
@@ -1325,7 +1325,7 @@ final class ImportProgressViewController: UIViewController {
                 artwork.trailingAnchor.constraint(equalTo: artworkHost.trailingAnchor),
                 artwork.topAnchor.constraint(equalTo: artworkHost.topAnchor),
                 artwork.bottomAnchor.constraint(equalTo: artworkHost.bottomAnchor),
-                copy.widthAnchor.constraint(lessThanOrEqualTo: previewCard.layoutMarginsGuide.widthAnchor),
+                previewCopy.widthAnchor.constraint(lessThanOrEqualTo: previewCard.layoutMarginsGuide.widthAnchor),
             ])
         } else {
             buildLegacyLayout()
@@ -1384,12 +1384,12 @@ final class ImportProgressViewController: UIViewController {
         let state = UIStackView(arrangedSubviews: [stateIcon, stateLabel])
         state.spacing = MargenTheme.Spacing.s
         state.alignment = .center
-        copy.addArrangedSubview(state)
-        copy.addArrangedSubview(titleLabel)
-        copy.axis = .vertical
-        copy.spacing = 5
+        previewCopy.addArrangedSubview(state)
+        previewCopy.addArrangedSubview(titleLabel)
+        previewCopy.axis = .vertical
+        previewCopy.spacing = 5
         artwork.accessibilityIdentifier = "Importación.Margi"
-        previewCard.addArrangedSubview(copy)
+        previewCard.addArrangedSubview(previewCopy)
         previewCard.addArrangedSubview(artwork)
         previewCard.alignment = .center
         previewCard.spacing = 10
@@ -1416,7 +1416,7 @@ final class ImportProgressViewController: UIViewController {
         NSLayoutConstraint.activate([
             artwork.widthAnchor.constraint(equalToConstant: 112),
             artworkHeight,
-            copy.widthAnchor.constraint(lessThanOrEqualTo: previewCard.layoutMarginsGuide.widthAnchor),
+            previewCopy.widthAnchor.constraint(lessThanOrEqualTo: previewCard.layoutMarginsGuide.widthAnchor),
             scrollView.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor),
             scrollView.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor),
             scrollView.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
