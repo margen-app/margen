@@ -39,7 +39,7 @@
                                                             <constraint firstAttribute="height" constant="32" id="mgn-RP-009" />
                                                         </constraints>
                                                     </imageView>
-                                                    <label translatesAutoresizingMaskIntoConstraints="NO" opaque="NO" text="Margen" lineBreakMode="wordWrap" numberOfLines="0" adjustsFontForContentSizeCategory="YES" id="mgn-RP-010">
+                                                    <label translatesAutoresizingMaskIntoConstraints="NO" opaque="NO" text="Margen" lineBreakMode="wordWrap" numberOfLines="0" id="mgn-RP-010">
                                                         <rect key="frame" x="41" y="8" width="320" height="16" />
                                                         <fontDescription key="fontDescription" pointSize="13" name="PlusJakartaSans-Bold" family="Plus Jakarta Sans" />
                                                         <color key="textColor" name="MargenText" />
@@ -56,12 +56,12 @@
                                                             <stackView translatesAutoresizingMaskIntoConstraints="NO" axis="vertical" spacing="4" id="review-hero-copy">
                                                                 <rect key="frame" x="0" y="0" width="213" height="104" />
                                                                 <subviews>
-                                                                    <label translatesAutoresizingMaskIntoConstraints="NO" opaque="NO" text="Mi repaso" lineBreakMode="wordWrap" numberOfLines="0" adjustsFontForContentSizeCategory="YES" id="review-hero-title">
+                                                                    <label translatesAutoresizingMaskIntoConstraints="NO" opaque="NO" text="Mi repaso" lineBreakMode="wordWrap" numberOfLines="0" id="review-hero-title">
                                                                         <rect key="frame" x="0" y="15" width="213" height="28" />
                                                                         <fontDescription key="fontDescription" pointSize="22" name="PlusJakartaSans-Bold" family="Plus Jakarta Sans" />
                                                                         <color key="textColor" name="MargenLearningText" />
                                                                     </label>
-                                                                    <label translatesAutoresizingMaskIntoConstraints="NO" opaque="NO" text="Tres preguntas sobre una sección que ya leíste." lineBreakMode="wordWrap" numberOfLines="0" adjustsFontForContentSizeCategory="YES" id="review-hero-note">
+                                                                    <label translatesAutoresizingMaskIntoConstraints="NO" opaque="NO" text="Tres preguntas sobre una sección que ya leíste." lineBreakMode="wordWrap" numberOfLines="0" id="review-hero-note">
                                                                         <rect key="frame" x="0" y="47" width="213" height="52" />
                                                                         <fontDescription key="fontDescription" pointSize="13" name="PlusJakartaSans-Regular" family="Plus Jakarta Sans" />
                                                                         <color key="textColor" name="MargenMuted" />
@@ -88,12 +88,12 @@
                                             <stackView translatesAutoresizingMaskIntoConstraints="NO" axis="vertical" spacing="11" userLabel="Biblioteca vacía" id="mgn-RP-011">
                                                 <rect key="frame" x="0" y="208" width="361" height="118" />
                                                 <subviews>
-                                                    <label translatesAutoresizingMaskIntoConstraints="NO" opaque="NO" text="Primero, una lectura" lineBreakMode="wordWrap" numberOfLines="0" adjustsFontForContentSizeCategory="YES" id="mgn-RP-012">
+                                                    <label translatesAutoresizingMaskIntoConstraints="NO" opaque="NO" text="Primero, una lectura" lineBreakMode="wordWrap" numberOfLines="0" id="mgn-RP-012">
                                                         <rect key="frame" x="0" y="0" width="361" height="21" />
                                                         <fontDescription key="fontDescription" pointSize="17" name="PlusJakartaSans-Bold" family="Plus Jakarta Sans" />
                                                         <color key="textColor" name="MargenText" />
                                                     </label>
-                                                    <label translatesAutoresizingMaskIntoConstraints="NO" opaque="NO" text="Abre un texto y vuelve a repasar cuando hayas leído una sección." lineBreakMode="wordWrap" numberOfLines="0" adjustsFontForContentSizeCategory="YES" id="mgn-RP-013">
+                                                    <label translatesAutoresizingMaskIntoConstraints="NO" opaque="NO" text="Abre un texto y vuelve a repasar cuando hayas leído una sección." lineBreakMode="wordWrap" numberOfLines="0" id="mgn-RP-013">
                                                         <rect key="frame" x="0" y="32" width="361" height="31" />
                                                         <fontDescription key="fontDescription" pointSize="13" name="PlusJakartaSans-Regular" family="Plus Jakarta Sans" />
                                                         <color key="textColor" name="MargenMuted" />

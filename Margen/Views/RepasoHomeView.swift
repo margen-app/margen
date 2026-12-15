@@ -101,7 +101,7 @@ final class RepasoHomeViewController: UIViewController {
         MargenTheme.TabContent.style(brandLabel, as: .footnote, weight: .bold)
         brandLabel.accessibilityTraits = .staticText
         brandLabel.textColor = Style.text
-        emptyTitle.font = scaledFont(.headline)
+        Style.Typography.style(emptyTitle, as: .headline)
         emptyTitle.textColor = Style.text
         emptyTitle.accessibilityTraits = .header
         Style.Typography.style(emptyDetail, as: .footnote)

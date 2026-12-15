@@ -105,9 +105,58 @@ final class MainStoryboardTests: XCTestCase {
     }
 
     private func button(_ identifier: String, below view: UIView) -> UIButton? {
-        if let control = view as? UIButton, control.accessibilityIdentifier == identifier { return control }
+        firstView(in: view) { (control: UIButton) in control.accessibilityIdentifier == identifier }
+    }
+
+    func testCuentaStoryboardFormConnectsBothActionsAndUsesScaledFonts() async throws {
+        let endpoint = try XCTUnwrap(URL(string: "https://cuenta.margen.invalid"))
+        let auth = SupabaseAuthController(
+            configuration: SupabaseAuthConfiguration(projectURL: endpoint, apiKey: "offline-fixture")
+        )
+        let controller = AccountViewController.instantiate(auth: auth, analytics: AnalyticsService(auth: auth))
+        let view = try XCTUnwrap(controller.view)
+        let email = try XCTUnwrap(firstView(in: view) { (field: UITextField) in field.textContentType == .emailAddress })
+        let password = try XCTUnwrap(firstView(in: view) { (field: UITextField) in field.textContentType == .password })
+        let name = try XCTUnwrap(firstView(in: view) { (field: UITextField) in field.textContentType == .nickname })
+        let title = try XCTUnwrap(firstView(in: view) { (label: UILabel) in
+            label.text == "Iniciar sesión o crear una cuenta"
+        })
+        XCTAssertTrue(password.isSecureTextEntry)
+        XCTAssertTrue(title.adjustsFontForContentSizeCategory)
+        XCTAssertTrue([email, password, name].allSatisfy(\.adjustsFontForContentSizeCategory))
+        XCTAssertTrue(title.font.fontName.hasPrefix("PlusJakartaSans"))
+
+        let signIn = try XCTUnwrap(firstView(in: view) { (button: UIButton) in
+            button.configuration?.title == "Iniciar sesión"
+        })
+        let signUp = try XCTUnwrap(firstView(in: view) { (button: UIButton) in
+            button.configuration?.title == "Crear cuenta"
+        })
+
+        email.text = "lector@example.invalid"
+        password.text = "corta"
+        signIn.sendActions(for: .primaryActionTriggered)
+        try await waitUntil("Cuenta validates the short password") {
+            self.firstView(in: view) { (label: UILabel) in
+                label.text == SupabaseAuthError.weakPassword.errorDescription
+            } != nil
+        }
+
+        password.text = "lectura123"
+        name.text = "?"
+        signUp.sendActions(for: .primaryActionTriggered)
+        try await waitUntil("Cuenta validates the display name on sign up") {
+            self.firstView(in: view) { (label: UILabel) in
+                label.text == "Usa un nombre de 2 a 32 caracteres, sin símbolos raros."
+            } != nil
+        }
+        XCTAssertNil(auth.session)
+    }
+
+    private func firstView<View: UIView>(in view: UIView, matching: (View) -> Bool) -> View? {
+        if let candidate = view as? View, matching(candidate) { return candidate }
         for child in view.subviews {
-            if let match = button(identifier, below: child) { return match }
+            if let match = firstView(in: child, matching: matching) { return match }
         }
         return nil
     }

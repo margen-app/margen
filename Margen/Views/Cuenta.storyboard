@@ -39,12 +39,12 @@
                                                             <stackView translatesAutoresizingMaskIntoConstraints="NO" axis="vertical" spacing="4" id="account-hero-copy">
                                                                 <rect key="frame" x="0" y="0" width="213" height="104" />
                                                                 <subviews>
-                                                                    <label translatesAutoresizingMaskIntoConstraints="NO" opaque="NO" text="Lees como invitado" lineBreakMode="wordWrap" numberOfLines="0" adjustsFontForContentSizeCategory="YES" id="account-hero-title">
+                                                                    <label translatesAutoresizingMaskIntoConstraints="NO" opaque="NO" text="Lees como invitado" lineBreakMode="wordWrap" numberOfLines="0" id="account-hero-title">
                                                                         <rect key="frame" x="0" y="15" width="213" height="28" />
                                                                         <fontDescription key="fontDescription" pointSize="22" name="PlusJakartaSans-Bold" family="Plus Jakarta Sans" />
                                                                         <color key="textColor" name="MargenText" />
                                                                     </label>
-                                                                    <label translatesAutoresizingMaskIntoConstraints="NO" opaque="NO" text="La cuenta es opcional. Puedes seguir leyendo como invitado: la biblioteca, el avance y Repaso se guardan en este iPhone." lineBreakMode="wordWrap" numberOfLines="0" adjustsFontForContentSizeCategory="YES" id="account-hero-note">
+                                                                    <label translatesAutoresizingMaskIntoConstraints="NO" opaque="NO" text="La cuenta es opcional. Puedes seguir leyendo como invitado: la biblioteca, el avance y Repaso se guardan en este iPhone." lineBreakMode="wordWrap" numberOfLines="0" id="account-hero-note">
                                                                         <rect key="frame" x="0" y="47" width="213" height="52" />
                                                                         <fontDescription key="fontDescription" pointSize="13" name="PlusJakartaSans-Regular" family="Plus Jakarta Sans" />
                                                                         <color key="textColor" name="MargenMuted" />
@@ -71,12 +71,12 @@
                                             <stackView translatesAutoresizingMaskIntoConstraints="NO" axis="vertical" spacing="10" userLabel="Cuenta sin configurar" id="mgn-CT-006" hidden="YES">
                                                 <rect key="frame" x="0" y="0" width="353" height="109" />
                                                 <subviews>
-                                                    <label translatesAutoresizingMaskIntoConstraints="NO" opaque="NO" text="Cuentas no configuradas" lineBreakMode="wordWrap" numberOfLines="0" adjustsFontForContentSizeCategory="YES" id="mgn-CT-007">
+                                                    <label translatesAutoresizingMaskIntoConstraints="NO" opaque="NO" text="Cuentas no configuradas" lineBreakMode="wordWrap" numberOfLines="0" id="mgn-CT-007">
                                                         <rect key="frame" x="16" y="16" width="321" height="24" />
                                                         <fontDescription key="fontDescription" pointSize="20" name="PlusJakartaSans-Bold" family="Plus Jakarta Sans" />
                                                         <color key="textColor" name="MargenText" />
                                                     </label>
-                                                    <label translatesAutoresizingMaskIntoConstraints="NO" opaque="NO" text="Esta compilación no tiene un proyecto de Supabase. Todo el contenido local sigue disponible." lineBreakMode="wordWrap" numberOfLines="0" adjustsFontForContentSizeCategory="YES" id="mgn-CT-008">
+                                                    <label translatesAutoresizingMaskIntoConstraints="NO" opaque="NO" text="Esta compilación no tiene un proyecto de Supabase. Todo el contenido local sigue disponible." lineBreakMode="wordWrap" numberOfLines="0" id="mgn-CT-008">
                                                         <rect key="frame" x="16" y="50" width="321" height="43" />
                                                         <fontDescription key="fontDescription" pointSize="13" name="PlusJakartaSans-Regular" family="Plus Jakarta Sans" />
                                                         <color key="textColor" name="MargenMuted" />
@@ -87,7 +87,7 @@
                                             <stackView translatesAutoresizingMaskIntoConstraints="NO" axis="vertical" spacing="10" id="account-signin-form" layoutMarginsRelativeArrangement="YES">
                                                 <rect key="frame" x="0" y="144" width="353" height="296" />
                                                 <subviews>
-                                                    <label translatesAutoresizingMaskIntoConstraints="NO" opaque="NO" text="Iniciar sesión o crear una cuenta" lineBreakMode="wordWrap" numberOfLines="0" adjustsFontForContentSizeCategory="YES" id="account-signin-title">
+                                                    <label translatesAutoresizingMaskIntoConstraints="NO" opaque="NO" text="Iniciar sesión o crear una cuenta" lineBreakMode="wordWrap" numberOfLines="0" id="account-signin-title">
                                                         <rect key="frame" x="16" y="16" width="321" height="24" />
                                                         <fontDescription key="fontDescription" pointSize="20" name="PlusJakartaSans-Bold" family="Plus Jakarta Sans" />
                                                         <color key="textColor" name="MargenText" />
@@ -95,12 +95,12 @@
                                                     <stackView translatesAutoresizingMaskIntoConstraints="NO" axis="vertical" spacing="4" id="account-row-email">
                                                         <rect key="frame" x="16" y="50" width="321" height="68" />
                                                         <subviews>
-                                                            <label translatesAutoresizingMaskIntoConstraints="NO" opaque="NO" text="Correo electrónico" lineBreakMode="wordWrap" numberOfLines="0" adjustsFontForContentSizeCategory="YES" id="account-email-label">
+                                                            <label translatesAutoresizingMaskIntoConstraints="NO" opaque="NO" text="Correo electrónico" lineBreakMode="wordWrap" numberOfLines="0" id="account-email-label">
                                                                 <rect key="frame" x="0" y="0" width="321" height="16" />
                                                                 <fontDescription key="fontDescription" pointSize="13" name="PlusJakartaSans-Regular" family="Plus Jakarta Sans" />
                                                                 <color key="textColor" name="MargenMuted" />
                                                             </label>
-                                                            <textField translatesAutoresizingMaskIntoConstraints="NO" opaque="NO" placeholder="correo@ejemplo.com" adjustsFontForContentSizeCategory="YES" id="account-email-field">
+                                                            <textField translatesAutoresizingMaskIntoConstraints="NO" opaque="NO" placeholder="correo@ejemplo.com" id="account-email-field">
                                                                 <rect key="frame" x="0" y="20" width="321" height="48" />
                                                                 <fontDescription key="fontDescription" type="system" pointSize="17" />
                                                                 <color key="backgroundColor" name="MargenInset" />
@@ -115,12 +115,12 @@
                                                     <stackView translatesAutoresizingMaskIntoConstraints="NO" axis="vertical" spacing="4" id="account-row-password">
                                                         <rect key="frame" x="16" y="124" width="321" height="68" />
                                                         <subviews>
-                                                            <label translatesAutoresizingMaskIntoConstraints="NO" opaque="NO" text="Contraseña" lineBreakMode="wordWrap" numberOfLines="0" adjustsFontForContentSizeCategory="YES" id="account-password-label">
+                                                            <label translatesAutoresizingMaskIntoConstraints="NO" opaque="NO" text="Contraseña" lineBreakMode="wordWrap" numberOfLines="0" id="account-password-label">
                                                                 <rect key="frame" x="0" y="0" width="321" height="16" />
                                                                 <fontDescription key="fontDescription" pointSize="13" name="PlusJakartaSans-Regular" family="Plus Jakarta Sans" />
                                                                 <color key="textColor" name="MargenMuted" />
                                                             </label>
-                                                            <textField translatesAutoresizingMaskIntoConstraints="NO" opaque="NO" placeholder="Contraseña (mínimo 6 caracteres)" adjustsFontForContentSizeCategory="YES" id="account-password-field">
+                                                            <textField translatesAutoresizingMaskIntoConstraints="NO" opaque="NO" placeholder="Contraseña (mínimo 6 caracteres)" id="account-password-field">
                                                                 <rect key="frame" x="0" y="20" width="321" height="48" />
                                                                 <fontDescription key="fontDescription" type="system" pointSize="17" />
                                                                 <color key="backgroundColor" name="MargenInset" />
@@ -135,12 +135,12 @@
                                                     <stackView translatesAutoresizingMaskIntoConstraints="NO" axis="vertical" spacing="4" id="account-row-username">
                                                         <rect key="frame" x="16" y="198" width="321" height="68" />
                                                         <subviews>
-                                                            <label translatesAutoresizingMaskIntoConstraints="NO" opaque="NO" text="Nombre visible (opcional)" lineBreakMode="wordWrap" numberOfLines="0" adjustsFontForContentSizeCategory="YES" id="account-username-label">
+                                                            <label translatesAutoresizingMaskIntoConstraints="NO" opaque="NO" text="Nombre visible (opcional)" lineBreakMode="wordWrap" numberOfLines="0" id="account-username-label">
                                                                 <rect key="frame" x="0" y="0" width="321" height="16" />
                                                                 <fontDescription key="fontDescription" pointSize="13" name="PlusJakartaSans-Regular" family="Plus Jakarta Sans" />
                                                                 <color key="textColor" name="MargenMuted" />
                                                             </label>
-                                                            <textField translatesAutoresizingMaskIntoConstraints="NO" opaque="NO" placeholder="Nombre visible (opcional)" adjustsFontForContentSizeCategory="YES" id="account-username-field">
+                                                            <textField translatesAutoresizingMaskIntoConstraints="NO" opaque="NO" placeholder="Nombre visible (opcional)" id="account-username-field">
                                                                 <rect key="frame" x="0" y="20" width="321" height="48" />
                                                                 <fontDescription key="fontDescription" type="system" pointSize="17" />
                                                                 <color key="backgroundColor" name="MargenInset" />
@@ -182,7 +182,7 @@
                                                     <action selector="signUp" destination="mgn-CT-002" eventType="primaryActionTriggered" id="account-register-event" />
                                                 </connections>
                                             </button>
-                                            <label translatesAutoresizingMaskIntoConstraints="NO" opaque="NO" text="Con una cuenta podrás activar estadísticas de uso. El nombre visible es opcional; el correo no se guarda en la base de estadísticas." lineBreakMode="wordWrap" numberOfLines="0" adjustsFontForContentSizeCategory="YES" id="account-privacy">
+                                            <label translatesAutoresizingMaskIntoConstraints="NO" opaque="NO" text="Con una cuenta podrás activar estadísticas de uso. El nombre visible es opcional; el correo no se guarda en la base de estadísticas." lineBreakMode="wordWrap" numberOfLines="0" id="account-privacy">
                                                 <rect key="frame" x="0" y="577" width="353" height="56" />
                                                 <fontDescription key="fontDescription" pointSize="13" name="PlusJakartaSans-Regular" family="Plus Jakarta Sans" />
                                                 <color key="textColor" name="MargenMuted" />

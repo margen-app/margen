@@ -165,17 +165,17 @@ final class AccountViewController: UIViewController {
         heroArt.mountMargi(.welcome)
 
         styleCard(unconfiguredCard, fill: Style.surface)
-        unconfiguredTitle.font = palette.font(.title3, weight: .semibold)
+        palette.style(unconfiguredTitle, as: .title3, weight: .semibold)
         unconfiguredTitle.textColor = Style.text
         unconfiguredTitle.accessibilityTraits = .header
 
         styleCard(formCard, fill: Style.surface)
-        formTitle.font = palette.font(.title3, weight: .semibold)
+        palette.style(formTitle, as: .title3, weight: .semibold)
         formTitle.textColor = Style.text
         formTitle.accessibilityTraits = .header
         let detailLabels: [UILabel] = [heroDetail, unconfiguredDetail, emailLabel, passwordLabel, usernameLabel, privacyNote]
         for label in detailLabels {
-            label.font = palette.font(.footnote)
+            palette.style(label, as: .footnote)
             label.textColor = Style.muted
         }
         let fieldLabels: [UILabel] = [emailLabel, passwordLabel, usernameLabel]
