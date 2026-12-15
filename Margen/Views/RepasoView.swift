@@ -119,7 +119,7 @@ final class RepasoViewController: UIViewController {
             addChild(selection)
             connectSelection(selection)
             if let screen = initialChooseScreen {
-                mount(screen)
+                mount(screen, in: view)
             }
             selection.didMove(toParent: self)
         }
@@ -263,27 +263,27 @@ final class RepasoViewController: UIViewController {
     }
 
     private func install(_ screen: UIView) {
-        if let currentScreen, currentScreen !== initialChooseScreen {
-            currentScreen.removeFromSuperview()
-        }
+        currentScreen?.removeFromSuperview()
         currentScreen = screen
         let showsSelection = screen === initialChooseScreen
         selectionHost?.isHidden = !showsSelection
-        initialChooseScreen?.isHidden = !showsSelection
-        if !showsSelection { mount(screen) }
+        if screen.superview == nil {
+            let host: UIView = showsSelection ? (selectionHost ?? view) : view
+            mount(screen, in: host)
+        }
         screen.isHidden = false
         consentScreen = screen as? ConsentScreen
         quizScreen = screen as? QuizScreen
     }
 
-    private func mount(_ screen: UIView) {
+    private func mount(_ screen: UIView, in host: UIView) {
         screen.translatesAutoresizingMaskIntoConstraints = false
-        view.addSubview(screen)
+        host.addSubview(screen)
         NSLayoutConstraint.activate([
-            screen.topAnchor.constraint(equalTo: view.topAnchor),
-            screen.bottomAnchor.constraint(equalTo: view.bottomAnchor),
-            screen.leadingAnchor.constraint(equalTo: view.leadingAnchor),
-            screen.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            screen.topAnchor.constraint(equalTo: host.topAnchor),
+            screen.bottomAnchor.constraint(equalTo: host.bottomAnchor),
+            screen.leadingAnchor.constraint(equalTo: host.leadingAnchor),
+            screen.trailingAnchor.constraint(equalTo: host.trailingAnchor),
         ])
     }
 
@@ -506,7 +506,13 @@ final class ConsentScreen: RepasoScrollScreen {
         let frame = consentSwitch.frame(forAlignmentRect: alignment)
         let horizontal = max(0, alignment.minX - frame.minX, frame.maxX - alignment.maxX)
         let vertical = max(0, alignment.minY - frame.minY, frame.maxY - alignment.maxY)
-        let margins = UIEdgeInsets(top: vertical, left: horizontal, bottom: vertical, right: horizontal)
+        // UIKit can pixel-align the control and the row independently.
+        let scale = max(traitCollection.displayScale, 1)
+        let horizontalInset = (ceil(horizontal * scale) + 1) / scale
+        let verticalInset = (ceil(vertical * scale) + 1) / scale
+        let margins = UIEdgeInsets(
+            top: verticalInset, left: horizontalInset, bottom: verticalInset, right: horizontalInset
+        )
         if toggleRow.layoutMargins != margins {
             toggleRow.layoutMargins = margins
         }

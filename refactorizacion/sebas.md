@@ -76,7 +76,7 @@ Referencias de comportamiento en [importación](../MargenTests/ImportAndMigratio
 | --- | --- | --- | --- |
 | Inicio, Biblioteca, Cuenta y Mi Repaso | `0a93584` · Xcode 26.6, iPhone 17 Pro, iOS 26.5 | Arranque, navegación, Cuenta, estados vacíos y texto grande | 216 XCTest y 72 pruebas de backend aprobadas. Canvas pendiente. [Full de referencia](https://github.com/margen-app/margen/actions/runs/49613737978) |
 | Opciones y Progreso | XML y conexiones comprobados | Dos escenas, acciones y restricciones en Importacion | Pendiente de registro y ejecución del storyboard. |
-| Cuestionario | `3298642` | Selección, cambio de fase y cita | Reader Experience en validación. [Ejecución](https://github.com/margen-app/margen/actions/runs/49660606235) |
+| Cuestionario | `a833511` · Xcode 16.4, iOS 18.5 | Selección, cambio de fase y consentimiento | Compiló y ejecutó 216 XCTest. Se reprodujo un exceso del marco del interruptor por redondeo y se detectó que la selección anterior seguía montada al mostrar Consentimiento. La revisión posterior corrige ambos puntos y mantiene las aserciones. [Ejecución](https://github.com/margen-app/margen/actions/runs/49664782246) |
 
 ## Sustentación individual
 

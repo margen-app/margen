@@ -586,6 +586,9 @@ final class RepasoViewTests: XCTestCase {
         XCTAssertEqual(alignedWidth, toggle.intrinsicContentSize.width, accuracy: 1)
         XCTAssertGreaterThan(toggleFrame.width, 0)
         XCTAssertGreaterThan(toggleFrame.height, 0)
+        let controlInRow = toggle.convert(toggle.bounds, to: row)
+        XCTAssertTrue(row.bounds.contains(controlInRow),
+                      "Repaso consent switch \(controlInRow) extends beyond row \(row.bounds)")
         XCTAssertTrue(rowFrame.insetBy(dx: -1, dy: -1).contains(toggleFrame))
         XCTAssertTrue(rowFrame.insetBy(dx: -1, dy: -1).contains(labelFrame))
         let fittedLabel = label.sizeThatFits(CGSize(width: labelFrame.width, height: .greatestFiniteMagnitude))
