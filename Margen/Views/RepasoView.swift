@@ -945,6 +945,9 @@ final class RepasoResultQuestion: UIStackView {
         statusLabel.text = correct ? "Correcta" : "Por revisar"
         statusLabel.font = scaledFont(.caption1, weight: .semibold)
         statusLabel.textColor = statusColor
+        statusIcon.preferredSymbolConfiguration = UIImage.SymbolConfiguration(
+            pointSize: statusLabel.font.pointSize, weight: .semibold
+        )
 
         promptLabel.text = question.prompt
         promptLabel.font = scaledFont(.headline)
@@ -966,9 +969,12 @@ final class RepasoResultQuestion: UIStackView {
         correctLabel.textColor = ReviewStyle.text
 
         MargenTheme.Interface.card(quoteCard, fill: ReviewStyle.surface, radius: 6)
+        quoteIcon.image = UIImage(systemName: "text.quote")
         quoteIcon.tintColor = ReviewStyle.olive
         quoteIcon.preferredSymbolConfiguration = UIImage.SymbolConfiguration(textStyle: .footnote)
+        quoteIcon.setContentCompressionResistancePriority(.required, for: .horizontal)
         quoteIcon.isAccessibilityElement = false
+        quoteIcon.accessibilityIdentifier = "Repaso.Resultado.IconoCita"
         quoteLabel.text = "“\(question.sourceQuote)”"
         quoteLabel.font = scaledFont(.callout, design: .serif)
         quoteLabel.textColor = ReviewStyle.text

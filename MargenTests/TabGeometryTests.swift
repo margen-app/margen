@@ -2622,7 +2622,11 @@ final class IntegratedOfflineCaptureTests: XCTestCase {
                                 return String(title.characters) == "Ver párrafo"
                             } != nil
                     }
-                    try await self.capture("MargenOffline-repaso-resultados-fixture", window: window)
+                    try await self.capture("MargenOffline-repaso-resultados-fixture", window: window) {
+                        let icon = try XCTUnwrap(view("Repaso.Resultado.IconoCita", in: results.view) as? UIImageView)
+                        XCTAssertEqual(icon.image?.isSymbolImage, true)
+                        XCTAssertGreaterThan(icon.bounds.width, 0)
+                    }
                     window.overrideUserInterfaceStyle = .dark
                     try await self.capture("MargenOffline-repaso-resultados-oscuro-fixture", window: window)
                 }
