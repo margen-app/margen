@@ -66,7 +66,7 @@ function loadConfig(env) {
     apiToken: env.MARGEN_API_TOKEN?.trim() || '',
     deepgramKey: env.DEEPGRAM_API_KEY || '',
     voices: new Map([
-      ['es', env.DEEPGRAM_VOICE_ES || 'aura-2-sirio-es'],
+      ['es', env.DEEPGRAM_VOICE_ES || 'aura-2-celeste-es'],
       ['en', env.DEEPGRAM_VOICE_EN || 'aura-2-thalia-en'],
     ]),
   };
