@@ -24,9 +24,9 @@ remains a design artifact, not the product.
 
 The course requires UIKit. The team plans to move stable layouts to
 [Storyboards](../refactorizacion/README.md) while keeping dynamic rendering
-in Swift. Inicio and Biblioteca already use storyboard scenes with additional
-layout in code. The UIKit page records the integration
-baseline's simulator build and XCTest result; use the current
+in Swift. Inicio, Biblioteca, Cuenta, and Mi Repaso already use storyboard
+scenes. Main defines tabs and navigation controllers. The UIKit page records
+the integration baseline's simulator build and XCTest result; use the current
 [development checks](development.md#automated-checks) to verify another
 checkout. [Programmatic UIKit interface](uikit-migration.md)
 
