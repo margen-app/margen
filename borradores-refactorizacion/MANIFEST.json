@@ -1,0 +1,20 @@
+[
+  {
+    "archivo": "Margen-Sebas-borradores.zip",
+    "sha256": "9f4ec019024d34e3041ef170a520d555630a4b88613bffa4481697dd28cb659b",
+    "archivos_swift": 3,
+    "recursos": 21
+  },
+  {
+    "archivo": "Margen-Villa-borradores.zip",
+    "sha256": "e80c9d5d3f1feb41384b2d3a4161604f23b7edc6208ac65029d0c6a897b25cf4",
+    "archivos_swift": 3,
+    "recursos": 8
+  },
+  {
+    "archivo": "Margen-Cristopher-borradores.zip",
+    "sha256": "b2c042404d9838d516f6326d59b676de8bccabb1a20073ba854166ea497a2740",
+    "archivos_swift": 8,
+    "recursos": 5
+  }
+]
