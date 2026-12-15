@@ -152,7 +152,7 @@ requests and optional account services.
 
 | Area | Implementation |
 | --- | --- |
-| iPhone app | Swift 5, programmatic UIKit, iOS 17 deployment target |
+| iPhone app | Swift 5, UIKit with Storyboards and programmatic views, iOS 17 deployment target |
 | Local data | Core Data for documents, progress, annotations, reviews, and prepared audio state |
 | EPUB | Readium Swift Toolkit 3.11.1 |
 | Digital PDF and scanned-page text | PDFKit and bounded, on-device Vision recognition |
@@ -182,7 +182,8 @@ Choose a guide by the work you need to do.
   account, consent, event, and retention contract.
 - [Account bans and deletion](docs/account-ban-and-deletion-plan.md) — backend
   moderation implementation and dashboard contract.
-- [Programmatic UIKit interface](docs/uikit-migration.md) — interface decision
+- [Plan de refactorización a Storyboard](refactorizacion/README.md) — reparto de escenas, integración y entregas.
+- [Programmatic UIKit baseline](docs/uikit-migration.md) — previous interface decision
   and historically recorded verification.
 - [Sunday milestone](docs/sunday-milestone.md) — historical 50% delivery plan.
 - [Cibertec report guide](docs/course-report-guide.md) — course evidence and

@@ -7,8 +7,10 @@ leaves the device, and which limits the code enforces. It complements the
 implementation.
 
 > **Implementation status:** the repository contains the data layer, import
-> pipeline, REST contract, and programmatic UIKit interface described here.
-> Views are created and constrained in Swift code; UIKit also provides dynamic
+> pipeline, REST contract, and UIKit interface described here.
+> Inicio and Biblioteca combine storyboard scenes with Swift layout. The
+> [migration plan](../refactorizacion/README.md) covers the remaining controllers.
+> UIKit also provides dynamic
 > colors, page layout, PDF rendering, and Vision OCR. Historical build and test
 > results are recorded in the
 > [UIKit status](uikit-migration.md#current-status); consult

@@ -22,8 +22,10 @@ state reference. The Xcode baseline implements the same flow: launch, **Inicio**
 **Biblioteca**, **Lector**, paragraph help, and **Repaso**. The prototype
 remains a design artifact, not the product.
 
-The course requires UIKit, and the app uses programmatic UIKit: views are
-created and constrained in Swift code. The UIKit page records the integration
+The course requires UIKit. The team plans to move stable layouts to
+[Storyboards](../refactorizacion/README.md) while keeping dynamic rendering
+in Swift. Inicio and Biblioteca already use storyboard scenes with additional
+layout in code. The UIKit page records the integration
 baseline's simulator build and XCTest result; use the current
 [development checks](development.md#automated-checks) to verify another
 checkout. [Programmatic UIKit interface](uikit-migration.md)
@@ -122,7 +124,7 @@ uses a REST service.
 
 | Area | Direction |
 | --- | --- |
-| App | Swift for iPhone, iOS 17 or later, with a programmatic UIKit interface built and constrained in code. The core flow has no Family Controls dependency. |
+| App | Swift for iPhone, iOS 17 or later, with UIKit and an incremental migration to Storyboards. The core flow has no Family Controls dependency. |
 | Local data | Core Data for imported documents, sections, paragraphs, reading position, saved **Repaso** attempts, bookmarks, highlights and notes, and the prepared-audio manifest. The schema migrates additively from the v1 and v2 stores; old records stay readable. Reader appearance preferences live in `UserDefaults`. |
 | EPUB | Readium Swift Toolkit 3.11.1 (pinned, SwiftPM), reflowable without DRM. Chapters are imported one reading-order resource at a time. |
 | PDF import | PDFKit page by page for digital PDFs. Pages without selectable text are tracked; optional Vision OCR handles a bounded group on the device. Bookmarks for a PDF point at the source page, and **Ver página del PDF** shows the original page; extracted text does not claim persistent in-page text ranges. |
