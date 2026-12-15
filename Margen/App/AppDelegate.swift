@@ -363,7 +363,8 @@ extension RootContainerViewController: UINavigationControllerDelegate {
 
 /// UIKit decodes relationship destinations with init(coder:). Only the
 /// synchronous Main load and its Cuenta presentation install these shared
-/// dependencies. Each destination then owns the services it was given.
+/// dependencies. The destinations use designated initializers to preserve
+/// the instance UIKit allocated for each scene.
 @MainActor
 struct MainStoryboardDependencies {
     private(set) static var decoding: MainStoryboardDependencies?

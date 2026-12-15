@@ -120,19 +120,20 @@ final class HomeViewController: UIViewController {
         title = AppTab.inicio.title
     }
 
-    required convenience init?(coder: NSCoder) {
+    required init?(coder: NSCoder) {
         guard let dependencies = MainStoryboardDependencies.decoding else { return nil }
-        self.init(
-            coder: coder,
-            context: dependencies.context,
-            importer: dependencies.importer,
-            streak: ReadingStreak.shared,
-            onOpenLibrary: { dependencies.selectTab(.biblioteca) },
-            onOpenReader: { dependencies.openReader($0, .inicio) },
-            onOpenRepaso: { dependencies.selectTab(.repaso) },
-            onOpenAccount: dependencies.openAccount,
-            onImport: dependencies.importDocument
-        )
+        let streak = ReadingStreak.shared
+        self.context = dependencies.context
+        self.importer = dependencies.importer
+        self.streak = streak
+        self.streakCard = StreakCardView(streak: streak)
+        self.onOpenLibrary = { [selectTab = dependencies.selectTab] in selectTab(.biblioteca) }
+        self.onOpenReader = { [openReader = dependencies.openReader] in openReader($0, .inicio) }
+        self.onOpenRepaso = { [selectTab = dependencies.selectTab] in selectTab(.repaso) }
+        self.onOpenAccount = dependencies.openAccount
+        self.onImport = dependencies.importDocument
+        super.init(coder: coder)
+        title = AppTab.inicio.title
     }
 
     override func viewDidLoad() {

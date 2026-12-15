@@ -64,9 +64,11 @@ final class AccountViewController: UIViewController {
         super.init(coder: coder)
     }
 
-    required convenience init?(coder: NSCoder) {
+    required init?(coder: NSCoder) {
         guard let dependencies = MainStoryboardDependencies.decoding else { return nil }
-        self.init(coder: coder, auth: dependencies.auth, analytics: dependencies.analytics)
+        self.auth = dependencies.auth
+        self.analytics = dependencies.analytics
+        super.init(coder: coder)
     }
 
     override func viewDidLoad() {

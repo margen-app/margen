@@ -57,14 +57,13 @@ final class RepasoHomeViewController: UIViewController {
         super.init(coder: coder)
     }
 
-    required convenience init?(coder: NSCoder) {
+    required init?(coder: NSCoder) {
         guard let dependencies = MainStoryboardDependencies.decoding else { return nil }
-        self.init(
-            coder: coder, context: dependencies.context,
-            onOpenLibrary: { dependencies.selectTab(.biblioteca) },
-            onOpenRepaso: dependencies.openRepaso,
-            onOpenReader: dependencies.openCitation
-        )
+        self.context = dependencies.context
+        self.onOpenLibrary = { [selectTab = dependencies.selectTab] in selectTab(.biblioteca) }
+        self.onOpenRepaso = dependencies.openRepaso
+        self.onOpenReader = dependencies.openCitation
+        super.init(coder: coder)
     }
 
     deinit {

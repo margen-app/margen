@@ -83,12 +83,14 @@ final class LibraryViewController: UIViewController {
         title = AppTab.biblioteca.title
     }
 
-    required convenience init?(coder: NSCoder) {
+    required init?(coder: NSCoder) {
         guard let dependencies = MainStoryboardDependencies.decoding else { return nil }
-        self.init(
-            coder: coder, context: dependencies.context, importer: dependencies.importer,
-            client: dependencies.client, onOpenReader: { dependencies.openReader($0, .biblioteca) }
-        )
+        self.context = dependencies.context
+        self.importer = dependencies.importer
+        self.client = dependencies.client
+        self.onOpenReader = { [openReader = dependencies.openReader] in openReader($0, .biblioteca) }
+        super.init(coder: coder)
+        title = AppTab.biblioteca.title
     }
 
     override func viewDidLoad() {
