@@ -7,6 +7,14 @@
         <capability name="Safe area layout guides" minToolsVersion="9.0" />
         <capability name="documents saved in the Xcode 8 format" minToolsVersion="8.0" />
     </dependencies>
+    <customFonts key="customFonts">
+        <array key="PlusJakartaSans-Bold.ttf">
+            <string>PlusJakartaSans-Bold</string>
+        </array>
+        <array key="PlusJakartaSans-Regular.ttf">
+            <string>PlusJakartaSans-Regular</string>
+        </array>
+    </customFonts>
     <scenes>
         <scene sceneID="mgn-HM-001">
             <objects>
@@ -36,7 +44,7 @@
                                                             </imageView>
                                                             <label translatesAutoresizingMaskIntoConstraints="NO" opaque="NO" contentMode="left" text="Margen" lineBreakMode="wordWrap" numberOfLines="0" id="mgn-HM-013">
                                                                 <rect key="frame" x="40" y="11" width="261" height="22" />
-                                                                <fontDescription key="fontDescription" type="boldSystem" pointSize="18" />
+                                                                <fontDescription key="fontDescription" pointSize="18" name="PlusJakartaSans-Bold" family="Plus Jakarta Sans" />
                                                                 <color key="textColor" name="MargenText" />
                                                             </label>
                                                             <button translatesAutoresizingMaskIntoConstraints="NO" buttonType="system" id="mgn-HM-055">
@@ -79,12 +87,12 @@
                                                                         <subviews>
                                                                             <label translatesAutoresizingMaskIntoConstraints="NO" opaque="NO" contentMode="left" text="Tu primera historia" lineBreakMode="wordWrap" numberOfLines="0" id="mgn-HM-014">
                                                                                 <rect key="frame" x="0" y="0" width="188" height="46" />
-                                                                                <fontDescription key="fontDescription" type="boldSystem" pointSize="37" />
+                                                                                <fontDescription key="fontDescription" pointSize="37" name="PlusJakartaSans-Bold" family="Plus Jakarta Sans" />
                                                                                 <color key="textColor" name="MargenUmbralText" />
                                                                             </label>
                                                                             <label translatesAutoresizingMaskIntoConstraints="NO" opaque="NO" contentMode="left" text="Tu biblioteca empieza con un libro." lineBreakMode="wordWrap" numberOfLines="0" id="mgn-HM-015">
                                                                                 <rect key="frame" x="0" y="53" width="188" height="46" />
-                                                                                <fontDescription key="fontDescription" type="system" pointSize="15" />
+                                                                                <fontDescription key="fontDescription" pointSize="15" name="PlusJakartaSans-Regular" family="Plus Jakarta Sans" />
                                                                                 <color key="textColor" name="MargenUmbralDetail" />
                                                                             </label>
                                                                         </subviews>

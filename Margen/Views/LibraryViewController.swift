@@ -161,7 +161,10 @@ final class LibraryViewController: UIViewController {
         tableView.estimatedRowHeight = 108
         tableView.dataSource = self
         tableView.delegate = self
-        tableView.register(LibraryDocumentCell.self, forCellReuseIdentifier: LibraryDocumentCell.reuseIdentifier)
+        tableView.register(
+            UINib(nibName: LibraryDocumentCell.reuseIdentifier, bundle: nil),
+            forCellReuseIdentifier: LibraryDocumentCell.reuseIdentifier
+        )
         tableView.register(LibrarySpreadCell.self, forCellReuseIdentifier: LibrarySpreadCell.reuseIdentifier)
 
         Theme.styleMark(brandIcon)
@@ -182,6 +185,7 @@ final class LibraryViewController: UIViewController {
         emptyStateView.accessibilityIdentifier = "Biblioteca.Vacía"
         importButton.accessibilityIdentifier = "Biblioteca.Importar"
         emptyImportButton.accessibilityIdentifier = "Biblioteca.PrimeraImportación"
+        emptyImportButton.backgroundColor = .clear
 
         emptyStateView.backgroundColor = .clear
         emptyIcon.image = nil
@@ -730,27 +734,25 @@ final class LibraryDocumentCell: UITableViewCell {
     static let reuseIdentifier = "LibraryDocumentCell"
 
     private typealias Style = MargenTheme.Companion
-    private let row = UIStackView()
-    private let summary = UIStackView()
+    @IBOutlet private var row: UIStackView!
+    @IBOutlet private var summary: UIStackView!
+    @IBOutlet private var cover: UIImageView!
+    @IBOutlet private var featureLabel: UILabel!
+    @IBOutlet private var menuButton: UIButton!
+    @IBOutlet private var featureAction: UIButton!
+    @IBOutlet private var titleLabel: UILabel!
+    @IBOutlet private var subtitleLabel: UILabel!
+    @IBOutlet private var resumeButton: UIButton!
+    @IBOutlet private var resumeContainer: UIView!
+    @IBOutlet private var compactMenuWidth: NSLayoutConstraint?
     private let artwork = CompanionDocumentArtworkView()
-    private let cover = UIView()
-    private let featureLabel = UILabel()
-    private let menuButton = UIButton(type: .system)
-    private let menuContainer = UIView()
-    private let featureAction = UIButton(type: .system)
-    private let titleLabel = UILabel()
-    private let subtitleLabel = UILabel()
-    private let resumeButton = UIButton(type: .system)
-    private let resumeContainer = UIView()
     private var artworkWidth: NSLayoutConstraint?
     private var artworkHeight: NSLayoutConstraint?
-    private var compactMenuWidth: NSLayoutConstraint?
     private var onResume: (() -> Void)?
     private var onOpen: (() -> Void)?
 
-    override init(style: UITableViewCell.CellStyle, reuseIdentifier: String?) {
-        super.init(style: style, reuseIdentifier: reuseIdentifier)
-
+    override func awakeFromNib() {
+        super.awakeFromNib()
         backgroundColor = .clear
         contentView.backgroundColor = .clear
         selectionStyle = .none
@@ -762,17 +764,14 @@ final class LibraryDocumentCell: UITableViewCell {
             top: 0, leading: Style.Typography.margin, bottom: 0, trailing: Style.Typography.margin
         )
         row.accessibilityIdentifier = "Biblioteca.Tarjeta"
+        row.isLayoutMarginsRelativeArrangement = true
+        row.layer.cornerRadius = 17
+        row.layer.cornerCurve = .continuous
 
+        featureAction.backgroundColor = .clear
         featureAction.configuration = Style.primary("Continuar leyendo")
         featureAction.accessibilityIdentifier = "Biblioteca.Continuar"
         featureAction.contentHorizontalAlignment = .leading
-        let featureActionHeight = featureAction.heightAnchor.constraint(greaterThanOrEqualToConstant: 44)
-        featureActionHeight.priority = UILayoutPriority(999)
-        featureActionHeight.isActive = true
-        featureAction.addAction(UIAction { [weak self] _ in self?.onOpen?() }, for: .primaryActionTriggered)
-        let copy = UIStackView(arrangedSubviews: [featureLabel, titleLabel, subtitleLabel, featureAction])
-        copy.axis = .vertical
-        copy.spacing = 6
         Style.Typography.style(featureLabel, as: .caption1, weight: .semibold)
         featureLabel.textColor = Style.warningText
         Style.Typography.style(subtitleLabel, as: .footnote)
@@ -780,43 +779,19 @@ final class LibraryDocumentCell: UITableViewCell {
         subtitleLabel.textColor = Style.muted
         titleLabel.textColor = Style.text
 
+        menuButton.setTitle(nil, for: .normal)
         menuButton.setImage(UIImage(systemName: "ellipsis"), for: .normal)
         menuButton.tintColor = Style.muted
         menuButton.showsMenuAsPrimaryAction = true
         menuButton.accessibilityIdentifier = "Biblioteca.AccionesObra"
-        menuButton.translatesAutoresizingMaskIntoConstraints = false
-        menuContainer.addSubview(menuButton)
-        compactMenuWidth = menuContainer.widthAnchor.constraint(equalToConstant: 44)
-        compactMenuWidth?.isActive = true
+
+        // Covers are loaded asynchronously from the assigned book. The real
+        // cover asset in the XIB is only visible on the Interface Builder canvas.
+        cover.image = nil
         cover.addSubview(artwork)
         artwork.translatesAutoresizingMaskIntoConstraints = false
         let snug = artwork.trailingAnchor.constraint(equalTo: cover.trailingAnchor)
         snug.priority = .defaultHigh
-        for child in [cover, copy, menuContainer] { summary.addArrangedSubview(child) }
-        summary.spacing = 12
-        summary.alignment = .center
-
-        resumeButton.translatesAutoresizingMaskIntoConstraints = false
-        resumeButton.addAction(UIAction { [weak self] _ in self?.onResume?() }, for: .primaryActionTriggered)
-        resumeContainer.addSubview(resumeButton)
-        let resumeBottom = resumeButton.bottomAnchor.constraint(equalTo: resumeContainer.bottomAnchor)
-        resumeBottom.priority = UILayoutPriority(999)
-
-        row.addArrangedSubview(summary)
-        row.addArrangedSubview(resumeContainer)
-        row.axis = .vertical
-        row.spacing = 4
-        row.isLayoutMarginsRelativeArrangement = true
-        row.layer.cornerRadius = 17
-        row.layer.cornerCurve = .continuous
-
-        let content = UIStackView(arrangedSubviews: [row, Style.divider()])
-        content.axis = .vertical
-        content.spacing = 4
-        content.translatesAutoresizingMaskIntoConstraints = false
-        contentView.addSubview(content)
-        let margins = contentView.layoutMarginsGuide
-
         let artWidth = artwork.widthAnchor.constraint(equalToConstant: 48)
         let artHeight = artwork.heightAnchor.constraint(equalToConstant: 64)
         artworkWidth = artWidth
@@ -828,22 +803,12 @@ final class LibraryDocumentCell: UITableViewCell {
             artwork.bottomAnchor.constraint(equalTo: cover.bottomAnchor),
             artwork.trailingAnchor.constraint(lessThanOrEqualTo: cover.trailingAnchor),
             snug,
-            menuButton.trailingAnchor.constraint(equalTo: menuContainer.trailingAnchor),
-            menuButton.topAnchor.constraint(equalTo: menuContainer.topAnchor),
-            menuButton.bottomAnchor.constraint(equalTo: menuContainer.bottomAnchor),
-            menuButton.widthAnchor.constraint(equalToConstant: 44),
-            menuButton.heightAnchor.constraint(equalToConstant: 44),
-            content.topAnchor.constraint(equalTo: contentView.topAnchor, constant: 3),
-            content.bottomAnchor.constraint(equalTo: contentView.bottomAnchor, constant: -2),
-            content.leadingAnchor.constraint(equalTo: margins.leadingAnchor),
-            content.trailingAnchor.constraint(equalTo: margins.trailingAnchor),
-            resumeButton.topAnchor.constraint(equalTo: resumeContainer.topAnchor),
-            resumeBottom,
-            resumeButton.leadingAnchor.constraint(equalTo: resumeContainer.leadingAnchor),
-            resumeButton.trailingAnchor.constraint(lessThanOrEqualTo: resumeContainer.trailingAnchor),
-            resumeButton.heightAnchor.constraint(greaterThanOrEqualToConstant: 44),
         ])
     }
+
+    @IBAction private func openDocument() { onOpen?() }
+
+    @IBAction private func resumeDocument() { onResume?() }
 
     override func layoutSubviews() {
         let inset = Style.Typography.columnInset(for: bounds.width)
@@ -857,9 +822,6 @@ final class LibraryDocumentCell: UITableViewCell {
         super.setHighlighted(highlighted, animated: animated)
         row.alpha = highlighted ? 0.72 : 1
     }
-
-    @available(*, unavailable)
-    required init?(coder: NSCoder) { fatalError("Programmatic UI only") }
 
     override func prepareForReuse() {
         super.prepareForReuse()
