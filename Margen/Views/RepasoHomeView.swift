@@ -24,6 +24,10 @@ final class RepasoHomeViewController: UIViewController {
     @IBOutlet private var emptyTitle: UILabel!
     @IBOutlet private var emptyDetail: UILabel!
     @IBOutlet private var libraryButton: UIButton!
+    @IBOutlet private var heroCard: UIView!
+    @IBOutlet private var heroTitle: UILabel!
+    @IBOutlet private var heroDetail: UILabel!
+    @IBOutlet private var heroArt: UIImageView!
     private var storeChangeObserver: NSObjectProtocol?
 
     static func instantiate(
@@ -99,6 +103,17 @@ final class RepasoHomeViewController: UIViewController {
         Style.Typography.style(emptyDetail, as: .footnote)
         emptyDetail.textColor = Style.muted
         emptyLibrary.accessibilityIdentifier = "Repaso.SinDocumentos"
+        heroCard.backgroundColor = Style.learningFill
+        heroCard.layer.cornerRadius = MargenTheme.TabContent.rowRadius
+        heroCard.layer.cornerCurve = .continuous
+        heroCard.accessibilityIdentifier = "Repaso.Título"
+        Style.Typography.style(heroTitle, as: .title2, weight: .bold)
+        heroTitle.textColor = Style.learningText
+        heroTitle.accessibilityTraits = .header
+        Style.Typography.style(heroDetail, as: .footnote)
+        heroDetail.textColor = Style.muted
+        heroArt.mountMargi(.reviewPreparation)
+        libraryButton.backgroundColor = .clear
         libraryButton.configuration = Style.action(
             "Ir a Biblioteca", symbol: "arrow.right", fill: Style.selection, foreground: Style.text
         )
@@ -158,21 +173,10 @@ final class RepasoHomeViewController: UIViewController {
     }
 
     private func rebuildContent() {
-        // Keep the storyboard’s brand above the sections rebuilt from the library.
-        for view in contentStack.arrangedSubviews.dropFirst() {
+        // Keep the storyboard's brand and introduction while the data rows change.
+        for view in contentStack.arrangedSubviews.dropFirst(2) {
             view.removeFromSuperview()
         }
-
-        let introduction = MargiSectionScene(context: .reviewPreparation)
-        introduction.update(
-            title: "Mi repaso",
-            detail: "Tres preguntas sobre una sección que ya leíste.",
-            context: .reviewPreparation,
-            fill: Style.learningFill,
-            accent: Style.learningText
-        )
-        introduction.accessibilityIdentifier = "Repaso.Título"
-        contentStack.addArrangedSubview(introduction)
 
         if documents.isEmpty {
             contentStack.addArrangedSubview(emptyLibrary)
