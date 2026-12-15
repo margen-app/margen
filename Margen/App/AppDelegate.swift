@@ -212,67 +212,50 @@ final class RootContainerViewController: UIViewController {
         AppServices.context = context
         AppServices.importer = importer
 
-        let homeController = UIStoryboard(name: "Inicio", bundle: nil).instantiateViewController(
-            identifier: "HomeViewController"
-        ) { coder in
-            HomeViewController(
-                coder: coder,
-                context: context,
-                importer: self.importer,
-                streak: ReadingStreak.shared,
-                onOpenLibrary: { [weak self] in self?.selectTab(.biblioteca) },
-                onOpenReader: { [weak self] id in self?.openReader(id, on: .inicio) },
-                onOpenRepaso: { [weak self] in self?.selectTab(.repaso) },
-                onOpenAccount: { [weak self] in self?.presentAccount() },
-                onImport: { [weak self] in
-                    guard let self else { return }
-                    self.selectTab(.biblioteca)
-                    let navigation = self.tabController?.selectedViewController as? UINavigationController
-                    (navigation?.topViewController as? LibraryViewController)?.chooseFile()
-                }
-            )
-        }
-        let libraryController = UIStoryboard(name: "Biblioteca", bundle: nil).instantiateViewController(
-            identifier: "LibraryViewController"
-        ) { coder in
-            LibraryViewController(
-                coder: coder,
-                context: context,
-                importer: self.importer,
-                client: self.client,
-                onOpenReader: { [weak self] id in self?.openReader(id, on: .biblioteca) }
-            )
-        }
-        let home = UINavigationController(rootViewController: homeController)
-        let library = UINavigationController(rootViewController: libraryController)
-        for navigation in [home, library] {
-            navigation.delegate = self
-            navigation.setNavigationBarHidden(true, animated: false)
-        }
-        let repaso = UINavigationController(rootViewController: RepasoHomeViewController(
+        let dependencies = MainStoryboardDependencies(
             context: context,
-            onOpenLibrary: { [weak self] in self?.selectTab(.biblioteca) },
-            onOpenRepaso: { [weak self] route in self?.pushRepasoRoute(route) },
-            onOpenReader: { [weak self] documentID, paragraphID in
-                self?.openReaderFromRepaso(documentID: documentID, paragraphID: paragraphID)
+            importer: importer,
+            client: client,
+            auth: auth,
+            analytics: analytics,
+            selectTab: { [weak self] in self?.selectTab($0) },
+            openReader: { [weak self] in self?.openReader($0, on: $1) },
+            openAccount: { [weak self] in self?.tabController?.openAccount() },
+            importDocument: { [weak self] in
+                guard let self else { return }
+                self.selectTab(.biblioteca)
+                let navigation = self.tabController?.selectedViewController as? UINavigationController
+                (navigation?.topViewController as? LibraryViewController)?.chooseFile()
+            },
+            openRepaso: { [weak self] in self?.pushRepasoRoute($0) },
+            openCitation: { [weak self] in self?.openReaderFromRepaso(documentID: $0, paragraphID: $1) }
+        )
+        dependencies.decode {
+            guard let tabs = UIStoryboard(name: "Main", bundle: nil)
+                    .instantiateInitialViewController() as? MargenTabBarController,
+                  let stacks = tabs.viewControllers as? [UINavigationController],
+                  stacks.count == AppTab.allCases.count else {
+                showUnavailable(message: "No se pudo abrir la navegación de Margen.")
+                return
             }
-        ))
-
-        let tabController = MargenTabBarController()
-        tabController.viewControllers = [home, library, repaso]
-        tabController.selectedIndex = AppTab.inicio.index
-        for (index, tab) in AppTab.allCases.enumerated() {
-            let controller = tabController.viewControllers?[index]
-            controller?.tabBarItem = tab.makeTabBarItem()
+            tabs.storyboardDependencies = dependencies
+            tabs.selectedIndex = AppTab.inicio.index
+            for (tab, navigation) in zip(AppTab.allCases, stacks) {
+                navigation.tabBarItem = tab.makeTabBarItem()
+                if tab != .repaso {
+                    navigation.delegate = self
+                    navigation.setNavigationBarHidden(true, animated: false)
+                }
+            }
+            addChild(tabs)
+            view.addSubview(tabs.view)
+            tabs.view.frame = view.bounds
+            tabs.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+            tabs.didMove(toParent: self)
+            tabController = tabs
+            finishLaunchTrace()
+            dismissLaunch()
         }
-        addChild(tabController)
-        view.addSubview(tabController.view)
-        tabController.view.frame = view.bounds
-        tabController.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-        tabController.didMove(toParent: self)
-        self.tabController = tabController
-        finishLaunchTrace()
-        dismissLaunch()
     }
 
     // MARK: - Cross-tab navigation
@@ -304,13 +287,6 @@ final class RootContainerViewController: UIViewController {
         )
         reader.hidesBottomBarWhenPushed = true
         navigation.pushViewController(reader, animated: !UIAccessibility.isReduceMotionEnabled)
-    }
-
-    private func presentAccount() {
-        let account = AccountViewController(auth: auth, analytics: analytics)
-        let navigation = UINavigationController(rootViewController: account)
-        navigation.modalPresentationStyle = .pageSheet
-        present(navigation, animated: true)
     }
 
     /// Routes inside the **Repaso** tab: the quiz sits above the chooser and a
@@ -385,7 +361,44 @@ extension RootContainerViewController: UINavigationControllerDelegate {
     }
 }
 
+/// UIKit decodes relationship destinations with init(coder:). Only the
+/// synchronous Main load and its Cuenta presentation install these shared
+/// dependencies. The destinations use designated initializers to preserve
+/// the instance UIKit allocated for each scene.
+@MainActor
+struct MainStoryboardDependencies {
+    private(set) static var decoding: MainStoryboardDependencies?
+
+    let context: NSManagedObjectContext
+    let importer: ImportCoordinator
+    let client: ReaderAPI
+    let auth: SupabaseAuthController
+    let analytics: AnalyticsService
+    let selectTab: (AppTab) -> Void
+    let openReader: (UUID, AppTab) -> Void
+    let openAccount: () -> Void
+    let importDocument: () -> Void
+    let openRepaso: (RepasoRoute) -> Void
+    let openCitation: (UUID, UUID?) -> Void
+
+    func decode<T>(_ body: () -> T) -> T {
+        let previous = Self.decoding
+        Self.decoding = self
+        defer { Self.decoding = previous }
+        return body()
+    }
+}
+
 final class MargenTabBarController: UITabBarController, UITabBarControllerDelegate {
+    fileprivate var storyboardDependencies: MainStoryboardDependencies?
+
+    func openAccount() {
+        guard let storyboardDependencies, presentedViewController == nil else { return }
+        storyboardDependencies.decode {
+            performSegue(withIdentifier: "MostrarCuenta", sender: nil)
+        }
+    }
+
     private typealias Theme = MargenTheme.TabContent
     private let capsule = UIVisualEffectView(effect: nil)
     private let selection = UIView()

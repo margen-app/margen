@@ -221,6 +221,7 @@ jobs:
               -only-testing:MargenTests/TabGeometryTests/testSpeechPlayerKeepsStatusTimesAndControlsReadable \
               -only-testing:MargenTests/ReaderExperienceCorrectionsTests/testLineGuideSnapsToRenderedRowsAcrossGapsScrollAndResize ;;
             reader-experience) set -- -parallel-testing-enabled NO \
+              -only-testing:MargenTests/MainStoryboardTests \
               -only-testing:MargenTests/ReaderInitialLayoutTests \
               -only-testing:MargenTests/ReaderNavigationTests \
               -only-testing:MargenTests/ReaderPageLayoutTests \

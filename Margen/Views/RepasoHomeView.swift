@@ -15,11 +15,40 @@ final class RepasoHomeViewController: UIViewController {
     private var sessions: [ReviewSession] = []
     private var contentFingerprint: String?
 
-    private let scrollView = UIScrollView()
-    private let contentStack = UIStackView()
+    @IBOutlet private var scrollView: UIScrollView!
+    @IBOutlet private var contentStack: UIStackView!
+    @IBOutlet private var viewportBottomConstraint: NSLayoutConstraint!
+    @IBOutlet private var brandIcon: UIImageView!
+    @IBOutlet private var brandLabel: UILabel!
+    @IBOutlet private var emptyLibrary: UIStackView!
+    @IBOutlet private var emptyTitle: UILabel!
+    @IBOutlet private var emptyDetail: UILabel!
+    @IBOutlet private var libraryButton: UIButton!
+    @IBOutlet private var heroCard: UIView!
+    @IBOutlet private var heroTitle: UILabel!
+    @IBOutlet private var heroDetail: UILabel!
+    @IBOutlet private var heroArt: UIImageView!
     private var storeChangeObserver: NSObjectProtocol?
 
-    init(
+    static func instantiate(
+        context: NSManagedObjectContext,
+        onOpenLibrary: @escaping () -> Void,
+        onOpenRepaso: @escaping (RepasoRoute) -> Void,
+        onOpenReader: @escaping (UUID, UUID?) -> Void
+    ) -> RepasoHomeViewController {
+        UIStoryboard(name: "Repaso", bundle: nil).instantiateViewController(identifier: "RepasoHomeViewController") { coder in
+            RepasoHomeViewController(
+                coder: coder,
+                context: context,
+                onOpenLibrary: onOpenLibrary,
+                onOpenRepaso: onOpenRepaso,
+                onOpenReader: onOpenReader
+            )
+        }
+    }
+
+    init?(
+        coder: NSCoder,
         context: NSManagedObjectContext,
         onOpenLibrary: @escaping () -> Void,
         onOpenRepaso: @escaping (RepasoRoute) -> Void,
@@ -29,12 +58,16 @@ final class RepasoHomeViewController: UIViewController {
         self.onOpenLibrary = onOpenLibrary
         self.onOpenRepaso = onOpenRepaso
         self.onOpenReader = onOpenReader
-        super.init(nibName: nil, bundle: nil)
+        super.init(coder: coder)
     }
 
-    @available(*, unavailable)
     required init?(coder: NSCoder) {
-        fatalError("init(coder:) is not supported.")
+        guard let dependencies = MainStoryboardDependencies.decoding else { return nil }
+        self.context = dependencies.context
+        self.onOpenLibrary = { [selectTab = dependencies.selectTab] in selectTab(.biblioteca) }
+        self.onOpenRepaso = dependencies.openRepaso
+        self.onOpenReader = dependencies.openCitation
+        super.init(coder: coder)
     }
 
     deinit {
@@ -55,57 +88,39 @@ final class RepasoHomeViewController: UIViewController {
             controller.rebuildContent()
         }
 
-        scrollView.alwaysBounceVertical = true
-        let viewportBottom: NSLayoutYAxisAnchor
         if #available(iOS 26.0, *) {
-            viewportBottom = view.bottomAnchor
+            viewportBottomConstraint.isActive = false
+            scrollView.bottomAnchor.constraint(equalTo: view.bottomAnchor).isActive = true
             scrollView.contentInsetAdjustmentBehavior = .always
         } else {
-            viewportBottom = view.safeAreaLayoutGuide.bottomAnchor
             scrollView.contentInsetAdjustmentBehavior = .never
         }
         scrollView.accessibilityIdentifier = "Repaso.Desplazamiento"
-        scrollView.translatesAutoresizingMaskIntoConstraints = false
-        view.addSubview(scrollView)
 
-        contentStack.axis = .vertical
-        contentStack.alignment = .fill
-        contentStack.spacing = 24
-        contentStack.translatesAutoresizingMaskIntoConstraints = false
-        scrollView.addSubview(contentStack)
-
-        let safe = view.safeAreaLayoutGuide
-        let fillWidth = contentStack.widthAnchor.constraint(
-            equalTo: scrollView.frameLayoutGuide.widthAnchor,
-            constant: -2 * MargenTheme.contentMargin
+        MargenTheme.TabContent.styleMark(brandIcon)
+        MargenTheme.TabContent.style(brandLabel, as: .footnote, weight: .bold)
+        brandLabel.accessibilityTraits = .staticText
+        brandLabel.textColor = Style.text
+        Style.Typography.style(emptyTitle, as: .headline)
+        emptyTitle.textColor = Style.text
+        emptyTitle.accessibilityTraits = .header
+        Style.Typography.style(emptyDetail, as: .footnote)
+        emptyDetail.textColor = Style.muted
+        emptyLibrary.accessibilityIdentifier = "Repaso.SinDocumentos"
+        heroCard.backgroundColor = Style.learningFill
+        heroCard.layer.cornerRadius = MargenTheme.TabContent.rowRadius
+        heroCard.layer.cornerCurve = .continuous
+        heroCard.accessibilityIdentifier = "Repaso.Título"
+        Style.Typography.style(heroTitle, as: .title2, weight: .bold)
+        heroTitle.textColor = Style.learningText
+        heroTitle.accessibilityTraits = .header
+        Style.Typography.style(heroDetail, as: .footnote)
+        heroDetail.textColor = Style.muted
+        heroArt.mountMargi(.reviewPreparation)
+        libraryButton.backgroundColor = .clear
+        libraryButton.configuration = Style.action(
+            "Ir a Biblioteca", symbol: "arrow.right", fill: Style.selection, foreground: Style.text
         )
-        fillWidth.priority = .defaultHigh
-        NSLayoutConstraint.activate([
-            scrollView.topAnchor.constraint(equalTo: safe.topAnchor),
-            scrollView.leadingAnchor.constraint(equalTo: safe.leadingAnchor),
-            scrollView.trailingAnchor.constraint(equalTo: safe.trailingAnchor),
-            scrollView.bottomAnchor.constraint(equalTo: viewportBottom),
-            scrollView.contentLayoutGuide.widthAnchor.constraint(equalTo: scrollView.frameLayoutGuide.widthAnchor),
-            contentStack.topAnchor.constraint(
-                equalTo: scrollView.contentLayoutGuide.topAnchor,
-                constant: MargenTheme.Spacing.xl
-            ),
-            contentStack.bottomAnchor.constraint(
-                equalTo: scrollView.contentLayoutGuide.bottomAnchor,
-                constant: -MargenTheme.Spacing.xl
-            ),
-            contentStack.leadingAnchor.constraint(
-                greaterThanOrEqualTo: scrollView.contentLayoutGuide.leadingAnchor,
-                constant: MargenTheme.contentMargin
-            ),
-            contentStack.trailingAnchor.constraint(
-                lessThanOrEqualTo: scrollView.contentLayoutGuide.trailingAnchor,
-                constant: -MargenTheme.contentMargin
-            ),
-            contentStack.centerXAnchor.constraint(equalTo: scrollView.contentLayoutGuide.centerXAnchor),
-            contentStack.widthAnchor.constraint(lessThanOrEqualToConstant: 620),
-            fillWidth,
-        ])
 
         // Refresh when the shared view context receives changes.
         storeChangeObserver = NotificationCenter.default.addObserver(
@@ -162,36 +177,13 @@ final class RepasoHomeViewController: UIViewController {
     }
 
     private func rebuildContent() {
-        for view in contentStack.arrangedSubviews {
+        // Keep the storyboard's brand and introduction while the data rows change.
+        for view in contentStack.arrangedSubviews.dropFirst(2) {
             view.removeFromSuperview()
         }
 
-        let mark = UIImageView()
-        MargenTheme.TabContent.styleMark(mark)
-        let brand = makeHeader("Margen")
-        MargenTheme.TabContent.style(brand, as: .footnote, weight: .bold)
-        brand.accessibilityTraits = .staticText
-        brand.textColor = Style.text
-        let identity = UIStackView(arrangedSubviews: [mark, brand])
-        identity.alignment = .center
-        identity.spacing = 9
-        mark.widthAnchor.constraint(equalToConstant: 32).isActive = true
-        mark.heightAnchor.constraint(equalToConstant: 32).isActive = true
-
-        contentStack.addArrangedSubview(identity)
-        let introduction = MargiSectionScene(context: .reviewPreparation)
-        introduction.update(
-            title: "Mi repaso",
-            detail: "Tres preguntas sobre una sección que ya leíste.",
-            context: .reviewPreparation,
-            fill: Style.learningFill,
-            accent: Style.learningText
-        )
-        introduction.accessibilityIdentifier = "Repaso.Título"
-        contentStack.addArrangedSubview(introduction)
-
         if documents.isEmpty {
-            contentStack.addArrangedSubview(makeEmptyLibraryView())
+            contentStack.addArrangedSubview(emptyLibrary)
         } else {
             if let recent = mostRecentlyRead {
                 contentStack.addArrangedSubview(makeNextStepCard(recent))
@@ -249,16 +241,8 @@ final class RepasoHomeViewController: UIViewController {
 
     // MARK: - Sections
 
-    private func makeEmptyLibraryView() -> UIView {
-        let stack = UIStackView(arrangedSubviews: [
-            makeHeader("Primero, una lectura"),
-            note("Abre un texto y vuelve a repasar cuando hayas leído una sección."),
-            prominentButton(title: "Ir a Biblioteca") { [weak self] in self?.onOpenLibrary() },
-        ])
-        stack.axis = .vertical
-        stack.spacing = 11
-        stack.accessibilityIdentifier = "Repaso.SinDocumentos"
-        return stack
+    @IBAction private func openLibrary() {
+        onOpenLibrary()
     }
 
     private func makeNextStepCard(_ document: ReadingDocument) -> UIView {

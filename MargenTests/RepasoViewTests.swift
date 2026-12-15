@@ -29,9 +29,10 @@ final class RepasoViewTests: XCTestCase {
         let context = container.viewContext
 
         for (width, name) in [(320.0, "estrecho"), (402.0, "estándar"), (700.0, "ancho")] {
-            let home = RepasoHomeViewController(
+            var openedLibrary = false
+            let home = RepasoHomeViewController.instantiate(
                 context: context,
-                onOpenLibrary: {},
+                onOpenLibrary: { openedLibrary = true },
                 onOpenRepaso: { _ in },
                 onOpenReader: { _, _ in }
             )
@@ -48,6 +49,12 @@ final class RepasoViewTests: XCTestCase {
                 name: "portada (\(name))"
             )
             XCTAssertEqual(scroll.contentOffset.x, 0, accuracy: 1, "The home scrolled sideways at \(width)pt.")
+
+            if width == 320 {
+                let libraryButton = try XCTUnwrap(allButtons(in: scroll).first)
+                libraryButton.sendActions(for: .primaryActionTriggered)
+                XCTAssertTrue(openedLibrary, "The empty storyboard's button must open Biblioteca.")
+            }
 
             // With a real document the rows must wrap inside the column and
             // the last action must stay reachable by vertical scroll alone.

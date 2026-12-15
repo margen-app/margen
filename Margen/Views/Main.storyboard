@@ -1,0 +1,125 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<document type="com.apple.InterfaceBuilder3.CocoaTouch.Storyboard.XIB" version="3.0" toolsVersion="23094" targetRuntime="iOS.CocoaTouch" propertyAccessControl="none" useAutolayout="YES" useTraitCollections="YES" useSafeAreas="YES" colorMatched="YES" initialViewController="main-tab-root">
+    <device id="retina6_12" orientation="portrait" appearance="light" />
+    <dependencies>
+        <deployment identifier="iOS" />
+        <plugIn identifier="com.apple.InterfaceBuilder.IBCocoaTouchPlugin" version="23085" />
+        <capability name="documents saved in the Xcode 8 format" minToolsVersion="8.0" />
+    </dependencies>
+    <scenes>
+        <scene sceneID="main-tab-scene">
+            <objects>
+                <tabBarController id="main-tab-root" customClass="MargenTabBarController" customModule="Margen" customModuleProvider="target" sceneMemberID="viewController">
+                    <tabBar key="tabBar" contentMode="scaleToFill" id="main-tab-bar">
+                        <rect key="frame" x="0" y="803" width="393" height="49" />
+                        <autoresizingMask key="autoresizingMask" widthSizable="YES" flexibleMinY="YES" />
+                    </tabBar>
+                    <connections>
+                        <segue destination="main-home-nav" id="main-open-home" kind="relationship" relationship="viewControllers" />
+                        <segue destination="main-library-nav" id="main-open-library" kind="relationship" relationship="viewControllers" />
+                        <segue destination="main-review-nav" id="main-open-review" kind="relationship" relationship="viewControllers" />
+                        <segue destination="main-account-nav" id="main-open-account" kind="presentation" identifier="MostrarCuenta" modalPresentationStyle="pageSheet" />
+                    </connections>
+                </tabBarController>
+                <placeholder placeholderIdentifier="IBFirstResponder" id="main-tab-first" userLabel="First Responder" customClass="UIResponder" sceneMemberID="firstResponder" />
+            </objects>
+            <point key="canvasLocation" x="-616" y="28" />
+        </scene>
+        <scene sceneID="main-home-scene">
+            <objects>
+                <navigationController id="main-home-nav" sceneMemberID="viewController">
+                    <tabBarItem key="tabBarItem" title="Inicio" image="house" catalog="system" id="main-home-item" />
+                    <navigationBar key="navigationBar" contentMode="scaleToFill" id="main-home-bar">
+                        <rect key="frame" x="0" y="59" width="393" height="44" />
+                        <autoresizingMask key="autoresizingMask" />
+                    </navigationBar>
+                    <connections>
+                        <segue destination="main-home-ref" kind="relationship" relationship="rootViewController" id="main-home-root" />
+                    </connections>
+                </navigationController>
+                <placeholder placeholderIdentifier="IBFirstResponder" id="main-home-first" userLabel="First Responder" customClass="UIResponder" sceneMemberID="firstResponder" />
+            </objects>
+            <point key="canvasLocation" x="170" y="-760" />
+        </scene>
+        <scene sceneID="main-home-reference-scene">
+            <objects>
+                <viewControllerPlaceholder storyboardName="Inicio" referencedIdentifier="HomeViewController" id="main-home-ref" sceneMemberID="viewController" />
+                <placeholder placeholderIdentifier="IBFirstResponder" id="main-home-ref-first" userLabel="First Responder" customClass="UIResponder" sceneMemberID="firstResponder" />
+            </objects>
+            <point key="canvasLocation" x="920" y="-760" />
+        </scene>
+        <scene sceneID="main-library-scene">
+            <objects>
+                <navigationController id="main-library-nav" sceneMemberID="viewController">
+                    <tabBarItem key="tabBarItem" title="Biblioteca" image="books.vertical" catalog="system" id="main-library-item" />
+                    <navigationBar key="navigationBar" contentMode="scaleToFill" id="main-library-bar">
+                        <rect key="frame" x="0" y="59" width="393" height="44" />
+                        <autoresizingMask key="autoresizingMask" />
+                    </navigationBar>
+                    <connections>
+                        <segue destination="main-library-ref" kind="relationship" relationship="rootViewController" id="main-library-root" />
+                    </connections>
+                </navigationController>
+                <placeholder placeholderIdentifier="IBFirstResponder" id="main-library-first" userLabel="First Responder" customClass="UIResponder" sceneMemberID="firstResponder" />
+            </objects>
+            <point key="canvasLocation" x="170" y="-220" />
+        </scene>
+        <scene sceneID="main-library-reference-scene">
+            <objects>
+                <viewControllerPlaceholder storyboardName="Biblioteca" referencedIdentifier="LibraryViewController" id="main-library-ref" sceneMemberID="viewController" />
+                <placeholder placeholderIdentifier="IBFirstResponder" id="main-library-ref-first" userLabel="First Responder" customClass="UIResponder" sceneMemberID="firstResponder" />
+            </objects>
+            <point key="canvasLocation" x="920" y="-220" />
+        </scene>
+        <scene sceneID="main-review-scene">
+            <objects>
+                <navigationController id="main-review-nav" sceneMemberID="viewController">
+                    <tabBarItem key="tabBarItem" title="Repaso" image="checkmark.square" catalog="system" id="main-review-item" />
+                    <navigationBar key="navigationBar" contentMode="scaleToFill" id="main-review-bar">
+                        <rect key="frame" x="0" y="59" width="393" height="44" />
+                        <autoresizingMask key="autoresizingMask" />
+                    </navigationBar>
+                    <connections>
+                        <segue destination="main-review-ref" kind="relationship" relationship="rootViewController" id="main-review-root" />
+                    </connections>
+                </navigationController>
+                <placeholder placeholderIdentifier="IBFirstResponder" id="main-review-first" userLabel="First Responder" customClass="UIResponder" sceneMemberID="firstResponder" />
+            </objects>
+            <point key="canvasLocation" x="170" y="320" />
+        </scene>
+        <scene sceneID="main-review-reference-scene">
+            <objects>
+                <viewControllerPlaceholder storyboardName="Repaso" referencedIdentifier="RepasoHomeViewController" id="main-review-ref" sceneMemberID="viewController" />
+                <placeholder placeholderIdentifier="IBFirstResponder" id="main-review-ref-first" userLabel="First Responder" customClass="UIResponder" sceneMemberID="firstResponder" />
+            </objects>
+            <point key="canvasLocation" x="920" y="320" />
+        </scene>
+        <scene sceneID="main-account-scene">
+            <objects>
+                <navigationController id="main-account-nav" sceneMemberID="viewController">
+                    <navigationBar key="navigationBar" contentMode="scaleToFill" id="main-account-bar">
+                        <rect key="frame" x="0" y="59" width="393" height="44" />
+                        <autoresizingMask key="autoresizingMask" />
+                    </navigationBar>
+                    <connections>
+                        <segue destination="main-account-ref" kind="relationship" relationship="rootViewController" id="main-account-root" />
+                    </connections>
+                </navigationController>
+                <placeholder placeholderIdentifier="IBFirstResponder" id="main-account-first" userLabel="First Responder" customClass="UIResponder" sceneMemberID="firstResponder" />
+            </objects>
+            <point key="canvasLocation" x="170" y="860" />
+        </scene>
+        <scene sceneID="main-account-reference-scene">
+            <objects>
+                <viewControllerPlaceholder storyboardName="Cuenta" referencedIdentifier="AccountViewController" id="main-account-ref" sceneMemberID="viewController" />
+                <placeholder placeholderIdentifier="IBFirstResponder" id="main-account-ref-first" userLabel="First Responder" customClass="UIResponder" sceneMemberID="firstResponder" />
+            </objects>
+            <point key="canvasLocation" x="920" y="860" />
+        </scene>
+    </scenes>
+    <resources>
+        <image name="house" catalog="system" width="128" height="128" />
+        <image name="books.vertical" catalog="system" width="128" height="128" />
+        <image name="checkmark.square" catalog="system" width="128" height="128" />
+    </resources>
+</document>
