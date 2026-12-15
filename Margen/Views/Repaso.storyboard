@@ -256,6 +256,23 @@
                                         <fontDescription key="fontDescription" name="PlusJakartaSans-Regular" family="Plus Jakarta Sans" pointSize="13" />
                                         <color key="textColor" name="FlowMuted" />
                                     </label>
+                                    <stackView id="CHA-errorRow" axis="horizontal" alignment="top" spacing="6" customClass="RepasoErrorRow" userLabel="No se pudo abrir este repaso." translatesAutoresizingMaskIntoConstraints="NO" customModule="Margen" customModuleProvider="target" hidden="YES">
+                                        <rect key="frame" x="0" y="0" width="349" height="36" />
+                                        <subviews>
+                                            <imageView id="CHA-errorRow-icon" image="exclamationmark.circle" contentMode="center" translatesAutoresizingMaskIntoConstraints="NO" horizontalHuggingPriority="251" horizontalCompressionResistancePriority="751">
+                                                <rect key="frame" x="0" y="0" width="16" height="16" />
+                                            </imageView>
+                                            <label id="CHA-errorRow-label" text="No se pudo abrir este repaso." numberOfLines="0" lineBreakMode="wordWrap" translatesAutoresizingMaskIntoConstraints="NO">
+                                                <rect key="frame" x="22" y="0" width="327" height="36" />
+                                                <fontDescription key="fontDescription" name="PlusJakartaSans-Regular" family="Plus Jakarta Sans" pointSize="13" />
+                                                <color key="textColor" name="FlowText" />
+                                            </label>
+                                        </subviews>
+                                        <connections>
+                                            <outlet property="icon" destination="CHA-errorRow-icon" id="CHA-errorRow-icon-out" />
+                                            <outlet property="label" destination="CHA-errorRow-label" id="CHA-errorRow-label-out" />
+                                        </connections>
+                                    </stackView>
                                     <stackView id="CHA-000-033" translatesAutoresizingMaskIntoConstraints="NO" axis="vertical" alignment="center" spacing="12" userLabel="Estado sin secciones leídas">
                                         <rect key="frame" x="0" y="248" width="349" height="156" />
                                         <subviews>
@@ -298,6 +315,7 @@
                             <outlet property="emptyIcon" destination="CHA-000-034" id="CHA-000-040" />
                             <outlet property="emptyTitle" destination="CHA-000-035" id="CHA-000-041" />
                             <outlet property="emptyNote" destination="CHA-000-036" id="CHA-000-042" />
+                            <outlet property="errorRow" destination="CHA-errorRow" id="CHA-errorRow-out" />
                         </connections>
                     </scrollView>
                 </viewController>
@@ -388,6 +406,23 @@
                                     <stackView id="COS-000-036" translatesAutoresizingMaskIntoConstraints="NO" axis="vertical" spacing="10" hidden="YES" userLabel="Párrafos que se enviarán">
                                         <rect key="frame" x="0" y="311" width="349" height="0" />
                                     </stackView>
+                                    <stackView id="COS-problemRow" axis="horizontal" alignment="top" spacing="6" customClass="RepasoErrorRow" userLabel="Esta sección no se puede enviar." translatesAutoresizingMaskIntoConstraints="NO" customModule="Margen" customModuleProvider="target" hidden="YES">
+                                        <rect key="frame" x="0" y="0" width="349" height="36" />
+                                        <subviews>
+                                            <imageView id="COS-problemRow-icon" image="exclamationmark.circle" contentMode="center" translatesAutoresizingMaskIntoConstraints="NO" horizontalHuggingPriority="251" horizontalCompressionResistancePriority="751">
+                                                <rect key="frame" x="0" y="0" width="16" height="16" />
+                                            </imageView>
+                                            <label id="COS-problemRow-label" text="Esta sección no se puede enviar." numberOfLines="0" lineBreakMode="wordWrap" translatesAutoresizingMaskIntoConstraints="NO">
+                                                <rect key="frame" x="22" y="0" width="327" height="36" />
+                                                <fontDescription key="fontDescription" name="PlusJakartaSans-Regular" family="Plus Jakarta Sans" pointSize="13" />
+                                                <color key="textColor" name="FlowText" />
+                                            </label>
+                                        </subviews>
+                                        <connections>
+                                            <outlet property="icon" destination="COS-problemRow-icon" id="COS-problemRow-icon-out" />
+                                            <outlet property="label" destination="COS-problemRow-label" id="COS-problemRow-label-out" />
+                                        </connections>
+                                    </stackView>
                                     <stackView id="COS-000-037" translatesAutoresizingMaskIntoConstraints="NO" axis="horizontal" alignment="center" spacing="12">
                                         <rect key="frame" x="0" y="327" width="349" height="57" />
                                         <subviews>
@@ -404,6 +439,23 @@
                                                 </connections>
                                             </switch>
                                         </subviews>
+                                    </stackView>
+                                    <stackView id="COS-errorRow" axis="horizontal" alignment="top" spacing="6" customClass="RepasoErrorRow" userLabel="No pudimos generar las preguntas. Puedes reintentar." translatesAutoresizingMaskIntoConstraints="NO" customModule="Margen" customModuleProvider="target" hidden="YES">
+                                        <rect key="frame" x="0" y="0" width="349" height="36" />
+                                        <subviews>
+                                            <imageView id="COS-errorRow-icon" image="exclamationmark.circle" contentMode="center" translatesAutoresizingMaskIntoConstraints="NO" horizontalHuggingPriority="251" horizontalCompressionResistancePriority="751">
+                                                <rect key="frame" x="0" y="0" width="16" height="16" />
+                                            </imageView>
+                                            <label id="COS-errorRow-label" text="No pudimos generar las preguntas. Puedes reintentar." numberOfLines="0" lineBreakMode="wordWrap" translatesAutoresizingMaskIntoConstraints="NO">
+                                                <rect key="frame" x="22" y="0" width="327" height="36" />
+                                                <fontDescription key="fontDescription" name="PlusJakartaSans-Regular" family="Plus Jakarta Sans" pointSize="13" />
+                                                <color key="textColor" name="FlowText" />
+                                            </label>
+                                        </subviews>
+                                        <connections>
+                                            <outlet property="icon" destination="COS-errorRow-icon" id="COS-errorRow-icon-out" />
+                                            <outlet property="label" destination="COS-errorRow-label" id="COS-errorRow-label-out" />
+                                        </connections>
                                     </stackView>
                                     <button id="COS-000-040" translatesAutoresizingMaskIntoConstraints="NO" buttonType="system" opaque="NO">
                                         <rect key="frame" x="0" y="400" width="349" height="44" />
@@ -461,6 +513,8 @@
                             <outlet property="toggleRow" destination="COS-000-037" id="COS-000-051" />
                             <outlet property="generateButton" destination="COS-000-040" id="COS-000-052" />
                             <outlet property="changeSectionButton" destination="COS-000-042" id="COS-000-053" />
+                            <outlet property="problemRow" destination="COS-problemRow" id="COS-problemRow-out" />
+                            <outlet property="errorRow" destination="COS-errorRow" id="COS-errorRow-out" />
                         </connections>
                     </scrollView>
                 </viewController>
@@ -674,6 +728,23 @@
                                         <fontDescription key="fontDescription" name="PlusJakartaSans-Regular" family="Plus Jakarta Sans" pointSize="13" />
                                         <color key="textColor" name="FlowMuted" />
                                     </label>
+                                    <stackView id="QUI-errorRow" axis="horizontal" alignment="top" spacing="6" customClass="RepasoErrorRow" userLabel="No se pudieron comprobar las respuestas." translatesAutoresizingMaskIntoConstraints="NO" customModule="Margen" customModuleProvider="target" hidden="YES">
+                                        <rect key="frame" x="0" y="0" width="349" height="36" />
+                                        <subviews>
+                                            <imageView id="QUI-errorRow-icon" image="exclamationmark.circle" contentMode="center" translatesAutoresizingMaskIntoConstraints="NO" horizontalHuggingPriority="251" horizontalCompressionResistancePriority="751">
+                                                <rect key="frame" x="0" y="0" width="16" height="16" />
+                                            </imageView>
+                                            <label id="QUI-errorRow-label" text="No se pudieron comprobar las respuestas." numberOfLines="0" lineBreakMode="wordWrap" translatesAutoresizingMaskIntoConstraints="NO">
+                                                <rect key="frame" x="22" y="0" width="327" height="36" />
+                                                <fontDescription key="fontDescription" name="PlusJakartaSans-Regular" family="Plus Jakarta Sans" pointSize="13" />
+                                                <color key="textColor" name="FlowText" />
+                                            </label>
+                                        </subviews>
+                                        <connections>
+                                            <outlet property="icon" destination="QUI-errorRow-icon" id="QUI-errorRow-icon-out" />
+                                            <outlet property="label" destination="QUI-errorRow-label" id="QUI-errorRow-label-out" />
+                                        </connections>
+                                    </stackView>
                                 </subviews>
                             </stackView>
                         </subviews>
@@ -702,6 +773,7 @@
                             <outlet property="navigation" destination="QUI-000-025" id="QUI-000-040" />
                             <outlet property="submitButton" destination="QUI-000-030" id="QUI-000-041" />
                             <outlet property="hintLabel" destination="QUI-000-032" id="QUI-000-042" />
+                            <outlet property="errorRow" destination="QUI-errorRow" id="QUI-errorRow-out" />
                         </connections>
                     </scrollView>
                 </viewController>
@@ -1087,5 +1159,6 @@
         <namedColor name="FlowWarning">
             <color red="0.4666666666666667" green="0.3254901960784314" blue="0.07450980392156863" alpha="1" colorSpace="custom" customColorSpace="sRGB" />
         </namedColor>
+        <image name="exclamationmark.circle" catalog="system" width="128" height="123" />
     </resources>
 </document>

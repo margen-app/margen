@@ -325,6 +325,7 @@ final class ChooseScreen: RepasoScrollScreen {
     @IBOutlet private var emptyIcon: UIImageView!
     @IBOutlet private var emptyTitle: UILabel!
     @IBOutlet private var emptyNote: UILabel!
+    @IBOutlet private var errorRow: RepasoErrorRow!
 
     override func awakeFromNib() {
         super.awakeFromNib()
@@ -348,7 +349,7 @@ final class ChooseScreen: RepasoScrollScreen {
 
     func update(_ model: RepasoViewModel) {
         for view in contentStack.arrangedSubviews
-            where view !== introduction && view !== disclosureNote && view !== emptyState {
+            where view !== introduction && view !== disclosureNote && view !== emptyState && view !== errorRow {
             view.removeFromSuperview()
         }
 
@@ -357,9 +358,7 @@ final class ChooseScreen: RepasoScrollScreen {
             fill: ReviewStyle.learningFill, accent: ReviewStyle.learningText
         )
 
-        if let error = model.errorMessage {
-            contentStack.insertArrangedSubview(makeErrorRow(error), at: 2)
-        }
+        errorRow.setText(model.errorMessage)
 
         emptyState.isHidden = !model.readableSections.isEmpty
         if !model.readableSections.isEmpty {
@@ -438,8 +437,8 @@ final class ConsentScreen: RepasoScrollScreen {
     @IBOutlet private var generateButton: UIButton!
     @IBOutlet private var changeSectionButton: UIButton!
 
-    private let problemRow = makeErrorRowView(color: ReviewStyle.warningText)
-    private let errorRow = makeErrorRowView(color: ReviewStyle.destructiveText)
+    @IBOutlet private var problemRow: RepasoErrorRow!
+    @IBOutlet private var errorRow: RepasoErrorRow!
     private lazy var stackedConsentLabelWidth = consentLabel.widthAnchor.constraint(
         equalTo: toggleRow.layoutMarginsGuide.widthAnchor
     )
@@ -465,12 +464,7 @@ final class ConsentScreen: RepasoScrollScreen {
         applyReviewConfiguration(disclosureConfiguration, to: disclosureButton)
         disclosureButton.contentHorizontalAlignment = .leading
 
-        let toggleIndex = contentStack.arrangedSubviews.firstIndex(of: toggleRow) ?? 5
-        contentStack.insertArrangedSubview(problemRow, at: toggleIndex)
-        let generateIndex = contentStack.arrangedSubviews.firstIndex(of: generateButton) ?? 7
-        contentStack.insertArrangedSubview(errorRow, at: generateIndex)
-        problemRow.isHidden = true
-        errorRow.isHidden = true
+        problemRow.setTone(ReviewStyle.warningText)
 
         consentLabel.font = scaledFont(.footnote)
         consentLabel.textColor = ReviewStyle.text
@@ -628,7 +622,7 @@ final class QuizScreen: RepasoScrollScreen {
     @IBOutlet private var navigation: UIStackView!
     @IBOutlet private var submitButton: UIButton!
     @IBOutlet private var hintLabel: UILabel!
-    private let errorRow = makeErrorRowView(color: ReviewStyle.destructiveText)
+    @IBOutlet private var errorRow: RepasoErrorRow!
     private var incomplete = true
 
     override func awakeFromNib() {
@@ -665,8 +659,6 @@ final class QuizScreen: RepasoScrollScreen {
         previous.accessibilityIdentifier = "Repaso.Anterior"
         nextButton.accessibilityIdentifier = "Repaso.Siguiente"
         submitButton.accessibilityIdentifier = "Repaso.Comprobar"
-        errorRow.isHidden = true
-        contentStack.addArrangedSubview(errorRow)
         layoutNavigation()
         registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (screen: QuizScreen, _) in
             screen.layoutNavigation()
@@ -1129,47 +1121,25 @@ private func makeNote(_ text: String) -> UILabel {
     return label
 }
 
-@MainActor
-private func makeErrorRow(_ text: String) -> ErrorRow {
-    let row = makeErrorRowView(color: ReviewStyle.destructiveText)
-    row.setText(text)
-    return row
-}
+/// An editable icon and message shared by the selection, consent and quiz scenes.
+final class RepasoErrorRow: UIStackView {
+    @IBOutlet private var icon: UIImageView!
+    @IBOutlet private var label: UILabel!
 
-/// An icon-plus-message row that can be updated in place.
-private func makeErrorRowView(color: UIColor) -> ErrorRow {
-    ErrorRow(color: color)
-}
-
-private final class ErrorRow: UIView {
-    private let label = UILabel()
-
-    init(color: UIColor) {
+    override func awakeFromNib() {
+        super.awakeFromNib()
         label.font = scaledFont(.footnote)
-        label.textColor = color
-        label.numberOfLines = 0
-        super.init(frame: .zero)
-        let icon = UIImageView(image: UIImage(systemName: "exclamationmark.circle"))
-        icon.tintColor = color
+        label.adjustsFontForContentSizeCategory = true
         icon.preferredSymbolConfiguration = UIImage.SymbolConfiguration(textStyle: .footnote)
-        icon.contentMode = .center
-        let row = UIStackView(arrangedSubviews: [icon, label])
-        row.axis = .horizontal
-        row.alignment = .top
-        row.spacing = 6
-        row.translatesAutoresizingMaskIntoConstraints = false
-        addSubview(row)
-        NSLayoutConstraint.activate([
-            row.topAnchor.constraint(equalTo: topAnchor),
-            row.bottomAnchor.constraint(equalTo: bottomAnchor),
-            row.leadingAnchor.constraint(equalTo: leadingAnchor),
-            row.trailingAnchor.constraint(equalTo: trailingAnchor),
-        ])
+        icon.isAccessibilityElement = false
+        label.isAccessibilityElement = false
+        setTone(ReviewStyle.destructiveText)
+        setText(nil)
     }
 
-    @available(*, unavailable)
-    required init?(coder: NSCoder) {
-        fatalError("init(coder:) is not supported.")
+    func setTone(_ color: UIColor) {
+        label.textColor = color
+        icon.tintColor = color
     }
 
     func setText(_ text: String?) {
