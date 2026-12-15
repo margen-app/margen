@@ -64,8 +64,10 @@ final class AccountViewController: UIViewController {
         super.init(coder: coder)
     }
 
-    @available(*, unavailable)
-    required init?(coder: NSCoder) { fatalError("Cuenta requires the shared account and analytics services") }
+    required convenience init?(coder: NSCoder) {
+        guard let dependencies = MainStoryboardDependencies.decoding else { return nil }
+        self.init(coder: coder, auth: dependencies.auth, analytics: dependencies.analytics)
+    }
 
     override func viewDidLoad() {
         super.viewDidLoad()

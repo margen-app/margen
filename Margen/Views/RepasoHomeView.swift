@@ -57,9 +57,14 @@ final class RepasoHomeViewController: UIViewController {
         super.init(coder: coder)
     }
 
-    @available(*, unavailable)
-    required init?(coder: NSCoder) {
-        fatalError("init(coder:) is not supported.")
+    required convenience init?(coder: NSCoder) {
+        guard let dependencies = MainStoryboardDependencies.decoding else { return nil }
+        self.init(
+            coder: coder, context: dependencies.context,
+            onOpenLibrary: { dependencies.selectTab(.biblioteca) },
+            onOpenRepaso: dependencies.openRepaso,
+            onOpenReader: dependencies.openCitation
+        )
     }
 
     deinit {

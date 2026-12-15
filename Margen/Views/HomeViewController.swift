@@ -120,8 +120,20 @@ final class HomeViewController: UIViewController {
         title = AppTab.inicio.title
     }
 
-    @available(*, unavailable)
-    required init?(coder: NSCoder) { fatalError("Inicio requires an injected context and importer") }
+    required convenience init?(coder: NSCoder) {
+        guard let dependencies = MainStoryboardDependencies.decoding else { return nil }
+        self.init(
+            coder: coder,
+            context: dependencies.context,
+            importer: dependencies.importer,
+            streak: ReadingStreak.shared,
+            onOpenLibrary: { dependencies.selectTab(.biblioteca) },
+            onOpenReader: { dependencies.openReader($0, .inicio) },
+            onOpenRepaso: { dependencies.selectTab(.repaso) },
+            onOpenAccount: dependencies.openAccount,
+            onImport: dependencies.importDocument
+        )
+    }
 
     override func viewDidLoad() {
         super.viewDidLoad()

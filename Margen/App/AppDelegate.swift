@@ -212,80 +212,49 @@ final class RootContainerViewController: UIViewController {
         AppServices.context = context
         AppServices.importer = importer
 
-        let storyboard = UIStoryboard(name: "Main", bundle: nil)
-        let tabController: MargenTabBarController? = storyboard.instantiateInitialViewController { coder in
-            MargenTabBarController(
-                coder: coder,
-                makeTabRoot: { [weak self] coder, tab in
-                    self?.makeTabRoot(coder: coder, tab: tab, context: context)
-                },
-                makeAccount: { [weak self] coder in
-                    guard let self else { return nil }
-                    return AccountViewController(coder: coder, auth: self.auth, analytics: self.analytics)
-                }
-            )
-        }
-        guard let tabController else {
-            assertionFailure("Main.storyboard must start at MargenTabBarController")
-            showUnavailable(message: "No se pudo abrir la navegación de Margen.")
-            return
-        }
-        tabController.selectedIndex = AppTab.inicio.index
-        for (index, tab) in AppTab.allCases.enumerated() {
-            let navigation = tabController.viewControllers?[index] as? UINavigationController
-            navigation?.tabBarItem = tab.makeTabBarItem()
-            if tab != .repaso {
-                navigation?.delegate = self
-                navigation?.setNavigationBarHidden(true, animated: false)
+        let dependencies = MainStoryboardDependencies(
+            context: context,
+            importer: importer,
+            client: client,
+            auth: auth,
+            analytics: analytics,
+            selectTab: { [weak self] in self?.selectTab($0) },
+            openReader: { [weak self] in self?.openReader($0, on: $1) },
+            openAccount: { [weak self] in self?.tabController?.openAccount() },
+            importDocument: { [weak self] in
+                guard let self else { return }
+                self.selectTab(.biblioteca)
+                let navigation = self.tabController?.selectedViewController as? UINavigationController
+                (navigation?.topViewController as? LibraryViewController)?.chooseFile()
+            },
+            openRepaso: { [weak self] in self?.pushRepasoRoute($0) },
+            openCitation: { [weak self] in self?.openReaderFromRepaso(documentID: $0, paragraphID: $1) }
+        )
+        dependencies.decode {
+            guard let tabs = UIStoryboard(name: "Main", bundle: nil)
+                    .instantiateInitialViewController() as? MargenTabBarController,
+                  let stacks = tabs.viewControllers as? [UINavigationController],
+                  stacks.count == AppTab.allCases.count else {
+                showUnavailable(message: "No se pudo abrir la navegación de Margen.")
+                return
             }
-        }
-        addChild(tabController)
-        view.addSubview(tabController.view)
-        tabController.view.frame = view.bounds
-        tabController.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-        tabController.didMove(toParent: self)
-        self.tabController = tabController
-        finishLaunchTrace()
-        dismissLaunch()
-    }
-
-    private func makeTabRoot(coder: NSCoder, tab: AppTab, context: NSManagedObjectContext) -> UIViewController? {
-        switch tab {
-        case .inicio:
-            HomeViewController(
-                coder: coder,
-                context: context,
-                importer: importer,
-                streak: ReadingStreak.shared,
-                onOpenLibrary: { [weak self] in self?.selectTab(.biblioteca) },
-                onOpenReader: { [weak self] id in self?.openReader(id, on: .inicio) },
-                onOpenRepaso: { [weak self] in self?.selectTab(.repaso) },
-                onOpenAccount: { [weak self] in self?.tabController?.openAccount() },
-                onImport: { [weak self] in
-                    guard let self else { return }
-                    self.selectTab(.biblioteca)
-                    let navigation = self.tabController?.selectedViewController as? UINavigationController
-                    (navigation?.topViewController as? LibraryViewController)?.chooseFile()
+            tabs.storyboardDependencies = dependencies
+            tabs.selectedIndex = AppTab.inicio.index
+            for (tab, navigation) in zip(AppTab.allCases, stacks) {
+                navigation.tabBarItem = tab.makeTabBarItem()
+                if tab != .repaso {
+                    navigation.delegate = self
+                    navigation.setNavigationBarHidden(true, animated: false)
                 }
-            )
-        case .biblioteca:
-            LibraryViewController(
-                coder: coder,
-                context: context,
-                importer: importer,
-                client: client,
-                onOpenReader: { [weak self] id in self?.openReader(id, on: .biblioteca) }
-            )
-        case .repaso:
-            RepasoHomeViewController(
-                coder: coder,
-                context: context,
-                onOpenLibrary: { [weak self] in self?.selectTab(.biblioteca) },
-                onOpenRepaso: { [weak self] route in self?.pushRepasoRoute(route) },
-                onOpenReader: { [weak self] documentID, paragraphID in
-                    self?.openReaderFromRepaso(documentID: documentID, paragraphID: paragraphID)
-                }
-            )
+            }
+            addChild(tabs)
+            view.addSubview(tabs.view)
+            tabs.view.frame = view.bounds
+            tabs.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+            tabs.didMove(toParent: self)
+            tabController = tabs
+            finishLaunchTrace()
+            dismissLaunch()
         }
     }
 
@@ -392,72 +361,41 @@ extension RootContainerViewController: UINavigationControllerDelegate {
     }
 }
 
-/// Main.storyboard owns each navigation stack. Its creator supplies the
-/// dependencies for the root scene before UIKit decodes the relationship.
-final class MargenNavigationController: UINavigationController {
-    private let makeRoot: (NSCoder) -> UIViewController?
+/// UIKit decodes relationship destinations with init(coder:). Only the
+/// synchronous Main load and its Cuenta presentation install these shared
+/// dependencies. Each destination then owns the services it was given.
+@MainActor
+struct MainStoryboardDependencies {
+    private(set) static var decoding: MainStoryboardDependencies?
 
-    init?(coder: NSCoder, makeRoot: @escaping (NSCoder) -> UIViewController?) {
-        self.makeRoot = makeRoot
-        super.init(coder: coder)
-    }
+    let context: NSManagedObjectContext
+    let importer: ImportCoordinator
+    let client: ReaderAPI
+    let auth: SupabaseAuthController
+    let analytics: AnalyticsService
+    let selectTab: (AppTab) -> Void
+    let openReader: (UUID, AppTab) -> Void
+    let openAccount: () -> Void
+    let importDocument: () -> Void
+    let openRepaso: (RepasoRoute) -> Void
+    let openCitation: (UUID, UUID?) -> Void
 
-    @available(*, unavailable)
-    required init?(coder: NSCoder) { fatalError("Main must inject the navigation root creator") }
-
-    @IBSegueAction private func makeRootScene(_ coder: NSCoder) -> UIViewController? {
-        makeRoot(coder)
+    func decode<T>(_ body: () -> T) -> T {
+        let previous = Self.decoding
+        Self.decoding = self
+        defer { Self.decoding = previous }
+        return body()
     }
 }
 
 final class MargenTabBarController: UITabBarController, UITabBarControllerDelegate {
-    private let makeTabRoot: ((NSCoder, AppTab) -> UIViewController?)?
-    private let makeAccount: ((NSCoder) -> AccountViewController?)?
-
-    override init(nibName nibNameOrNil: String? = nil, bundle nibBundleOrNil: Bundle? = nil) {
-        makeTabRoot = nil
-        makeAccount = nil
-        super.init(nibName: nibNameOrNil, bundle: nibBundleOrNil)
-    }
-
-    init?(
-        coder: NSCoder,
-        makeTabRoot: @escaping (NSCoder, AppTab) -> UIViewController?,
-        makeAccount: @escaping (NSCoder) -> AccountViewController?
-    ) {
-        self.makeTabRoot = makeTabRoot
-        self.makeAccount = makeAccount
-        super.init(coder: coder)
-    }
-
-    @available(*, unavailable)
-    required init?(coder: NSCoder) { fatalError("Main must inject the tab root creators") }
-
-    @IBSegueAction private func makeInicio(_ coder: NSCoder) -> UINavigationController? {
-        makeNavigation(coder, tab: .inicio)
-    }
-
-    @IBSegueAction private func makeBiblioteca(_ coder: NSCoder) -> UINavigationController? {
-        makeNavigation(coder, tab: .biblioteca)
-    }
-
-    @IBSegueAction private func makeRepaso(_ coder: NSCoder) -> UINavigationController? {
-        makeNavigation(coder, tab: .repaso)
-    }
-
-    @IBSegueAction private func makeCuenta(_ coder: NSCoder) -> UINavigationController? {
-        guard let makeAccount else { return nil }
-        return MargenNavigationController(coder: coder, makeRoot: makeAccount)
-    }
-
-    private func makeNavigation(_ coder: NSCoder, tab: AppTab) -> UINavigationController? {
-        guard let makeTabRoot else { return nil }
-        return MargenNavigationController(coder: coder) { makeTabRoot($0, tab) }
-    }
+    fileprivate var storyboardDependencies: MainStoryboardDependencies?
 
     func openAccount() {
-        guard makeAccount != nil, presentedViewController == nil else { return }
-        performSegue(withIdentifier: "MostrarCuenta", sender: nil)
+        guard let storyboardDependencies, presentedViewController == nil else { return }
+        storyboardDependencies.decode {
+            performSegue(withIdentifier: "MostrarCuenta", sender: nil)
+        }
     }
 
     private typealias Theme = MargenTheme.TabContent

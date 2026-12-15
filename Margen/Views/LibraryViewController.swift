@@ -83,8 +83,13 @@ final class LibraryViewController: UIViewController {
         title = AppTab.biblioteca.title
     }
 
-    @available(*, unavailable)
-    required init?(coder: NSCoder) { fatalError("Biblioteca requires an injected context and importer") }
+    required convenience init?(coder: NSCoder) {
+        guard let dependencies = MainStoryboardDependencies.decoding else { return nil }
+        self.init(
+            coder: coder, context: dependencies.context, importer: dependencies.importer,
+            client: dependencies.client, onOpenReader: { dependencies.openReader($0, .biblioteca) }
+        )
+    }
 
     override func viewDidLoad() {
         super.viewDidLoad()

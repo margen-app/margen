@@ -15,10 +15,10 @@
                         <autoresizingMask key="autoresizingMask" widthSizable="YES" flexibleMinY="YES" />
                     </tabBar>
                     <connections>
-                        <segue destination="main-home-nav" id="main-open-home" destinationCreationSelector="makeInicio:" kind="relationship" relationship="viewControllers" />
-                        <segue destination="main-library-nav" id="main-open-library" destinationCreationSelector="makeBiblioteca:" kind="relationship" relationship="viewControllers" />
-                        <segue destination="main-review-nav" id="main-open-review" destinationCreationSelector="makeRepaso:" kind="relationship" relationship="viewControllers" />
-                        <segue destination="main-account-nav" id="main-open-account" destinationCreationSelector="makeCuenta:" kind="presentation" identifier="MostrarCuenta" modalPresentationStyle="pageSheet" />
+                        <segue destination="main-home-nav" id="main-open-home" kind="relationship" relationship="viewControllers" />
+                        <segue destination="main-library-nav" id="main-open-library" kind="relationship" relationship="viewControllers" />
+                        <segue destination="main-review-nav" id="main-open-review" kind="relationship" relationship="viewControllers" />
+                        <segue destination="main-account-nav" id="main-open-account" kind="presentation" identifier="MostrarCuenta" modalPresentationStyle="pageSheet" />
                     </connections>
                 </tabBarController>
                 <placeholder placeholderIdentifier="IBFirstResponder" id="main-tab-first" userLabel="First Responder" customClass="UIResponder" sceneMemberID="firstResponder" />
@@ -27,14 +27,14 @@
         </scene>
         <scene sceneID="main-home-scene">
             <objects>
-                <navigationController id="main-home-nav" customClass="MargenNavigationController" customModule="Margen" customModuleProvider="target" sceneMemberID="viewController">
+                <navigationController id="main-home-nav" sceneMemberID="viewController">
                     <tabBarItem key="tabBarItem" title="Inicio" image="house" catalog="system" id="main-home-item" />
                     <navigationBar key="navigationBar" contentMode="scaleToFill" id="main-home-bar">
                         <rect key="frame" x="0" y="59" width="393" height="44" />
                         <autoresizingMask key="autoresizingMask" />
                     </navigationBar>
                     <connections>
-                        <segue destination="main-home-ref" kind="relationship" relationship="rootViewController" destinationCreationSelector="makeRootScene:" id="main-home-root" />
+                        <segue destination="main-home-ref" kind="relationship" relationship="rootViewController" id="main-home-root" />
                     </connections>
                 </navigationController>
                 <placeholder placeholderIdentifier="IBFirstResponder" id="main-home-first" userLabel="First Responder" customClass="UIResponder" sceneMemberID="firstResponder" />
@@ -50,14 +50,14 @@
         </scene>
         <scene sceneID="main-library-scene">
             <objects>
-                <navigationController id="main-library-nav" customClass="MargenNavigationController" customModule="Margen" customModuleProvider="target" sceneMemberID="viewController">
+                <navigationController id="main-library-nav" sceneMemberID="viewController">
                     <tabBarItem key="tabBarItem" title="Biblioteca" image="books.vertical" catalog="system" id="main-library-item" />
                     <navigationBar key="navigationBar" contentMode="scaleToFill" id="main-library-bar">
                         <rect key="frame" x="0" y="59" width="393" height="44" />
                         <autoresizingMask key="autoresizingMask" />
                     </navigationBar>
                     <connections>
-                        <segue destination="main-library-ref" kind="relationship" relationship="rootViewController" destinationCreationSelector="makeRootScene:" id="main-library-root" />
+                        <segue destination="main-library-ref" kind="relationship" relationship="rootViewController" id="main-library-root" />
                     </connections>
                 </navigationController>
                 <placeholder placeholderIdentifier="IBFirstResponder" id="main-library-first" userLabel="First Responder" customClass="UIResponder" sceneMemberID="firstResponder" />
@@ -73,14 +73,14 @@
         </scene>
         <scene sceneID="main-review-scene">
             <objects>
-                <navigationController id="main-review-nav" customClass="MargenNavigationController" customModule="Margen" customModuleProvider="target" sceneMemberID="viewController">
+                <navigationController id="main-review-nav" sceneMemberID="viewController">
                     <tabBarItem key="tabBarItem" title="Repaso" image="checkmark.square" catalog="system" id="main-review-item" />
                     <navigationBar key="navigationBar" contentMode="scaleToFill" id="main-review-bar">
                         <rect key="frame" x="0" y="59" width="393" height="44" />
                         <autoresizingMask key="autoresizingMask" />
                     </navigationBar>
                     <connections>
-                        <segue destination="main-review-ref" kind="relationship" relationship="rootViewController" destinationCreationSelector="makeRootScene:" id="main-review-root" />
+                        <segue destination="main-review-ref" kind="relationship" relationship="rootViewController" id="main-review-root" />
                     </connections>
                 </navigationController>
                 <placeholder placeholderIdentifier="IBFirstResponder" id="main-review-first" userLabel="First Responder" customClass="UIResponder" sceneMemberID="firstResponder" />
@@ -96,13 +96,13 @@
         </scene>
         <scene sceneID="main-account-scene">
             <objects>
-                <navigationController id="main-account-nav" customClass="MargenNavigationController" customModule="Margen" customModuleProvider="target" sceneMemberID="viewController">
+                <navigationController id="main-account-nav" sceneMemberID="viewController">
                     <navigationBar key="navigationBar" contentMode="scaleToFill" id="main-account-bar">
                         <rect key="frame" x="0" y="59" width="393" height="44" />
                         <autoresizingMask key="autoresizingMask" />
                     </navigationBar>
                     <connections>
-                        <segue destination="main-account-ref" kind="relationship" relationship="rootViewController" destinationCreationSelector="makeRootScene:" id="main-account-root" />
+                        <segue destination="main-account-ref" kind="relationship" relationship="rootViewController" id="main-account-root" />
                     </connections>
                 </navigationController>
                 <placeholder placeholderIdentifier="IBFirstResponder" id="main-account-first" userLabel="First Responder" customClass="UIResponder" sceneMemberID="firstResponder" />
