@@ -74,7 +74,7 @@
                                     <stackView opaque="NO" axis="vertical" spacing="10" alignment="center" translatesAutoresizingMaskIntoConstraints="NO" id="villa-5-mgn-xib-031">
                                         <rect key="frame" x="20" y="300" width="313" height="97" />
                                         <subviews>
-                                            <imageView opaque="NO" contentMode="scaleAspectFit" image="list.bullet" translatesAutoresizingMaskIntoConstraints="NO" id="villa-5-mgn-xib-032">
+                                            <imageView opaque="NO" contentMode="scaleAspectFit" image="list.bullet" translatesAutoresizingMaskIntoConstraints="NO" id="villa-5-mgn-xib-032" catalog="system">
                                                 <rect key="frame" x="145" y="0" width="24" height="24" />
                                                 <color key="tintColor" red="0.60000000" green="0.22352941" blue="0.05098039" alpha="1" colorSpace="custom" customColorSpace="sRGB" />
                                             </imageView>

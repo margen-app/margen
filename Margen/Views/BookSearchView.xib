@@ -48,7 +48,7 @@
                         <stackView opaque="NO" axis="vertical" spacing="10" alignment="center" translatesAutoresizingMaskIntoConstraints="NO" id="mgn-xib-024">
                             <rect key="frame" x="20" y="300" width="313" height="97" />
                             <subviews>
-                                <imageView opaque="NO" contentMode="scaleAspectFit" image="magnifyingglass" translatesAutoresizingMaskIntoConstraints="NO" id="mgn-xib-025">
+                                <imageView opaque="NO" contentMode="scaleAspectFit" image="magnifyingglass" translatesAutoresizingMaskIntoConstraints="NO" id="mgn-xib-025" catalog="system">
                                     <rect key="frame" x="145" y="0" width="24" height="24" />
                                     <color key="tintColor" red="0.60000000" green="0.22352941" blue="0.05098039" alpha="1" colorSpace="custom" customColorSpace="sRGB" />
                                 </imageView>

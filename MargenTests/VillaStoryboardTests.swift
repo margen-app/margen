@@ -112,7 +112,8 @@ final class VillaStoryboardTests: XCTestCase {
         XCTAssertTrue(table.dataSource === controller)
         XCTAssertEqual(selector.arrangedSubviews.count, 3)
         for button in selector.arrangedSubviews.compactMap({ $0 as? UIButton }) {
-            button.sendActions(for: .touchUpInside)
+            button.sendActions(for: .primaryActionTriggered)
+            XCTAssertTrue(button.accessibilityTraits.contains(.selected))
             XCTAssertEqual(controller.tableView(table, numberOfRowsInSection: 0), 0)
         }
     }

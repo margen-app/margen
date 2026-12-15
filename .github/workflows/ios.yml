@@ -231,6 +231,7 @@ jobs:
               -only-testing:MargenTests/TabGeometryTests \
               -only-testing:MargenTests/CraftedExperienceTests \
               -only-testing:MargenTests/ReaderFolioTests \
+              -only-testing:MargenTests/VillaStoryboardTests \
               -only-testing:MargenTests/RepasoViewTests \
               -only-testing:MargenTests/IntegratedOfflineCaptureTests/testCaptureContinuousNarrationWithControlledSpeechEvents ;;
             full) set -- ;;
