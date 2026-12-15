@@ -464,37 +464,3 @@ extension MargenTheme {
         }
     }
 }
-
-
-/// The horizontal arrangement is visible in Interface Builder. It adapts to
-/// a narrow column or accessibility type at runtime.
-final class StoryboardMargiStack: UIStackView {
-    override func layoutSubviews() {
-        let available = superview?.bounds.width ?? bounds.width
-        let vertical = traitCollection.preferredContentSizeCategory.isAccessibilityCategory
-            || (available > 0 && available < 264)
-        let desiredAxis: NSLayoutConstraint.Axis = vertical ? .vertical : .horizontal
-        let desiredAlignment: UIStackView.Alignment = vertical ? .leading : .center
-        if axis != desiredAxis { axis = desiredAxis }
-        if alignment != desiredAlignment { alignment = desiredAlignment }
-        super.layoutSubviews()
-    }
-}
-
-extension UIImageView {
-    /// Replace the editor's original artwork with the animated runtime view.
-    func mountMargi(_ context: MargiContext) {
-        image = nil
-        accessibilityElementsHidden = true
-        let artwork = MargiView(context: context)
-        artwork.accessibilityIdentifier = "Margi.Escena"
-        artwork.translatesAutoresizingMaskIntoConstraints = false
-        addSubview(artwork)
-        NSLayoutConstraint.activate([
-            artwork.topAnchor.constraint(equalTo: topAnchor),
-            artwork.bottomAnchor.constraint(equalTo: bottomAnchor),
-            artwork.leadingAnchor.constraint(equalTo: leadingAnchor),
-            artwork.trailingAnchor.constraint(equalTo: trailingAnchor),
-        ])
-    }
-}
