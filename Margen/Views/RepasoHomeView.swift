@@ -43,7 +43,7 @@ final class RepasoHomeViewController: UIViewController {
         }
     }
 
-    private init?(
+    init?(
         coder: NSCoder,
         context: NSManagedObjectContext,
         onOpenLibrary: @escaping () -> Void,

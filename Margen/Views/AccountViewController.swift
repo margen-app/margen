@@ -58,7 +58,7 @@ final class AccountViewController: UIViewController {
         }
     }
 
-    private init?(coder: NSCoder, auth: SupabaseAuthController, analytics: AnalyticsService) {
+    init?(coder: NSCoder, auth: SupabaseAuthController, analytics: AnalyticsService) {
         self.auth = auth
         self.analytics = analytics
         super.init(coder: coder)
