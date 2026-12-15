@@ -69,3 +69,35 @@ Siete borradores disponibles, pendientes de adaptación e integración. Añadir 
 
 | Escena | Revisión Git y entorno | Recorrido | Resultado y evidencia |
 | --- | --- | --- | --- |
+
+
+## Integración en codex/villa-storyboards
+
+El 15 de diciembre, Villa autorizó completar la integración en su rama y
+publicarla como PR en borrador para validación en GitHub Actions. La base es
+`d3a3abad93c93ed1e93a2505f9d9fe3aa6144385`.
+
+Se extrajeron únicamente sus siete clases de ReaderSheets.swift,
+ReaderBlockViews.swift y PDFSupportControllers.swift. Las clases ajenas
+permanecen en sus archivos. Se registraron los recursos en Xcode y el lector
+utiliza creadores `fromStoryboard` con dependencias explícitas. Se conservan
+los inicializadores anteriores mediante XIB para las pruebas y rutas previas.
+
+| Pantalla | Storyboard | Controlador | Implementación | Validación | Commit |
+| --- | --- | --- | --- | --- | --- |
+| Editor | Notas | NoteEditorViewController | Conectada desde lector | Estática aprobada, XCTest pendiente | Rama Villa |
+| Detalle | Notas | ReaderNoteDetailViewController | Conectada desde lector | Estática aprobada, XCTest pendiente | Rama Villa |
+| Imagen | Visualizadores | ImagePreviewViewController | Conectada desde bloque EPUB | Estática aprobada, XCTest pendiente | Rama Villa |
+| PDF | Visualizadores | PDFPageImageViewController | Conectada desde lector | Estática aprobada, XCTest pendiente | Rama Villa |
+| Buscar | Busqueda | BookSearchViewController | Conectada desde lector | Estática aprobada, XCTest pendiente | Rama Villa |
+| Contenidos | Contenidos | ReaderContentsViewController | Conectada desde lector | Estática aprobada, XCTest pendiente | Rama Villa |
+| Narración | Narracion | ReaderFolioViewController | Conectada desde lector | Estática aprobada, XCTest pendiente | Rama Villa |
+
+Se añadieron ocho pruebas en VillaStoryboardTests.swift para cargar las escenas
+y comprobar sus contratos. Las pruebas existentes siguen conservadas. La revisión
+estática se repite con `python scripts/check-villa-storyboards.py`.
+
+Pendientes de aceptación nativa: apertura en Interface Builder, compilación,
+XCTest, capturas comparables, teclado, VoiceOver, texto grande y revisión óptica.
+No se modificaron Core Data, modelos, servicios REST, proveedores, OCR, AppTheme,
+Main.storyboard, Info.plist ni AppDelegate.
