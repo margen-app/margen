@@ -257,6 +257,21 @@ jobs:
             MARGEN_SUPABASE_URL= \
             MARGEN_SUPABASE_ANON_KEY=
 
+      - name: Export paired Villa screenshots and comparison metrics
+        if: ${{ !cancelled() && hashFiles('TestResults.xcresult/Info.plist') != '' }}
+        run: |
+          xcrun xcresulttool export attachments --path TestResults.xcresult --output-path VillaEvidence
+          cp BUILD-INFO.json VillaEvidence/BUILD-INFO.json
+
+      - name: Upload Villa comparison evidence
+        if: ${{ !cancelled() && hashFiles('VillaEvidence/BUILD-INFO.json') != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: Margen-Villa-Comparacion-${{ github.sha }}
+          path: VillaEvidence/
+          if-no-files-found: error
+          retention-days: 7
+
       - name: Upload XCTest result bundle
         if: ${{ !cancelled() && inputs.mode != 'inspect' && hashFiles('TestResults.xcresult/Info.plist') != '' }}
         uses: actions/upload-artifact@v4
