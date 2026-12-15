@@ -27,7 +27,7 @@
                                                     <stackView translatesAutoresizingMaskIntoConstraints="NO" opaque="NO" contentMode="scaleToFill" axis="horizontal" spacing="8" userLabel="Marca" alignment="center" id="mgn-HM-011">
                                                         <rect key="frame" x="0" y="0" width="353" height="44" />
                                                         <subviews>
-                                                            <imageView translatesAutoresizingMaskIntoConstraints="NO" clipsSubviews="YES" contentMode="center" id="mgn-HM-012">
+                                                            <imageView translatesAutoresizingMaskIntoConstraints="NO" clipsSubviews="YES" contentMode="scaleAspectFit" id="mgn-HM-012" image="MargiCompact">
                                                                 <rect key="frame" x="0" y="6" width="32" height="32" />
                                                                 <constraints>
                                                                     <constraint firstAttribute="width" constant="32" id="mgn-HM-026" />
@@ -37,6 +37,7 @@
                                                             <label translatesAutoresizingMaskIntoConstraints="NO" opaque="NO" contentMode="left" text="Margen" lineBreakMode="wordWrap" numberOfLines="0" id="mgn-HM-013">
                                                                 <rect key="frame" x="40" y="11" width="261" height="22" />
                                                                 <fontDescription key="fontDescription" type="boldSystem" pointSize="18" />
+                                                                <color key="textColor" name="MargenText" />
                                                             </label>
                                                             <button translatesAutoresizingMaskIntoConstraints="NO" buttonType="system" id="mgn-HM-055">
                                                                 <rect key="frame" x="309" y="0" width="44" height="44" />
@@ -44,16 +45,19 @@
                                                                     <constraint firstAttribute="width" constant="44" id="mgn-HM-056" />
                                                                     <constraint firstAttribute="height" constant="44" id="mgn-HM-057" />
                                                                 </constraints>
-                                                                <state key="normal" title="Cuenta" />
+                                                                <state key="normal" title="Cuenta">
+                                                                    <color key="titleColor" name="MargenText" />
+                                                                </state>
                                                                 <connections>
                                                                     <action selector="openAccount" destination="mgn-HM-002" eventType="primaryActionTriggered" id="mgn-HM-058" />
                                                                 </connections>
+                                                                <color key="backgroundColor" name="MargenInset" />
                                                             </button>
                                                         </subviews>
                                                     </stackView>
                                                     <view translatesAutoresizingMaskIntoConstraints="NO" userLabel="Separador de marca" id="mgn-HM-059">
                                                         <rect key="frame" x="0" y="52" width="353" height="1" />
-                                                        <color key="backgroundColor" white="0.75" alpha="1" colorSpace="custom" customColorSpace="genericGamma22GrayColorSpace" />
+                                                        <color key="backgroundColor" name="MargenRule" />
                                                         <constraints>
                                                             <constraint firstAttribute="height" constant="1" id="mgn-HM-060" />
                                                         </constraints>
@@ -62,7 +66,7 @@
                                             </stackView>
                                             <view translatesAutoresizingMaskIntoConstraints="NO" customClass="HomeRitualScene" customModule="Margen" customModuleProvider="target" userLabel="Umbral de lectura" id="mgn-HM-061">
                                                 <rect key="frame" x="0" y="69" width="353" height="295" />
-                                                <color key="backgroundColor" red="0.96" green="0.91" blue="0.84" alpha="1" colorSpace="custom" customColorSpace="sRGB" />
+                                                <color key="backgroundColor" name="MargenUmbral" />
                                                 <subviews>
                                                     <stackView translatesAutoresizingMaskIntoConstraints="NO" axis="vertical" spacing="0" userLabel="Contenido del umbral" id="mgn-HM-062">
                                                         <rect key="frame" x="0" y="0" width="353" height="295" />
@@ -76,19 +80,21 @@
                                                                             <label translatesAutoresizingMaskIntoConstraints="NO" opaque="NO" contentMode="left" text="Tu primera historia" lineBreakMode="wordWrap" numberOfLines="0" id="mgn-HM-014">
                                                                                 <rect key="frame" x="0" y="0" width="188" height="46" />
                                                                                 <fontDescription key="fontDescription" type="boldSystem" pointSize="37" />
+                                                                                <color key="textColor" name="MargenUmbralText" />
                                                                             </label>
                                                                             <label translatesAutoresizingMaskIntoConstraints="NO" opaque="NO" contentMode="left" text="Tu biblioteca empieza con un libro." lineBreakMode="wordWrap" numberOfLines="0" id="mgn-HM-015">
                                                                                 <rect key="frame" x="0" y="53" width="188" height="46" />
                                                                                 <fontDescription key="fontDescription" type="system" pointSize="15" />
+                                                                                <color key="textColor" name="MargenUmbralDetail" />
                                                                             </label>
                                                                         </subviews>
                                                                     </stackView>
-                                                                    <view translatesAutoresizingMaskIntoConstraints="NO" userLabel="Espacio para Margi" id="mgn-HM-065">
+                                                                    <imageView translatesAutoresizingMaskIntoConstraints="NO" userLabel="Espacio para Margi" id="mgn-HM-065" opaque="NO" image="MargiWelcome" contentMode="scaleAspectFit">
                                                                         <rect key="frame" x="209" y="17" width="129" height="146" />
                                                                         <constraints>
                                                                             <constraint firstAttribute="height" constant="146" id="mgn-HM-066" />
                                                                         </constraints>
-                                                                    </view>
+                                                                    </imageView>
                                                                 </subviews>
                                                                 <constraints>
                                                                     <constraint firstItem="mgn-HM-065" firstAttribute="width" secondItem="mgn-HM-063" secondAttribute="width" multiplier="0.4" constant="-12" id="mgn-HM-068" />
@@ -103,10 +109,13 @@
                                                             </button>
                                                             <button translatesAutoresizingMaskIntoConstraints="NO" opaque="NO" contentMode="scaleToFill" customClass="HomeReadingCard" customModule="Margen" customModuleProvider="target" id="mgn-HM-018">
                                                                 <rect key="frame" x="0" y="172" width="353" height="123" />
-                                                                <state key="normal" title="Abrir Biblioteca" />
+                                                                <state key="normal" title="Abrir Biblioteca">
+                                                                    <color key="titleColor" name="MargenText" />
+                                                                </state>
                                                                 <connections>
                                                                     <action selector="openLibrary" destination="mgn-HM-002" eventType="touchUpInside" id="mgn-HM-019" />
                                                                 </connections>
+                                                                <color key="backgroundColor" name="MargenMarker" />
                                                             </button>
                                                         </subviews>
                                                     </stackView>
@@ -126,17 +135,23 @@
                                                 <subviews>
                                                     <button translatesAutoresizingMaskIntoConstraints="NO" opaque="NO" customClass="HomeShortcutCard" customModule="Margen" customModuleProvider="target" id="mgn-HM-050">
                                                         <rect key="frame" x="0" y="0" width="173" height="44" />
-                                                        <state key="normal" title="Importar texto" />
+                                                        <state key="normal" title="Importar texto">
+                                                            <color key="titleColor" name="MargenText" />
+                                                        </state>
                                                         <connections>
                                                             <action selector="importFile" destination="mgn-HM-002" eventType="touchUpInside" id="mgn-HM-051" />
                                                         </connections>
+                                                        <color key="backgroundColor" name="MargenElevated" />
                                                     </button>
                                                     <button translatesAutoresizingMaskIntoConstraints="NO" opaque="NO" buttonType="system" id="mgn-HM-023">
                                                         <rect key="frame" x="180" y="0" width="173" height="44" />
-                                                        <state key="normal" title="Preparar repaso" />
+                                                        <state key="normal" title="Preparar repaso">
+                                                            <color key="titleColor" name="MargenText" />
+                                                        </state>
                                                         <connections>
                                                             <action selector="openRepaso" destination="mgn-HM-002" eventType="touchUpInside" id="mgn-HM-024" />
                                                         </connections>
+                                                        <color key="backgroundColor" name="MargenSelection" />
                                                     </button>
                                                 </subviews>
                                             </stackView>
@@ -166,7 +181,7 @@
                             </scrollView>
                         </subviews>
                         <viewLayoutGuide key="safeArea" id="mgn-HM-004" />
-                        <color key="backgroundColor" systemColor="systemBackgroundColor" />
+                        <color key="backgroundColor" name="MargenCanvas" />
                         <constraints>
                             <constraint firstItem="mgn-HM-006" firstAttribute="leading" secondItem="mgn-HM-004" secondAttribute="leading" id="mgn-HM-034" />
                             <constraint firstItem="mgn-HM-006" firstAttribute="trailing" secondItem="mgn-HM-004" secondAttribute="trailing" id="mgn-HM-035" />
@@ -208,5 +223,37 @@
         <systemColor name="systemBackgroundColor">
             <color white="1" alpha="1" colorSpace="custom" customColorSpace="genericGamma22GrayColorSpace" />
         </systemColor>
+        <namedColor name="MargenCanvas">
+            <color red="1.0" green="0.984314" blue="0.952941" alpha="1" colorSpace="custom" customColorSpace="sRGB" />
+        </namedColor>
+        <namedColor name="MargenElevated">
+            <color red="0.968627" green="0.94902" blue="0.921569" alpha="1" colorSpace="custom" customColorSpace="sRGB" />
+        </namedColor>
+        <namedColor name="MargenInset">
+            <color red="0.956863" green="0.929412" blue="0.894118" alpha="1" colorSpace="custom" customColorSpace="sRGB" />
+        </namedColor>
+        <namedColor name="MargenMarker">
+            <color red="0.960784" green="0.741176" blue="0.407843" alpha="1" colorSpace="custom" customColorSpace="sRGB" />
+        </namedColor>
+        <namedColor name="MargenRule">
+            <color red="0.85098" green="0.784314" blue="0.858824" alpha="1" colorSpace="custom" customColorSpace="sRGB" />
+        </namedColor>
+        <namedColor name="MargenSelection">
+            <color red="0.92549" green="0.87451" blue="0.956863" alpha="1" colorSpace="custom" customColorSpace="sRGB" />
+        </namedColor>
+        <namedColor name="MargenText">
+            <color red="0.14902" green="0.129412" blue="0.12549" alpha="1" colorSpace="custom" customColorSpace="sRGB" />
+        </namedColor>
+        <namedColor name="MargenUmbral">
+            <color red="0.960784" green="0.866667" blue="0.768627" alpha="1" colorSpace="custom" customColorSpace="sRGB" />
+        </namedColor>
+        <namedColor name="MargenUmbralDetail">
+            <color red="0.407843" green="0.254902" blue="0.121569" alpha="1" colorSpace="custom" customColorSpace="sRGB" />
+        </namedColor>
+        <namedColor name="MargenUmbralText">
+            <color red="0.211765" green="0.145098" blue="0.117647" alpha="1" colorSpace="custom" customColorSpace="sRGB" />
+        </namedColor>
+        <image name="MargiCompact" width="160" height="160" />
+        <image name="MargiWelcome" width="160" height="160" />
     </resources>
 </document>
