@@ -2,7 +2,28 @@
 
 [Plan general](README.md) · [Preparación y entrega](integracion.md)
 
-Empieza por las dos escenas de Notas. Puedes preparar el diseño mientras Cristopher extrae tus clases de los archivos compartidos. Después trabaja en los archivos separados. Cristopher conecta las presentaciones desde [el lector](../Margen/Views/ReaderViewController.swift) y los bloques de imagen.
+Tus siete pantallas tienen borradores publicados en el
+[paquete de Villa](recuperacion.md#procedencia-y-descarga). Ninguna de esas
+escenas está migrada en la base actual. Empieza por las dos escenas de Notas.
+Puedes preparar el diseño mientras Cristopher extrae tus clases de los
+archivos compartidos.
+
+## Material y primera entrega
+
+Consulta el [mapa de recursos](recuperacion.md#mapa-de-adaptación) y
+`Abrir-primero.md` del ZIP. Hay siete XIB de pantalla y
+`ReaderTextCell.xib`, compartida entre Buscar y Contenidos. El parche contiene
+hunks en ReaderSheets, ReaderBlockViews y PDFSupportControllers.
+
+Prepara Notas.storyboard con las jerarquías del editor y el detalle. Cuando
+Cristopher entregue las clases separadas, traslada los hunks al archivo de
+cada controlador. Entrega ambos identificadores y callbacks para probar una
+nota desde el lector actual. Después continúa con Imagen y PDF.
+
+Conserva el nombre y registro único de ReaderTextCell para ambas tablas,
+revisando el propietario de outlets y el identificador de reutilización.
+Cristopher conecta las presentaciones desde
+[el lector](../Margen/Views/ReaderViewController.swift) y los bloques de imagen.
 
 ## Orden de trabajo
 
@@ -44,7 +65,7 @@ Revisar también [Narración](../MargenTests/ReaderFolioTests.swift) y [navegaci
 
 ## Registro de entrega
 
-Pendiente de implementación y revisión. Añadir una fila por escena o bloqueo.
+Siete borradores disponibles, pendientes de adaptación e integración. Añadir una fila por escena o bloqueo.
 
 | Escena | Revisión Git y entorno | Recorrido | Resultado y evidencia |
 | --- | --- | --- | --- |
