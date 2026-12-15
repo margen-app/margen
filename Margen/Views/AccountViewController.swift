@@ -136,7 +136,8 @@ final class AccountViewController: UIViewController {
         emailField.accessibilityLabel = "Correo electrónico"
         passwordField.accessibilityLabel = "Contraseña, mínimo 6 caracteres"
         usernameField.accessibilityLabel = "Nombre visible, opcional"
-        for field in [emailField, passwordField, usernameField] {
+        let fields: [UITextField] = [emailField, passwordField, usernameField]
+        for field in fields {
             field.borderStyle = .none
             field.font = palette.font(.body)
             field.adjustsFontForContentSizeCategory = true
