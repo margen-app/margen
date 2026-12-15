@@ -50,7 +50,7 @@ final class HomeViewController: UIViewController {
     @IBOutlet private var identityDivider: UIView! = UIView()
     @IBOutlet private var ritualScene: HomeRitualScene! = HomeRitualScene()
     @IBOutlet private var welcome: UIStackView! = UIStackView()
-    @IBOutlet private var welcomeArtwork: UIView! = UIView()
+    @IBOutlet private var welcomeArtwork: UIImageView! = UIImageView()
     @IBOutlet private var contentLeading: NSLayoutConstraint?
     @IBOutlet private var contentTrailing: NSLayoutConstraint?
 
@@ -272,6 +272,7 @@ final class HomeViewController: UIViewController {
         introLabel.accessibilityIdentifier = "Inicio.Descripción"
         identityDivider.backgroundColor = Companion.rule
         installWelcomeArtwork()
+        emptyLibraryCard.backgroundColor = .clear
         emptyLibraryCard.apply(
             title: "Tu primera lectura",
             detail: "Encuentra tus documentos e importa nuevos textos.",
@@ -302,6 +303,7 @@ final class HomeViewController: UIViewController {
     }
 
     private func installWelcomeArtwork() {
+        welcomeArtwork.image = nil
         welcome.isLayoutMarginsRelativeArrangement = true
         welcome.directionalLayoutMargins = .init(top: 17, leading: 15, bottom: 9, trailing: 15)
         welcomeArtwork.accessibilityElementsHidden = true
@@ -324,6 +326,7 @@ final class HomeViewController: UIViewController {
     private func installReadingActions() {
         let buttons: [UIButton] = [importShortcut, goToLibraryButton, reviewButton]
         for button in buttons {
+            button.backgroundColor = .clear
             button.setTitle(nil, for: .normal)
             button.contentHorizontalAlignment = .leading
         }
