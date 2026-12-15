@@ -8,7 +8,7 @@ on:
       mode:
         description: Full suite, visual, OCR, reader geometry, V8 reading experience, or inspect an earlier result
         type: choice
-        options: [full, visual, ocr, inspect, reader-regressions, reader-experience]
+        options: [full, visual, ocr, inspect, reader-regressions, reader-experience, villa]
         default: full
       toolchain:
         description: Xcode 16.4 and iOS 18.5, or a stable Xcode 26 and iOS 26
@@ -213,6 +213,11 @@ jobs:
         shell: bash
         run: |
           case "$MARGEN_CI_MODE" in
+            villa) set -- -parallel-testing-enabled NO \
+              -only-testing:MargenTests/VillaStoryboardTests \
+              -only-testing:MargenTests/ReaderFolioTests \
+              -only-testing:MargenTests/ReadingToolsTests \
+              -only-testing:MargenTests/ReaderNavigationTests ;;
             visual) set -- -parallel-testing-enabled NO -only-testing:MargenTests/IntegratedOfflineCaptureTests ;;
             ocr) set -- -parallel-testing-enabled NO \
               -only-testing:MargenTests/IntegratedOfflineCaptureTests/testCaptureOCR \
@@ -284,7 +289,7 @@ jobs:
 
       - name: Extract available UIKit evidence and XCTest diagnostics
         if: >-
-          ${{ !cancelled() && hashFiles('TestResults.xcresult/Info.plist') != '' &&
+          ${{ !cancelled() && inputs.mode != 'villa' && hashFiles('TestResults.xcresult/Info.plist') != '' &&
           (github.event_name == 'workflow_dispatch' || steps.xctest.outcome == 'failure') }}
         env:
           XCTEST_OUTCOME: ${{ steps.xctest.outcome }}

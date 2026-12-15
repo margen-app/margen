@@ -139,6 +139,25 @@ final class VillaStoryboardTests: XCTestCase {
         XCTAssertEqual(document.lastParagraphID, saved)
     }
 
+    func testContentsShowsTheEmptyStateAfterTheLastAnnotationIsRemoved() async throws {
+        let container = Persistence.makeContainer(inMemory: true)
+        try await Persistence.load(container)
+        let annotation = ReaderAnnotation(context: container.viewContext)
+        let controller = ReaderContentsViewController.fromStoryboard(
+            sections: [], currentIndex: nil, bookmarks: [],
+            annotations: [.init(annotation: annotation, title: "Nota", detail: "Cita")])
+        controller.loadViewIfNeeded()
+        let table = try XCTUnwrap(controller.value(forKey: "table") as? UITableView)
+        let selector = try XCTUnwrap(controller.value(forKey: "selector") as? UIStackView)
+        let notes = try XCTUnwrap(selector.arrangedSubviews.last as? UIButton)
+        notes.sendActions(for: .primaryActionTriggered)
+        XCTAssertEqual(controller.tableView(table, numberOfRowsInSection: 0), 1)
+        XCTAssertNil(table.backgroundView)
+        controller.updateAnnotations([])
+        XCTAssertEqual(controller.tableView(table, numberOfRowsInSection: 0), 0)
+        XCTAssertNotNil(table.backgroundView)
+    }
+
     private func makeDocument(in context: NSManagedObjectContext) -> ReadingDocument {
         let document = ReadingDocument(context: context)
         document.id = UUID()

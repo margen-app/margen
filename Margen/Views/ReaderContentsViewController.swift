@@ -84,7 +84,7 @@ final class ReaderContentsViewController: UIViewController, UITableViewDataSourc
 
     func updateAnnotations(_ rows: [AnnotationRow]) {
         annotationRows = rows
-        if isViewLoaded, segment == .annotations { table.reloadData() }
+        if isViewLoaded, segment == .annotations { reload() }
     }
 
     override func viewDidLoad() {
