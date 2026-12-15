@@ -27,7 +27,7 @@
                                         <subviews>
                                             <label opaque="NO" text="Don Quijote" lineBreakMode="wordWrap" numberOfLines="0" textAlignment="natural" adjustsFontForContentSizeCategory="YES" translatesAutoresizingMaskIntoConstraints="NO" id="villa-6-mgn-xib-014">
                                                 <rect key="frame" x="0" y="0" width="361" height="41" />
-                                                <fontDescription key="fontDescription" type="boldSystem" pointSize="34" />
+                                                <fontDescription key="fontDescription" pointSize="34" name="PlusJakartaSans-Bold" family="Plus Jakarta Sans" />
                                                 <color key="textColor" red="0.14901961" green="0.12941176" blue="0.12549020" alpha="1" colorSpace="custom" customColorSpace="sRGB" />
                                             </label>
                                             <label opaque="NO" text="Capítulo primero · Voz del iPhone" lineBreakMode="wordWrap" numberOfLines="0" textAlignment="natural" adjustsFontForContentSizeCategory="YES" translatesAutoresizingMaskIntoConstraints="NO" id="villa-6-mgn-xib-015">
@@ -75,7 +75,7 @@
                                             </view>
                                             <label opaque="NO" text="Narración detenida" lineBreakMode="wordWrap" numberOfLines="0" textAlignment="natural" adjustsFontForContentSizeCategory="YES" translatesAutoresizingMaskIntoConstraints="NO" id="villa-6-mgn-xib-044">
                                                 <rect key="frame" x="0" y="294" width="361" height="18" />
-                                                <fontDescription key="fontDescription" type="boldSystem" pointSize="15" />
+                                                <fontDescription key="fontDescription" pointSize="15" name="PlusJakartaSans-Bold" family="Plus Jakarta Sans" />
                                                 <color key="textColor" red="0.38431373" green="0.33725490" blue="0.30588235" alpha="1" colorSpace="custom" customColorSpace="sRGB" />
                                             </label>
                                             <stackView opaque="NO" axis="horizontal" spacing="8" alignment="center" translatesAutoresizingMaskIntoConstraints="NO" id="villa-6-mgn-xib-046">
@@ -86,7 +86,7 @@
                                                         <subviews>
                                                             <label opaque="NO" text="Seguir la narración" lineBreakMode="wordWrap" numberOfLines="0" textAlignment="natural" adjustsFontForContentSizeCategory="YES" translatesAutoresizingMaskIntoConstraints="NO" id="villa-6-mgn-xib-049">
                                                                 <rect key="frame" x="0" y="0" width="299" height="18" />
-                                                                <fontDescription key="fontDescription" type="boldSystem" pointSize="15" />
+                                                                <fontDescription key="fontDescription" pointSize="15" name="PlusJakartaSans-Bold" family="Plus Jakarta Sans" />
                                                                 <color key="textColor" red="0.14901961" green="0.12941176" blue="0.12549020" alpha="1" colorSpace="custom" customColorSpace="sRGB" />
                                                             </label>
                                                             <label opaque="NO" text="Mueve el texto cuando avanza la voz." lineBreakMode="wordWrap" numberOfLines="0" textAlignment="natural" adjustsFontForContentSizeCategory="YES" translatesAutoresizingMaskIntoConstraints="NO" id="villa-6-mgn-xib-050">
@@ -160,7 +160,7 @@
                         </constraints>
                     </view>
                     <navigationItem key="navigationItem" title="Narración" id="close-ReaderFolioViewController-nav">
-                        <barButtonItem title="Cerrar" id="close-ReaderFolioViewController-button" key="leftBarButtonItem">
+                        <barButtonItem id="close-ReaderFolioViewController-button" key="leftBarButtonItem" image="chevron.left" catalog="system">
                             <connections>
                                 <action selector="closeRequested" destination="villa-6-controller" id="close-ReaderFolioViewController-action" />
                             </connections>
@@ -223,5 +223,6 @@
         <namedColor name="MargenUmbralText">
             <color red="0.211765" green="0.145098" blue="0.117647" alpha="1" colorSpace="custom" customColorSpace="sRGB" />
         </namedColor>
+        <image name="chevron.left" catalog="system" width="12" height="18" />
     </resources>
 </document>

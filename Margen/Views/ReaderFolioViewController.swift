@@ -64,6 +64,7 @@ final class ReaderFolioViewController: UIViewController {
         view.backgroundColor = Style.canvas
         Style.styleNavigation(navigationItem)
         navigationItem.largeTitleDisplayMode = .never
+        closeButton.accessibilityLabel = "Cerrar reproductor expandido"
         navigationItem.leftBarButtonItem = closeButton
 
         Style.Typography.style(titleLabel, as: .largeTitle, weight: .bold)
@@ -110,6 +111,7 @@ final class ReaderFolioViewController: UIViewController {
 
     private func configureScene() {
         scene.accessibilityIdentifier = "reader.folio.scene"
+        scene.layer.cornerCurve = .continuous
         MargenTheme.Interface.card(scene, fill: Style.warningFill, radius: 24)
         shelf.backgroundColor = Style.formatTXT
         shelf.layer.cornerRadius = 24
