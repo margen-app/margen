@@ -7,6 +7,14 @@
         <capability name="Safe area layout guides" minToolsVersion="9.0" />
         <capability name="documents saved in the Xcode 8 format" minToolsVersion="8.0" />
     </dependencies>
+    <customFonts key="customFonts">
+        <array key="PlusJakartaSans-Bold.ttf">
+            <string>PlusJakartaSans-Bold</string>
+        </array>
+        <array key="PlusJakartaSans-Regular.ttf">
+            <string>PlusJakartaSans-Regular</string>
+        </array>
+    </customFonts>
     <scenes>
         <scene sceneID="mgn-LB-001">
             <objects>
@@ -26,7 +34,7 @@
                                                 <stackView translatesAutoresizingMaskIntoConstraints="NO" axis="horizontal" spacing="8" alignment="center" userLabel="Marca y acción de importación" id="mgn-LB-044">
                                                     <rect key="frame" x="0" y="0" width="353" height="44" />
                                                     <subviews>
-                                                        <imageView translatesAutoresizingMaskIntoConstraints="NO" contentMode="center" id="mgn-LB-045">
+                                                        <imageView translatesAutoresizingMaskIntoConstraints="NO" contentMode="scaleAspectFit" id="mgn-LB-045" image="MargiCompact">
                                                             <rect key="frame" x="0" y="5" width="34" height="34" />
                                                             <constraints>
                                                                 <constraint firstAttribute="width" constant="34" id="mgn-LB-046" />
@@ -35,7 +43,8 @@
                                                         </imageView>
                                                         <label translatesAutoresizingMaskIntoConstraints="NO" opaque="NO" text="Margen" horizontalHuggingPriority="750" id="mgn-LB-060">
                                                             <rect key="frame" x="42" y="11" width="64" height="22" />
-                                                            <fontDescription key="fontDescription" type="boldSystem" pointSize="18" />
+                                                            <fontDescription key="fontDescription" pointSize="18" name="PlusJakartaSans-Bold" family="Plus Jakarta Sans" />
+                                                            <color key="textColor" name="MargenText" />
                                                         </label>
                                                         <view translatesAutoresizingMaskIntoConstraints="NO" id="mgn-LB-048">
                                                             <rect key="frame" x="114" y="21" width="111" height="1" />
@@ -57,11 +66,13 @@
                                                 </stackView>
                                                 <label translatesAutoresizingMaskIntoConstraints="NO" opaque="NO" contentMode="left" text="Biblioteca" lineBreakMode="wordWrap" numberOfLines="0" id="mgn-LB-009">
                                                     <rect key="frame" x="0" y="56" width="353" height="50" />
-                                                    <fontDescription key="fontDescription" type="boldSystem" pointSize="42" />
+                                                    <fontDescription key="fontDescription" pointSize="42" name="PlusJakartaSans-Bold" family="Plus Jakarta Sans" />
+                                                    <color key="textColor" name="MargenText" />
                                                 </label>
                                                 <label translatesAutoresizingMaskIntoConstraints="NO" opaque="NO" contentMode="left" text="Documentos" lineBreakMode="wordWrap" numberOfLines="0" id="mgn-LB-010">
                                                     <rect key="frame" x="0" y="118" width="353" height="18" />
-                                                    <fontDescription key="fontDescription" type="system" pointSize="15" />
+                                                    <fontDescription key="fontDescription" pointSize="15" name="PlusJakartaSans-Regular" family="Plus Jakarta Sans" />
+                                                    <color key="textColor" name="MargenMuted" />
                                                 </label>
                                                 <view translatesAutoresizingMaskIntoConstraints="NO" contentMode="scaleToFill" userLabel="Tarjeta de biblioteca vacía" id="mgn-LB-013">
                                                     <rect key="frame" x="0" y="148" width="353" height="374" />
@@ -69,7 +80,7 @@
                                                         <stackView translatesAutoresizingMaskIntoConstraints="NO" opaque="NO" contentMode="scaleToFill" axis="vertical" spacing="10" userLabel="Contenido del estado vacío" id="mgn-LB-014">
                                                             <rect key="frame" x="24" y="22" width="305" height="324" />
                                                             <subviews>
-                                                                <imageView translatesAutoresizingMaskIntoConstraints="NO" contentMode="scaleAspectFit" id="mgn-LB-015">
+                                                                <imageView translatesAutoresizingMaskIntoConstraints="NO" contentMode="scaleAspectFit" id="mgn-LB-015" image="MargiLibrary">
                                                                     <rect key="frame" x="0" y="0" width="305" height="184" />
                                                                     <constraints>
                                                                         <constraint firstAttribute="height" constant="184" id="mgn-LB-020" />
@@ -77,14 +88,16 @@
                                                                 </imageView>
                                                                 <label translatesAutoresizingMaskIntoConstraints="NO" opaque="NO" contentMode="left" text="Todavía no hay libros" lineBreakMode="wordWrap" numberOfLines="0" textAlignment="center" id="mgn-LB-016">
                                                                     <rect key="frame" x="0" y="194" width="305" height="30" />
-                                                                    <fontDescription key="fontDescription" type="boldSystem" pointSize="25" />
+                                                                    <fontDescription key="fontDescription" pointSize="25" name="PlusJakartaSans-Bold" family="Plus Jakarta Sans" />
+                                                                    <color key="textColor" name="MargenText" />
                                                                 </label>
                                                                 <view translatesAutoresizingMaskIntoConstraints="NO" id="mgn-LB-053">
                                                                     <rect key="frame" x="0" y="234" width="305" height="36" />
                                                                     <subviews>
                                                                         <label translatesAutoresizingMaskIntoConstraints="NO" opaque="NO" contentMode="left" text="Importa un EPUB, PDF o TXT para empezar tu colección." lineBreakMode="wordWrap" numberOfLines="0" textAlignment="center" id="mgn-LB-017">
                                                                             <rect key="frame" x="23.5" y="0" width="258" height="36" />
-                                                                            <fontDescription key="fontDescription" type="system" pointSize="15" />
+                                                                            <fontDescription key="fontDescription" pointSize="15" name="PlusJakartaSans-Regular" family="Plus Jakarta Sans" />
+                                                                            <color key="textColor" name="MargenMuted" />
                                                                         </label>
                                                                     </subviews>
                                                                     <constraints>
@@ -101,13 +114,16 @@
                                                                     <subviews>
                                                                         <button translatesAutoresizingMaskIntoConstraints="NO" opaque="NO" contentMode="scaleToFill" buttonType="system" id="mgn-LB-018">
                                                                             <rect key="frame" x="71" y="0" width="163" height="44" />
-                                                                            <state key="normal" title="Importar archivo" />
+                                                                            <state key="normal" title="Importar archivo">
+                                                                                <color key="titleColor" name="MargenText" />
+                                                                            </state>
                                                                             <constraints>
                                                                                 <constraint firstAttribute="height" relation="greaterThanOrEqual" constant="44" id="mgn-LB-062" />
                                                                             </constraints>
                                                                             <connections>
                                                                                 <action selector="chooseFile" destination="mgn-LB-002" eventType="touchUpInside" id="mgn-LB-019" />
                                                                             </connections>
+                                                                            <color key="backgroundColor" name="MargenMarker" />
                                                                         </button>
                                                                     </subviews>
                                                                 </stackView>
@@ -130,11 +146,13 @@
                                         <constraint firstItem="mgn-LB-008" firstAttribute="top" secondItem="mgn-LB-007" secondAttribute="topMargin" id="mgn-LB-066" />
                                         <constraint firstItem="mgn-LB-008" firstAttribute="bottom" secondItem="mgn-LB-007" secondAttribute="bottomMargin" id="mgn-LB-067" />
                                     </constraints>
+                                    <color key="backgroundColor" name="MargenCanvas" />
                                 </view>
+                                <color key="backgroundColor" name="MargenCanvas" />
                             </tableView>
                         </subviews>
                         <viewLayoutGuide key="safeArea" id="mgn-LB-004" />
-                        <color key="backgroundColor" systemColor="systemBackgroundColor" />
+                        <color key="backgroundColor" name="MargenCanvas" />
                         <constraints>
                             <constraint firstItem="mgn-LB-006" firstAttribute="leading" secondItem="mgn-LB-004" secondAttribute="leading" id="mgn-LB-030" />
                             <constraint firstItem="mgn-LB-006" firstAttribute="trailing" secondItem="mgn-LB-004" secondAttribute="trailing" id="mgn-LB-031" />
@@ -168,5 +186,19 @@
         <systemColor name="systemBackgroundColor">
             <color white="1" alpha="1" colorSpace="custom" customColorSpace="genericGamma22GrayColorSpace" />
         </systemColor>
+        <namedColor name="MargenCanvas">
+            <color red="1.0" green="0.984314" blue="0.952941" alpha="1" colorSpace="custom" customColorSpace="sRGB" />
+        </namedColor>
+        <namedColor name="MargenMarker">
+            <color red="0.960784" green="0.741176" blue="0.407843" alpha="1" colorSpace="custom" customColorSpace="sRGB" />
+        </namedColor>
+        <namedColor name="MargenMuted">
+            <color red="0.384314" green="0.337255" blue="0.305882" alpha="1" colorSpace="custom" customColorSpace="sRGB" />
+        </namedColor>
+        <namedColor name="MargenText">
+            <color red="0.14902" green="0.129412" blue="0.12549" alpha="1" colorSpace="custom" customColorSpace="sRGB" />
+        </namedColor>
+        <image name="MargiCompact" width="160" height="160" />
+        <image name="MargiLibrary" width="160" height="160" />
     </resources>
 </document>

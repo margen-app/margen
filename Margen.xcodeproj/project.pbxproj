@@ -86,6 +86,7 @@
 		8965C11BB162118976F2D662 /* CraftedExperienceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 711814B55C3D653A041D6FFD /* CraftedExperienceTests.swift */; };
 		6B64E0FFC6DF62F56D5260ED /* ReaderFolioTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F59FBB714634FF5D04FAB6E4 /* ReaderFolioTests.swift */; };
 		B33C7984A3027B2ACEC956A3 /* MainStoryboardTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C4166AEC42A027DF3C84FBF6 /* MainStoryboardTests.swift */; };
+		3180DAA9688F4173812571FA /* LibraryDocumentCell.xib in Resources */ = {isa = PBXBuildFile; fileRef = BB86228CC87A4D40DFAA5785 /* LibraryDocumentCell.xib */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -180,6 +181,7 @@
 		711814B55C3D653A041D6FFD /* CraftedExperienceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CraftedExperienceTests.swift; sourceTree = "<group>"; };
 		F59FBB714634FF5D04FAB6E4 /* ReaderFolioTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReaderFolioTests.swift; sourceTree = "<group>"; };
 		C4166AEC42A027DF3C84FBF6 /* MainStoryboardTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MainStoryboardTests.swift; sourceTree = "<group>"; };
+		BB86228CC87A4D40DFAA5785 /* LibraryDocumentCell.xib */ = {isa = PBXFileReference; lastKnownFileType = file.xib; path = LibraryDocumentCell.xib; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -307,6 +309,7 @@
 				0189424A5A60FED329FA86D1 /* Cuenta.storyboard */,
 				0189424A5A60FED329FA86E1 /* Main.storyboard */,
 				0189424A5A60FED329FA86B1 /* Inicio.storyboard */,
+				BB86228CC87A4D40DFAA5785 /* LibraryDocumentCell.xib */,
 				0189424A5A60FED329FA86B3 /* ReadingArtwork.xcassets */,
 				E7E0B7EBD9B94DAEBB976E98 /* LaunchView.swift */,
 				632CA91DDA6945F68C82696F /* PDFSupportControllers.swift */,
@@ -429,6 +432,7 @@
 				0189424A5A60FED329FA86C2 /* Repaso.storyboard in Resources */,
 				0189424A5A60FED329FA86D2 /* Cuenta.storyboard in Resources */,
 				0189424A5A60FED329FA86E2 /* Main.storyboard in Resources */,
+				3180DAA9688F4173812571FA /* LibraryDocumentCell.xib in Resources */,
 				0189424A5A60FED329FA86A3 /* ReadingArtwork.xcassets in Resources */,
 				95CEF218612B783DED12A4F6 /* MargiGestures in Resources */,
 				AC420000000000000000A001 /* PlusJakartaSans-Regular.ttf in Resources */,
