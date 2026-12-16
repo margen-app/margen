@@ -1,0 +1,246 @@
+<?xml version='1.0' encoding='utf-8'?>
+<document type="com.apple.InterfaceBuilder3.CocoaTouch.Storyboard.XIB" version="3.0" toolsVersion="23094" targetRuntime="iOS.CocoaTouch" propertyAccessControl="none" useAutolayout="YES" useTraitCollections="YES" useSafeAreas="YES" colorMatched="YES" initialViewController="audio-vc">
+    <device id="retina6_12" orientation="portrait" appearance="light" />
+    <dependencies>
+        <deployment identifier="iOS" />
+        <plugIn identifier="com.apple.InterfaceBuilder.IBCocoaTouchPlugin" version="23085" />
+        <capability name="Safe area layout guides" minToolsVersion="9.0" />
+        <capability name="documents saved in the Xcode 8 format" minToolsVersion="8.0" />
+    </dependencies>
+    <scenes>
+        <scene sceneID="audio-scene">
+            <objects>
+                <viewController storyboardIdentifier="BookAudioSheetViewController" customClass="BookAudioSheetViewController" customModule="Margen" customModuleProvider="target" id="audio-vc" sceneMemberID="viewController">
+                    <view id="mgn-xib-001" key="view">
+                        <rect key="frame" x="0" y="0" width="393" height="852" />
+                        <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES" />
+                        <color key="backgroundColor" red="1.00000000" green="0.98431373" blue="0.95294118" alpha="1" colorSpace="custom" customColorSpace="sRGB" />
+                        <viewLayoutGuide key="safeArea" id="mgn-xib-002" />
+                        <subviews>
+                            <scrollView clipsSubviews="YES" alwaysBounceVertical="YES" translatesAutoresizingMaskIntoConstraints="NO" id="mgn-xib-004">
+                                <rect key="frame" x="0" y="59" width="393" height="793" />
+                                <viewLayoutGuide key="contentLayoutGuide" id="mgn-xib-009" />
+                                <viewLayoutGuide key="frameLayoutGuide" id="mgn-xib-010" />
+                                <subviews>
+                                    <stackView opaque="NO" axis="vertical" spacing="12" translatesAutoresizingMaskIntoConstraints="NO" id="mgn-xib-011">
+                                        <rect key="frame" x="20" y="16" width="353" height="615" />
+                                        <constraints>
+                                            <constraint firstAttribute="width" constant="600" relation="lessThanOrEqual" id="mgn-xib-016" />
+                                        </constraints>
+                                        <subviews>
+                                            <stackView opaque="NO" axis="vertical" spacing="7" userLabel="Estado del audio" translatesAutoresizingMaskIntoConstraints="NO" id="mgn-xib-018">
+                                                <rect key="frame" x="0" y="0" width="353" height="248" />
+                                                <color key="backgroundColor" red="0.10980392" green="0.10980392" blue="0.11764706" alpha="1" colorSpace="custom" customColorSpace="sRGB" />
+                                                <subviews>
+                                                    <stackView opaque="NO" axis="horizontal" spacing="14" alignment="center" userLabel="Identidad del libro" translatesAutoresizingMaskIntoConstraints="NO" id="mgn-xib-019">
+                                                        <rect key="frame" x="19" y="16" width="315" height="98" />
+                                                        <subviews>
+                                                            <imageView opaque="NO" contentMode="scaleAspectFit" image="ListeningBook" translatesAutoresizingMaskIntoConstraints="NO" id="mgn-xib-020">
+                                                                <rect key="frame" x="0" y="0" width="73" height="98" />
+                                                                <constraints>
+                                                                    <constraint firstAttribute="width" constant="73" id="mgn-xib-021" />
+                                                                    <constraint firstAttribute="height" constant="98" id="mgn-xib-022" />
+                                                                </constraints>
+                                                            </imageView>
+                                                            <stackView opaque="NO" axis="vertical" spacing="5" translatesAutoresizingMaskIntoConstraints="NO" id="mgn-xib-023">
+                                                                <rect key="frame" x="87" y="14" width="228" height="69" />
+                                                                <subviews>
+                                                                    <label adjustsFontSizeToFit="NO" opaque="NO" text="Don Quijote" lineBreakMode="wordWrap" numberOfLines="0" textAlignment="natural" adjustsFontForContentSizeCategory="YES" translatesAutoresizingMaskIntoConstraints="NO" id="mgn-xib-024">
+                                                                        <rect key="frame" x="0" y="0" width="228" height="27" />
+                                                                        <fontDescription key="fontDescription" type="boldSystem" pointSize="22" />
+                                                                        <color key="textColor" red="0.96078431" green="0.95294118" blue="0.93725490" alpha="1" colorSpace="custom" customColorSpace="sRGB" />
+                                                                    </label>
+                                                                    <label adjustsFontSizeToFit="NO" opaque="NO" text="Audio del libro sin preparar" lineBreakMode="wordWrap" numberOfLines="0" textAlignment="natural" adjustsFontForContentSizeCategory="YES" translatesAutoresizingMaskIntoConstraints="NO" id="mgn-xib-025">
+                                                                        <rect key="frame" x="0" y="32" width="228" height="18" />
+                                                                        <fontDescription key="fontDescription" type="boldSystem" pointSize="13" />
+                                                                        <color key="textColor" red="0.96078431" green="0.74117647" blue="0.40784314" alpha="1" colorSpace="custom" customColorSpace="sRGB" />
+                                                                    </label>
+                                                                </subviews>
+                                                            </stackView>
+                                                        </subviews>
+                                                    </stackView>
+                                                    <stackView opaque="NO" axis="horizontal" spacing="10" alignment="center" translatesAutoresizingMaskIntoConstraints="NO" id="mgn-xib-026">
+                                                        <rect key="frame" x="19" y="127" width="315" height="56" />
+                                                        <subviews>
+                                                            <label adjustsFontSizeToFit="NO" opaque="NO" text="Este libro no tiene audio preparado. Puedes escuchar fragmentos con Escuchar." lineBreakMode="wordWrap" numberOfLines="0" textAlignment="natural" adjustsFontForContentSizeCategory="YES" translatesAutoresizingMaskIntoConstraints="NO" id="mgn-xib-027">
+                                                                <rect key="frame" x="0" y="0" width="249" height="56" />
+                                                                <fontDescription key="fontDescription" type="system" pointSize="15" />
+                                                                <color key="textColor" red="0.70980392" green="0.69803922" blue="0.68235294" alpha="1" colorSpace="custom" customColorSpace="sRGB" />
+                                                            </label>
+                                                            <imageView opaque="NO" contentMode="scaleAspectFit" image="MargiListening" translatesAutoresizingMaskIntoConstraints="NO" id="mgn-xib-028">
+                                                                <rect key="frame" x="259" y="0" width="56" height="56" />
+                                                                <constraints>
+                                                                    <constraint firstAttribute="width" constant="56" priority="999" id="mgn-xib-029" />
+                                                                    <constraint firstAttribute="height" constant="56" priority="999" id="mgn-xib-030" />
+                                                                </constraints>
+                                                            </imageView>
+                                                        </subviews>
+                                                    </stackView>
+                                                    <progressView opaque="NO" contentMode="scaleToFill" progress="0.65" translatesAutoresizingMaskIntoConstraints="NO" id="mgn-xib-031">
+                                                        <rect key="frame" x="19" y="190" width="315" height="4" />
+                                                        <color key="progressTintColor" red="0.96078431" green="0.74117647" blue="0.40784314" alpha="1" colorSpace="custom" customColorSpace="sRGB" />
+                                                        <color key="trackTintColor" red="0.70980392" green="0.69803922" blue="0.68235294" alpha="0.25" colorSpace="custom" customColorSpace="sRGB" />
+                                                    </progressView>
+                                                    <label adjustsFontSizeToFit="NO" opaque="NO" text="13 de 20 fragmentos listos" lineBreakMode="wordWrap" numberOfLines="0" textAlignment="natural" adjustsFontForContentSizeCategory="YES" translatesAutoresizingMaskIntoConstraints="NO" id="mgn-xib-032">
+                                                        <rect key="frame" x="19" y="201" width="315" height="17" />
+                                                        <fontDescription key="fontDescription" type="system" pointSize="13" />
+                                                        <color key="textColor" red="0.70980392" green="0.69803922" blue="0.68235294" alpha="1" colorSpace="custom" customColorSpace="sRGB" />
+                                                    </label>
+                                                    <activityIndicatorView opaque="NO" contentMode="scaleToFill" style="medium" translatesAutoresizingMaskIntoConstraints="NO" id="mgn-xib-033">
+                                                        <rect key="frame" x="19" y="225" width="315" height="20" />
+                                                        <color key="color" red="0.96078431" green="0.74117647" blue="0.40784314" alpha="1" colorSpace="custom" customColorSpace="sRGB" />
+                                                    </activityIndicatorView>
+                                                </subviews>
+                                            </stackView>
+                                            <stackView opaque="NO" axis="vertical" spacing="6" userLabel="Antes de preparar el audio" translatesAutoresizingMaskIntoConstraints="NO" id="mgn-xib-034">
+                                                <rect key="frame" x="0" y="260" width="353" height="146" />
+                                                <subviews>
+                                                    <view opaque="NO" translatesAutoresizingMaskIntoConstraints="NO" id="mgn-xib-035">
+                                                        <rect key="frame" x="0" y="9" width="353" height="1" />
+                                                        <color key="backgroundColor" red="0.85098039" green="0.78431373" blue="0.85882353" alpha="1" colorSpace="custom" customColorSpace="sRGB" />
+                                                        <constraints>
+                                                            <constraint firstAttribute="height" constant="1" id="mgn-xib-036" />
+                                                        </constraints>
+                                                    </view>
+                                                    <label adjustsFontSizeToFit="NO" opaque="NO" text="Antes de preparar el audio" lineBreakMode="wordWrap" numberOfLines="0" textAlignment="natural" adjustsFontForContentSizeCategory="YES" translatesAutoresizingMaskIntoConstraints="NO" id="mgn-xib-037">
+                                                        <rect key="frame" x="0" y="16" width="353" height="19" />
+                                                        <fontDescription key="fontDescription" type="boldSystem" pointSize="15" />
+                                                        <color key="textColor" red="0.40392157" green="0.38039216" blue="0.20000000" alpha="1" colorSpace="custom" customColorSpace="sRGB" />
+                                                    </label>
+                                                    <label adjustsFontSizeToFit="NO" opaque="NO" text="Si eliges preparar el audio de todo el libro, el texto de este documento se enviará a Deepgram por fragmentos, uno a la vez, para generar el audio en la nube. Puedes pausar o cancelar cuando quieras, y el audio queda guardado en este iPhone." lineBreakMode="wordWrap" numberOfLines="0" textAlignment="natural" adjustsFontForContentSizeCategory="YES" translatesAutoresizingMaskIntoConstraints="NO" id="mgn-xib-038">
+                                                        <rect key="frame" x="0" y="41" width="353" height="101" />
+                                                        <fontDescription key="fontDescription" type="system" pointSize="13" />
+                                                        <color key="textColor" red="0.14901961" green="0.12941176" blue="0.12549020" alpha="1" colorSpace="custom" customColorSpace="sRGB" />
+                                                    </label>
+                                                </subviews>
+                                            </stackView>
+                                            <label adjustsFontSizeToFit="NO" opaque="NO" text="No se pudo preparar un fragmento" lineBreakMode="wordWrap" numberOfLines="0" textAlignment="natural" adjustsFontForContentSizeCategory="YES" translatesAutoresizingMaskIntoConstraints="NO" id="mgn-xib-039">
+                                                <rect key="frame" x="0" y="418" width="353" height="17" />
+                                                <fontDescription key="fontDescription" type="system" pointSize="13" />
+                                                <color key="textColor" red="0.56470588" green="0.14509804" blue="0.22745098" alpha="1" colorSpace="custom" customColorSpace="sRGB" />
+                                            </label>
+                                            <button buttonType="system" opaque="NO" translatesAutoresizingMaskIntoConstraints="NO" id="mgn-xib-040">
+                                                <rect key="frame" x="0" y="447" width="353" height="44" />
+                                                <color key="backgroundColor" red="0.96078431" green="0.74117647" blue="0.40784314" alpha="1" colorSpace="custom" customColorSpace="sRGB" />
+                                                <state key="normal" title="Preparar audio del libro">
+                                                    <color key="titleColor" red="0.18039216" green="0.08627451" blue="0.22745098" alpha="1" colorSpace="custom" customColorSpace="sRGB" />
+                                                </state>
+                                                <constraints>
+                                                    <constraint firstAttribute="height" constant="44" relation="greaterThanOrEqual" priority="999" id="mgn-xib-041" />
+                                                </constraints>
+                                                <connections>
+                                                    <action selector="prepareAudio" destination="audio-vc" eventType="primaryActionTriggered" id="mgn-xib-042" />
+                                                </connections>
+                                            </button>
+                                            <button buttonType="system" opaque="NO" translatesAutoresizingMaskIntoConstraints="NO" id="mgn-xib-043">
+                                                <rect key="frame" x="0" y="503" width="353" height="44" />
+                                                <color key="backgroundColor" red="0.96078431" green="0.74117647" blue="0.40784314" alpha="1" colorSpace="custom" customColorSpace="sRGB" />
+                                                <state key="normal" title="Continuar preparación">
+                                                    <color key="titleColor" red="0.18039216" green="0.08627451" blue="0.22745098" alpha="1" colorSpace="custom" customColorSpace="sRGB" />
+                                                </state>
+                                                <constraints>
+                                                    <constraint firstAttribute="height" constant="44" relation="greaterThanOrEqual" priority="999" id="mgn-xib-044" />
+                                                </constraints>
+                                                <connections>
+                                                    <action selector="continueAudio" destination="audio-vc" eventType="primaryActionTriggered" id="mgn-xib-045" />
+                                                </connections>
+                                            </button>
+                                            <button buttonType="system" opaque="NO" translatesAutoresizingMaskIntoConstraints="NO" id="mgn-xib-046">
+                                                <rect key="frame" x="0" y="559" width="353" height="44" />
+                                                <color key="backgroundColor" red="0.95686275" green="0.92941176" blue="0.89411765" alpha="1" colorSpace="custom" customColorSpace="sRGB" />
+                                                <state key="normal" title="Pausar">
+                                                    <color key="titleColor" red="0.14901961" green="0.12941176" blue="0.12549020" alpha="1" colorSpace="custom" customColorSpace="sRGB" />
+                                                </state>
+                                                <constraints>
+                                                    <constraint firstAttribute="height" constant="44" relation="greaterThanOrEqual" priority="999" id="mgn-xib-047" />
+                                                </constraints>
+                                                <connections>
+                                                    <action selector="pauseAudio" destination="audio-vc" eventType="primaryActionTriggered" id="mgn-xib-048" />
+                                                </connections>
+                                            </button>
+                                            <button buttonType="system" opaque="NO" translatesAutoresizingMaskIntoConstraints="NO" id="mgn-xib-049">
+                                                <rect key="frame" x="0" y="615" width="353" height="44" />
+                                                <color key="backgroundColor" red="0.95686275" green="0.92941176" blue="0.89411765" alpha="1" colorSpace="custom" customColorSpace="sRGB" />
+                                                <state key="normal" title="Reintentar fragmentos fallidos">
+                                                    <color key="titleColor" red="0.14901961" green="0.12941176" blue="0.12549020" alpha="1" colorSpace="custom" customColorSpace="sRGB" />
+                                                </state>
+                                                <constraints>
+                                                    <constraint firstAttribute="height" constant="44" relation="greaterThanOrEqual" priority="999" id="mgn-xib-050" />
+                                                </constraints>
+                                                <connections>
+                                                    <action selector="retryAudio" destination="audio-vc" eventType="primaryActionTriggered" id="mgn-xib-051" />
+                                                </connections>
+                                            </button>
+                                            <button buttonType="system" opaque="NO" translatesAutoresizingMaskIntoConstraints="NO" id="mgn-xib-052">
+                                                <rect key="frame" x="0" y="671" width="353" height="44" />
+                                                <color key="backgroundColor" red="0.95686275" green="0.92941176" blue="0.89411765" alpha="1" colorSpace="custom" customColorSpace="sRGB" />
+                                                <state key="normal" title="Eliminar audio preparado">
+                                                    <color key="titleColor" red="0.56470588" green="0.14509804" blue="0.22745098" alpha="1" colorSpace="custom" customColorSpace="sRGB" />
+                                                </state>
+                                                <constraints>
+                                                    <constraint firstAttribute="height" constant="44" relation="greaterThanOrEqual" priority="999" id="mgn-xib-053" />
+                                                </constraints>
+                                                <connections>
+                                                    <action selector="deleteAudio" destination="audio-vc" eventType="primaryActionTriggered" id="mgn-xib-054" />
+                                                </connections>
+                                            </button>
+                                        </subviews>
+                                    </stackView>
+                                </subviews>
+                                <constraints>
+                                    <constraint firstItem="mgn-xib-009" firstAttribute="width" secondItem="mgn-xib-010" secondAttribute="width" id="mgn-xib-012" />
+                                    <constraint firstItem="mgn-xib-011" firstAttribute="centerX" secondItem="mgn-xib-010" secondAttribute="centerX" id="mgn-xib-013" />
+                                    <constraint firstItem="mgn-xib-011" firstAttribute="top" secondItem="mgn-xib-009" secondAttribute="top" constant="16" id="mgn-xib-014" />
+                                    <constraint firstItem="mgn-xib-011" firstAttribute="bottom" secondItem="mgn-xib-009" secondAttribute="bottom" constant="-24" id="mgn-xib-015" />
+                                    <constraint firstItem="mgn-xib-011" firstAttribute="width" secondItem="mgn-xib-010" secondAttribute="width" constant="-40" priority="999" id="mgn-xib-017" />
+                                </constraints>
+                            </scrollView>
+                        </subviews>
+                        <constraints>
+                            <constraint firstItem="mgn-xib-004" firstAttribute="top" secondItem="mgn-xib-002" secondAttribute="top" id="mgn-xib-005" />
+                            <constraint firstItem="mgn-xib-004" firstAttribute="bottom" secondItem="mgn-xib-001" secondAttribute="bottom" id="mgn-xib-006" />
+                            <constraint firstItem="mgn-xib-004" firstAttribute="leading" secondItem="mgn-xib-002" secondAttribute="leading" id="mgn-xib-007" />
+                            <constraint firstItem="mgn-xib-004" firstAttribute="trailing" secondItem="mgn-xib-002" secondAttribute="trailing" id="mgn-xib-008" />
+                        </constraints>
+                    </view>
+                    <navigationItem key="navigationItem" title="Audio del libro" largeTitleDisplayMode="never" id="audio-navigation">
+                        <barButtonItem key="rightBarButtonItem" title="Cerrar" id="audio-close">
+                            <connections>
+                                <action selector="closeAudio" destination="audio-vc" id="audio-close-action" />
+                            </connections>
+                        </barButtonItem>
+                    </navigationItem>
+                    <connections>
+                        <outlet property="coverHost" destination="mgn-xib-020" id="mgn-xib-055" />
+                        <outlet property="listeningHost" destination="mgn-xib-028" id="mgn-xib-056" />
+                        <outlet property="summary" destination="mgn-xib-018" id="mgn-xib-057" />
+                        <outlet property="identity" destination="mgn-xib-019" id="mgn-xib-058" />
+                        <outlet property="book" destination="mgn-xib-023" id="mgn-xib-059" />
+                        <outlet property="titleLabel" destination="mgn-xib-024" id="mgn-xib-060" />
+                        <outlet property="stateLabel" destination="mgn-xib-025" id="mgn-xib-061" />
+                        <outlet property="statusLabel" destination="mgn-xib-027" id="mgn-xib-062" />
+                        <outlet property="progressView" destination="mgn-xib-031" id="mgn-xib-063" />
+                        <outlet property="progressLabel" destination="mgn-xib-032" id="mgn-xib-064" />
+                        <outlet property="spinner" destination="mgn-xib-033" id="mgn-xib-065" />
+                        <outlet property="disclosure" destination="mgn-xib-034" id="mgn-xib-066" />
+                        <outlet property="disclosureTitle" destination="mgn-xib-037" id="mgn-xib-067" />
+                        <outlet property="disclosureLabel" destination="mgn-xib-038" id="mgn-xib-068" />
+                        <outlet property="divider" destination="mgn-xib-035" id="mgn-xib-069" />
+                        <outlet property="errorLabel" destination="mgn-xib-039" id="mgn-xib-070" />
+                        <outlet property="prepareButton" destination="mgn-xib-040" id="mgn-xib-071" />
+                        <outlet property="continueButton" destination="mgn-xib-043" id="mgn-xib-072" />
+                        <outlet property="pauseButton" destination="mgn-xib-046" id="mgn-xib-073" />
+                        <outlet property="retryButton" destination="mgn-xib-049" id="mgn-xib-074" />
+                        <outlet property="deleteButton" destination="mgn-xib-052" id="mgn-xib-075" />
+                    </connections>
+                </viewController>
+                <placeholder placeholderIdentifier="IBFirstResponder" id="audio-first-responder" userLabel="First Responder" sceneMemberID="firstResponder" />
+            </objects>
+            <point key="canvasLocation" x="220" y="120" />
+        </scene>
+    </scenes>
+    <resources>
+        <image name="ListeningBook" width="320" height="420" />
+        <image name="MargiListening" width="640" height="640" />
+    </resources>
+</document>
