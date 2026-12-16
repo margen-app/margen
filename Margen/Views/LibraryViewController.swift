@@ -1195,23 +1195,23 @@ final class ImportProgressViewController: UIViewController {
     private let context: NSManagedObjectContext
     private let onOpen: (UUID) -> Void
 
-    @IBOutlet private var stateIcon: UIImageView! = UIImageView()
+    @IBOutlet private var stateIcon: UIImageView!
     private let artwork = MargiView(context: .importing)
-    @IBOutlet private var previewCopy: UIStackView! = UIStackView()
-    @IBOutlet private var previewCard: UIStackView! = UIStackView()
-    @IBOutlet private var stateLabel: UILabel! = UILabel()
-    @IBOutlet private var titleLabel: UILabel! = UILabel()
-    @IBOutlet private var progressBar: UIProgressView! = UIProgressView(progressViewStyle: .default)
-    @IBOutlet private var progressLabel: UILabel! = UILabel()
-    @IBOutlet private var spinner: UIActivityIndicatorView! = UIActivityIndicatorView(style: .medium)
-    @IBOutlet private var detailLabel: UILabel! = UILabel()
-    @IBOutlet private var primaryButton: UIButton! = UIButton(type: .system)
-    @IBOutlet private var secondaryButton: UIButton! = UIButton(type: .system)
-    @IBOutlet private var cancelButton: UIButton! = UIButton(type: .system)
-    @IBOutlet private var contentStack: UIStackView! = UIStackView()
+    @IBOutlet private var previewCopy: UIStackView!
+    @IBOutlet private var previewCard: UIStackView!
+    @IBOutlet private var stateLabel: UILabel!
+    @IBOutlet private var titleLabel: UILabel!
+    @IBOutlet private var progressBar: UIProgressView!
+    @IBOutlet private var progressLabel: UILabel!
+    @IBOutlet private var spinner: UIActivityIndicatorView!
+    @IBOutlet private var detailLabel: UILabel!
+    @IBOutlet private var primaryButton: UIButton!
+    @IBOutlet private var secondaryButton: UIButton!
+    @IBOutlet private var cancelButton: UIButton!
+    @IBOutlet private var contentStack: UIStackView!
 
-    @IBOutlet private var artworkHost: UIView?
-    @IBOutlet private var previewArtwork: UIImageView?
+    @IBOutlet private var artworkHost: UIView!
+    @IBOutlet private var previewArtwork: UIImageView!
     private var primaryAction: (() -> Void)?
     private var secondaryAction: (() -> Void)?
 
@@ -1225,13 +1225,7 @@ final class ImportProgressViewController: UIViewController {
         consumeFirstAnimation: ((UUID) -> Bool)? = nil,
         onOpen: @escaping (UUID) -> Void
     ) -> ImportProgressViewController {
-        if Bundle.main.url(forResource: "Importacion", withExtension: "storyboardc") == nil {
-            return ImportProgressViewController(
-                importer: importer, context: context,
-                consumeFirstAnimation: consumeFirstAnimation, onOpen: onOpen
-            )
-        }
-        return UIStoryboard(name: "Importacion", bundle: nil)
+        UIStoryboard(name: "Importacion", bundle: nil)
             .instantiateViewController(identifier: "ImportProgressViewController") { coder in
                 ImportProgressViewController(
                     coder: coder, importer: importer, context: context,
@@ -1250,19 +1244,6 @@ final class ImportProgressViewController: UIViewController {
         self.onOpen = onOpen
         self.consumeFirstAnimation = consumeFirstAnimation
         super.init(coder: coder)
-        title = "Importar"
-    }
-
-    init(
-        importer: ImportCoordinator, context: NSManagedObjectContext,
-        consumeFirstAnimation: ((UUID) -> Bool)? = nil,
-        onOpen: @escaping (UUID) -> Void
-    ) {
-        self.importer = importer
-        self.context = context
-        self.onOpen = onOpen
-        self.consumeFirstAnimation = consumeFirstAnimation
-        super.init(nibName: nil, bundle: nil)
         title = "Importar"
     }
 
@@ -1315,21 +1296,24 @@ final class ImportProgressViewController: UIViewController {
 
     private func configureLayout() {
         view.backgroundColor = Theme.canvas
+        contentStack.accessibilityIdentifier = "Importacion.Progreso.Contenido"
+        previewCard.accessibilityIdentifier = "Importacion.Progreso.Tarjeta"
+        stateLabel.accessibilityIdentifier = "Importacion.Progreso.Estado"
+        progressBar.accessibilityIdentifier = "Importacion.Progreso.Barra"
+        primaryButton.accessibilityIdentifier = "Importacion.Progreso.AccionPrincipal"
+        secondaryButton.accessibilityIdentifier = "Importacion.Progreso.AccionSecundaria"
+        cancelButton.accessibilityIdentifier = "Importacion.Progreso.Cancelar"
         artwork.accessibilityIdentifier = "Importación.Margi"
-        if let artworkHost {
-            previewArtwork?.removeFromSuperview()
-            artwork.translatesAutoresizingMaskIntoConstraints = false
-            artworkHost.addSubview(artwork)
-            NSLayoutConstraint.activate([
-                artwork.leadingAnchor.constraint(equalTo: artworkHost.leadingAnchor),
-                artwork.trailingAnchor.constraint(equalTo: artworkHost.trailingAnchor),
-                artwork.topAnchor.constraint(equalTo: artworkHost.topAnchor),
-                artwork.bottomAnchor.constraint(equalTo: artworkHost.bottomAnchor),
-                previewCopy.widthAnchor.constraint(lessThanOrEqualTo: previewCard.layoutMarginsGuide.widthAnchor),
-            ])
-        } else {
-            buildLegacyLayout()
-        }
+        previewArtwork.removeFromSuperview()
+        artwork.translatesAutoresizingMaskIntoConstraints = false
+        artworkHost.addSubview(artwork)
+        NSLayoutConstraint.activate([
+            artwork.leadingAnchor.constraint(equalTo: artworkHost.leadingAnchor),
+            artwork.trailingAnchor.constraint(equalTo: artworkHost.trailingAnchor),
+            artwork.topAnchor.constraint(equalTo: artworkHost.topAnchor),
+            artwork.bottomAnchor.constraint(equalTo: artworkHost.bottomAnchor),
+            previewCopy.widthAnchor.constraint(lessThanOrEqualTo: previewCard.layoutMarginsGuide.widthAnchor),
+        ])
 
         let buttons: [UIButton] = [primaryButton, secondaryButton, cancelButton]
         for button in buttons {
@@ -1368,65 +1352,6 @@ final class ImportProgressViewController: UIViewController {
         registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (controller: ImportProgressViewController, _) in
             controller.updateLayoutForTextSize()
         }
-    }
-
-    /// The old callers remain available until Importacion is copied into the target.
-    private func buildLegacyLayout() {
-        let scrollView = UIScrollView()
-        scrollView.translatesAutoresizingMaskIntoConstraints = false
-        view.addSubview(scrollView)
-
-        contentStack.axis = .vertical
-        contentStack.spacing = MargenTheme.Spacing.m
-        contentStack.translatesAutoresizingMaskIntoConstraints = false
-        scrollView.addSubview(contentStack)
-
-        let state = UIStackView(arrangedSubviews: [stateIcon, stateLabel])
-        state.spacing = MargenTheme.Spacing.s
-        state.alignment = .center
-        previewCopy.addArrangedSubview(state)
-        previewCopy.addArrangedSubview(titleLabel)
-        previewCopy.axis = .vertical
-        previewCopy.spacing = 5
-        artwork.accessibilityIdentifier = "Importación.Margi"
-        previewCard.addArrangedSubview(previewCopy)
-        previewCard.addArrangedSubview(artwork)
-        previewCard.alignment = .center
-        previewCard.spacing = 10
-        let buttons: [UIButton] = [primaryButton, secondaryButton, cancelButton]
-        for button in buttons {
-            let height = button.heightAnchor.constraint(greaterThanOrEqualToConstant: 44)
-            height.priority = UILayoutPriority(999)
-            height.isActive = true
-        }
-        primaryButton.addTarget(self, action: #selector(primaryTapped), for: .primaryActionTriggered)
-        secondaryButton.addTarget(self, action: #selector(secondaryTapped), for: .primaryActionTriggered)
-        cancelButton.addTarget(self, action: #selector(cancelTapped), for: .primaryActionTriggered)
-
-        contentStack.addArrangedSubview(previewCard)
-        contentStack.addArrangedSubview(progressBar)
-        contentStack.addArrangedSubview(spinner)
-        contentStack.addArrangedSubview(progressLabel)
-        contentStack.addArrangedSubview(detailLabel)
-        contentStack.addArrangedSubview(primaryButton)
-        contentStack.addArrangedSubview(secondaryButton)
-        contentStack.addArrangedSubview(cancelButton)
-        let artworkHeight = artwork.heightAnchor.constraint(equalToConstant: 122)
-        artworkHeight.priority = UILayoutPriority(999)
-        NSLayoutConstraint.activate([
-            artwork.widthAnchor.constraint(equalToConstant: 112),
-            artworkHeight,
-            previewCopy.widthAnchor.constraint(lessThanOrEqualTo: previewCard.layoutMarginsGuide.widthAnchor),
-            scrollView.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor),
-            scrollView.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor),
-            scrollView.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
-            scrollView.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor),
-            scrollView.contentLayoutGuide.widthAnchor.constraint(equalTo: scrollView.frameLayoutGuide.widthAnchor),
-            contentStack.leadingAnchor.constraint(equalTo: scrollView.contentLayoutGuide.leadingAnchor, constant: Theme.margin),
-            contentStack.trailingAnchor.constraint(equalTo: scrollView.contentLayoutGuide.trailingAnchor, constant: -Theme.margin),
-            contentStack.topAnchor.constraint(equalTo: scrollView.contentLayoutGuide.topAnchor, constant: 16),
-            contentStack.bottomAnchor.constraint(equalTo: scrollView.contentLayoutGuide.bottomAnchor, constant: -24),
-        ])
     }
 
     @IBAction private func primaryTapped() { primaryAction?() }

@@ -11,18 +11,19 @@ en el [paquete de Sebas](recuperacion.md#procedencia-y-descarga).
 
 ## Material y primera entrega
 
-Biblioteca llama los métodos de creación de Opciones y Progreso con sus
-dependencias. Ambos cargarán sus escenas cuando `Importacion.storyboardc`
-esté en el bundle. Hasta el registro, las dos rutas conservan su layout UIKit.
-La prueba de Opciones cubre el interruptor apagado al abrir y un solo callback
-al confirmar con ambos valores o al cancelar.
+Biblioteca crea Opciones y Progreso desde `Importacion.storyboard`, registrado
+en el target Margen. Los controladores reciben sus dependencias en sus
+inicializadores con `NSCoder`. Las pruebas comprueban el recurso compilado,
+el interruptor inicialmente apagado, las dos decisiones de audio, la
+cancelación, la reanudación y la apertura por UUID. Las capturas de ambas
+hojas se generan en claro, oscuro y texto grande.
 
 | Responsabilidad | Estado en la base | Trabajo concreto |
 | --- | --- | --- |
 | Inicio | Implementada | Revisar el canvas, los estados vacíos y la racha con datos reales |
 | Biblioteca | Implementada, LibraryDocumentCell.xib registrada | Revisar el canvas del XIB y la importación |
-| Opciones | Escena y controlador extraído conectados desde Biblioteca | Registrar el storyboard y verificar las dos decisiones de audio y la cancelación desde la escena |
-| Progreso | Escena, controlador y llamada implementados | Registrar el storyboard y probar recuperación y apertura por UUID desde la hoja nueva |
+| Opciones | Storyboard registrado y controlador cargado desde Biblioteca | Confirmar ambos valores de audio y cancelar antes de importar |
+| Progreso | Storyboard registrado y controlador cargado desde Biblioteca | Cancelar, reanudar y abrir el UUID que quedó guardado |
 | Cuenta | Implementada | Revisar el canvas y probar sesión con configuración de equipo |
 | Mi Repaso | Implementada | Revisar el canvas y reabrir un intento guardado |
 | Cuestionario | Selección, consentimiento, generación, preguntas, error y resultados declarados | Validar ejecución, capturas y canvas |
@@ -66,7 +67,7 @@ El nombre de cada clase es también el Storyboard ID propuesto. Los enlaces apun
 
 ## Integración con Cristopher
 
-- El [parche de registro](sebas-registro-importacion.patch) añade `Margen/Views/Importacion.storyboard` a Copy Bundle Resources. En esta base, comprueba el parche con `git apply --check --unidiff-zero refactorizacion/sebas-registro-importacion.patch` y revisa las cuatro altas antes de aplicarlo. Sus IDs y clases son `ImportOptionsViewController` e `ImportProgressViewController`. Opciones recibe `fileName` y expone `onCancel` y `onConfirm(Bool)`. Progreso usa el importador y contexto vigentes y devuelve el UUID del documento. El PR #27 ya registra el Swift de Opciones.
+- El [parche de registro](sebas-registro-importacion.patch) quedó aplicado en el target Margen con autorización de Cristopher. Sus IDs y clases son `ImportOptionsViewController` e `ImportProgressViewController`. Opciones recibe `fileName` y expone `onCancel` y `onConfirm(Bool)`. Progreso usa el importador y contexto vigentes y devuelve el UUID del documento. El PR #27 registra el Swift de Opciones.
 - El cuestionario ofrece `RepasoViewController.instantiate(context:documentID:client:currentParagraphID:initialSessionID:showsCloseButton:usesCompanionResults:analytics:onOpenCitation:)`. Los puntos de entrada actuales conservan sus inicializadores y cargan la misma selección declarada. Cristopher puede conectar la factory en la pestaña y en la hoja. Al abrir una cita, devuelve el UUID de párrafo al flujo que conserva el documento. Atrás recupera el resultado anterior.
 
 Referencias de comportamiento en [importación](../MargenTests/ImportAndMigrationTests.swift), [eliminación](../MargenTests/LibraryDeletionTests.swift) y [Repaso](../MargenTests/RepasoViewTests.swift).
@@ -76,7 +77,7 @@ Referencias de comportamiento en [importación](../MargenTests/ImportAndMigratio
 | Escena | Revisión Git y entorno | Recorrido | Resultado y evidencia |
 | --- | --- | --- | --- |
 | Inicio, Biblioteca, Cuenta y Mi Repaso | `0a93584` · Xcode 26.6, iPhone 17 Pro, iOS 26.5 | Arranque, navegación, Cuenta, estados vacíos y texto grande | 216 XCTest y 72 pruebas de backend aprobadas. Canvas pendiente. [Full de referencia](https://github.com/margen-app/margen/actions/runs/49613737978) |
-| Opciones y Progreso | Base del PR #27 incorporada al PR #26 | Dos escenas y rutas conectadas. Prueba de confirmación y cancelación de Opciones. | Pendientes el registro y la ejecución de ambas escenas desde el bundle. |
+| Opciones y Progreso | Integración final del PR #26 | Registro en el target, carga desde Biblioteca, selección de audio, cancelación, reanudación y apertura por UUID | XCTest y galería de simulador por revisión en los [checks del PR #26](https://github.com/margen-app/margen/pull/26/checks). Revisión gráfica del canvas pendiente. |
 | Cuestionario | `a833511` · Xcode 16.4, iOS 18.5 | Selección, cambio de fase y consentimiento | Compiló y ejecutó 216 XCTest. Se reprodujo un exceso del marco del interruptor por redondeo y se detectó que la selección anterior seguía montada al mostrar Consentimiento. La revisión posterior corrige ambos puntos y mantiene las aserciones. [Ejecución](https://github.com/margen-app/margen/actions/runs/49664782246) |
 | Cuestionario | `cfe4b80` · Xcode 16.4, iOS 18.5 y Xcode 26.6, iOS 26.5 | Selección, consentimiento, preguntas, resultado y retorno desde cita | 216/216 en iOS 18.5. En iOS 26 pasó Repaso y hubo un caso fallido en la guía de línea del lector. La galería permitió detectar un símbolo ausente en la tarjeta de cita y corregirlo en una revisión posterior. [iOS 18.5](https://github.com/margen-app/margen/actions/runs/49666931947) · [iOS 26](https://github.com/margen-app/margen/actions/runs/49670528646) |
 | Cinco vistas activas de Sebas | `ebc6dbe` · Xcode 26.6, iOS 26.5 | Repaso, símbolo de cita, Inicio, Biblioteca, Cuenta y Mi Repaso | 216 XCTest, 72 pruebas backend y 95 capturas. También aprobó la captura de la guía de línea. [Full iOS 26](https://github.com/margen-app/margen/actions/runs/49707966282) |

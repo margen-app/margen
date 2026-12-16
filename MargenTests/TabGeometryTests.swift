@@ -1,8 +1,10 @@
 import AVFoundation
+import Combine
 import CoreData
 import PDFKit
 import QuartzCore
 import UIKit
+import UniformTypeIdentifiers
 import XCTest
 @testable import Margen
 
@@ -12,6 +14,7 @@ final class TabGeometryTests: XCTestCase {
     private let categories: [UIContentSizeCategory] = [.large, .accessibilityExtraExtraExtraLarge]
 
     func testImportOptionsStartsOffAndReturnsOneDecision() async throws {
+        _ = try XCTUnwrap(Bundle.main.url(forResource: "Importacion", withExtension: "storyboardc"))
         let host = UIViewController()
         try await withCaptureWindow(root: host) { window in
             let decisions: [Bool?] = [false, true, nil]
@@ -26,6 +29,9 @@ final class TabGeometryTests: XCTestCase {
                 try await waitForCapture("Import options presented") {
                     options.viewIfLoaded?.window === window && !navigation.isBeingPresented
                 }
+                XCTAssertNotNil(options.storyboard)
+                let title = try XCTUnwrap(view("Importacion.Opciones.Archivo", in: options.view) as? UILabel)
+                XCTAssertEqual(title.text, "Ejemplo.epub")
                 let toggle = try XCTUnwrap(view("Importacion.Opciones.Audio", in: options.view) as? UISwitch)
                 XCTAssertFalse(toggle.isOn)
 
@@ -45,6 +51,140 @@ final class TabGeometryTests: XCTestCase {
                 XCTAssertEqual(confirmed, choice.map { [$0] } ?? [])
                 XCTAssertEqual(cancelled, choice == nil ? 1 : 0)
             }
+        }
+    }
+
+    func testLibraryImportStoryboardPreservesConsentAndOpensTheImportedDocument() async throws {
+        let container = try await store(populated: false)
+        let context = container.viewContext
+        context.automaticallyMergesChangesFromParent = true
+        let importer = ImportCoordinator()
+        var opened: [UUID] = []
+        let library: LibraryViewController = UIStoryboard(name: "Biblioteca", bundle: nil)
+            .instantiateViewController(identifier: "LibraryViewController") { coder in
+                LibraryViewController(coder: coder, context: context, importer: importer,
+                                      client: ReaderAPI(configuredURL: nil, token: nil), onOpenReader: { opened.append($0) })
+            }
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let examples: [(Bool?, String)] = [(nil, "Selección cancelada"), (false, "Sin audio"), (true, "Con audio")]
+        for (_, name) in examples {
+            try Data("Primera línea.\n\nSegunda línea.".utf8).write(to: folder.appendingPathComponent("\(name).txt"))
+        }
+        var importedIDs: [UUID] = []
+        defer {
+            for id in importedIDs { DocumentStorage.deleteSource(relativePath: "\(id.uuidString).txt") }
+        }
+
+        try await withCaptureWindow(root: UINavigationController(rootViewController: library)) { window in
+            let picker = UIDocumentPickerViewController(forOpeningContentTypes: [.plainText], asCopy: true)
+            for (choice, name) in examples {
+                let source = folder.appendingPathComponent("\(name).txt")
+                importer.beginManualPresentation()
+                library.documentPicker(picker, didPickDocumentsAt: [source])
+                try await waitForCapture("Biblioteca presented storyboard import options") {
+                    guard let navigation = library.presentedViewController as? UINavigationController else { return false }
+                    return navigation.topViewController is ImportOptionsViewController && !navigation.isBeingPresented
+                }
+                let options = try XCTUnwrap((library.presentedViewController as? UINavigationController)?
+                    .topViewController as? ImportOptionsViewController)
+                XCTAssertNotNil(options.storyboard)
+                let toggle = try XCTUnwrap(view("Importacion.Opciones.Audio", in: options.view) as? UISwitch)
+                XCTAssertFalse(toggle.isOn)
+                guard let choice else {
+                    let cancel = try XCTUnwrap(view("Importacion.Opciones.Cancelar", in: options.view) as? UIButton)
+                    cancel.sendActions(for: .primaryActionTriggered)
+                    try await waitForCapture("Cancelled import releases the picker slot") {
+                        library.presentedViewController == nil && !importer.hasManualPresentationHold
+                    }
+                    XCTAssertNil(importer.job)
+                    XCTAssertTrue(opened.isEmpty)
+                    continue
+                }
+
+                toggle.setOn(choice, animated: false)
+                let confirm = try XCTUnwrap(view("Importacion.Opciones.Confirmar", in: options.view) as? UIButton)
+                confirm.sendActions(for: .primaryActionTriggered)
+                try await waitForCapture("Biblioteca presented storyboard import progress") {
+                    guard let navigation = library.presentedViewController as? UINavigationController else { return false }
+                    return navigation.topViewController is ImportProgressViewController && !navigation.isBeingPresented
+                }
+                let progress = try XCTUnwrap((library.presentedViewController as? UINavigationController)?
+                    .topViewController as? ImportProgressViewController)
+                XCTAssertNotNil(progress.storyboard)
+                XCTAssertTrue(progress.view.window === window)
+                await importer.waitForIdle()
+                let job = try XCTUnwrap(importer.job)
+                let id = try XCTUnwrap(job.documentID)
+                importedIDs.append(id)
+                XCTAssertEqual(job.wantsBookAudio, choice)
+                XCTAssertEqual(job.state, .ready)
+                let open = try XCTUnwrap(view("Importacion.Progreso.AccionPrincipal", in: progress.view) as? UIButton)
+                try await waitForCapture("Ready import has an open action") { open.configuration?.title == "Abrir documento" }
+                open.sendActions(for: .primaryActionTriggered)
+                try await waitForCapture("Reader received finished import identity") {
+                    opened.last == id && library.presentedViewController == nil
+                }
+                XCTAssertEqual(opened, importedIDs)
+                XCTAssertFalse(importer.hasActiveJob)
+                XCTAssertFalse(importer.hasManualPresentationHold)
+            }
+        }
+        let request = NSFetchRequest<ReadingDocument>(entityName: "ReadingDocument")
+        XCTAssertEqual(Set(try context.fetch(request).map(\.id)), Set(importedIDs))
+        XCTAssertEqual(importedIDs.count, 2)
+    }
+
+    func testImportProgressStoryboardCancelsAndResumesTheSameDocument() async throws {
+        let container = try await store(populated: false)
+        let context = container.viewContext
+        context.automaticallyMergesChangesFromParent = true
+        let importer = ImportCoordinator()
+        let id = UUID()
+        let source = FileManager.default.temporaryDirectory.appendingPathComponent("\(id.uuidString).txt")
+        let text = "Primer párrafo.\n\nSegundo párrafo."
+        try Data(text.utf8).write(to: source)
+        defer {
+            try? FileManager.default.removeItem(at: source)
+            DocumentStorage.deleteSource(relativePath: "\(id.uuidString).txt")
+        }
+        let progress = ImportProgressViewController.instantiate(importer: importer, context: context) { _ in
+            XCTFail("Cancellation and resumption must not open the reader automatically")
+        }
+        XCTAssertNotNil(progress.storyboard)
+        try await withCaptureWindow(root: UINavigationController(rootViewController: progress)) { _ in
+            let cancel = try XCTUnwrap(view("Importacion.Progreso.Cancelar", in: progress.view) as? UIButton)
+            let resume = try XCTUnwrap(view("Importacion.Progreso.AccionPrincipal", in: progress.view) as? UIButton)
+            let state = try XCTUnwrap(view("Importacion.Progreso.Estado", in: progress.view) as? UILabel)
+            var cancelledAtFirstSavedBatch = false
+            let observation = importer.$job.sink { job in
+                // TXT publishes its saved document before writing the first paragraph batch.
+                guard job?.documentID == id, job?.state == .importing, job?.total == 1,
+                      !cancelledAtFirstSavedBatch else { return }
+                cancelledAtFirstSavedBatch = true
+                cancel.sendActions(for: .primaryActionTriggered)
+            }
+            XCTAssertTrue(importer.start(url: source, context: context, preferredDocumentID: id))
+            await importer.waitForIdle()
+            observation.cancel()
+            XCTAssertTrue(cancelledAtFirstSavedBatch)
+            XCTAssertEqual(importer.job?.documentID, id)
+            XCTAssertEqual(importer.job?.state, .partial)
+            XCTAssertEqual(importer.job?.wasCancelled, true)
+            try await waitForCapture("Cancelled import exposes recovery") {
+                state.text == "Cancelado" && resume.configuration?.title == "Continuar importación"
+            }
+
+            resume.sendActions(for: .primaryActionTriggered)
+            await importer.waitForIdle()
+            try await waitForCapture("Resumed import finishes") { state.text == "Listo" }
+            XCTAssertEqual(importer.job?.documentID, id)
+            let request = NSFetchRequest<ReadingDocument>(entityName: "ReadingDocument")
+            let documents = try context.fetch(request)
+            XCTAssertEqual(documents.map(\.id), [id])
+            XCTAssertEqual(documents.first?.originalText, text)
+            XCTAssertEqual(documents.first?.orderedParagraphs.map(\.text), ["Primer párrafo.", "Segundo párrafo."])
         }
     }
 
@@ -2910,9 +3050,10 @@ final class IntegratedOfflineCaptureTests: XCTestCase {
             let unsupported = scratch.appendingPathComponent("Documento no compatible.rtf")
             XCTAssertFalse(importer.start(url: unsupported, context: context))
             XCTAssertFalse(importer.hasActiveJob)
-            let progress = ImportProgressViewController(importer: importer, context: context) { _ in
+            let progress = ImportProgressViewController.instantiate(importer: importer, context: context) { _ in
                 XCTFail("An unsupported document must not open")
             }
+            XCTAssertNotNil(progress.storyboard)
             let navigation = UINavigationController(rootViewController: progress)
             let message = "No se pudo completar la importación"
             try await withCaptureWindow(root: navigation, style: .dark) { window in
@@ -2926,6 +3067,64 @@ final class IntegratedOfflineCaptureTests: XCTestCase {
                     XCTAssertFalse(label.isHidden)
                     XCTAssertFalse(frame.isEmpty)
                     XCTAssertTrue(window.bounds.contains(frame))
+                }
+            }
+        }
+    }
+
+    func testCaptureImportStoryboard() async throws {
+        try await withLibrary([]) { context, _, _, scratch in
+            let importer = ImportCoordinator()
+            let documentID = UUID()
+            let fileName = "Cuaderno de lectura.txt"
+            let source = scratch.appendingPathComponent(fileName)
+            try Data("Primera página del cuaderno.".utf8).write(to: source)
+            defer { DocumentStorage.deleteSource(relativePath: "\(documentID.uuidString).txt") }
+            XCTAssertTrue(importer.start(url: source, context: context, preferredDocumentID: documentID))
+            await importer.waitForIdle()
+            XCTAssertEqual(importer.job?.state, .ready)
+
+            let variants: [(UIUserInterfaceStyle, UIContentSizeCategory, String)] = [
+                (.light, .large, "claro"),
+                (.dark, .large, "oscuro"),
+                (.dark, .accessibilityExtraExtraExtraLarge, "texto-grande"),
+            ]
+            for (appearance, textSize, suffix) in variants {
+                let options = ImportOptionsViewController.instantiate(fileName: fileName)
+                XCTAssertNotNil(options.storyboard)
+                let optionsNavigation = UINavigationController(rootViewController: options)
+                optionsNavigation.traitOverrides.preferredContentSizeCategory = textSize
+                try await withCaptureWindow(root: optionsNavigation, style: appearance) { window in
+                    try await self.capture("MargenOffline-importacion-opciones-\(suffix)", window: window) {
+                        let toggle = try XCTUnwrap(view("Importacion.Opciones.Audio", in: options.view) as? UISwitch)
+                        let row = try XCTUnwrap(toggle.superview as? UIStackView)
+                        let confirm = try XCTUnwrap(view("Importacion.Opciones.Confirmar", in: options.view) as? UIButton)
+                        XCTAssertFalse(toggle.isOn)
+                        XCTAssertFalse(row.hasAmbiguousLayout)
+                        XCTAssertEqual(row.axis, textSize.isAccessibilityCategory ? .vertical : .horizontal)
+                        XCTAssertTrue(row.bounds.insetBy(dx: -1, dy: -1).contains(toggle.convert(toggle.bounds, to: row)))
+                        XCTAssertGreaterThanOrEqual(confirm.bounds.height, 44)
+                        XCTAssertEqual(row.traitCollection.userInterfaceStyle, appearance)
+                    }
+                }
+
+                let progress = ImportProgressViewController.instantiate(importer: importer, context: context) { _ in }
+                XCTAssertNotNil(progress.storyboard)
+                let progressNavigation = UINavigationController(rootViewController: progress)
+                progressNavigation.traitOverrides.preferredContentSizeCategory = textSize
+                try await withCaptureWindow(root: progressNavigation, style: appearance) { window in
+                    try await self.capture("MargenOffline-importacion-progreso-\(suffix)", window: window) {
+                        let card = try XCTUnwrap(view("Importacion.Progreso.Tarjeta", in: progress.view) as? UIStackView)
+                        let column = try view("Importacion.Progreso.Contenido", in: progress.view)
+                        let open = try XCTUnwrap(view("Importacion.Progreso.AccionPrincipal", in: progress.view) as? UIButton)
+                        XCTAssertFalse(card.isHidden)
+                        XCTAssertFalse(column.hasAmbiguousLayout)
+                        XCTAssertEqual(card.axis, textSize.isAccessibilityCategory ? .vertical : .horizontal)
+                        XCTAssertEqual(open.configuration?.title, "Abrir documento")
+                        XCTAssertGreaterThanOrEqual(open.bounds.height, 44)
+                        XCTAssertTrue(column.bounds.insetBy(dx: -1, dy: -1).contains(open.convert(open.bounds, to: column)))
+                        XCTAssertEqual(card.traitCollection.userInterfaceStyle, appearance)
+                    }
                 }
             }
         }
