@@ -31,13 +31,6 @@
                                 <viewLayoutGuide key="contentLayoutGuide" id="villa-2-image-preview-content-guide" />
                                 <viewLayoutGuide key="frameLayoutGuide" id="villa-2-image-preview-frame-guide" />
                             </scrollView>
-                            <button buttonType="system" translatesAutoresizingMaskIntoConstraints="NO" id="image-close-button">
-                                <rect key="frame" x="310" y="62" width="64" height="44" />
-                                <state key="normal" title="Cerrar" />
-                                <connections>
-                                    <action selector="dismissPreview" destination="villa-2-controller" eventType="touchUpInside" id="image-close-action" />
-                                </connections>
-                            </button>
                         </subviews>
                         <color key="backgroundColor" white="0" alpha="1" colorSpace="custom" customColorSpace="genericGamma22GrayColorSpace" />
                         <constraints>
@@ -45,12 +38,11 @@
                             <constraint firstItem="villa-2-image-preview-scroll" firstAttribute="bottom" secondItem="villa-2-image-preview-root" secondAttribute="bottom" id="villa-2-image-preview-scroll-bottom" />
                             <constraint firstItem="villa-2-image-preview-scroll" firstAttribute="leading" secondItem="villa-2-image-preview-root" secondAttribute="leading" id="villa-2-image-preview-scroll-leading" />
                             <constraint firstItem="villa-2-image-preview-scroll" firstAttribute="trailing" secondItem="villa-2-image-preview-root" secondAttribute="trailing" id="villa-2-image-preview-scroll-trailing" />
-                            <constraint firstItem="image-close-button" id="image-close-top" firstAttribute="top" secondItem="image-close-safe" secondAttribute="top" constant="8" />
-                            <constraint firstItem="image-close-button" id="image-close-right" firstAttribute="trailing" secondItem="image-close-safe" secondAttribute="trailing" constant="-12" />
-                            <constraint firstItem="image-close-button" id="image-close-height" firstAttribute="height" relation="greaterThanOrEqual" constant="44" />
-                            <constraint firstItem="image-close-button" id="image-close-width" firstAttribute="width" relation="greaterThanOrEqual" constant="64" />
                         </constraints>
                         <viewLayoutGuide key="safeArea" id="image-close-safe" />
+                        <connections>
+                            <outletCollection property="gestureRecognizers" destination="image-close-tap" appends="YES" id="image-close-tap-link" />
+                        </connections>
                     </view>
                     <connections>
                         <outlet property="scrollView" destination="villa-2-image-preview-scroll" id="villa-2-image-preview-scroll-link" />
@@ -58,6 +50,11 @@
                     </connections>
                 </viewController>
                 <placeholder placeholderIdentifier="IBFirstResponder" id="villa-2-responder" customClass="UIResponder" sceneMemberID="firstResponder" />
+                <tapGestureRecognizer id="image-close-tap" numberOfTapsRequired="1">
+                    <connections>
+                        <action selector="dismissPreview" destination="villa-2-controller" id="image-close-tap-action" />
+                    </connections>
+                </tapGestureRecognizer>
             </objects>
         </scene>
         <scene sceneID="villa-3-scene">

@@ -36,13 +36,6 @@
                     <viewLayoutGuide key="contentLayoutGuide" id="image-preview-content-guide" />
                     <viewLayoutGuide key="frameLayoutGuide" id="image-preview-frame-guide" />
                 </scrollView>
-                <button buttonType="system" translatesAutoresizingMaskIntoConstraints="NO" id="image-close-button">
-                    <rect key="frame" x="310" y="62" width="64" height="44" />
-                    <state key="normal" title="Cerrar" />
-                    <connections>
-                        <action selector="dismissPreview" destination="image-preview-owner" eventType="touchUpInside" id="image-close-action" />
-                    </connections>
-                </button>
             </subviews>
             <color key="backgroundColor" white="0" alpha="1" colorSpace="custom" customColorSpace="genericGamma22GrayColorSpace" />
             <constraints>
@@ -50,13 +43,17 @@
                 <constraint firstItem="image-preview-scroll" firstAttribute="bottom" secondItem="image-preview-root" secondAttribute="bottom" id="image-preview-scroll-bottom" />
                 <constraint firstItem="image-preview-scroll" firstAttribute="leading" secondItem="image-preview-root" secondAttribute="leading" id="image-preview-scroll-leading" />
                 <constraint firstItem="image-preview-scroll" firstAttribute="trailing" secondItem="image-preview-root" secondAttribute="trailing" id="image-preview-scroll-trailing" />
-                <constraint firstItem="image-close-button" id="image-close-top" firstAttribute="top" secondItem="image-close-safe" secondAttribute="top" constant="8" />
-                <constraint firstItem="image-close-button" id="image-close-right" firstAttribute="trailing" secondItem="image-close-safe" secondAttribute="trailing" constant="-12" />
-                <constraint firstItem="image-close-button" id="image-close-height" firstAttribute="height" relation="greaterThanOrEqual" constant="44" />
-                <constraint firstItem="image-close-button" id="image-close-width" firstAttribute="width" relation="greaterThanOrEqual" constant="64" />
             </constraints>
             <viewLayoutGuide key="safeArea" id="image-close-safe" />
+            <connections>
+                <outletCollection property="gestureRecognizers" destination="image-close-tap" appends="YES" id="image-close-tap-link" />
+            </connections>
         </view>
+        <tapGestureRecognizer id="image-close-tap" numberOfTapsRequired="1">
+            <connections>
+                <action selector="dismissPreview" destination="image-preview-owner" id="image-close-tap-action" />
+            </connections>
+        </tapGestureRecognizer>
     </objects>
     <resources>
         <image name="ReadingBook" width="140" height="180" />

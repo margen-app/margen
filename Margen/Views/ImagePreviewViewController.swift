@@ -33,8 +33,7 @@ final class ImagePreviewViewController: UIViewController, UIScrollViewDelegate {
         view.tintColor = .white
         imageView.image = image
 
-        let tap = UITapGestureRecognizer(target: self, action: #selector(dismissPreview))
-        view.addGestureRecognizer(tap)
+        // The original tap-to-dismiss gesture is connected in Interface Builder.
 
         imageView.isAccessibilityElement = true
         imageView.accessibilityLabel = "Imagen del documento"
