@@ -2585,7 +2585,10 @@ final class IntegratedOfflineCaptureTests: XCTestCase {
                         let target = try XCTUnwrap(indexItem.target)
                         _ = target.perform(try XCTUnwrap(indexItem.action), with: nil)
                         let sheet = try XCTUnwrap(reader.presentedViewController as? UINavigationController)
-                        try await waitForCapture("Contents sheet presentation") {
+                        // Cold simulator voice assets can block the main actor for
+                        // more than eight seconds while the reader is starting.
+                        // Keep the actual attachment/transition checks, with a bound.
+                        try await waitForCapture("Contents sheet presentation", timeout: .seconds(20)) {
                             sheet.viewIfLoaded?.window === window && sheet.transitionCoordinator == nil
                         }
                         let contents = try XCTUnwrap(sheet.topViewController as? ReaderContentsViewController)
@@ -3387,8 +3390,8 @@ private func withCaptureWindow<Result>(
 }
 
 @MainActor
-private func waitForCapture(_ step: String, until ready: @MainActor () -> Bool) async throws {
-    let deadline = ContinuousClock.now + .seconds(8)
+private func waitForCapture(_ step: String, timeout: Duration = .seconds(8), until ready: @MainActor () -> Bool) async throws {
+    let deadline = ContinuousClock.now + timeout
     while !ready() {
         guard ContinuousClock.now < deadline else { throw CaptureError.notReady(step) }
         try await Task.sleep(for: .milliseconds(35))
