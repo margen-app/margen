@@ -36,7 +36,7 @@ final class ReaderFlowTests: XCTestCase {
     @MainActor
     func testUIKitParagraphHelpShowsTheOriginalAndAllActions() {
         let paragraph = "Este es el fragmento original."
-        let help = ParagraphHelpViewController(paragraph: paragraph, client: ReaderAPI())
+        let help = ParagraphHelpViewController.instantiate(paragraph: paragraph, client: ReaderAPI())
         help.loadViewIfNeeded()
 
         func visibleSubviews(in view: UIView) -> [UIView] {
@@ -53,7 +53,7 @@ final class ReaderFlowTests: XCTestCase {
 
     @MainActor
     func testParagraphHelpChangesPoseWithoutSendingARequest() throws {
-        let help = ParagraphHelpViewController(paragraph: "Este es el fragmento original.", client: ReaderAPI())
+        let help = ParagraphHelpViewController.instantiate(paragraph: "Este es el fragmento original.", client: ReaderAPI())
         help.loadViewIfNeeded()
 
         @MainActor func descendants(_ root: UIView) -> [UIView] {
