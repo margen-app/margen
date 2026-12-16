@@ -8,7 +8,7 @@ on:
       mode:
         description: Full suite, visual, OCR, reader geometry, V8 reading experience, or inspect an earlier result
         type: choice
-        options: [full, visual, ocr, inspect, reader-regressions, reader-experience]
+        options: [full, visual, ocr, inspect, reader-regressions, reader-experience, villa]
         default: full
       toolchain:
         description: Xcode 16.4 and iOS 18.5, or a stable Xcode 26 and iOS 26
@@ -18,12 +18,17 @@ on:
       source_run:
         description: Previous Margen CI run ID for inspect mode
         type: string
+      runner_image:
+        description: Alternative macOS image when the usual hosted runner has no capacity
+        type: choice
+        options: [auto, macos-15]
+        default: auto
 
 permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ inputs.toolchain || 'default' }}
   cancel-in-progress: true
 
 jobs:
@@ -61,7 +66,8 @@ jobs:
 
   ios:
     name: iOS simulator build and XCTest
-    runs-on: ${{ inputs.toolchain == 'ios26' && 'macos-26' || 'macos-15' }}
+    timeout-minutes: 35
+    runs-on: ${{ inputs.runner_image == 'macos-15' && 'macos-15' || inputs.toolchain == 'ios26' && 'macos-26' || 'macos-15' }}
     permissions:
       contents: read
       actions: read
@@ -133,7 +139,16 @@ jobs:
           python3 - <<'PY'
           import json, os, re, subprocess
 
-          data = json.loads(subprocess.check_output(["xcrun", "simctl", "list", "devices", "available", "-j"]))
+          # A cold hosted runner can take longer to start CoreSimulator.
+          # Retry infrastructure discovery; never retry away a failed XCTest.
+          for attempt in range(3):
+              try:
+                  data = json.loads(subprocess.check_output(["xcrun", "simctl", "list", "devices", "available", "-j"], timeout=90))
+                  break
+              except subprocess.TimeoutExpired:
+                  print(f"CoreSimulator discovery timed out (attempt {attempt + 1}/3).", flush=True)
+                  if attempt == 2:
+                      raise
           modern = os.environ["MARGEN_CI_TOOLCHAIN"] == "ios26"
           candidates = []
           for runtime, devices in data["devices"].items():
@@ -213,6 +228,11 @@ jobs:
         shell: bash
         run: |
           case "$MARGEN_CI_MODE" in
+            villa) set -- -parallel-testing-enabled NO \
+              -only-testing:MargenTests/VillaStoryboardTests \
+              -only-testing:MargenTests/ReaderFolioTests \
+              -only-testing:MargenTests/ReadingToolsTests \
+              -only-testing:MargenTests/ReaderNavigationTests ;;
             visual) set -- -parallel-testing-enabled NO -only-testing:MargenTests/IntegratedOfflineCaptureTests ;;
             ocr) set -- -parallel-testing-enabled NO \
               -only-testing:MargenTests/IntegratedOfflineCaptureTests/testCaptureOCR \
@@ -231,6 +251,7 @@ jobs:
               -only-testing:MargenTests/TabGeometryTests \
               -only-testing:MargenTests/CraftedExperienceTests \
               -only-testing:MargenTests/ReaderFolioTests \
+              -only-testing:MargenTests/VillaStoryboardTests \
               -only-testing:MargenTests/RepasoViewTests \
               -only-testing:MargenTests/IntegratedOfflineCaptureTests/testCaptureContinuousNarrationWithControlledSpeechEvents ;;
             full) set -- ;;
@@ -250,6 +271,21 @@ jobs:
             MARGEN_API_TOKEN= \
             MARGEN_SUPABASE_URL= \
             MARGEN_SUPABASE_ANON_KEY=
+
+      - name: Export paired Villa screenshots and comparison metrics
+        if: ${{ !cancelled() && hashFiles('TestResults.xcresult/Info.plist') != '' }}
+        run: |
+          xcrun xcresulttool export attachments --path TestResults.xcresult --output-path VillaEvidence
+          cp BUILD-INFO.json VillaEvidence/BUILD-INFO.json
+
+      - name: Upload Villa comparison evidence
+        if: ${{ !cancelled() && hashFiles('VillaEvidence/BUILD-INFO.json') != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: Margen-Villa-Comparacion-${{ github.sha }}
+          path: VillaEvidence/
+          if-no-files-found: error
+          retention-days: 7
 
       - name: Upload XCTest result bundle
         if: ${{ !cancelled() && inputs.mode != 'inspect' && hashFiles('TestResults.xcresult/Info.plist') != '' }}
@@ -283,7 +319,7 @@ jobs:
 
       - name: Extract available UIKit evidence and XCTest diagnostics
         if: >-
-          ${{ !cancelled() && hashFiles('TestResults.xcresult/Info.plist') != '' &&
+          ${{ !cancelled() && inputs.mode != 'villa' && hashFiles('TestResults.xcresult/Info.plist') != '' &&
           (github.event_name == 'workflow_dispatch' || steps.xctest.outcome == 'failure') }}
         env:
           XCTEST_OUTCOME: ${{ steps.xctest.outcome }}

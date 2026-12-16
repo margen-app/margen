@@ -1,0 +1,48 @@
+<?xml version='1.0' encoding='utf-8'?>
+<document type="com.apple.InterfaceBuilder3.CocoaTouch.XIB" version="3.0" toolsVersion="23094" targetRuntime="iOS.CocoaTouch" propertyAccessControl="none" useAutolayout="YES" useTraitCollections="YES" useSafeAreas="YES" colorMatched="YES">
+    <device id="retina6_12" orientation="portrait" appearance="light" />
+    <dependencies>
+        <deployment identifier="iOS" />
+        <plugIn identifier="com.apple.InterfaceBuilder.IBCocoaTouchPlugin" version="23085" />
+        <capability name="Safe area layout guides" minToolsVersion="9.0" />
+        <capability name="documents saved in the Xcode 8 format" minToolsVersion="8.0" />
+    </dependencies>
+    <objects>
+        <placeholder placeholderIdentifier="IBFilesOwner" id="-1" userLabel="File's Owner" />
+        <placeholder placeholderIdentifier="IBFirstResponder" id="-2" customClass="UIResponder" />
+        <tableViewCell reuseIdentifier="ReaderTextCell" style="IBUITableViewCellStyleSubtitle" clipsSubviews="YES" selectionStyle="default" accessoryType="disclosureIndicator" id="mgn-xib-001" textLabel="mgn-xib-003" detailTextLabel="mgn-xib-004">
+            <rect key="frame" x="0" y="0" width="353" height="67" />
+            <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMaxY="YES" />
+            <tableViewCellContentView key="contentView" opaque="NO" clipsSubviews="YES" contentMode="center" tableViewCell="mgn-xib-001" id="mgn-xib-002">
+                <rect key="frame" x="0" y="0" width="320" height="67" />
+                <autoresizingMask key="autoresizingMask" />
+                <subviews>
+                    <label opaque="NO" text="Capítulo primero" lineBreakMode="wordWrap" numberOfLines="0" textAlignment="natural" adjustsFontForContentSizeCategory="YES" id="mgn-xib-003">
+                        <rect key="frame" x="14" y="12" width="290" height="21" />
+                        <fontDescription key="fontDescription" pointSize="17" name="PlusJakartaSans-Regular" family="Plus Jakarta Sans" />
+                        <color key="textColor" name="MargenText" />
+                        <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMaxY="YES" />
+                    </label>
+                    <label opaque="NO" text="Sección actual" lineBreakMode="wordWrap" numberOfLines="0" textAlignment="natural" adjustsFontForContentSizeCategory="YES" id="mgn-xib-004">
+                        <rect key="frame" x="14" y="39" width="290" height="16" />
+                        <fontDescription key="fontDescription" pointSize="13" name="PlusJakartaSans-Regular" family="Plus Jakarta Sans" />
+                        <color key="textColor" name="MargenMuted" />
+                        <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMaxY="YES" />
+                    </label>
+                </subviews>
+            </tableViewCellContentView>
+            <color key="backgroundColor" name="MargenCanvas" />
+        </tableViewCell>
+    </objects>
+    <resources>
+        <namedColor name="MargenText">
+            <color red="0.149020" green="0.129412" blue="0.125490" alpha="1.000000" colorSpace="custom" customColorSpace="sRGB" />
+        </namedColor>
+        <namedColor name="MargenMuted">
+            <color red="0.384314" green="0.337255" blue="0.305882" alpha="1.000000" colorSpace="custom" customColorSpace="sRGB" />
+        </namedColor>
+        <namedColor name="MargenCanvas">
+            <color red="1.000000" green="0.984314" blue="0.952941" alpha="1.000000" colorSpace="custom" customColorSpace="sRGB" />
+        </namedColor>
+    </resources>
+</document>

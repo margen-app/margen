@@ -1333,7 +1333,7 @@ final class ReaderViewController: UIViewController {
                 detail: bookmark.sectionTitle ?? "Sección \(bookmark.sectionIndex + 1)"
             )
         }
-        let contents = ReaderContentsViewController(
+        let contents = ReaderContentsViewController.fromStoryboard(
             sections: model.sections,
             currentIndex: model.currentSectionIndex,
             bookmarks: bookmarks,
@@ -1386,7 +1386,7 @@ final class ReaderViewController: UIViewController {
     }
 
     private func showSavedNote(_ text: String, annotation: ReaderAnnotation, from contents: ReaderContentsViewController) {
-        let detail = ReaderNoteDetailViewController(
+        let detail = ReaderNoteDetailViewController.fromStoryboard(
             note: text, quote: annotation.quotedText, canLocateQuote: canLocate(annotation)
         )
         detail.onJump = { [weak self, weak detail] in
@@ -1520,7 +1520,7 @@ final class ReaderViewController: UIViewController {
 
     private func showSearch(initialQuery: String? = nil) {
         guard let context = AppServices.context else { return }
-        let search = BookSearchViewController(documentID: documentID, context: context, initialQuery: initialQuery)
+        let search = BookSearchViewController.fromStoryboard(documentID: documentID, context: context, initialQuery: initialQuery)
         search.onJump = { [weak self] paragraphID, _ in
             guard let self else { return }
             self.presentedViewController?.dismiss(animated: true) {
@@ -1598,7 +1598,7 @@ final class ReaderViewController: UIViewController {
 
     private func showPDFPage() {
         guard let url = model.sourceURL else { return }
-        let controller = PDFPageImageViewController(url: url, pageIndex: model.currentSectionIndex ?? 0)
+        let controller = PDFPageImageViewController.fromStoryboard(url: url, pageIndex: model.currentSectionIndex ?? 0)
         present(UINavigationController(rootViewController: controller), animated: true)
     }
 
@@ -1986,7 +1986,7 @@ final class ReaderViewController: UIViewController {
     }
 
     private func presentNoteEditor(note: String, from presenter: UIViewController, onSave: @escaping (String) -> Void) {
-        let editor = NoteEditorViewController(note: note)
+        let editor = NoteEditorViewController.fromStoryboard(note: note)
         editor.onSave = onSave
         let navigation = UINavigationController(rootViewController: editor)
         navigation.modalPresentationStyle = .pageSheet
@@ -2061,7 +2061,7 @@ final class ReaderViewController: UIViewController {
     private func showFolio() {
         guard let document = model.document, presentedViewController == nil, view.window != nil else { return }
         bottomBar.stopListeningGesture()
-        let controller = ReaderFolioViewController(document: document) { [weak self] enabled in
+        let controller = ReaderFolioViewController.fromStoryboard(document: document) { [weak self] enabled in
             self?.setNarrationFollowing(enabled)
         }
         controller.onClose = { [weak self, weak controller] in

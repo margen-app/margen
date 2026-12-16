@@ -1,0 +1,140 @@
+<?xml version='1.0' encoding='utf-8'?>
+<document type="com.apple.InterfaceBuilder3.CocoaTouch.Storyboard.XIB" version="3.0" toolsVersion="23094" targetRuntime="iOS.CocoaTouch" propertyAccessControl="none" useAutolayout="YES" useTraitCollections="YES" useSafeAreas="YES" colorMatched="YES">
+    <device id="villa-4-retina6_12" orientation="portrait" appearance="light" />
+    <dependencies>
+        <deployment identifier="iOS" />
+        <plugIn identifier="com.apple.InterfaceBuilder.IBCocoaTouchPlugin" version="23085" />
+        <capability name="Safe area layout guides" minToolsVersion="9.0" />
+        <capability name="documents saved in the Xcode 8 format" minToolsVersion="8.0" />
+    </dependencies>
+    <scenes>
+        <scene sceneID="villa-4-scene">
+            <objects>
+                <viewController storyboardIdentifier="BookSearchViewController" id="villa-4-controller" customClass="BookSearchViewController" customModule="Margen" customModuleProvider="target" sceneMemberID="viewController">
+                    <view id="villa-4-mgn-xib-001" key="view" contentMode="scaleToFill">
+                        <rect key="frame" x="0" y="0" width="393" height="852" />
+                        <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES" />
+                        <color key="backgroundColor" name="MargenCanvas" />
+                        <viewLayoutGuide key="safeArea" id="villa-4-mgn-xib-002" />
+                        <subviews>
+                            <searchBar placeholder="Palabra o frase" searchBarStyle="minimal" contentMode="redraw" translatesAutoresizingMaskIntoConstraints="NO" id="villa-4-mgn-xib-004">
+                                <rect key="frame" x="8" y="59" width="377" height="56" />
+                                <color key="tintColor" name="MargenMarginal" />
+                                <textInputTraits key="textInputTraits" returnKeyType="search" />
+                                <connections>
+                                    <outlet property="delegate" destination="villa-4-controller" id="villa-4-mgn-xib-006" />
+                                </connections>
+                            </searchBar>
+                            <tableView style="plain" dataMode="prototypes" separatorStyle="default" rowHeight="-1" estimatedRowHeight="60" clipsSubviews="YES" keyboardDismissMode="onDrag" translatesAutoresizingMaskIntoConstraints="NO" id="villa-4-mgn-xib-010">
+                                <rect key="frame" x="20" y="115" width="353" height="703" />
+                                <color key="backgroundColor" red="0.00000000" green="0.00000000" blue="0.00000000" alpha="0" colorSpace="custom" customColorSpace="sRGB" />
+                                <color key="separatorColor" name="MargenRule" />
+                                <connections>
+                                    <outlet property="dataSource" destination="villa-4-controller" id="villa-4-mgn-xib-011" />
+                                    <outlet property="delegate" destination="villa-4-controller" id="villa-4-mgn-xib-012" />
+                                </connections>
+                            </tableView>
+                            <view opaque="NO" customClass="ReaderListEmptyStateView" customModule="Margen" customModuleProvider="target" userLabel="Estado vacío" translatesAutoresizingMaskIntoConstraints="NO" id="villa-4-mgn-xib-019">
+                                <rect key="frame" x="20" y="115" width="353" height="703" />
+                                <subviews>
+                                    <stackView opaque="NO" axis="vertical" spacing="10" alignment="center" translatesAutoresizingMaskIntoConstraints="NO" id="villa-4-mgn-xib-024">
+                                        <rect key="frame" x="20" y="300" width="313" height="97" />
+                                        <subviews>
+                                            <imageView opaque="NO" contentMode="scaleAspectFit" image="magnifyingglass" translatesAutoresizingMaskIntoConstraints="NO" id="villa-4-mgn-xib-025" catalog="system">
+                                                <rect key="frame" x="145" y="0" width="24" height="24" />
+                                                <color key="tintColor" red="0.60000000" green="0.22352941" blue="0.05098039" alpha="1" colorSpace="custom" customColorSpace="sRGB" />
+                                            </imageView>
+                                            <label opaque="NO" text="Busca en el libro" lineBreakMode="wordWrap" numberOfLines="0" textAlignment="center" adjustsFontForContentSizeCategory="YES" translatesAutoresizingMaskIntoConstraints="NO" id="villa-4-mgn-xib-026">
+                                                <rect key="frame" x="0" y="34" width="313" height="22" />
+                                                <fontDescription key="fontDescription" pointSize="17" name="PlusJakartaSans-Bold" family="Plus Jakarta Sans" />
+                                                <color key="textColor" name="MargenText" />
+                                            </label>
+                                            <label opaque="NO" text="Escribe una palabra o frase para buscar." lineBreakMode="wordWrap" numberOfLines="0" textAlignment="center" adjustsFontForContentSizeCategory="YES" translatesAutoresizingMaskIntoConstraints="NO" id="villa-4-mgn-xib-027">
+                                                <rect key="frame" x="0" y="66" width="313" height="31" />
+                                                <fontDescription key="fontDescription" pointSize="15" name="PlusJakartaSans-Regular" family="Plus Jakarta Sans" />
+                                                <color key="textColor" name="MargenMuted" />
+                                            </label>
+                                        </subviews>
+                                    </stackView>
+                                </subviews>
+                                <constraints>
+                                    <constraint firstItem="villa-4-mgn-xib-024" firstAttribute="centerX" secondItem="villa-4-mgn-xib-019" secondAttribute="centerX" id="villa-4-mgn-xib-028" />
+                                    <constraint firstItem="villa-4-mgn-xib-024" firstAttribute="centerY" secondItem="villa-4-mgn-xib-019" secondAttribute="centerY" id="villa-4-mgn-xib-029" />
+                                    <constraint firstItem="villa-4-mgn-xib-024" firstAttribute="leading" secondItem="villa-4-mgn-xib-019" secondAttribute="leading" constant="28" relation="greaterThanOrEqual" id="villa-4-mgn-xib-030" />
+                                    <constraint firstItem="villa-4-mgn-xib-024" firstAttribute="trailing" secondItem="villa-4-mgn-xib-019" secondAttribute="trailing" constant="-28" relation="lessThanOrEqual" id="villa-4-mgn-xib-031" />
+                                    <constraint firstItem="villa-4-mgn-xib-024" firstAttribute="width" constant="360" relation="lessThanOrEqual" id="villa-4-mgn-xib-032" />
+                                </constraints>
+                                <connections>
+                                    <outlet property="icon" destination="villa-4-mgn-xib-025" id="villa-4-mgn-xib-034" />
+                                    <outlet property="heading" destination="villa-4-mgn-xib-026" id="villa-4-mgn-xib-035" />
+                                    <outlet property="message" destination="villa-4-mgn-xib-027" id="villa-4-mgn-xib-036" />
+                                </connections>
+                            </view>
+                        </subviews>
+                        <constraints>
+                            <constraint firstItem="villa-4-mgn-xib-004" firstAttribute="top" secondItem="villa-4-mgn-xib-002" secondAttribute="top" id="villa-4-mgn-xib-007" />
+                            <constraint firstItem="villa-4-mgn-xib-004" firstAttribute="leading" secondItem="villa-4-mgn-xib-001" secondAttribute="leading" constant="8" id="villa-4-mgn-xib-008" />
+                            <constraint firstItem="villa-4-mgn-xib-004" firstAttribute="trailing" secondItem="villa-4-mgn-xib-001" secondAttribute="trailing" constant="-8" id="villa-4-mgn-xib-009" />
+                            <constraint firstItem="villa-4-mgn-xib-010" firstAttribute="top" secondItem="villa-4-mgn-xib-004" secondAttribute="bottom" id="villa-4-mgn-xib-014" />
+                            <constraint firstItem="villa-4-mgn-xib-010" firstAttribute="leading" secondItem="villa-4-mgn-xib-001" secondAttribute="leadingMargin" id="villa-4-mgn-xib-015" />
+                            <constraint firstItem="villa-4-mgn-xib-010" firstAttribute="trailing" secondItem="villa-4-mgn-xib-001" secondAttribute="trailingMargin" id="villa-4-mgn-xib-016" />
+                            <constraint firstItem="villa-4-mgn-xib-010" firstAttribute="bottom" secondItem="villa-4-mgn-xib-002" secondAttribute="bottom" id="villa-4-mgn-xib-017" />
+                            <constraint firstItem="villa-4-mgn-xib-019" firstAttribute="top" secondItem="villa-4-mgn-xib-010" secondAttribute="top" id="villa-4-mgn-xib-020" />
+                            <constraint firstItem="villa-4-mgn-xib-019" firstAttribute="bottom" secondItem="villa-4-mgn-xib-010" secondAttribute="bottom" id="villa-4-mgn-xib-021" />
+                            <constraint firstItem="villa-4-mgn-xib-019" firstAttribute="leading" secondItem="villa-4-mgn-xib-010" secondAttribute="leading" id="villa-4-mgn-xib-022" />
+                            <constraint firstItem="villa-4-mgn-xib-019" firstAttribute="trailing" secondItem="villa-4-mgn-xib-010" secondAttribute="trailing" id="villa-4-mgn-xib-023" />
+                        </constraints>
+                    </view>
+                    <navigationItem key="navigationItem" title="Buscar en el libro" id="close-BookSearchViewController-nav">
+                        </navigationItem>
+                    <connections>
+                        <outlet property="searchBar" destination="villa-4-mgn-xib-004" id="villa-4-mgn-xib-005" />
+                        <outlet property="table" destination="villa-4-mgn-xib-010" id="villa-4-mgn-xib-013" />
+                        <outlet property="tablePreviewBottom" destination="villa-4-mgn-xib-017" id="villa-4-mgn-xib-018" />
+                        <outlet property="emptyState" destination="villa-4-mgn-xib-019" id="villa-4-mgn-xib-033" />
+                    </connections>
+                </viewController>
+                <placeholder placeholderIdentifier="IBFirstResponder" id="villa-4-responder" customClass="UIResponder" sceneMemberID="firstResponder" />
+            </objects>
+        </scene>
+    </scenes>
+    <resources>
+        <image name="magnifyingglass" width="128" height="96" catalog="system" />
+        <namedColor name="MargenCanvas">
+            <color red="1.0" green="0.984314" blue="0.952941" alpha="1" colorSpace="custom" customColorSpace="sRGB" />
+        </namedColor>
+        <namedColor name="MargenElevated">
+            <color red="0.968627" green="0.94902" blue="0.921569" alpha="1" colorSpace="custom" customColorSpace="sRGB" />
+        </namedColor>
+        <namedColor name="MargenInset">
+            <color red="0.956863" green="0.929412" blue="0.894118" alpha="1" colorSpace="custom" customColorSpace="sRGB" />
+        </namedColor>
+        <namedColor name="MargenMarker">
+            <color red="0.960784" green="0.741176" blue="0.407843" alpha="1" colorSpace="custom" customColorSpace="sRGB" />
+        </namedColor>
+        <namedColor name="MargenRule">
+            <color red="0.85098" green="0.784314" blue="0.858824" alpha="1" colorSpace="custom" customColorSpace="sRGB" />
+        </namedColor>
+        <namedColor name="MargenSelection">
+            <color red="0.92549" green="0.87451" blue="0.956863" alpha="1" colorSpace="custom" customColorSpace="sRGB" />
+        </namedColor>
+        <namedColor name="MargenText">
+            <color red="0.14902" green="0.129412" blue="0.12549" alpha="1" colorSpace="custom" customColorSpace="sRGB" />
+        </namedColor>
+        <namedColor name="MargenUmbral">
+            <color red="0.960784" green="0.866667" blue="0.768627" alpha="1" colorSpace="custom" customColorSpace="sRGB" />
+        </namedColor>
+        <namedColor name="MargenUmbralDetail">
+            <color red="0.407843" green="0.254902" blue="0.121569" alpha="1" colorSpace="custom" customColorSpace="sRGB" />
+        </namedColor>
+        <namedColor name="MargenUmbralText">
+            <color red="0.211765" green="0.145098" blue="0.117647" alpha="1" colorSpace="custom" customColorSpace="sRGB" />
+        </namedColor>
+        <namedColor name="MargenMarginal">
+            <color red="0.454902" green="0.313725" blue="0.501961" alpha="1.000000" colorSpace="custom" customColorSpace="sRGB" />
+        </namedColor>
+        <namedColor name="MargenMuted">
+            <color red="0.384314" green="0.337255" blue="0.305882" alpha="1.000000" colorSpace="custom" customColorSpace="sRGB" />
+        </namedColor>
+    </resources>
+</document>

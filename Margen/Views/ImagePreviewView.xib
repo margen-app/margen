@@ -1,0 +1,63 @@
+<?xml version='1.0' encoding='utf-8'?>
+<document type="com.apple.InterfaceBuilder3.CocoaTouch.XIB" version="3.0" toolsVersion="23094" targetRuntime="iOS.CocoaTouch" propertyAccessControl="none" useAutolayout="YES" useTraitCollections="YES" colorMatched="YES" useSafeAreas="YES">
+    <device id="retina6_12" orientation="portrait" appearance="light" />
+    <dependencies>
+        <deployment identifier="iOS" />
+        <plugIn identifier="com.apple.InterfaceBuilder.IBCocoaTouchPlugin" version="23085" />
+        <capability name="documents saved in the Xcode 8 format" minToolsVersion="8.0" />
+        <capability name="Safe area layout guides" minToolsVersion="9.0" />
+    </dependencies>
+    <objects>
+        <placeholder placeholderIdentifier="IBFilesOwner" id="image-preview-owner" userLabel="File’s Owner" customClass="ImagePreviewViewController" customModule="Margen" customModuleProvider="target">
+            <connections>
+                <outlet property="view" destination="image-preview-root" id="image-preview-root-link" />
+                <outlet property="scrollView" destination="image-preview-scroll" id="image-preview-scroll-link" />
+                <outlet property="imageView" destination="image-preview-art" id="image-preview-art-link" />
+            </connections>
+        </placeholder>
+        <placeholder placeholderIdentifier="IBFirstResponder" id="image-preview-first" customClass="UIResponder" />
+        <view contentMode="scaleToFill" id="image-preview-root">
+            <rect key="frame" x="0" y="0" width="393" height="852" />
+            <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES" />
+            <subviews>
+                <scrollView clipsSubviews="YES" multipleTouchEnabled="YES" translatesAutoresizingMaskIntoConstraints="NO" showsHorizontalScrollIndicator="NO" showsVerticalScrollIndicator="NO" maximumZoomScale="5" id="image-preview-scroll">
+                    <rect key="frame" x="0" y="0" width="393" height="852" />
+                    <subviews>
+                        <imageView clipsSubviews="YES" opaque="NO" contentMode="scaleAspectFit" image="ReadingBook" translatesAutoresizingMaskIntoConstraints="NO" id="image-preview-art">
+                            <rect key="frame" x="0" y="0" width="393" height="852" />
+                        </imageView>
+                    </subviews>
+                    <constraints>
+                        <constraint firstItem="image-preview-art" firstAttribute="centerX" secondItem="image-preview-content-guide" secondAttribute="centerX" id="image-preview-center-x" />
+                        <constraint firstItem="image-preview-art" firstAttribute="centerY" secondItem="image-preview-content-guide" secondAttribute="centerY" id="image-preview-center-y" />
+                        <constraint firstItem="image-preview-art" firstAttribute="width" secondItem="image-preview-frame-guide" secondAttribute="width" id="image-preview-width" />
+                        <constraint firstItem="image-preview-art" firstAttribute="height" secondItem="image-preview-frame-guide" secondAttribute="height" id="image-preview-height" />
+                        <constraint firstItem="image-preview-content-guide" firstAttribute="width" secondItem="image-preview-frame-guide" secondAttribute="width" id="image-content-width" />
+                        <constraint firstItem="image-preview-content-guide" firstAttribute="height" secondItem="image-preview-frame-guide" secondAttribute="height" id="image-content-height" />
+                    </constraints>
+                    <viewLayoutGuide key="contentLayoutGuide" id="image-preview-content-guide" />
+                    <viewLayoutGuide key="frameLayoutGuide" id="image-preview-frame-guide" />
+                </scrollView>
+            </subviews>
+            <color key="backgroundColor" white="0" alpha="1" colorSpace="custom" customColorSpace="genericGamma22GrayColorSpace" />
+            <constraints>
+                <constraint firstItem="image-preview-scroll" firstAttribute="top" secondItem="image-preview-root" secondAttribute="top" id="image-preview-scroll-top" />
+                <constraint firstItem="image-preview-scroll" firstAttribute="bottom" secondItem="image-preview-root" secondAttribute="bottom" id="image-preview-scroll-bottom" />
+                <constraint firstItem="image-preview-scroll" firstAttribute="leading" secondItem="image-preview-root" secondAttribute="leading" id="image-preview-scroll-leading" />
+                <constraint firstItem="image-preview-scroll" firstAttribute="trailing" secondItem="image-preview-root" secondAttribute="trailing" id="image-preview-scroll-trailing" />
+            </constraints>
+            <viewLayoutGuide key="safeArea" id="image-close-safe" />
+            <connections>
+                <outletCollection property="gestureRecognizers" destination="image-close-tap" appends="YES" id="image-close-tap-link" />
+            </connections>
+        </view>
+        <tapGestureRecognizer id="image-close-tap" numberOfTapsRequired="1">
+            <connections>
+                <action selector="dismissPreview" destination="image-preview-owner" id="image-close-tap-action" />
+            </connections>
+        </tapGestureRecognizer>
+    </objects>
+    <resources>
+        <image name="ReadingBook" width="140" height="180" />
+    </resources>
+</document>

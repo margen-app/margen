@@ -196,7 +196,7 @@ final class StoredImageView: UIView {
         guard let presenter = findViewController()
             ?? (superview?.window as? UIWindow)?.rootViewController else { return }
         guard presenter.presentedViewController == nil else { return }
-        let preview = ImagePreviewViewController(image: image)
+        let preview = ImagePreviewViewController.fromStoryboard(image: image)
         preview.modalPresentationStyle = .overFullScreen
         presenter.present(preview, animated: true)
     }

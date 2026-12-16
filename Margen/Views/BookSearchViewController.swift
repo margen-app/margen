@@ -1,12 +1,6 @@
-import Combine
 import CoreData
 import UIKit
 
-// MARK: - Search within this book
-
-/// Search over the imported paragraphs of the current document only. Results
-/// return to the same paragraph, and the match range is passed along so the
-/// reader lands on the exact passage.
 final class BookSearchViewController: UIViewController, UISearchBarDelegate, UITableViewDataSource, UITableViewDelegate {
     struct SearchResult: Identifiable {
         let id = UUID()
@@ -22,8 +16,10 @@ final class BookSearchViewController: UIViewController, UISearchBarDelegate, UIT
     private let context: NSManagedObjectContext
     var onJump: ((UUID, NSRange) -> Void)?
 
-    private let searchBar = UISearchBar()
-    private let table = UITableView(frame: .zero, style: .plain)
+    @IBOutlet private var searchBar: UISearchBar!
+    @IBOutlet private var table: UITableView!
+    @IBOutlet private var emptyState: ReaderListEmptyStateView!
+    @IBOutlet private var tablePreviewBottom: NSLayoutConstraint!
     private var results: [SearchResult] = []
 
     static let maxResults = 80
@@ -31,15 +27,31 @@ final class BookSearchViewController: UIViewController, UISearchBarDelegate, UIT
     init(documentID: UUID, context: NSManagedObjectContext, initialQuery: String? = nil) {
         self.documentID = documentID
         self.context = context
-        super.init(nibName: nil, bundle: nil)
+        super.init(nibName: "BookSearchView", bundle: nil)
         title = "Buscar en el libro"
         self.initialQuery = initialQuery
     }
 
+    init?(coder: NSCoder, documentID: UUID, context: NSManagedObjectContext, initialQuery: String? = nil) {
+        self.documentID = documentID
+        self.context = context
+        super.init(coder: coder)
+        title = "Buscar en el libro"
+        self.initialQuery = initialQuery
+    }
+
+    static func fromStoryboard(documentID: UUID, context: NSManagedObjectContext, initialQuery: String? = nil) -> BookSearchViewController {
+        UIStoryboard(name: "Busqueda", bundle: nil)
+            .instantiateViewController(identifier: "BookSearchViewController") { coder in
+                BookSearchViewController(coder: coder, documentID: documentID, context: context, initialQuery: initialQuery)
+            }
+    }
+
+
     private var initialQuery: String?
 
-    @available(*, unavailable)
-    required init?(coder: NSCoder) { fatalError("Programmatic UI only") }
+    // Dependencies must be supplied by the typed creator above.
+    required init?(coder: NSCoder) { return nil }
 
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -47,41 +59,20 @@ final class BookSearchViewController: UIViewController, UISearchBarDelegate, UIT
         view.backgroundColor = MargenTheme.Companion.canvas
         MargenTheme.Companion.styleNavigation(navigationItem)
 
-        searchBar.delegate = self
-        searchBar.placeholder = "Palabra o frase"
-        searchBar.searchBarStyle = .minimal
         searchBar.tintColor = MargenTheme.Companion.marginal
         searchBar.searchTextField.font = MargenTheme.TabContent.font(.callout)
         searchBar.searchTextField.adjustsFontForContentSizeCategory = true
         searchBar.searchTextField.backgroundColor = MargenTheme.Companion.inset
         searchBar.searchTextField.accessibilityLabel = "Buscar en el libro"
-        searchBar.translatesAutoresizingMaskIntoConstraints = false
 
-        table.backgroundColor = .clear
-        table.separatorStyle = .singleLine
         table.separatorColor = MargenTheme.Companion.rule
         table.separatorInset = UIEdgeInsets(top: 0, left: 14, bottom: 0, right: 14)
         table.tableFooterView = UIView(frame: .zero)
-        table.dataSource = self
-        table.delegate = self
-        table.rowHeight = UITableView.automaticDimension
-        table.estimatedRowHeight = 60
-        table.keyboardDismissMode = .onDrag
-        table.translatesAutoresizingMaskIntoConstraints = false
-
-        view.addSubview(searchBar)
-        view.addSubview(table)
-        NSLayoutConstraint.activate([
-            searchBar.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
-            searchBar.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 8),
-            searchBar.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -8),
-
-            table.topAnchor.constraint(equalTo: searchBar.bottomAnchor),
-            table.leadingAnchor.constraint(equalTo: view.layoutMarginsGuide.leadingAnchor),
-            table.trailingAnchor.constraint(equalTo: view.layoutMarginsGuide.trailingAnchor),
-            table.bottomAnchor.constraint(equalTo: view.keyboardLayoutGuide.topAnchor),
-
-        ])
+        table.register(UINib(nibName: "ReaderTextCell", bundle: nil), forCellReuseIdentifier: "ReaderTextCell")
+        emptyState.removeFromSuperview()
+        emptyState.translatesAutoresizingMaskIntoConstraints = true
+        tablePreviewBottom.isActive = false
+        table.bottomAnchor.constraint(equalTo: view.keyboardLayoutGuide.topAnchor).isActive = true
 
         if let initialQuery, !initialQuery.isEmpty {
             searchBar.text = initialQuery
@@ -108,9 +99,10 @@ final class BookSearchViewController: UIViewController, UISearchBarDelegate, UIT
         let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else {
             results = []
-            table.backgroundView = MargenTheme.Interface.emptyState(
+            emptyState.update(
                 title: "Busca en el libro", detail: "Escribe una palabra o frase para buscar.", symbol: "magnifyingglass"
             )
+            table.backgroundView = emptyState
             table.reloadData()
             return
         }
@@ -140,11 +132,14 @@ final class BookSearchViewController: UIViewController, UISearchBarDelegate, UIT
                 snippetMatch: snippet.match
             )
         }
-        table.backgroundView = results.isEmpty
-            ? MargenTheme.Interface.emptyState(
+        if results.isEmpty {
+            emptyState.update(
                 title: "Sin resultados", detail: "Prueba otra palabra o frase en este libro.", symbol: "text.magnifyingglass"
             )
-            : nil
+            table.backgroundView = emptyState
+        } else {
+            table.backgroundView = nil
+        }
         table.reloadData()
     }
 
@@ -165,8 +160,10 @@ final class BookSearchViewController: UIViewController, UISearchBarDelegate, UIT
     }
 
     func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
-        let cell = tableView.dequeueReusableCell(withIdentifier: "SearchCell")
-            ?? UITableViewCell(style: .subtitle, reuseIdentifier: "SearchCell")
+        let cell = tableView.dequeueReusableCell(withIdentifier: "ReaderTextCell", for: indexPath)
+        // Search results had no disclosure accessory in the original UIKit view.
+        cell.accessoryType = .none
+        cell.backgroundColor = .clear
         let result = results[indexPath.row]
         var configuration = UIListContentConfiguration.subtitleCell()
         let showSection = indexPath.row == 0 || results[indexPath.row - 1].sectionIndex != result.sectionIndex

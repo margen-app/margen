@@ -1,0 +1,114 @@
+<?xml version='1.0' encoding='utf-8'?>
+<document type="com.apple.InterfaceBuilder3.CocoaTouch.XIB" version="3.0" toolsVersion="23094" targetRuntime="iOS.CocoaTouch" propertyAccessControl="none" useAutolayout="YES" useTraitCollections="YES" useSafeAreas="YES" colorMatched="YES">
+    <device id="retina6_12" orientation="portrait" appearance="light" />
+    <dependencies>
+        <deployment identifier="iOS" />
+        <plugIn identifier="com.apple.InterfaceBuilder.IBCocoaTouchPlugin" version="23085" />
+        <capability name="Safe area layout guides" minToolsVersion="9.0" />
+        <capability name="documents saved in the Xcode 8 format" minToolsVersion="8.0" />
+    </dependencies>
+    <objects>
+        <placeholder placeholderIdentifier="IBFilesOwner" id="-1" userLabel="File's Owner" customClass="BookSearchViewController" customModule="Margen" customModuleProvider="target">
+            <connections>
+                <outlet property="view" destination="mgn-xib-001" id="mgn-xib-003" />
+                <outlet property="searchBar" destination="mgn-xib-004" id="mgn-xib-005" />
+                <outlet property="table" destination="mgn-xib-010" id="mgn-xib-013" />
+                <outlet property="tablePreviewBottom" destination="mgn-xib-017" id="mgn-xib-018" />
+                <outlet property="emptyState" destination="mgn-xib-019" id="mgn-xib-033" />
+            </connections>
+        </placeholder>
+        <placeholder placeholderIdentifier="IBFirstResponder" id="-2" customClass="UIResponder" />
+        <view id="mgn-xib-001">
+            <rect key="frame" x="0" y="0" width="393" height="852" />
+            <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES" />
+            <color key="backgroundColor" name="MargenCanvas" />
+            <viewLayoutGuide key="safeArea" id="mgn-xib-002" />
+            <subviews>
+                <searchBar placeholder="Palabra o frase" searchBarStyle="minimal" contentMode="redraw" translatesAutoresizingMaskIntoConstraints="NO" id="mgn-xib-004">
+                    <rect key="frame" x="8" y="59" width="377" height="56" />
+                    <color key="tintColor" name="MargenMarginal" />
+                    <textInputTraits key="textInputTraits" returnKeyType="search" />
+                    <connections>
+                        <outlet property="delegate" destination="-1" id="mgn-xib-006" />
+                    </connections>
+                </searchBar>
+                <tableView style="plain" dataMode="prototypes" separatorStyle="default" rowHeight="-1" estimatedRowHeight="60" clipsSubviews="YES" keyboardDismissMode="onDrag" translatesAutoresizingMaskIntoConstraints="NO" id="mgn-xib-010">
+                    <rect key="frame" x="20" y="115" width="353" height="703" />
+                    <color key="backgroundColor" red="0.00000000" green="0.00000000" blue="0.00000000" alpha="0" colorSpace="custom" customColorSpace="sRGB" />
+                    <color key="separatorColor" name="MargenRule" />
+                    <connections>
+                        <outlet property="dataSource" destination="-1" id="mgn-xib-011" />
+                        <outlet property="delegate" destination="-1" id="mgn-xib-012" />
+                    </connections>
+                </tableView>
+                <view opaque="NO" customClass="ReaderListEmptyStateView" customModule="Margen" customModuleProvider="target" userLabel="Estado vacío" translatesAutoresizingMaskIntoConstraints="NO" id="mgn-xib-019">
+                    <rect key="frame" x="20" y="115" width="353" height="703" />
+                    <subviews>
+                        <stackView opaque="NO" axis="vertical" spacing="10" alignment="center" translatesAutoresizingMaskIntoConstraints="NO" id="mgn-xib-024">
+                            <rect key="frame" x="20" y="300" width="313" height="97" />
+                            <subviews>
+                                <imageView opaque="NO" contentMode="scaleAspectFit" image="magnifyingglass" translatesAutoresizingMaskIntoConstraints="NO" id="mgn-xib-025" catalog="system">
+                                    <rect key="frame" x="145" y="0" width="24" height="24" />
+                                    <color key="tintColor" red="0.60000000" green="0.22352941" blue="0.05098039" alpha="1" colorSpace="custom" customColorSpace="sRGB" />
+                                </imageView>
+                                <label opaque="NO" text="Busca en el libro" lineBreakMode="wordWrap" numberOfLines="0" textAlignment="center" adjustsFontForContentSizeCategory="YES" translatesAutoresizingMaskIntoConstraints="NO" id="mgn-xib-026">
+                                    <rect key="frame" x="0" y="34" width="313" height="22" />
+                                    <fontDescription key="fontDescription" pointSize="17" name="PlusJakartaSans-Bold" family="Plus Jakarta Sans" />
+                                    <color key="textColor" name="MargenText" />
+                                </label>
+                                <label opaque="NO" text="Escribe una palabra o frase para buscar." lineBreakMode="wordWrap" numberOfLines="0" textAlignment="center" adjustsFontForContentSizeCategory="YES" translatesAutoresizingMaskIntoConstraints="NO" id="mgn-xib-027">
+                                    <rect key="frame" x="0" y="66" width="313" height="31" />
+                                    <fontDescription key="fontDescription" pointSize="15" name="PlusJakartaSans-Regular" family="Plus Jakarta Sans" />
+                                    <color key="textColor" name="MargenMuted" />
+                                </label>
+                            </subviews>
+                        </stackView>
+                    </subviews>
+                    <constraints>
+                        <constraint firstItem="mgn-xib-024" firstAttribute="centerX" secondItem="mgn-xib-019" secondAttribute="centerX" id="mgn-xib-028" />
+                        <constraint firstItem="mgn-xib-024" firstAttribute="centerY" secondItem="mgn-xib-019" secondAttribute="centerY" id="mgn-xib-029" />
+                        <constraint firstItem="mgn-xib-024" firstAttribute="leading" secondItem="mgn-xib-019" secondAttribute="leading" constant="28" relation="greaterThanOrEqual" id="mgn-xib-030" />
+                        <constraint firstItem="mgn-xib-024" firstAttribute="trailing" secondItem="mgn-xib-019" secondAttribute="trailing" constant="-28" relation="lessThanOrEqual" id="mgn-xib-031" />
+                        <constraint firstItem="mgn-xib-024" firstAttribute="width" constant="360" relation="lessThanOrEqual" id="mgn-xib-032" />
+                    </constraints>
+                    <connections>
+                        <outlet property="icon" destination="mgn-xib-025" id="mgn-xib-034" />
+                        <outlet property="heading" destination="mgn-xib-026" id="mgn-xib-035" />
+                        <outlet property="message" destination="mgn-xib-027" id="mgn-xib-036" />
+                    </connections>
+                </view>
+            </subviews>
+            <constraints>
+                <constraint firstItem="mgn-xib-004" firstAttribute="top" secondItem="mgn-xib-002" secondAttribute="top" id="mgn-xib-007" />
+                <constraint firstItem="mgn-xib-004" firstAttribute="leading" secondItem="mgn-xib-001" secondAttribute="leading" constant="8" id="mgn-xib-008" />
+                <constraint firstItem="mgn-xib-004" firstAttribute="trailing" secondItem="mgn-xib-001" secondAttribute="trailing" constant="-8" id="mgn-xib-009" />
+                <constraint firstItem="mgn-xib-010" firstAttribute="top" secondItem="mgn-xib-004" secondAttribute="bottom" id="mgn-xib-014" />
+                <constraint firstItem="mgn-xib-010" firstAttribute="leading" secondItem="mgn-xib-001" secondAttribute="leadingMargin" id="mgn-xib-015" />
+                <constraint firstItem="mgn-xib-010" firstAttribute="trailing" secondItem="mgn-xib-001" secondAttribute="trailingMargin" id="mgn-xib-016" />
+                <constraint firstItem="mgn-xib-010" firstAttribute="bottom" secondItem="mgn-xib-002" secondAttribute="bottom" id="mgn-xib-017" />
+                <constraint firstItem="mgn-xib-019" firstAttribute="top" secondItem="mgn-xib-010" secondAttribute="top" id="mgn-xib-020" />
+                <constraint firstItem="mgn-xib-019" firstAttribute="bottom" secondItem="mgn-xib-010" secondAttribute="bottom" id="mgn-xib-021" />
+                <constraint firstItem="mgn-xib-019" firstAttribute="leading" secondItem="mgn-xib-010" secondAttribute="leading" id="mgn-xib-022" />
+                <constraint firstItem="mgn-xib-019" firstAttribute="trailing" secondItem="mgn-xib-010" secondAttribute="trailing" id="mgn-xib-023" />
+            </constraints>
+        </view>
+    </objects>
+    <resources>
+        <image name="magnifyingglass" width="128" height="96" catalog="system" />
+        <namedColor name="MargenCanvas">
+            <color red="1.000000" green="0.984314" blue="0.952941" alpha="1.000000" colorSpace="custom" customColorSpace="sRGB" />
+        </namedColor>
+        <namedColor name="MargenMarginal">
+            <color red="0.454902" green="0.313725" blue="0.501961" alpha="1.000000" colorSpace="custom" customColorSpace="sRGB" />
+        </namedColor>
+        <namedColor name="MargenRule">
+            <color red="0.850980" green="0.784314" blue="0.858824" alpha="1.000000" colorSpace="custom" customColorSpace="sRGB" />
+        </namedColor>
+        <namedColor name="MargenText">
+            <color red="0.149020" green="0.129412" blue="0.125490" alpha="1.000000" colorSpace="custom" customColorSpace="sRGB" />
+        </namedColor>
+        <namedColor name="MargenMuted">
+            <color red="0.384314" green="0.337255" blue="0.305882" alpha="1.000000" colorSpace="custom" customColorSpace="sRGB" />
+        </namedColor>
+    </resources>
+</document>

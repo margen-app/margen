@@ -1,68 +1,69 @@
 import CoreData
-import PDFKit
 import UIKit
+import PDFKit
 
 private typealias PageToolStyle = MargenTheme.Companion
 
-/// One rendered PDF page in a zoomable, pannable preview sheet.
 final class PDFPageImageViewController: UIViewController, UIScrollViewDelegate {
     let url: URL
     let pageIndex: Int
 
-    private let scrollView = UIScrollView()
-    private let imageView = UIImageView()
-    private let spinner = UIActivityIndicatorView(style: .medium)
+    @IBOutlet private var closeButton: UIBarButtonItem!
+    @IBOutlet private var scrollView: UIScrollView!
+    @IBOutlet private var imageView: UIImageView!
+    @IBOutlet private var spinner: UIActivityIndicatorView!
     private var lastViewport: CGSize = .zero
 
     init(url: URL, pageIndex: Int) {
         self.url = url
         self.pageIndex = pageIndex
-        super.init(nibName: nil, bundle: nil)
+        super.init(nibName: "PDFPageImageView", bundle: nil)
         title = "Página \(pageIndex + 1)"
     }
 
-    @available(*, unavailable)
-    required init?(coder: NSCoder) { fatalError("Programmatic UI only") }
+    init?(coder: NSCoder, url: URL, pageIndex: Int) {
+        self.url = url
+        self.pageIndex = pageIndex
+        super.init(coder: coder)
+        title = "Página \(pageIndex + 1)"
+    }
+
+    static func fromStoryboard(url: URL, pageIndex: Int) -> PDFPageImageViewController {
+        UIStoryboard(name: "Visualizadores", bundle: nil)
+            .instantiateViewController(identifier: "PDFPageImageViewController") { coder in
+                PDFPageImageViewController(coder: coder, url: url, pageIndex: pageIndex)
+            }
+    }
+
+
+    // Dependencies must be supplied by the typed creator above.
+    required init?(coder: NSCoder) { return nil }
 
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = PageToolStyle.inset
         PageToolStyle.styleNavigation(navigationItem)
-        let close = UIBarButtonItem(title: "Cerrar", primaryAction: UIAction { [weak self] _ in
-            self?.dismiss(animated: true)
-        })
-        close.accessibilityLabel = "Cerrar vista previa"
-        navigationItem.rightBarButtonItem = close
+        closeButton.accessibilityLabel = "Cerrar vista previa"
+        navigationItem.rightBarButtonItem = closeButton
 
         scrollView.minimumZoomScale = 1
         scrollView.maximumZoomScale = 5
         scrollView.delegate = self
         scrollView.contentInsetAdjustmentBehavior = .never
         scrollView.accessibilityIdentifier = "pdf.preview.viewport"
-        scrollView.translatesAutoresizingMaskIntoConstraints = false
-        view.addSubview(scrollView)
 
         imageView.contentMode = .scaleAspectFit
         imageView.isAccessibilityElement = true
         imageView.accessibilityLabel = "Página \(pageIndex + 1) del PDF"
         imageView.accessibilityIdentifier = "pdf.preview.page"
-        scrollView.addSubview(imageView)
+        imageView.image = nil
+        imageView.frame = .zero
 
         spinner.startAnimating()
-        spinner.translatesAutoresizingMaskIntoConstraints = false
-        view.addSubview(spinner)
-
-        NSLayoutConstraint.activate([
-            scrollView.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
-            scrollView.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor),
-            scrollView.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor),
-            scrollView.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor),
-            spinner.centerXAnchor.constraint(equalTo: view.centerXAnchor),
-            spinner.centerYAnchor.constraint(equalTo: view.centerYAnchor),
-        ])
-
         load()
     }
+
+    @IBAction private func closePreview() { dismiss(animated: true) }
 
     private func load() {
         let source = url

@@ -1,12 +1,6 @@
-import Combine
 import CoreData
 import UIKit
 
-// MARK: - Contents: index, bookmarks, highlights and notes
-
-/// The reader's contents sheet, Apple Books style: the section index, the
-/// reader's explicit bookmarks, and the list of highlights and notes. Each
-/// row routes back into the same document and passage.
 final class ReaderContentsViewController: UIViewController, UITableViewDataSource, UITableViewDelegate {
     struct BookmarkRow {
         let paragraphID: UUID
@@ -45,8 +39,9 @@ final class ReaderContentsViewController: UIViewController, UITableViewDataSourc
     private let bookmarkRows: [BookmarkRow]
     private var annotationRows: [AnnotationRow]
     private var segment = Segment.index
-    private let selector = UIStackView()
-    private let table = UITableView(frame: .zero, style: .plain)
+    @IBOutlet private var selector: UIStackView!
+    @IBOutlet private var table: UITableView!
+    @IBOutlet private var emptyState: ReaderListEmptyStateView!
 
     init(
         sections: [DocumentSection],
@@ -58,16 +53,38 @@ final class ReaderContentsViewController: UIViewController, UITableViewDataSourc
         self.currentIndex = currentIndex
         self.bookmarkRows = bookmarks
         self.annotationRows = annotations
-        super.init(nibName: nil, bundle: nil)
+        super.init(nibName: "ReaderContentsView", bundle: nil)
         title = "Contenidos"
     }
 
-    @available(*, unavailable)
-    required init?(coder: NSCoder) { fatalError("Programmatic UI only") }
+    init?(coder: NSCoder,
+        sections: [DocumentSection],
+        currentIndex: Int?,
+        bookmarks: [BookmarkRow],
+        annotations: [AnnotationRow]
+    ) {
+        self.sections = sections
+        self.currentIndex = currentIndex
+        self.bookmarkRows = bookmarks
+        self.annotationRows = annotations
+        super.init(coder: coder)
+        title = "Contenidos"
+    }
+
+    static func fromStoryboard(sections: [DocumentSection], currentIndex: Int?, bookmarks: [BookmarkRow], annotations: [AnnotationRow]) -> ReaderContentsViewController {
+        UIStoryboard(name: "Contenidos", bundle: nil)
+            .instantiateViewController(identifier: "ReaderContentsViewController") { coder in
+                ReaderContentsViewController(coder: coder, sections: sections, currentIndex: currentIndex, bookmarks: bookmarks, annotations: annotations)
+            }
+    }
+
+
+    // Dependencies must be supplied by the typed creator above.
+    required init?(coder: NSCoder) { return nil }
 
     func updateAnnotations(_ rows: [AnnotationRow]) {
         annotationRows = rows
-        if isViewLoaded, segment == .annotations { table.reloadData() }
+        if isViewLoaded, segment == .annotations { reload() }
     }
 
     override func viewDidLoad() {
@@ -76,47 +93,26 @@ final class ReaderContentsViewController: UIViewController, UITableViewDataSourc
         view.backgroundColor = MargenTheme.Companion.canvas
         MargenTheme.Companion.styleNavigation(navigationItem)
 
-        selector.spacing = 4
-        selector.translatesAutoresizingMaskIntoConstraints = false
         selector.accessibilityIdentifier = "reader.contents.segments"
         selector.isLayoutMarginsRelativeArrangement = true
         selector.directionalLayoutMargins = NSDirectionalEdgeInsets(top: 0, leading: 0, bottom: 4, trailing: 0)
-        for destination in Segment.allCases {
-            let button = UIButton(type: .system)
-            button.accessibilityIdentifier = "reader.contents.segment.\(destination.rawValue)"
-            button.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
-            button.addAction(UIAction { [weak self] _ in
-                self?.segment = destination
-                self?.reload()
-            }, for: .primaryActionTriggered)
-            selector.addArrangedSubview(button)
+        for (destination, view) in zip(Segment.allCases, selector.arrangedSubviews) {
+            view.accessibilityIdentifier = "reader.contents.segment.\(destination.rawValue)"
         }
         renderSelector()
 
-        table.backgroundColor = .clear
-        table.separatorStyle = .singleLine
         table.separatorColor = MargenTheme.Companion.rule
         table.separatorInset = UIEdgeInsets(top: 0, left: 14, bottom: 0, right: 14)
         table.tableFooterView = UIView(frame: .zero)
-        table.dataSource = self
-        table.delegate = self
-        table.rowHeight = UITableView.automaticDimension
-        table.estimatedRowHeight = 52
-        table.translatesAutoresizingMaskIntoConstraints = false
+        table.register(UINib(nibName: "ReaderTextCell", bundle: nil), forCellReuseIdentifier: "ReaderTextCell")
+        emptyState.removeFromSuperview()
+        emptyState.translatesAutoresizingMaskIntoConstraints = true
+    }
 
-        view.addSubview(selector)
-        view.addSubview(table)
-        NSLayoutConstraint.activate([
-            selector.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: 8),
-            selector.leadingAnchor.constraint(equalTo: view.layoutMarginsGuide.leadingAnchor),
-            selector.trailingAnchor.constraint(equalTo: view.layoutMarginsGuide.trailingAnchor),
-
-            table.topAnchor.constraint(equalTo: selector.bottomAnchor, constant: 8),
-            table.leadingAnchor.constraint(equalTo: view.layoutMarginsGuide.leadingAnchor),
-            table.trailingAnchor.constraint(equalTo: view.layoutMarginsGuide.trailingAnchor),
-            table.bottomAnchor.constraint(equalTo: view.bottomAnchor),
-
-        ])
+    @IBAction private func selectSegment(_ sender: UIButton) {
+        guard let destination = Segment(rawValue: sender.tag) else { return }
+        segment = destination
+        reload()
     }
 
     private func renderSelector() {
@@ -141,7 +137,7 @@ final class ReaderContentsViewController: UIViewController, UITableViewDataSourc
                 attributes.font = palette.font(.footnote, weight: selected ? .bold : .semibold)
                 return attributes
             }
-            button.configuration = configuration
+            button.applyVillaSheetConfiguration(configuration)
             button.accessibilityTraits = selected ? [.button, .selected] : .button
         }
     }
@@ -158,9 +154,12 @@ final class ReaderContentsViewController: UIViewController, UITableViewDataSourc
         case .annotations:
             state = (annotationRows.isEmpty, "Sin notas ni resaltados", "Selecciona texto para empezar.", "note.text")
         }
-        table.backgroundView = state.isEmpty
-            ? MargenTheme.Interface.emptyState(title: state.title, detail: state.detail, symbol: state.symbol)
-            : nil
+        if state.isEmpty {
+            emptyState.update(title: state.title, detail: state.detail, symbol: state.symbol)
+            table.backgroundView = emptyState
+        } else {
+            table.backgroundView = nil
+        }
     }
 
     func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int {
@@ -172,8 +171,8 @@ final class ReaderContentsViewController: UIViewController, UITableViewDataSourc
     }
 
     func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
-        let cell = tableView.dequeueReusableCell(withIdentifier: "ContentsCell")
-            ?? UITableViewCell(style: .subtitle, reuseIdentifier: "ContentsCell")
+        let cell = tableView.dequeueReusableCell(withIdentifier: "ReaderTextCell", for: indexPath)
+        cell.backgroundColor = .clear
         var configuration = UIListContentConfiguration.subtitleCell()
         configuration.textProperties.numberOfLines = 0
         configuration.secondaryTextProperties.numberOfLines = 0
