@@ -1,101 +1,78 @@
-# Villa · Herramientas del lector
+# Villa · entrega de las siete herramientas del lector
 
-[Plan general](README.md) · [Preparación y entrega](integracion.md)
+[Plan general](README.md) · [Validación](villa-validacion.md) · [Fidelidad](villa-fidelidad.md) · [Guía de estudio](villa-estudio.md)
 
-Las siete escenas de Villa están implementadas y conectadas desde el lector en
-`codex/villa-storyboards`, PR #25. Se reutilizaron los borradores publicados.
-La integración mantiene los inicializadores anteriores y usa creadores tipados
-para las nuevas entradas Storyboard. La aceptación visual y los resultados de
-cada ejecución se registran por separado.
+Las siete vistas están implementadas con UIKit y cinco Storyboards editables.
+Se reutilizaron los borradores y se mantuvieron los contratos del lector.
+La rama es `codex/villa-storyboards`; el [PR25](https://github.com/margen-app/margen/pull/25) permanece sin fusionar.
 
-## Material y primera entrega
+## Entrega por pantalla
 
-Consulta el [mapa de recursos](recuperacion.md#mapa-de-adaptación) y
-`Abrir-primero.md` del ZIP. Hay siete XIB de pantalla y
-`ReaderTextCell.xib`, compartida entre Buscar y Contenidos. El parche contiene
-hunks en ReaderSheets, ReaderBlockViews y PDFSupportControllers.
+El Storyboard ID y Custom Class coinciden con el nombre exacto del controlador;
+el módulo es Margen. Las escenas se crean mediante fromStoryboard con sus
+dependencias explícitas y super.init(coder:).
 
-Prepara Notas.storyboard con las jerarquías del editor y el detalle. Los controladores ya se extrajeron en la rama Villa con autorización de su titular. Cristopher debe revisar los cambios compartidos antes de fusionar. Entrega ambos identificadores y callbacks para probar una
-nota desde el lector actual. Después continúa con Imagen y PDF.
-
-Conserva el nombre y registro único de ReaderTextCell para ambas tablas,
-revisando el propietario de outlets y el identificador de reutilización.
-Cristopher conecta las presentaciones desde
-[el lector](../Margen/Views/ReaderViewController.swift) y los bloques de imagen.
-
-## Orden de trabajo
-
-El nombre de cada clase es también el Storyboard ID propuesto. Los enlaces apuntan al código de partida.
-
-- [x] **1. Editor de notas** en `Notas.storyboard` · [`NoteEditorViewController`](../Margen/Views/NoteEditorViewController.swift)
-
-  Recibir note, mostrarlo en un UITextView y conservar Guardar y Cancelar. Al guardar, devolver el texto mediante onSave una sola vez. Probar una nota larga con teclado y descartar una edición sin cambiar la nota anterior.
-
-- [x] **2. Detalle de nota** en `Notas.storyboard` · [`ReaderNoteDetailViewController`](../Margen/Views/ReaderNoteDetailViewController.swift)
-
-  Mostrar note y quote por separado. Respetar canLocateQuote al ofrecer volver al texto. Mantener onEdit, onDelete y onJump. Probar una cita que ya no se puede localizar y cancelar la eliminación.
-
-- [x] **3. Imagen EPUB** en `Visualizadores.storyboard` · [`ImagePreviewViewController`](../Margen/Views/ImagePreviewViewController.swift)
-
-  Recibir image. Colocar UIImageView en UIScrollView, mantener proporciones, delegado de zoom y cierre. Ampliar una imagen vertical y otra horizontal y volver al mismo bloque.
-
-- [x] **4. Página PDF** en `Visualizadores.storyboard` · [`PDFPageImageViewController`](../Margen/Views/PDFPageImageViewController.swift)
-
-  Recibir url y pageIndex. Reutilizar el patrón de zoom y conservar el renderizado PDF existente. Abrir una página distinta de la primera y comprobar el índice. El reconocimiento OCR pertenece a Cristopher.
-
-- [x] **5. Buscar en el libro** en `Busqueda.storyboard` · [`BookSearchViewController`](../Margen/Views/BookSearchViewController.swift)
-
-  Recibir documentID, context e initialQuery opcional. Conectar UISearchBar y tabla. Revisar búsqueda inicial, resultados vacíos y teclado. onJump devuelve UUID de párrafo y NSRange. Confirmar que el salto selecciona la coincidencia correcta.
-
-- [x] **6. Contenidos y marcadores** en `Contenidos.storyboard` · [`ReaderContentsViewController`](../Margen/Views/ReaderContentsViewController.swift)
-
-  Mostrar sections, currentIndex, bookmarks y annotations. Mantener onSelect, onSelectBookmark, onSelectAnnotation y onDeleteAnnotation. Respetar el Bool que confirma la eliminación. Probar listas vacías, salto a marcador y apertura del detalle de nota.
-
-- [x] **7. Narración** en `Narracion.storyboard` · [`ReaderFolioViewController`](../Margen/Views/ReaderFolioViewController.swift)
-
-  Recibir document y onFollowChange. Conservar la presentación del libro, seguimiento y onClose. Verificar que cambiar el interruptor actualiza el lector y cerrar recupera la lectura. La preparación del audio completo se gestiona en Audio del libro.
-
-## Cómo entregar una pantalla
-
-Para cada escena, indicar a Cristopher el storyboard, ID, parámetros y acciones disponibles. Por ejemplo, para editar una nota, el lector entrega el texto actual, el editor devuelve el texto guardado y el lector persiste el cambio. No crear una segunda escritura desde el botón.
-
-Revisar también [Narración](../MargenTests/ReaderFolioTests.swift) y [navegación del lector](../MargenTests/ReaderNavigationTests.swift).
-
-## Registro de entrega
-
-Siete implementaciones conectadas en la rama Villa. Las casillas señalan implementación de la escena. La validación nativa y la aceptación visual se documentan en la tabla de integración.
-
-| Escena | Revisión Git y entorno | Recorrido | Resultado y evidencia |
-| --- | --- | --- | --- |
-
-
-## Integración en codex/villa-storyboards
-
-El 15 de diciembre, Villa autorizó completar la integración en su rama y
-publicarla como PR en borrador para validación en GitHub Actions. La base es
-`d3a3abad93c93ed1e93a2505f9d9fe3aa6144385`.
-
-Se extrajeron únicamente sus siete clases de ReaderSheets.swift,
-ReaderBlockViews.swift y PDFSupportControllers.swift. Las clases ajenas
-permanecen en sus archivos. Se registraron los recursos en Xcode y el lector
-utiliza creadores `fromStoryboard` con dependencias explícitas. Se conservan
-los inicializadores anteriores mediante XIB para las pruebas y rutas previas.
-
-| Pantalla | Storyboard | Controlador | Implementación | Validación | Commit |
+| Pantalla | Storyboard | Controlador | Implementación | Validación comprobada | Commit |
 | --- | --- | --- | --- | --- | --- |
-| Editor | Notas | NoteEditorViewController | Conectada desde lector | Contratos nativos aprobados, manual pendiente | 1eb65e7 |
-| Detalle | Notas | ReaderNoteDetailViewController | Conectada desde lector | Contratos nativos aprobados, manual pendiente | 1eb65e7 |
-| Imagen | Visualizadores | ImagePreviewViewController | Conectada desde bloque EPUB | Contratos nativos aprobados, manual pendiente | 1eb65e7 |
-| PDF | Visualizadores | PDFPageImageViewController | Conectada desde lector | Contratos nativos aprobados, manual pendiente | 1eb65e7 |
-| Buscar | Busqueda | BookSearchViewController | Conectada desde lector | Contratos nativos aprobados, manual pendiente | 1eb65e7 |
-| Contenidos | Contenidos | ReaderContentsViewController | Conectada desde lector | Contratos nativos aprobados, manual pendiente | 1eb65e7 |
-| Narración | Narracion | ReaderFolioViewController | Conectada desde lector | Contratos nativos aprobados, manual pendiente | 1eb65e7 |
+| Editor de notas | [Notas.storyboard](../Margen/Views/Notas.storyboard) | [NoteEditorViewController](../Margen/Views/NoteEditorViewController.swift) | Implementada y conectada | 17/17 Villa y 44/44 enfocadas, iOS18.5 | 20ebcfd |
+| Detalle de nota | [Notas.storyboard](../Margen/Views/Notas.storyboard) | [ReaderNoteDetailViewController](../Margen/Views/ReaderNoteDetailViewController.swift) | Implementada y conectada | 17/17 Villa y 44/44 enfocadas, iOS18.5 | 20ebcfd |
+| Vista previa de imagen | [Visualizadores.storyboard](../Margen/Views/Visualizadores.storyboard) | [ImagePreviewViewController](../Margen/Views/ImagePreviewViewController.swift) | Implementada y conectada | 17/17 Villa y 44/44 enfocadas, iOS18.5 | 20ebcfd |
+| Página PDF | [Visualizadores.storyboard](../Margen/Views/Visualizadores.storyboard) | [PDFPageImageViewController](../Margen/Views/PDFPageImageViewController.swift) | Implementada y conectada | 17/17 Villa y 44/44 enfocadas, iOS18.5 | 20ebcfd |
+| Buscar en el libro | [Busqueda.storyboard](../Margen/Views/Busqueda.storyboard) | [BookSearchViewController](../Margen/Views/BookSearchViewController.swift) | Implementada y conectada | 17/17 Villa y 44/44 enfocadas, iOS18.5 | 20ebcfd |
+| Contenidos y marcadores | [Contenidos.storyboard](../Margen/Views/Contenidos.storyboard) | [ReaderContentsViewController](../Margen/Views/ReaderContentsViewController.swift) | Implementada y conectada | 17/17 Villa y 44/44 enfocadas, iOS18.5 | 20ebcfd |
+| Narración | [Narracion.storyboard](../Margen/Views/Narracion.storyboard) | [ReaderFolioViewController](../Margen/Views/ReaderFolioViewController.swift) | Implementada y conectada | 17/17 Villa y 44/44 enfocadas, iOS18.5 | 20ebcfd |
 
-Se añadieron nueve pruebas en VillaStoryboardTests.swift para cargar las escenas
-y comprobar sus contratos. Pasaron 9/9 pruebas de Villa y 36/36 de la selección nativa en iOS 26.5. Véase [la evidencia](villa-validacion.md). Las pruebas existentes siguen conservadas. La revisión
-estática se repite con `python scripts/check-villa-storyboards.py`.
+## Dependencias y callbacks
 
-Pendientes de aceptación nativa: apertura en Interface Builder, compilación,
-XCTest, capturas comparables, teclado, VoiceOver, texto grande y revisión óptica.
-No se modificaron Core Data, modelos, servicios REST, proveedores, OCR, AppTheme,
-Main.storyboard, Info.plist ni AppDelegate.
+- **Editor de notas:** note → onSave.
+- **Detalle de nota:** note, quote, canLocateQuote → editar/eliminar/saltar.
+- **Vista previa de imagen:** UIImage → cierre y zoom.
+- **Página PDF:** url, pageIndex → PDFKit y zoom.
+- **Buscar en el libro:** documentID, context, initialQuery → UUID y NSRange.
+- **Contenidos y marcadores:** sections, currentIndex, bookmarks, annotations → selección/eliminación Bool.
+- **Narración:** document, state → seguimiento y cierre.
+
+El editor entrega el texto una vez; no hace otra escritura Core Data.
+Cancelar conserva el contenido persistido. El detalle conserva la confirmación
+de eliminación y bloquea un salto a una cita no localizable. Contenidos respeta
+el Bool del borrado y actualiza su estado vacío al desaparecer la última nota.
+Buscar consulta los párrafos reales del documento; no usa resultados simulados.
+Narración mantiene el reproductor, los proveedores y la posición del lector.
+
+## Integración con el equipo
+
+La rama incorpora main `a43f007`, incluidas las entregas publicadas de Sebas y
+Cristopher. Se conserva su separación de archivos y su registro de recursos.
+En los archivos compartidos solo se cambian seis construcciones de destinos
+de Villa en ReaderViewController y una en ReaderBlockViews a sus factories.
+El proyecto suma los recursos de Villa una vez; conserva los recursos del equipo.
+
+Se mantienen los inicializadores anteriores y sus XIB de compatibilidad; una
+instancia utiliza un único recurso, no monta a la vez el XIB y el Storyboard.
+Los controles estáticos y restricciones están en Interface Builder. El estilo
+adaptativo, los estados, callbacks y componentes compartidos dinámicos permanecen
+en Swift, sin recrear por completo las escenas.
+
+Respecto a main integrado no se modifican Core Data, servicios, backend,
+AppTheme, AppDelegate, Info.plist, Main.storyboard, OCR ni las pantallas de los
+otros integrantes. No se ha fusionado esta rama en main.
+
+## Evidencia y alcance
+
+La [ejecución 49765217290](https://github.com/margen-app/margen/actions/runs/49765217290)
+aprobó compilación y 44/44 pruebas en iPhone16Pro, iOS18.5 y Xcode16.4;
+17/17 corresponden a Villa. La comprobación completa de `7ab0916`,
+[49770300226](https://github.com/margen-app/margen/actions/runs/49770300226),
+aprobó **240/240 iOS y 72/72 backend**, incluidas las 17 de Villa.
+Se exportaron y examinaron 40 comparativas de diez estados, a 320/402 puntos,
+claro y oscuro. Sus diferencias y límites se documentan en villa-validacion.md;
+no se declara una identidad píxel a píxel de todos los estados.
+En Xcode26.6/iOS26.5, la [ejecución 49773234297](https://github.com/margen-app/margen/actions/runs/49773234297)
+aprobó **44/44**, incluidas **17/17 Villa**, y produjo otras 40 comparativas
+que también se examinaron. Son 80 parejas entre ambas versiones del sistema.
+
+La revisión estática se reproduce con `python scripts/check-villa-storyboards.py`.
+El visor corrige un recorte geométrico presente también en el código original;
+esa diferencia intencional se explica en villa-fidelidad.md.
+La ejecución del simulador no acredita una prueba física con VoiceOver ni
+una sesión de edición en la interfaz gráfica de Xcode.

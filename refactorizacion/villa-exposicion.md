@@ -34,4 +34,7 @@
 
 ## Estado que puedo acreditar
 
-«La integración se preparó desde Windows y se compiló en el Mac remoto de GitHub. Las nueve pruebas del módulo pasaron en iOS 26.5, junto con las de navegación, anotaciones y Folio: 36 de 36. La aprobación visual y las comprobaciones de VoiceOver y teclado se registran por separado. La ficha de Villa contiene los enlaces a cada validación.»
+«La integración se preparó desde Windows y se valida en los Macs de GitHub Actions. Las pruebas cargan las escenas reales y comprueban sus conexiones, callbacks y estados. También se capturan las vistas originales y las migradas con el mismo tamaño y apariencia. Los resultados concretos están en villa-validacion.md; el simulador no acredita una prueba física con VoiceOver.»
+
+La [guía de estudio](villa-estudio.md) amplía esta explicación con las siete
+clases, ejemplos de IBOutlet e IBAction y preguntas probables del profesor.
