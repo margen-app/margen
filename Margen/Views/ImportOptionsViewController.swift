@@ -88,9 +88,25 @@ final class ImportOptionsViewController: UIViewController {
         configureReflow(stack: stack, toggleRow: toggleRow)
     }
 
+    override func viewWillLayoutSubviews() {
+        super.viewWillLayoutSubviews()
+        // UIStackView lays out the alignment rect, which can be smaller than the native switch frame.
+        let alignment = CGRect(origin: .zero, size: audioToggle.intrinsicContentSize)
+        let frame = audioToggle.frame(forAlignmentRect: alignment)
+        let horizontal = max(0, alignment.minX - frame.minX, frame.maxX - alignment.maxX)
+        let vertical = max(0, alignment.minY - frame.minY, frame.maxY - alignment.maxY)
+        let scale = max(traitCollection.displayScale, 1)
+        let horizontalInset = (ceil(horizontal * scale) + 1) / scale
+        let verticalInset = (ceil(vertical * scale) + 1) / scale
+        let margins = UIEdgeInsets(top: verticalInset, left: horizontalInset, bottom: verticalInset, right: horizontalInset)
+        if toggleRow.layoutMargins != margins { toggleRow.layoutMargins = margins }
+    }
+
     private func configureReflow(stack: UIStackView, toggleRow: UIStackView) {
         stack.setCustomSpacing(MargenTheme.Spacing.l, after: audioDetailLabel)
-        let stackedTitle = audioTitleLabel.widthAnchor.constraint(equalTo: toggleRow.widthAnchor)
+        toggleRow.insetsLayoutMarginsFromSafeArea = false
+        toggleRow.isLayoutMarginsRelativeArrangement = true
+        let stackedTitle = audioTitleLabel.widthAnchor.constraint(equalTo: toggleRow.layoutMarginsGuide.widthAnchor)
         let update = { (category: UIContentSizeCategory) in
             let stacked = category.isAccessibilityCategory
             toggleRow.axis = stacked ? .vertical : .horizontal

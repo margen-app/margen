@@ -16,7 +16,8 @@ en el target Margen. Los controladores reciben sus dependencias en sus
 inicializadores con `NSCoder`. Las pruebas comprueban el recurso compilado,
 el interruptor inicialmente apagado, las dos decisiones de audio, la
 cancelación, la reanudación y la apertura por UUID. Las capturas de ambas
-hojas se generan en claro, oscuro y texto grande.
+hojas se generan en claro, oscuro y texto grande. Opciones incluye el final
+del desplazamiento para comprobar el acceso a Importar y Cancelar.
 
 | Responsabilidad | Estado en la base | Trabajo concreto |
 | --- | --- | --- |
@@ -78,6 +79,7 @@ Referencias de comportamiento en [importación](../MargenTests/ImportAndMigratio
 | --- | --- | --- | --- |
 | Inicio, Biblioteca, Cuenta y Mi Repaso | `0a93584` · Xcode 26.6, iPhone 17 Pro, iOS 26.5 | Arranque, navegación, Cuenta, estados vacíos y texto grande | 216 XCTest y 72 pruebas de backend aprobadas. Canvas pendiente. [Full de referencia](https://github.com/margen-app/margen/actions/runs/49613737978) |
 | Opciones y Progreso | Integración final del PR #26 | Registro en el target, carga desde Biblioteca, selección de audio, cancelación, reanudación y apertura por UUID | XCTest y galería de simulador por revisión en los [checks del PR #26](https://github.com/margen-app/margen/pull/26/checks). Revisión gráfica del canvas pendiente. |
+| Opciones y Progreso | `207310c` · iOS 26.5 | Ambas hojas cargaron desde el Storyboard compilado. Pasaron los recorridos de Biblioteca, consentimiento, cancelación, reanudación y apertura. | La revisión detectó dos aserciones de geometría del interruptor en tamaño de texto normal. El ajuste posterior reserva el espacio que el marco nativo extiende fuera de su rectángulo de alineación. [Ejecución de diagnóstico](https://github.com/margen-app/margen/actions/runs/49714300974) |
 | Cuestionario | `a833511` · Xcode 16.4, iOS 18.5 | Selección, cambio de fase y consentimiento | Compiló y ejecutó 216 XCTest. Se reprodujo un exceso del marco del interruptor por redondeo y se detectó que la selección anterior seguía montada al mostrar Consentimiento. La revisión posterior corrige ambos puntos y mantiene las aserciones. [Ejecución](https://github.com/margen-app/margen/actions/runs/49664782246) |
 | Cuestionario | `cfe4b80` · Xcode 16.4, iOS 18.5 y Xcode 26.6, iOS 26.5 | Selección, consentimiento, preguntas, resultado y retorno desde cita | 216/216 en iOS 18.5. En iOS 26 pasó Repaso y hubo un caso fallido en la guía de línea del lector. La galería permitió detectar un símbolo ausente en la tarjeta de cita y corregirlo en una revisión posterior. [iOS 18.5](https://github.com/margen-app/margen/actions/runs/49666931947) · [iOS 26](https://github.com/margen-app/margen/actions/runs/49670528646) |
 | Cinco vistas activas de Sebas | `ebc6dbe` · Xcode 26.6, iOS 26.5 | Repaso, símbolo de cita, Inicio, Biblioteca, Cuenta y Mi Repaso | 216 XCTest, 72 pruebas backend y 95 capturas. También aprobó la captura de la guía de línea. [Full iOS 26](https://github.com/margen-app/margen/actions/runs/49707966282) |

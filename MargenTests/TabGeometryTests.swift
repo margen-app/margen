@@ -3102,9 +3102,24 @@ final class IntegratedOfflineCaptureTests: XCTestCase {
                         XCTAssertFalse(toggle.isOn)
                         XCTAssertFalse(row.hasAmbiguousLayout)
                         XCTAssertEqual(row.axis, textSize.isAccessibilityCategory ? .vertical : .horizontal)
-                        XCTAssertTrue(row.bounds.insetBy(dx: -1, dy: -1).contains(toggle.convert(toggle.bounds, to: row)))
+                        let toggleFrame = toggle.convert(toggle.bounds, to: row)
+                        XCTAssertTrue(row.bounds.insetBy(dx: -1, dy: -1).contains(toggleFrame),
+                                      "Switch frame \(toggleFrame) exceeds the row \(row.bounds)")
                         XCTAssertGreaterThanOrEqual(confirm.bounds.height, 44)
                         XCTAssertEqual(row.traitCollection.userInterfaceStyle, appearance)
+                    }
+                    if textSize.isAccessibilityCategory {
+                        let confirm = try view("Importacion.Opciones.Confirmar", in: options.view)
+                        let cancel = try view("Importacion.Opciones.Cancelar", in: options.view)
+                        let scroll = try XCTUnwrap(confirm.superview?.superview as? UIScrollView)
+                        let bottom = scroll.contentSize.height - scroll.bounds.height + scroll.adjustedContentInset.bottom
+                        XCTAssertGreaterThan(bottom, 0)
+                        scroll.setContentOffset(CGPoint(x: scroll.contentOffset.x, y: bottom), animated: false)
+                        try await self.capture("MargenOffline-importacion-opciones-texto-grande-acciones", window: window) {
+                            let visible = scroll.bounds.inset(by: scroll.adjustedContentInset)
+                            XCTAssertTrue(visible.contains(confirm.convert(confirm.bounds, to: scroll)))
+                            XCTAssertTrue(visible.contains(cancel.convert(cancel.bounds, to: scroll)))
+                        }
                     }
                 }
 

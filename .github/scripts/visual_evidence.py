@@ -73,7 +73,9 @@ V8_3 = {f"MargenOffline-v8-3-{screen}-{appearance}"
         for appearance in ("claro", "oscuro")}
 IMPORT_STORYBOARD = {f"MargenOffline-importacion-{screen}-{variant}"
                      for screen in ("opciones", "progreso")
-                     for variant in ("claro", "oscuro", "texto-grande")}
+                     for variant in ("claro", "oscuro", "texto-grande")} | {
+    "MargenOffline-importacion-opciones-texto-grande-acciones",
+}
 DIAGNOSTIC_MODES = {"reader-regressions", "reader-experience"}
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 CAPTURE_CAPTION = re.compile(
