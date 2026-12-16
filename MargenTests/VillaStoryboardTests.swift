@@ -283,7 +283,10 @@ extension VillaStoryboardTests {
         let changed = try XCTUnwrap(cancel.value(forKey: "textView") as? UITextView)
         changed.text = "Edición descartada"
         cancel.perform(NSSelectorFromString("cancelEditing"))
-        await villaSettle(0.5)
+        let deadline = Date().addingTimeInterval(5)
+        while root.presentedViewController != nil && Date() < deadline {
+            await villaSettle(0.05)
+        }
         XCTAssertEqual(saved, expected)
         XCTAssertNil(root.presentedViewController)
     }
@@ -387,6 +390,26 @@ extension VillaStoryboardTests {
         controller.loadViewIfNeeded()
         XCTAssertEqual(controller.view.gestureRecognizers?.compactMap { $0 as? UITapGestureRecognizer }.count, 1)
         XCTAssertFalse(controller.view.subviews.contains { $0 is UIButton })
+    }
+
+    func testImagePreviewFitsTheWholeImageAndCanZoomInBothOrientations() async throws {
+        for size in [CGSize(width: 180, height: 280), CGSize(width: 280, height: 180)] {
+            let image = UIGraphicsImageRenderer(size: size).image { ctx in
+                UIColor.orange.setFill(); ctx.fill(CGRect(origin: .zero, size: size))
+            }
+            let preview = ImagePreviewViewController.fromStoryboard(image: image)
+            _ = try await renderVilla(preview, width: 320, theme: .dark)
+            let scroll = try XCTUnwrap(preview.value(forKey: "scrollView") as? UIScrollView)
+            let view = try XCTUnwrap(preview.value(forKey: "imageView") as? UIImageView)
+            XCTAssertEqual(view.frame.minX, 0, accuracy: 1)
+            XCTAssertEqual(view.frame.minY, 0, accuracy: 1)
+            XCTAssertEqual(view.bounds.size, scroll.bounds.size)
+            scroll.setZoomScale(2, animated: false)
+            XCTAssertEqual(scroll.zoomScale, 2, accuracy: 0.01)
+            XCTAssertGreaterThan(scroll.contentSize.width, scroll.bounds.width)
+            scroll.setZoomScale(1, animated: false)
+            XCTAssertEqual(scroll.zoomScale, 1, accuracy: 0.01)
+        }
     }
 
     private func villaSettle(_ seconds: Double) async {
