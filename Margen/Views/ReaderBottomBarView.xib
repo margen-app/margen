@@ -1,0 +1,42 @@
+<?xml version='1.0' encoding='utf-8'?>
+<document type="com.apple.InterfaceBuilder3.CocoaTouch.XIB" version="3.0" toolsVersion="23094" targetRuntime="iOS.CocoaTouch" propertyAccessControl="none" useAutolayout="YES" useTraitCollections="YES" colorMatched="YES" useSafeAreas="YES">
+    <device id="retina6_12" orientation="portrait" appearance="light" />
+    <dependencies>
+        <deployment identifier="iOS" />
+        <plugIn identifier="com.apple.InterfaceBuilder.IBCocoaTouchPlugin" version="23085" />
+        <capability name="documents saved in the Xcode 8 format" minToolsVersion="8.0" />
+    </dependencies>
+    <objects>
+        <placeholder placeholderIdentifier="IBFilesOwner" id="-1" userLabel="File's Owner" customClass="ReaderBottomBarView" customModule="Margen">
+            <connections>
+                <outlet property="contentStack" destination="bottom-content" id="ReaderBottomBarView-out-0" />
+                <outlet property="errorRow" destination="bottom-error" id="ReaderBottomBarView-out-1" />
+                <outlet property="playerRow" destination="bottom-player" id="ReaderBottomBarView-out-2" />
+                <outlet property="selectedActionsRow" destination="bottom-selected" id="ReaderBottomBarView-out-3" />
+                <outlet property="indicatorRow" destination="bottom-indicator" id="ReaderBottomBarView-out-4" />
+            </connections>
+        </placeholder>
+        <placeholder placeholderIdentifier="IBFirstResponder" id="-2" userLabel="First Responder" />
+        <view contentMode="scaleToFill" id="ReaderBottomBarView-root">
+            <rect key="frame" x="0.0" y="0.0" width="393" height="220" />
+            <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES" />
+            <subviews>
+                <stackView id="bottom-content" translatesAutoresizingMaskIntoConstraints="NO" axis="vertical" alignment="fill" spacing="4" distribution="fill">
+                    <subviews>
+                        <view id="bottom-error" translatesAutoresizingMaskIntoConstraints="NO" customClass="ReaderSpeechErrorRow" customModule="Margen" />
+                        <view id="bottom-player" translatesAutoresizingMaskIntoConstraints="NO" customClass="ReaderPlayerBarView" customModule="Margen" />
+                        <view id="bottom-selected" translatesAutoresizingMaskIntoConstraints="NO" customClass="ReaderSelectedActionsRow" customModule="Margen" />
+                        <view id="bottom-indicator" translatesAutoresizingMaskIntoConstraints="NO" customClass="ReaderPageIndicatorView" customModule="Margen" />
+                    </subviews>
+                </stackView>
+            </subviews>
+            <constraints>
+                <constraint firstItem="bottom-content" firstAttribute="top" secondItem="ReaderBottomBarView-root" secondAttribute="top" id="ReaderBottomBarView-pin-0" constant="0" />
+                <constraint firstItem="bottom-content" firstAttribute="leading" secondItem="ReaderBottomBarView-root" secondAttribute="leading" id="ReaderBottomBarView-pin-1" constant="0" />
+                <constraint firstItem="bottom-content" firstAttribute="trailing" secondItem="ReaderBottomBarView-root" secondAttribute="trailing" id="ReaderBottomBarView-pin-2" constant="0" />
+                <constraint firstItem="bottom-content" firstAttribute="bottom" secondItem="ReaderBottomBarView-root" secondAttribute="bottom" id="ReaderBottomBarView-pin-3" constant="0" />
+            </constraints>
+            <point key="canvasLocation" x="100" y="100" />
+        </view>
+    </objects>
+</document>

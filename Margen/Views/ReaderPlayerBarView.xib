@@ -1,0 +1,141 @@
+<?xml version='1.0' encoding='utf-8'?>
+<document type="com.apple.InterfaceBuilder3.CocoaTouch.XIB" version="3.0" toolsVersion="23094" targetRuntime="iOS.CocoaTouch" propertyAccessControl="none" useAutolayout="YES" useTraitCollections="YES" colorMatched="YES" useSafeAreas="YES">
+    <device id="retina6_12" orientation="portrait" appearance="light" />
+    <dependencies>
+        <deployment identifier="iOS" />
+        <plugIn identifier="com.apple.InterfaceBuilder.IBCocoaTouchPlugin" version="23085" />
+        <capability name="documents saved in the Xcode 8 format" minToolsVersion="8.0" />
+        <capability name="Safe area layout guides" minToolsVersion="9.0" />
+    </dependencies>
+    <objects>
+        <placeholder placeholderIdentifier="IBFilesOwner" id="-1" userLabel="File's Owner" customClass="ReaderPlayerBarView" customModule="Margen">
+            <connections>
+                <outlet property="stack" destination="player-stack" id="ReaderPlayerBarView-out-0" />
+                <outlet property="details" destination="player-details" id="ReaderPlayerBarView-out-1" />
+                <outlet property="metadata" destination="player-metadata" id="ReaderPlayerBarView-out-2" />
+                <outlet property="statusLabel" destination="player-status" id="ReaderPlayerBarView-out-3" />
+                <outlet property="timelineRow" destination="player-timeline-row" id="ReaderPlayerBarView-out-4" />
+                <outlet property="timeline" destination="player-timeline" id="ReaderPlayerBarView-out-5" />
+                <outlet property="elapsedLabel" destination="player-elapsed" id="ReaderPlayerBarView-out-6" />
+                <outlet property="remainingLabel" destination="player-remaining" id="ReaderPlayerBarView-out-7" />
+                <outlet property="speedButton" destination="player-speed" id="ReaderPlayerBarView-out-8" />
+                <outlet property="speedRow" destination="player-speed-row" id="ReaderPlayerBarView-out-9" />
+                <outlet property="transport" destination="player-transport" id="ReaderPlayerBarView-out-10" />
+                <outlet property="skipBackButton" destination="player-back" id="ReaderPlayerBarView-out-11" />
+                <outlet property="playPauseButton" destination="player-play" id="ReaderPlayerBarView-out-12" />
+                <outlet property="skipForwardButton" destination="player-forward" id="ReaderPlayerBarView-out-13" />
+                <outlet property="stopButton" destination="player-stop" id="ReaderPlayerBarView-out-14" />
+                <outlet property="cardLeading" destination="ReaderPlayerBarView-pin-1" id="player-outlet-cardLeading" />
+                <outlet property="cardTrailing" destination="ReaderPlayerBarView-pin-2" id="player-outlet-cardTrailing" />
+                <outlet property="speedWidth" destination="player-speed-layout-width" id="reader-outlet-speedWidth" />
+                <outlet property="elapsedWidth" destination="player-elapsed-layout-width" id="reader-outlet-elapsedWidth" />
+                <outlet property="remainingWidth" destination="player-remaining-layout-width" id="reader-outlet-remainingWidth" />
+                <outlet property="playWidth" destination="player-play-layout-width" id="reader-outlet-playWidth" />
+                <outlet property="playHeight" destination="player-play-layout-height" id="reader-outlet-playHeight" />
+            </connections>
+        </placeholder>
+        <placeholder placeholderIdentifier="IBFirstResponder" id="-2" userLabel="First Responder" />
+        <view contentMode="scaleToFill" id="ReaderPlayerBarView-root">
+            <rect key="frame" x="0.0" y="0.0" width="393" height="180" />
+            <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES" />
+            <subviews>
+                <stackView id="player-stack" translatesAutoresizingMaskIntoConstraints="NO" axis="vertical" alignment="fill" spacing="0" distribution="fill" layoutMarginsRelativeArrangement="YES">
+                    <subviews>
+                        <stackView id="player-details" translatesAutoresizingMaskIntoConstraints="NO" axis="horizontal" alignment="center" spacing="8" distribution="fill">
+                            <subviews>
+                                <stackView id="player-metadata" translatesAutoresizingMaskIntoConstraints="NO" axis="vertical" alignment="fill" spacing="2" distribution="fill">
+                                    <subviews>
+                                        <label opaque="NO" adjustsFontSizeToFit="NO" id="player-status" translatesAutoresizingMaskIntoConstraints="NO" numberOfLines="1" adjustsFontForContentSizeCategory="YES" text="Reproduciendo fragmento" />
+                                        <view id="player-timeline-row" translatesAutoresizingMaskIntoConstraints="NO">
+                                            <subviews>
+                                                <stackView id="player-timeline" translatesAutoresizingMaskIntoConstraints="NO" axis="horizontal" alignment="center" spacing="8" distribution="fill">
+                                                    <subviews>
+                                                        <label opaque="NO" adjustsFontSizeToFit="NO" id="player-elapsed" translatesAutoresizingMaskIntoConstraints="NO" numberOfLines="1" adjustsFontForContentSizeCategory="YES">
+                                                            <constraints>
+                                                                <constraint firstAttribute="width" constant="0" id="player-elapsed-layout-width" />
+                                                            </constraints>
+                                                        </label>
+                                                        <label opaque="NO" adjustsFontSizeToFit="NO" id="player-remaining" translatesAutoresizingMaskIntoConstraints="NO" numberOfLines="1" adjustsFontForContentSizeCategory="YES">
+                                                            <constraints>
+                                                                <constraint firstAttribute="width" constant="0" id="player-remaining-layout-width" />
+                                                            </constraints>
+                                                        </label>
+                                                    </subviews>
+                                                </stackView>
+                                            </subviews>
+                                            <constraints>
+                                                <constraint firstItem="player-timeline" firstAttribute="top" secondItem="player-timeline-row" secondAttribute="top" id="player-timeline-row-inner-0" />
+                                                <constraint firstItem="player-timeline" firstAttribute="leading" secondItem="player-timeline-row" secondAttribute="leading" id="player-timeline-row-inner-1" />
+                                                <constraint firstItem="player-timeline" firstAttribute="trailing" secondItem="player-timeline-row" secondAttribute="trailing" id="player-timeline-row-inner-2" relation="lessThanOrEqual" />
+                                                <constraint firstItem="player-timeline" firstAttribute="bottom" secondItem="player-timeline-row" secondAttribute="bottom" id="player-timeline-row-inner-3" />
+                                            </constraints>
+                                        </view>
+                                    </subviews>
+                                </stackView>
+                                <button id="player-speed" translatesAutoresizingMaskIntoConstraints="NO" buttonType="system">
+                                    <state key="normal" title="1×" />
+                                    <constraints>
+                                        <constraint firstAttribute="height" constant="44" id="player-speed-layout-height" relation="greaterThanOrEqual" />
+                                        <constraint firstAttribute="width" constant="44" id="player-speed-layout-width" />
+                                    </constraints>
+                                </button>
+                            </subviews>
+                        </stackView>
+                        <stackView id="player-speed-row" translatesAutoresizingMaskIntoConstraints="NO" axis="horizontal" alignment="center" spacing="0" distribution="fill" hidden="YES">
+                            <subviews>
+                                <view id="player-spacer" translatesAutoresizingMaskIntoConstraints="NO" />
+                            </subviews>
+                        </stackView>
+                        <stackView id="player-transport" translatesAutoresizingMaskIntoConstraints="NO" axis="horizontal" alignment="center" spacing="4" distribution="equalSpacing">
+                            <subviews>
+                                <button id="player-back" translatesAutoresizingMaskIntoConstraints="NO" buttonType="system">
+                                    <state key="normal" image="gobackward.15" catalog="system" />
+                                    <constraints>
+                                        <constraint firstAttribute="width" constant="44" id="player-back-layout-width" />
+                                        <constraint firstAttribute="height" constant="44" id="player-back-layout-height" />
+                                    </constraints>
+                                </button>
+                                <button id="player-play" translatesAutoresizingMaskIntoConstraints="NO" buttonType="system">
+                                    <state key="normal" image="play.fill" catalog="system" />
+                                    <constraints>
+                                        <constraint firstAttribute="width" constant="48" id="player-play-layout-width" />
+                                        <constraint firstAttribute="height" constant="48" id="player-play-layout-height" />
+                                    </constraints>
+                                </button>
+                                <button id="player-forward" translatesAutoresizingMaskIntoConstraints="NO" buttonType="system">
+                                    <state key="normal" image="goforward.15" catalog="system" />
+                                    <constraints>
+                                        <constraint firstAttribute="width" constant="44" id="player-forward-layout-width" />
+                                        <constraint firstAttribute="height" constant="44" id="player-forward-layout-height" />
+                                    </constraints>
+                                </button>
+                                <button id="player-stop" translatesAutoresizingMaskIntoConstraints="NO" buttonType="system">
+                                    <state key="normal" image="xmark" catalog="system" />
+                                    <constraints>
+                                        <constraint firstAttribute="width" constant="44" id="player-stop-layout-width" />
+                                        <constraint firstAttribute="height" constant="44" id="player-stop-layout-height" />
+                                    </constraints>
+                                </button>
+                            </subviews>
+                        </stackView>
+                    </subviews>
+                    <edgeInsets key="layoutMargins" top="3" left="14" bottom="8" right="14" />
+                </stackView>
+            </subviews>
+            <constraints>
+                <constraint firstItem="player-stack" firstAttribute="top" secondItem="ReaderPlayerBarView-root" secondAttribute="top" id="ReaderPlayerBarView-pin-0" constant="6" />
+                <constraint firstItem="player-stack" firstAttribute="leading" secondItem="ReaderPlayerBarView-safe" secondAttribute="leading" id="ReaderPlayerBarView-pin-1" constant="16" />
+                <constraint firstItem="player-stack" firstAttribute="trailing" secondItem="ReaderPlayerBarView-safe" secondAttribute="trailing" id="ReaderPlayerBarView-pin-2" constant="-16" />
+                <constraint firstItem="player-stack" firstAttribute="bottom" secondItem="ReaderPlayerBarView-root" secondAttribute="bottom" id="ReaderPlayerBarView-pin-3" constant="-2" priority="999" />
+            </constraints>
+            <point key="canvasLocation" x="100" y="100" />
+            <viewLayoutGuide key="safeArea" id="ReaderPlayerBarView-safe" />
+        </view>
+    </objects>
+    <resources>
+        <image name="gobackward.15" catalog="system" width="128" height="128" />
+        <image name="play.fill" catalog="system" width="128" height="128" />
+        <image name="goforward.15" catalog="system" width="128" height="128" />
+        <image name="xmark" catalog="system" width="128" height="128" />
+    </resources>
+</document>

@@ -118,3 +118,16 @@ Para nuevas entregas, usar los modos existentes del
 iOS, tema y tamaño de texto. Comparar antes y después con los mismos datos y
 entorno. Revisar las capturas y la navegación además del resultado de XCTest.
 La aprobación de pruebas no acredita igualdad visual de las 21 escenas.
+
+## Nueva preparación local de Cristopher
+
+La [preparación sobre d3a3aba](plan-cristopher.md) recuperó los tres ZIP fuera
+del árbol de fuentes. Se comprobaron sus tres SHA-256, los 34 recursos de los
+manifiestos internos y los 22 XML de interfaz. Los tres parches pasaron
+individualmente `git apply --check` antes de extraer clases; no se aplicaron.
+
+La separación posterior conserva los cuerpos de nueve clases y los puntos de
+presentación. Las fuentes están registradas una vez. La comprobación estática
+no resuelve los fallos históricos de CI ni verifica los borradores en ejecución.
+No se ejecutaron compilaciones, XCTest, capturas ni GitHub Actions en esta
+entrega. El diff sigue local, sin commit ni publicación.
