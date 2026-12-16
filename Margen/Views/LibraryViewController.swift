@@ -698,7 +698,7 @@ extension LibraryViewController: UIDocumentPickerDelegate {
         }
         // The whole-book audio choice happens before the import starts, with
         // a plain statement of what would be sent. Default: off.
-        let options = ImportOptionsViewController(fileName: url.lastPathComponent)
+        let options = ImportOptionsViewController.instantiate(fileName: url.lastPathComponent)
         options.onConfirm = { [weak self] wantsBookAudio in
             guard let self else { return }
             if self.importer.start(url: url, context: self.context, wantsBookAudio: wantsBookAudio) {

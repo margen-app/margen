@@ -11,6 +11,43 @@ final class TabGeometryTests: XCTestCase {
     private let widths: [CGFloat] = [320, 375, 390, 393, 402, 430, 700]
     private let categories: [UIContentSizeCategory] = [.large, .accessibilityExtraExtraExtraLarge]
 
+    func testImportOptionsStartsOffAndReturnsOneDecision() async throws {
+        let host = UIViewController()
+        try await withCaptureWindow(root: host) { window in
+            let decisions: [Bool?] = [false, true, nil]
+            for choice in decisions {
+                let options = ImportOptionsViewController.instantiate(fileName: "Ejemplo.epub")
+                var confirmed: [Bool] = []
+                var cancelled = 0
+                options.onConfirm = { confirmed.append($0) }
+                options.onCancel = { cancelled += 1 }
+                let navigation = UINavigationController(rootViewController: options)
+                host.present(navigation, animated: false)
+                try await waitForCapture("Import options presented") {
+                    options.viewIfLoaded?.window === window && !navigation.isBeingPresented
+                }
+                let toggle = try XCTUnwrap(view("Importacion.Opciones.Audio", in: options.view) as? UISwitch)
+                XCTAssertFalse(toggle.isOn)
+
+                let action: String
+                if let choice {
+                    toggle.setOn(choice, animated: false)
+                    action = "Importacion.Opciones.Confirmar"
+                } else {
+                    action = "Importacion.Opciones.Cancelar"
+                }
+                let button = try XCTUnwrap(view(action, in: options.view) as? UIButton)
+                button.sendActions(for: .primaryActionTriggered)
+                try await waitForCapture("Import option dismissed") {
+                    host.presentedViewController == nil && (!confirmed.isEmpty || cancelled > 0)
+                }
+
+                XCTAssertEqual(confirmed, choice.map { [$0] } ?? [])
+                XCTAssertEqual(cancelled, choice == nil ? 1 : 0)
+            }
+        }
+    }
+
     func testInicioColumnAndShortcutsFitBothConstructionPaths() async throws {
         let savedPlace = "THE FULL PROJECT GUTENBERG LICENSE"
         for hasDocuments in [false, true] {
