@@ -165,6 +165,8 @@ final class BookSearchViewController: UIViewController, UISearchBarDelegate, UIT
 
     func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
         let cell = tableView.dequeueReusableCell(withIdentifier: "ReaderTextCell", for: indexPath)
+        // Search results had no disclosure accessory in the original UIKit view.
+        cell.accessoryType = .none
         cell.backgroundColor = .clear
         let result = results[indexPath.row]
         var configuration = UIListContentConfiguration.subtitleCell()

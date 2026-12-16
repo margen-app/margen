@@ -19,7 +19,7 @@
                         <subviews>
                             <searchBar placeholder="Palabra o frase" searchBarStyle="minimal" contentMode="redraw" translatesAutoresizingMaskIntoConstraints="NO" id="villa-4-mgn-xib-004">
                                 <rect key="frame" x="8" y="59" width="377" height="56" />
-                                <color key="tintColor" red="0.45490196" green="0.31372549" blue="0.50196078" alpha="1" colorSpace="custom" customColorSpace="sRGB" />
+                                <color key="tintColor" name="MargenMarginal" />
                                 <textInputTraits key="textInputTraits" returnKeyType="search" />
                                 <connections>
                                     <outlet property="delegate" destination="villa-4-controller" id="villa-4-mgn-xib-006" />
@@ -28,7 +28,7 @@
                             <tableView style="plain" dataMode="prototypes" separatorStyle="default" rowHeight="-1" estimatedRowHeight="60" clipsSubviews="YES" keyboardDismissMode="onDrag" translatesAutoresizingMaskIntoConstraints="NO" id="villa-4-mgn-xib-010">
                                 <rect key="frame" x="20" y="115" width="353" height="703" />
                                 <color key="backgroundColor" red="0.00000000" green="0.00000000" blue="0.00000000" alpha="0" colorSpace="custom" customColorSpace="sRGB" />
-                                <color key="separatorColor" red="0.85098039" green="0.78431373" blue="0.85882353" alpha="1" colorSpace="custom" customColorSpace="sRGB" />
+                                <color key="separatorColor" name="MargenRule" />
                                 <connections>
                                     <outlet property="dataSource" destination="villa-4-controller" id="villa-4-mgn-xib-011" />
                                     <outlet property="delegate" destination="villa-4-controller" id="villa-4-mgn-xib-012" />
@@ -46,13 +46,13 @@
                                             </imageView>
                                             <label opaque="NO" text="Busca en el libro" lineBreakMode="wordWrap" numberOfLines="0" textAlignment="center" adjustsFontForContentSizeCategory="YES" translatesAutoresizingMaskIntoConstraints="NO" id="villa-4-mgn-xib-026">
                                                 <rect key="frame" x="0" y="34" width="313" height="22" />
-                                                <fontDescription key="fontDescription" type="boldSystem" pointSize="17" />
-                                                <color key="textColor" red="0.14901961" green="0.12941176" blue="0.12549020" alpha="1" colorSpace="custom" customColorSpace="sRGB" />
+                                                <fontDescription key="fontDescription" pointSize="17" name="PlusJakartaSans-Bold" family="Plus Jakarta Sans" />
+                                                <color key="textColor" name="MargenText" />
                                             </label>
                                             <label opaque="NO" text="Escribe una palabra o frase para buscar." lineBreakMode="wordWrap" numberOfLines="0" textAlignment="center" adjustsFontForContentSizeCategory="YES" translatesAutoresizingMaskIntoConstraints="NO" id="villa-4-mgn-xib-027">
                                                 <rect key="frame" x="0" y="66" width="313" height="31" />
                                                 <fontDescription key="fontDescription" pointSize="15" name="PlusJakartaSans-Regular" family="Plus Jakarta Sans" />
-                                                <color key="textColor" red="0.38431373" green="0.33725490" blue="0.30588235" alpha="1" colorSpace="custom" customColorSpace="sRGB" />
+                                                <color key="textColor" name="MargenMuted" />
                                             </label>
                                         </subviews>
                                     </stackView>
@@ -135,6 +135,12 @@
         </namedColor>
         <namedColor name="MargenUmbralText">
             <color red="0.211765" green="0.145098" blue="0.117647" alpha="1" colorSpace="custom" customColorSpace="sRGB" />
+        </namedColor>
+        <namedColor name="MargenMarginal">
+            <color red="0.454902" green="0.313725" blue="0.501961" alpha="1.000000" colorSpace="custom" customColorSpace="sRGB" />
+        </namedColor>
+        <namedColor name="MargenMuted">
+            <color red="0.384314" green="0.337255" blue="0.305882" alpha="1.000000" colorSpace="custom" customColorSpace="sRGB" />
         </namedColor>
     </resources>
 </document>

@@ -19,9 +19,9 @@
                         <subviews>
                             <textView clipsSubviews="YES" contentMode="scaleToFill" multipleTouchEnabled="YES" text="Leí este fragmento y quiero guardar una nota." adjustsFontForContentSizeCategory="YES" translatesAutoresizingMaskIntoConstraints="NO" id="villa-0-mgn-xib-004">
                                 <rect key="frame" x="20" y="71" width="353" height="408" />
-                                <color key="backgroundColor" red="1.00000000" green="1.00000000" blue="1.00000000" alpha="1" colorSpace="custom" customColorSpace="sRGB" />
-                                <color key="textColor" red="0.14901961" green="0.12941176" blue="0.12549020" alpha="1" colorSpace="custom" customColorSpace="sRGB" />
-                                <color key="tintColor" red="0.45490196" green="0.31372549" blue="0.50196078" alpha="1" colorSpace="custom" customColorSpace="sRGB" />
+                                <color key="backgroundColor" name="MargenSurface" />
+                                <color key="textColor" name="MargenText" />
+                                <color key="tintColor" name="MargenMarginal" />
                                 <fontDescription key="fontDescription" pointSize="17" name="PlusJakartaSans-Regular" family="Plus Jakarta Sans" />
                                 <textInputTraits key="textInputTraits" autocapitalizationType="sentences" />
                             </textView>
@@ -75,14 +75,14 @@
                                             <label opaque="NO" text="Me quiero quedar con esta idea para volver más tarde." lineBreakMode="wordWrap" numberOfLines="0" textAlignment="natural" adjustsFontForContentSizeCategory="YES" translatesAutoresizingMaskIntoConstraints="NO" id="villa-1-mgn-xib-013">
                                                 <rect key="frame" x="0" y="0" width="353" height="48" />
                                                 <fontDescription key="fontDescription" pointSize="20" name="PlusJakartaSans-Regular" family="Plus Jakarta Sans" />
-                                                <color key="textColor" red="0.14901961" green="0.12941176" blue="0.12549020" alpha="1" colorSpace="custom" customColorSpace="sRGB" />
+                                                <color key="textColor" name="MargenText" />
                                             </label>
                                             <stackView opaque="NO" axis="horizontal" spacing="12" translatesAutoresizingMaskIntoConstraints="NO" id="villa-1-mgn-xib-015">
                                                 <rect key="frame" x="0" y="72" width="353" height="73" />
                                                 <subviews>
                                                     <view opaque="NO" translatesAutoresizingMaskIntoConstraints="NO" id="villa-1-mgn-xib-017">
                                                         <rect key="frame" x="0" y="0" width="2" height="73" />
-                                                        <color key="backgroundColor" red="0.45490196" green="0.31372549" blue="0.50196078" alpha="1" colorSpace="custom" customColorSpace="sRGB" />
+                                                        <color key="backgroundColor" name="MargenMarginal" />
                                                         <constraints>
                                                             <constraint firstAttribute="width" constant="2" id="villa-1-mgn-xib-018" />
                                                         </constraints>
@@ -92,13 +92,13 @@
                                                         <subviews>
                                                             <label opaque="NO" text="Fragmento guardado" lineBreakMode="wordWrap" numberOfLines="0" textAlignment="natural" adjustsFontForContentSizeCategory="YES" translatesAutoresizingMaskIntoConstraints="NO" id="villa-1-mgn-xib-021">
                                                                 <rect key="frame" x="0" y="0" width="339" height="19" />
-                                                                <fontDescription key="fontDescription" type="boldSystem" pointSize="15" />
-                                                                <color key="textColor" red="0.14901961" green="0.12941176" blue="0.12549020" alpha="1" colorSpace="custom" customColorSpace="sRGB" />
+                                                                <fontDescription key="fontDescription" pointSize="15" name="PlusJakartaSans-Bold" family="Plus Jakarta Sans" />
+                                                                <color key="textColor" name="MargenText" />
                                                             </label>
                                                             <label opaque="NO" text="En un lugar de la Mancha, de cuyo nombre no quiero acordarme…" lineBreakMode="wordWrap" numberOfLines="0" textAlignment="natural" adjustsFontForContentSizeCategory="YES" translatesAutoresizingMaskIntoConstraints="NO" id="villa-1-mgn-xib-022">
                                                                 <rect key="frame" x="0" y="25" width="339" height="48" />
                                                                 <fontDescription key="fontDescription" name="Georgia" family="Georgia" pointSize="17" />
-                                                                <color key="textColor" red="0.14901961" green="0.12941176" blue="0.12549020" alpha="1" colorSpace="custom" customColorSpace="sRGB" />
+                                                                <color key="textColor" name="MargenText" />
                                                             </label>
                                                         </subviews>
                                                     </stackView>
@@ -106,7 +106,7 @@
                                             </stackView>
                                             <button buttonType="system" opaque="NO" translatesAutoresizingMaskIntoConstraints="NO" id="villa-1-mgn-xib-025">
                                                 <rect key="frame" x="0" y="165" width="353" height="44" />
-                                                <color key="backgroundColor" red="0.96078431" green="0.74117647" blue="0.40784314" alpha="1" colorSpace="custom" customColorSpace="sRGB" />
+                                                <color key="backgroundColor" name="MargenMarker" />
                                                 <state key="normal" title="Ver en el texto">
                                                     <color key="titleColor" red="0.18039216" green="0.08627451" blue="0.22745098" alpha="1" colorSpace="custom" customColorSpace="sRGB" />
                                                 </state>
@@ -201,6 +201,12 @@
         </namedColor>
         <namedColor name="MargenUmbralText">
             <color red="0.211765" green="0.145098" blue="0.117647" alpha="1" colorSpace="custom" customColorSpace="sRGB" />
+        </namedColor>
+        <namedColor name="MargenSurface">
+            <color red="1.000000" green="1.000000" blue="1.000000" alpha="1.000000" colorSpace="custom" customColorSpace="sRGB" />
+        </namedColor>
+        <namedColor name="MargenMarginal">
+            <color red="0.454902" green="0.313725" blue="0.501961" alpha="1.000000" colorSpace="custom" customColorSpace="sRGB" />
         </namedColor>
     </resources>
 </document>

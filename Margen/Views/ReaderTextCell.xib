@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="UTF-8"?>
+<?xml version='1.0' encoding='utf-8'?>
 <document type="com.apple.InterfaceBuilder3.CocoaTouch.XIB" version="3.0" toolsVersion="23094" targetRuntime="iOS.CocoaTouch" propertyAccessControl="none" useAutolayout="YES" useTraitCollections="YES" useSafeAreas="YES" colorMatched="YES">
     <device id="retina6_12" orientation="portrait" appearance="light" />
     <dependencies>
@@ -19,19 +19,30 @@
                 <subviews>
                     <label opaque="NO" text="Capítulo primero" lineBreakMode="wordWrap" numberOfLines="0" textAlignment="natural" adjustsFontForContentSizeCategory="YES" id="mgn-xib-003">
                         <rect key="frame" x="14" y="12" width="290" height="21" />
-                        <fontDescription key="fontDescription" type="system" pointSize="17" />
-                        <color key="textColor" red="0.14901961" green="0.12941176" blue="0.12549020" alpha="1" colorSpace="custom" customColorSpace="sRGB" />
+                        <fontDescription key="fontDescription" pointSize="17" name="PlusJakartaSans-Regular" family="Plus Jakarta Sans" />
+                        <color key="textColor" name="MargenText" />
                         <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMaxY="YES" />
                     </label>
                     <label opaque="NO" text="Sección actual" lineBreakMode="wordWrap" numberOfLines="0" textAlignment="natural" adjustsFontForContentSizeCategory="YES" id="mgn-xib-004">
                         <rect key="frame" x="14" y="39" width="290" height="16" />
-                        <fontDescription key="fontDescription" type="system" pointSize="13" />
-                        <color key="textColor" red="0.38431373" green="0.33725490" blue="0.30588235" alpha="1" colorSpace="custom" customColorSpace="sRGB" />
+                        <fontDescription key="fontDescription" pointSize="13" name="PlusJakartaSans-Regular" family="Plus Jakarta Sans" />
+                        <color key="textColor" name="MargenMuted" />
                         <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMaxY="YES" />
                     </label>
                 </subviews>
             </tableViewCellContentView>
-            <color key="backgroundColor" red="1.00000000" green="0.98431373" blue="0.95294118" alpha="1" colorSpace="custom" customColorSpace="sRGB" />
+            <color key="backgroundColor" name="MargenCanvas" />
         </tableViewCell>
     </objects>
+    <resources>
+        <namedColor name="MargenText">
+            <color red="0.149020" green="0.129412" blue="0.125490" alpha="1.000000" colorSpace="custom" customColorSpace="sRGB" />
+        </namedColor>
+        <namedColor name="MargenMuted">
+            <color red="0.384314" green="0.337255" blue="0.305882" alpha="1.000000" colorSpace="custom" customColorSpace="sRGB" />
+        </namedColor>
+        <namedColor name="MargenCanvas">
+            <color red="1.000000" green="0.984314" blue="0.952941" alpha="1.000000" colorSpace="custom" customColorSpace="sRGB" />
+        </namedColor>
+    </resources>
 </document>

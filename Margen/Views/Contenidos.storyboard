@@ -22,9 +22,9 @@
                                 <subviews>
                                     <button buttonType="system" opaque="NO" tag="0" translatesAutoresizingMaskIntoConstraints="NO" id="villa-5-mgn-xib-005">
                                         <rect key="frame" x="0" y="0" width="115" height="44" />
-                                        <color key="backgroundColor" red="0.92549020" green="0.87450980" blue="0.95686275" alpha="1" colorSpace="custom" customColorSpace="sRGB" />
+                                        <color key="backgroundColor" name="MargenSelection" />
                                         <state key="normal" title="Índice">
-                                            <color key="titleColor" red="0.14901961" green="0.12941176" blue="0.12549020" alpha="1" colorSpace="custom" customColorSpace="sRGB" />
+                                            <color key="titleColor" name="MargenText" />
                                         </state>
                                         <constraints>
                                             <constraint firstAttribute="height" constant="44" relation="greaterThanOrEqual" id="villa-5-mgn-xib-006" />
@@ -36,7 +36,7 @@
                                     <button buttonType="system" opaque="NO" tag="1" translatesAutoresizingMaskIntoConstraints="NO" id="villa-5-mgn-xib-008">
                                         <rect key="frame" x="119" y="0" width="115" height="44" />
                                         <state key="normal" title="Marcadores">
-                                            <color key="titleColor" red="0.14901961" green="0.12941176" blue="0.12549020" alpha="1" colorSpace="custom" customColorSpace="sRGB" />
+                                            <color key="titleColor" name="MargenText" />
                                         </state>
                                         <constraints>
                                             <constraint firstAttribute="height" constant="44" relation="greaterThanOrEqual" id="villa-5-mgn-xib-009" />
@@ -48,7 +48,7 @@
                                     <button buttonType="system" opaque="NO" tag="2" translatesAutoresizingMaskIntoConstraints="NO" id="villa-5-mgn-xib-011">
                                         <rect key="frame" x="238" y="0" width="115" height="44" />
                                         <state key="normal" title="Notas">
-                                            <color key="titleColor" red="0.14901961" green="0.12941176" blue="0.12549020" alpha="1" colorSpace="custom" customColorSpace="sRGB" />
+                                            <color key="titleColor" name="MargenText" />
                                         </state>
                                         <constraints>
                                             <constraint firstAttribute="height" constant="44" relation="greaterThanOrEqual" id="villa-5-mgn-xib-012" />
@@ -62,7 +62,7 @@
                             <tableView style="plain" dataMode="prototypes" separatorStyle="default" rowHeight="-1" estimatedRowHeight="52" clipsSubviews="YES" translatesAutoresizingMaskIntoConstraints="NO" id="villa-5-mgn-xib-018">
                                 <rect key="frame" x="20" y="123" width="353" height="729" />
                                 <color key="backgroundColor" red="0.00000000" green="0.00000000" blue="0.00000000" alpha="0" colorSpace="custom" customColorSpace="sRGB" />
-                                <color key="separatorColor" red="0.85098039" green="0.78431373" blue="0.85882353" alpha="1" colorSpace="custom" customColorSpace="sRGB" />
+                                <color key="separatorColor" name="MargenRule" />
                                 <connections>
                                     <outlet property="dataSource" destination="villa-5-controller" id="villa-5-mgn-xib-019" />
                                     <outlet property="delegate" destination="villa-5-controller" id="villa-5-mgn-xib-020" />
@@ -80,13 +80,13 @@
                                             </imageView>
                                             <label opaque="NO" text="Sin secciones" lineBreakMode="wordWrap" numberOfLines="0" textAlignment="center" adjustsFontForContentSizeCategory="YES" translatesAutoresizingMaskIntoConstraints="NO" id="villa-5-mgn-xib-033">
                                                 <rect key="frame" x="0" y="34" width="313" height="22" />
-                                                <fontDescription key="fontDescription" type="boldSystem" pointSize="17" />
-                                                <color key="textColor" red="0.14901961" green="0.12941176" blue="0.12549020" alpha="1" colorSpace="custom" customColorSpace="sRGB" />
+                                                <fontDescription key="fontDescription" pointSize="17" name="PlusJakartaSans-Bold" family="Plus Jakarta Sans" />
+                                                <color key="textColor" name="MargenText" />
                                             </label>
                                             <label opaque="NO" text="Este documento todavía no tiene secciones." lineBreakMode="wordWrap" numberOfLines="0" textAlignment="center" adjustsFontForContentSizeCategory="YES" translatesAutoresizingMaskIntoConstraints="NO" id="villa-5-mgn-xib-034">
                                                 <rect key="frame" x="0" y="66" width="313" height="31" />
                                                 <fontDescription key="fontDescription" pointSize="15" name="PlusJakartaSans-Regular" family="Plus Jakarta Sans" />
-                                                <color key="textColor" red="0.38431373" green="0.33725490" blue="0.30588235" alpha="1" colorSpace="custom" customColorSpace="sRGB" />
+                                                <color key="textColor" name="MargenMuted" />
                                             </label>
                                         </subviews>
                                     </stackView>
@@ -160,6 +160,9 @@
         </namedColor>
         <namedColor name="MargenUmbralText">
             <color red="0.211765" green="0.145098" blue="0.117647" alpha="1" colorSpace="custom" customColorSpace="sRGB" />
+        </namedColor>
+        <namedColor name="MargenMuted">
+            <color red="0.384314" green="0.337255" blue="0.305882" alpha="1.000000" colorSpace="custom" customColorSpace="sRGB" />
         </namedColor>
     </resources>
 </document>

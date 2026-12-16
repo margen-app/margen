@@ -20,7 +20,7 @@
         <view id="mgn-xib-001">
             <rect key="frame" x="0" y="0" width="393" height="852" />
             <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES" />
-            <color key="backgroundColor" red="1.00000000" green="0.98431373" blue="0.95294118" alpha="1" colorSpace="custom" customColorSpace="sRGB" />
+            <color key="backgroundColor" name="MargenCanvas" />
             <viewLayoutGuide key="safeArea" id="mgn-xib-002" />
             <subviews>
                 <stackView opaque="NO" axis="horizontal" spacing="4" distribution="fillEqually" userLabel="Índice, marcadores y notas" translatesAutoresizingMaskIntoConstraints="NO" id="mgn-xib-004">
@@ -28,9 +28,9 @@
                     <subviews>
                         <button buttonType="system" opaque="NO" tag="0" translatesAutoresizingMaskIntoConstraints="NO" id="mgn-xib-005">
                             <rect key="frame" x="0" y="0" width="115" height="44" />
-                            <color key="backgroundColor" red="0.92549020" green="0.87450980" blue="0.95686275" alpha="1" colorSpace="custom" customColorSpace="sRGB" />
+                            <color key="backgroundColor" name="MargenSelection" />
                             <state key="normal" title="Índice">
-                                <color key="titleColor" red="0.14901961" green="0.12941176" blue="0.12549020" alpha="1" colorSpace="custom" customColorSpace="sRGB" />
+                                <color key="titleColor" name="MargenText" />
                             </state>
                             <constraints>
                                 <constraint firstAttribute="height" constant="44" relation="greaterThanOrEqual" id="mgn-xib-006" />
@@ -42,7 +42,7 @@
                         <button buttonType="system" opaque="NO" tag="1" translatesAutoresizingMaskIntoConstraints="NO" id="mgn-xib-008">
                             <rect key="frame" x="119" y="0" width="115" height="44" />
                             <state key="normal" title="Marcadores">
-                                <color key="titleColor" red="0.14901961" green="0.12941176" blue="0.12549020" alpha="1" colorSpace="custom" customColorSpace="sRGB" />
+                                <color key="titleColor" name="MargenText" />
                             </state>
                             <constraints>
                                 <constraint firstAttribute="height" constant="44" relation="greaterThanOrEqual" id="mgn-xib-009" />
@@ -54,7 +54,7 @@
                         <button buttonType="system" opaque="NO" tag="2" translatesAutoresizingMaskIntoConstraints="NO" id="mgn-xib-011">
                             <rect key="frame" x="238" y="0" width="115" height="44" />
                             <state key="normal" title="Notas">
-                                <color key="titleColor" red="0.14901961" green="0.12941176" blue="0.12549020" alpha="1" colorSpace="custom" customColorSpace="sRGB" />
+                                <color key="titleColor" name="MargenText" />
                             </state>
                             <constraints>
                                 <constraint firstAttribute="height" constant="44" relation="greaterThanOrEqual" id="mgn-xib-012" />
@@ -68,7 +68,7 @@
                 <tableView style="plain" dataMode="prototypes" separatorStyle="default" rowHeight="-1" estimatedRowHeight="52" clipsSubviews="YES" translatesAutoresizingMaskIntoConstraints="NO" id="mgn-xib-018">
                     <rect key="frame" x="20" y="123" width="353" height="729" />
                     <color key="backgroundColor" red="0.00000000" green="0.00000000" blue="0.00000000" alpha="0" colorSpace="custom" customColorSpace="sRGB" />
-                    <color key="separatorColor" red="0.85098039" green="0.78431373" blue="0.85882353" alpha="1" colorSpace="custom" customColorSpace="sRGB" />
+                    <color key="separatorColor" name="MargenRule" />
                     <connections>
                         <outlet property="dataSource" destination="-1" id="mgn-xib-019" />
                         <outlet property="delegate" destination="-1" id="mgn-xib-020" />
@@ -86,13 +86,13 @@
                                 </imageView>
                                 <label opaque="NO" text="Sin secciones" lineBreakMode="wordWrap" numberOfLines="0" textAlignment="center" adjustsFontForContentSizeCategory="YES" translatesAutoresizingMaskIntoConstraints="NO" id="mgn-xib-033">
                                     <rect key="frame" x="0" y="34" width="313" height="22" />
-                                    <fontDescription key="fontDescription" type="boldSystem" pointSize="17" />
-                                    <color key="textColor" red="0.14901961" green="0.12941176" blue="0.12549020" alpha="1" colorSpace="custom" customColorSpace="sRGB" />
+                                    <fontDescription key="fontDescription" pointSize="17" name="PlusJakartaSans-Bold" family="Plus Jakarta Sans" />
+                                    <color key="textColor" name="MargenText" />
                                 </label>
                                 <label opaque="NO" text="Este documento todavía no tiene secciones." lineBreakMode="wordWrap" numberOfLines="0" textAlignment="center" adjustsFontForContentSizeCategory="YES" translatesAutoresizingMaskIntoConstraints="NO" id="mgn-xib-034">
                                     <rect key="frame" x="0" y="66" width="313" height="31" />
-                                    <fontDescription key="fontDescription" type="system" pointSize="15" />
-                                    <color key="textColor" red="0.38431373" green="0.33725490" blue="0.30588235" alpha="1" colorSpace="custom" customColorSpace="sRGB" />
+                                    <fontDescription key="fontDescription" pointSize="15" name="PlusJakartaSans-Regular" family="Plus Jakarta Sans" />
+                                    <color key="textColor" name="MargenMuted" />
                                 </label>
                             </subviews>
                         </stackView>
@@ -128,5 +128,20 @@
     </objects>
     <resources>
         <image name="list.bullet" width="128" height="96" catalog="system" />
+        <namedColor name="MargenCanvas">
+            <color red="1.000000" green="0.984314" blue="0.952941" alpha="1.000000" colorSpace="custom" customColorSpace="sRGB" />
+        </namedColor>
+        <namedColor name="MargenSelection">
+            <color red="0.925490" green="0.874510" blue="0.956863" alpha="1.000000" colorSpace="custom" customColorSpace="sRGB" />
+        </namedColor>
+        <namedColor name="MargenText">
+            <color red="0.149020" green="0.129412" blue="0.125490" alpha="1.000000" colorSpace="custom" customColorSpace="sRGB" />
+        </namedColor>
+        <namedColor name="MargenRule">
+            <color red="0.850980" green="0.784314" blue="0.858824" alpha="1.000000" colorSpace="custom" customColorSpace="sRGB" />
+        </namedColor>
+        <namedColor name="MargenMuted">
+            <color red="0.384314" green="0.337255" blue="0.305882" alpha="1.000000" colorSpace="custom" customColorSpace="sRGB" />
+        </namedColor>
     </resources>
 </document>

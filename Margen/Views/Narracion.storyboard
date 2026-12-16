@@ -28,12 +28,12 @@
                                             <label opaque="NO" text="Don Quijote" lineBreakMode="wordWrap" numberOfLines="0" textAlignment="natural" adjustsFontForContentSizeCategory="YES" translatesAutoresizingMaskIntoConstraints="NO" id="villa-6-mgn-xib-014">
                                                 <rect key="frame" x="0" y="0" width="361" height="41" />
                                                 <fontDescription key="fontDescription" pointSize="34" name="PlusJakartaSans-Bold" family="Plus Jakarta Sans" />
-                                                <color key="textColor" red="0.14901961" green="0.12941176" blue="0.12549020" alpha="1" colorSpace="custom" customColorSpace="sRGB" />
+                                                <color key="textColor" name="MargenText" />
                                             </label>
                                             <label opaque="NO" text="Capítulo primero · Voz del iPhone" lineBreakMode="wordWrap" numberOfLines="0" textAlignment="natural" adjustsFontForContentSizeCategory="YES" translatesAutoresizingMaskIntoConstraints="NO" id="villa-6-mgn-xib-015">
                                                 <rect key="frame" x="0" y="44" width="361" height="18" />
                                                 <fontDescription key="fontDescription" pointSize="15" name="PlusJakartaSans-Regular" family="Plus Jakarta Sans" />
-                                                <color key="textColor" red="0.38431373" green="0.33725490" blue="0.30588235" alpha="1" colorSpace="custom" customColorSpace="sRGB" />
+                                                <color key="textColor" name="MargenMuted" />
                                             </label>
                                             <view opaque="NO" userLabel="Portada y Margi" translatesAutoresizingMaskIntoConstraints="NO" id="villa-6-mgn-xib-018">
                                                 <rect key="frame" x="0" y="74" width="361" height="208" />
@@ -76,7 +76,7 @@
                                             <label opaque="NO" text="Narración detenida" lineBreakMode="wordWrap" numberOfLines="0" textAlignment="natural" adjustsFontForContentSizeCategory="YES" translatesAutoresizingMaskIntoConstraints="NO" id="villa-6-mgn-xib-044">
                                                 <rect key="frame" x="0" y="294" width="361" height="18" />
                                                 <fontDescription key="fontDescription" pointSize="15" name="PlusJakartaSans-Bold" family="Plus Jakarta Sans" />
-                                                <color key="textColor" red="0.38431373" green="0.33725490" blue="0.30588235" alpha="1" colorSpace="custom" customColorSpace="sRGB" />
+                                                <color key="textColor" name="MargenMuted" />
                                             </label>
                                             <stackView opaque="NO" axis="horizontal" spacing="8" alignment="center" translatesAutoresizingMaskIntoConstraints="NO" id="villa-6-mgn-xib-046">
                                                 <rect key="frame" x="0" y="324" width="361" height="44" />
@@ -87,12 +87,12 @@
                                                             <label opaque="NO" text="Seguir la narración" lineBreakMode="wordWrap" numberOfLines="0" textAlignment="natural" adjustsFontForContentSizeCategory="YES" translatesAutoresizingMaskIntoConstraints="NO" id="villa-6-mgn-xib-049">
                                                                 <rect key="frame" x="0" y="0" width="299" height="18" />
                                                                 <fontDescription key="fontDescription" pointSize="15" name="PlusJakartaSans-Bold" family="Plus Jakarta Sans" />
-                                                                <color key="textColor" red="0.14901961" green="0.12941176" blue="0.12549020" alpha="1" colorSpace="custom" customColorSpace="sRGB" />
+                                                                <color key="textColor" name="MargenText" />
                                                             </label>
                                                             <label opaque="NO" text="Mueve el texto cuando avanza la voz." lineBreakMode="wordWrap" numberOfLines="0" textAlignment="natural" adjustsFontForContentSizeCategory="YES" translatesAutoresizingMaskIntoConstraints="NO" id="villa-6-mgn-xib-050">
                                                                 <rect key="frame" x="0" y="20" width="299" height="18" />
                                                                 <fontDescription key="fontDescription" pointSize="13" name="PlusJakartaSans-Regular" family="Plus Jakarta Sans" />
-                                                                <color key="textColor" red="0.38431373" green="0.33725490" blue="0.30588235" alpha="1" colorSpace="custom" customColorSpace="sRGB" />
+                                                                <color key="textColor" name="MargenMuted" />
                                                             </label>
                                                         </subviews>
                                                     </stackView>
@@ -119,7 +119,7 @@
                                             </stackView>
                                             <view opaque="NO" translatesAutoresizingMaskIntoConstraints="NO" id="villa-6-mgn-xib-061">
                                                 <rect key="frame" x="0" y="380" width="361" height="1" />
-                                                <color key="backgroundColor" red="0.85098039" green="0.78431373" blue="0.85882353" alpha="1" colorSpace="custom" customColorSpace="sRGB" />
+                                                <color key="backgroundColor" name="MargenRule" />
                                                 <constraints>
                                                     <constraint firstAttribute="height" constant="1" id="villa-6-mgn-xib-062" />
                                                 </constraints>
@@ -127,7 +127,7 @@
                                             <button buttonType="system" opaque="NO" contentHorizontalAlignment="left" translatesAutoresizingMaskIntoConstraints="NO" id="villa-6-mgn-xib-064">
                                                 <rect key="frame" x="0" y="393" width="361" height="44" />
                                                 <state key="normal" title="Volver al lector">
-                                                    <color key="titleColor" red="0.14901961" green="0.12941176" blue="0.12549020" alpha="1" colorSpace="custom" customColorSpace="sRGB" />
+                                                    <color key="titleColor" name="MargenText" />
                                                 </state>
                                                 <constraints>
                                                     <constraint firstAttribute="height" constant="44" relation="greaterThanOrEqual" id="villa-6-mgn-xib-065" />
@@ -224,5 +224,8 @@
             <color red="0.211765" green="0.145098" blue="0.117647" alpha="1" colorSpace="custom" customColorSpace="sRGB" />
         </namedColor>
         <image name="chevron.left" catalog="system" width="12" height="18" />
+        <namedColor name="MargenMuted">
+            <color red="0.384314" green="0.337255" blue="0.305882" alpha="1.000000" colorSpace="custom" customColorSpace="sRGB" />
+        </namedColor>
     </resources>
 </document>
