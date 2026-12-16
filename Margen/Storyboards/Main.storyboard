@@ -35,7 +35,7 @@
                 </tabBarController>
                 <placeholder placeholderIdentifier="IBFirstResponder" id="main-tab-first" userLabel="First Responder" customClass="UIResponder" sceneMemberID="firstResponder" />
             </objects>
-            <point key="canvasLocation" x="500" y="0" />
+            <point key="canvasLocation" x="0" y="0" />
         </scene>
         <scene sceneID="main-home-scene">
             <objects>
@@ -51,7 +51,7 @@
                 </navigationController>
                 <placeholder placeholderIdentifier="IBFirstResponder" id="main-home-first" userLabel="First Responder" customClass="UIResponder" sceneMemberID="firstResponder" />
             </objects>
-            <point key="canvasLocation" x="1050" y="-1000" />
+            <point key="canvasLocation" x="900" y="0" />
         </scene>
         <scene sceneID="main-library-scene">
             <objects>
@@ -67,7 +67,7 @@
                 </navigationController>
                 <placeholder placeholderIdentifier="IBFirstResponder" id="main-library-first" userLabel="First Responder" customClass="UIResponder" sceneMemberID="firstResponder" />
             </objects>
-            <point key="canvasLocation" x="1050" y="0" />
+            <point key="canvasLocation" x="900" y="1200" />
         </scene>
         <scene sceneID="main-review-scene">
             <objects>
@@ -83,7 +83,7 @@
                 </navigationController>
                 <placeholder placeholderIdentifier="IBFirstResponder" id="main-review-first" userLabel="First Responder" customClass="UIResponder" sceneMemberID="firstResponder" />
             </objects>
-            <point key="canvasLocation" x="1050" y="1000" />
+            <point key="canvasLocation" x="900" y="2400" />
         </scene>
         <scene sceneID="main-account-scene">
             <objects>
@@ -98,7 +98,7 @@
                 </navigationController>
                 <placeholder placeholderIdentifier="IBFirstResponder" id="main-account-first" userLabel="First Responder" customClass="UIResponder" sceneMemberID="firstResponder" />
             </objects>
-            <point key="canvasLocation" x="1050" y="2000" />
+            <point key="canvasLocation" x="900" y="3600" />
         </scene>
         <scene sceneID="root-container-scene">
             <objects>
@@ -129,8 +129,40 @@
                                     </label>
                                 </subviews>
                             </stackView>
-                            <view contentMode="scaleToFill" translatesAutoresizingMaskIntoConstraints="NO" userLabel="Lanzamiento · LaunchOverlayView.xib" customClass="LaunchOverlayView" customModule="Margen" customModuleProvider="target" id="root-launch-overlay">
+                            <view contentMode="scaleToFill" translatesAutoresizingMaskIntoConstraints="NO" userLabel="Lanzamiento de Margen" customClass="LaunchOverlayView" customModule="Margen" customModuleProvider="target" id="root-launch-overlay">
                                 <rect key="frame" x="0" y="0" width="393" height="852" />
+                                <subviews>
+                                    <stackView opaque="NO" axis="vertical" alignment="center" spacing="12" translatesAutoresizingMaskIntoConstraints="NO" id="launch-stack">
+                                        <rect key="frame" x="104" y="300" width="185" height="245" />
+                                        <subviews>
+                                            <imageView opaque="NO" image="MargiPresentation" contentMode="scaleAspectFit" translatesAutoresizingMaskIntoConstraints="NO" userInteractionEnabled="NO" id="launch-artwork">
+                                                <rect key="frame" x="0" y="0" width="184" height="184" />
+                                                <constraints>
+                                                    <constraint firstAttribute="width" constant="184" priority="999" id="launch-artwork-preferred-width" />
+                                                    <constraint firstAttribute="height" secondItem="launch-artwork" secondAttribute="width" id="launch-artwork-square" />
+                                                </constraints>
+                                            </imageView>
+                                            <label opaque="NO" text="Margen" textAlignment="center" translatesAutoresizingMaskIntoConstraints="NO" id="launch-wordmark">
+                                                <rect key="frame" x="15" y="196" width="154" height="41" />
+                                                <fontDescription key="fontDescription" name="PlusJakartaSans-Bold" family="Plus Jakarta Sans" pointSize="34" />
+                                                <color key="textColor" name="MargenText" />
+                                            </label>
+                                        </subviews>
+                                    </stackView>
+                                </subviews>
+                                <viewLayoutGuide key="safeArea" id="launch-safe" />
+                                <color key="backgroundColor" name="MargenCanvas" />
+                                <constraints>
+                                    <constraint firstItem="launch-stack" firstAttribute="centerX" secondItem="launch-safe" secondAttribute="centerX" id="launch-stack-x" />
+                                    <constraint firstItem="launch-stack" firstAttribute="centerY" secondItem="launch-safe" secondAttribute="centerY" id="launch-stack-y" />
+                                    <constraint firstItem="launch-stack" firstAttribute="leading" relation="greaterThanOrEqual" secondItem="launch-safe" secondAttribute="leading" constant="20" id="launch-stack-leading" />
+                                    <constraint firstItem="launch-stack" firstAttribute="trailing" relation="lessThanOrEqual" secondItem="launch-safe" secondAttribute="trailing" constant="-20" id="launch-stack-trailing" />
+                                    <constraint firstItem="launch-artwork" firstAttribute="width" relation="lessThanOrEqual" secondItem="launch-safe" secondAttribute="height" multiplier="0.48" id="launch-artwork-height-limit" />
+                                </constraints>
+                                <connections>
+                                    <outlet property="artwork" destination="launch-artwork" id="launch-outlet-artwork" />
+                                    <outlet property="wordmarkLabel" destination="launch-wordmark" id="launch-outlet-wordmark" />
+                                </connections>
                             </view>
                         </subviews>
                         <color key="backgroundColor" systemColor="systemBackgroundColor" />
@@ -160,7 +192,7 @@
                 </viewController>
                 <placeholder placeholderIdentifier="IBFirstResponder" id="root-container-first" userLabel="First Responder" customClass="UIResponder" sceneMemberID="firstResponder" />
             </objects>
-            <point key="canvasLocation" x="-50" y="0" />
+            <point key="canvasLocation" x="-900" y="0" />
         </scene>
         <scene sceneID="mgn-HM-001">
             <objects>
@@ -370,7 +402,7 @@
                 </viewController>
                 <placeholder placeholderIdentifier="IBFirstResponder" userLabel="First Responder" sceneMemberID="firstResponder" id="mgn-HM-005" />
             </objects>
-            <point key="canvasLocation" x="1600" y="-1000" />
+            <point key="canvasLocation" x="1800" y="0" />
         </scene>
         <scene sceneID="mgn-LB-001">
             <objects>
@@ -535,7 +567,7 @@
                 </viewController>
                 <placeholder placeholderIdentifier="IBFirstResponder" userLabel="First Responder" sceneMemberID="firstResponder" id="mgn-LB-005" />
             </objects>
-            <point key="canvasLocation" x="1600" y="0" />
+            <point key="canvasLocation" x="1800" y="1200" />
         </scene>
         <scene sceneID="mgn-RP-001">
             <objects>
@@ -680,7 +712,7 @@
                 </viewController>
                 <placeholder placeholderIdentifier="IBFirstResponder" userLabel="First Responder" sceneMemberID="firstResponder" id="mgn-RP-041" />
             </objects>
-            <point key="canvasLocation" x="1600" y="1000" />
+            <point key="canvasLocation" x="1800" y="2400" />
         </scene>
         <scene sceneID="mgn-CT-001">
             <objects>
@@ -906,10 +938,11 @@
                 </viewController>
                 <placeholder placeholderIdentifier="IBFirstResponder" userLabel="First Responder" sceneMemberID="firstResponder" id="mgn-CT-031" />
             </objects>
-            <point key="canvasLocation" x="1600" y="2000" />
+            <point key="canvasLocation" x="1800" y="3600" />
         </scene>
     </scenes>
     <resources>
+        <image name="MargiPresentation" width="552" height="552" />
         <image name="house" catalog="system" width="128" height="128" />
         <image name="books.vertical" catalog="system" width="128" height="128" />
         <image name="checkmark.square" catalog="system" width="128" height="128" />

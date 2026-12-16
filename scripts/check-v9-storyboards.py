@@ -38,6 +38,9 @@ for name, path in storyboards.items():
     for node in document.findall('.//viewController[@customClass]'):
         assert node.get('customModule') == 'Margen' and node.get('storyboardIdentifier') == node.get('customClass')
     if name == 'Main':
+        launch = document.find('.//viewController[@customClass="RootContainerViewController"]//view[@customClass="LaunchOverlayView"]')
+        assert launch.find('.//imageView[@image="MargiPresentation"]') is not None
+        assert launch.find('.//label[@text="Margen"]') is not None
         tabs = document.find('.//tabBarController[@customClass="MargenTabBarController"]')
         assert document.get('initialViewController') == tabs.get('id')
         assert len(tabs.findall('./connections/segue[@relationship="viewControllers"]')) == 3
@@ -50,7 +53,7 @@ for name, path in storyboards.items():
         assert not document.findall('.//containerView')
 
 all_visual_files = list(storyboards.values()) + list(APP.rglob('*.xib'))
-assert len(all_visual_files) == 16
+assert len(all_visual_files) == 15
 resources = PROJECT.split('/* Begin PBXResourcesBuildPhase section */')[1].split('/* End PBXResourcesBuildPhase section */')[0]
 registered = Counter(re.findall(r'/\* ([\w]+\.(?:storyboard|xib)) in Resources \*/', resources))
 assert registered == Counter(path.name for path in all_visual_files), registered
@@ -63,4 +66,4 @@ for folder in (APP, ROOT / 'MargenTests'):
     for swift in folder.rglob('*.swift'):
         for name in re.findall(r'UIStoryboard\(name:\s*"([^"]+)"', swift.read_text()):
             assert name in EXPECTED, (swift, name)
-print('Five registered storyboards, 21 controller responsibilities and eleven registered reusable XIBs.')
+print('Five registered storyboards, 21 controller responsibilities and ten registered reusable XIBs.')

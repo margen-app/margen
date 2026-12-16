@@ -502,7 +502,7 @@ final class TabGeometryTests: XCTestCase {
 
     func testLaunchUsesTransparentMargiAndKeepsTheOfficialSource() throws {
         XCTAssertNotNil(UIImage(named: "MargiOfficial"))
-        let opening = LaunchOverlayView(frame: CGRect(x: 0, y: 0, width: 393, height: 852))
+        let opening = try launchViewFromMainStoryboard()
         let artwork = try XCTUnwrap(view("Margen.MargiArtwork", in: opening) as? UIImageView)
         let image = try XCTUnwrap(artwork.image?.cgImage)
         let pixel = try XCTUnwrap(CGContext(data: nil, width: 1, height: 1, bitsPerComponent: 8,
@@ -1691,13 +1691,29 @@ private func view(_ id: String, in root: UIView) throws -> UIView {
 }
 
 @MainActor
+private func launchViewFromMainStoryboard() throws -> LaunchOverlayView {
+    let auth = SupabaseAuthController(configuration: nil)
+    let importer = ImportCoordinator()
+    let root = RootContainerViewController.instantiate(
+        persistence: Persistence(inMemory: true), importer: importer,
+        client: ReaderAPI(configuredURL: nil, token: nil),
+        defaultLibrary: DefaultLibraryImporter(importer: importer), auth: auth,
+        analytics: AnalyticsService(auth: auth)
+    )
+    let overlay = try XCTUnwrap(root.view.subviews.first { $0 is LaunchOverlayView } as? LaunchOverlayView)
+    overlay.removeFromSuperview()
+    overlay.translatesAutoresizingMaskIntoConstraints = true
+    return overlay
+}
+
+@MainActor
 final class IntegratedOfflineCaptureTests: XCTestCase {
     private let client = ReaderAPI(configuredURL: nil, token: nil)
 
     func testCaptureLaunchHomeLibraryAndAccount() async {
         await runGroup("launch-home-library-account") {
             let opening = UIViewController()
-            opening.view = LaunchOverlayView(frame: .zero)
+            opening.view = try launchViewFromMainStoryboard()
             let logo = try XCTUnwrap(view("Margen.MargiArtwork", in: opening.view) as? UIImageView)
             XCTAssertNotNil(logo.image)
             try await self.capture("MargenOffline-apertura-componente", root: opening)

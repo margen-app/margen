@@ -94,7 +94,6 @@
 		619FFCFA1FB02E65899011CE /* ImportViewControllers.swift in Sources */ = {isa = PBXBuildFile; fileRef = 741A4EF4388931FDBC404725 /* ImportViewControllers.swift */; };
 		B0130AB7A1E04EE3166B5DF3 /* ImagePreviewViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 154DE85F56A09A64E158C32E /* ImagePreviewViewController.swift */; };
 		3F8ABC766D444F47318E98F1 /* PDFPageImageViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0B7BEBB7B2EA9C810A38E8DD /* PDFPageImageViewController.swift */; };
-		A86C211E2FA36573E69D74F6 /* LaunchOverlayView.xib in Resources */ = {isa = PBXBuildFile; fileRef = CC12345C5437417CD5C7A322 /* LaunchOverlayView.xib */; };
 		C321A084401152526A6E731A /* SelectionActionsBar.xib in Resources */ = {isa = PBXBuildFile; fileRef = 6322916319BB60C782539367 /* SelectionActionsBar.xib */; };
 		54DE2A494122B0721AC085B4 /* Lector.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 5DBA1BE95BE49CE7A7452EBB /* Lector.storyboard */; };
 		8B2F72132E8C2A1E566AA9F6 /* ReaderFooterView.xib in Resources */ = {isa = PBXBuildFile; fileRef = 17E4BD37EA4E65DAFC0B065A /* ReaderFooterView.xib */; };
@@ -210,7 +209,6 @@
 		741A4EF4388931FDBC404725 /* ImportViewControllers.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImportViewControllers.swift; sourceTree = "<group>"; };
 		154DE85F56A09A64E158C32E /* ImagePreviewViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImagePreviewViewController.swift; sourceTree = "<group>"; };
 		0B7BEBB7B2EA9C810A38E8DD /* PDFPageImageViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PDFPageImageViewController.swift; sourceTree = "<group>"; };
-		CC12345C5437417CD5C7A322 /* LaunchOverlayView.xib */ = {isa = PBXFileReference; lastKnownFileType = file.xib; path = LaunchOverlayView.xib; sourceTree = "<group>"; };
 		6322916319BB60C782539367 /* SelectionActionsBar.xib */ = {isa = PBXFileReference; lastKnownFileType = file.xib; path = SelectionActionsBar.xib; sourceTree = "<group>"; };
 		5DBA1BE95BE49CE7A7452EBB /* Lector.storyboard */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; path = Lector.storyboard; sourceTree = "<group>"; };
 		17E4BD37EA4E65DAFC0B065A /* ReaderFooterView.xib */ = {isa = PBXFileReference; lastKnownFileType = file.xib; path = ReaderFooterView.xib; sourceTree = "<group>"; };
@@ -444,7 +442,6 @@
 				13710C867EA6A35E7E0CC31E /* ReaderBottomBarView.xib */,
 				17E4BD37EA4E65DAFC0B065A /* ReaderFooterView.xib */,
 				6322916319BB60C782539367 /* SelectionActionsBar.xib */,
-				CC12345C5437417CD5C7A322 /* LaunchOverlayView.xib */,
 				A84E0099A3B4E8ACA55948BA /* ReaderTextCell.xib */,
 			);
 			path = Componentes;
@@ -591,7 +588,6 @@
 				AAB42AE5FBEED2900BEC37B4 /* ReaderBottomBarView.xib in Resources */,
 				8B2F72132E8C2A1E566AA9F6 /* ReaderFooterView.xib in Resources */,
 				C321A084401152526A6E731A /* SelectionActionsBar.xib in Resources */,
-				A86C211E2FA36573E69D74F6 /* LaunchOverlayView.xib in Resources */,
 				0189424A5A60FED329FA86A3 /* Assets.xcassets in Resources */,
 				95CEF218612B783DED12A4F6 /* MargiGestures in Resources */,
 				AC420000000000000000A001 /* PlusJakartaSans-Regular.ttf in Resources */,

@@ -6,6 +6,7 @@ import XCTest
 @MainActor
 final class MainStoryboardTests: XCTestCase {
     func testAcademicStoryboardResourcesReplaceTheStandaloneScreens() {
+        XCTAssertNil(Bundle.main.url(forResource: "LaunchOverlayView", withExtension: "nib"))
         for scene in ["Main", "Importacion", "Repaso", "Lector", "Herramientas"] {
             XCTAssertNotNil(Bundle.main.url(forResource: scene, withExtension: "storyboardc"), scene)
         }
