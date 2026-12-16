@@ -210,13 +210,33 @@ extension VillaStoryboardTests {
                 let oldFolio = VillaReferenceReaderFolioViewController(document: doc) { _ in }
                 folio.configure(state: .hidden, section: "Primera sección", followsNarration: true)
                 oldFolio.configure(state: .hidden, section: "Primera sección", followsNarration: true)
+                let sections = [DocumentSection(index: 0, title: "Primera sección"), DocumentSection(index: 1, title: "Una sección con un título extenso que debe ajustarse sin recortarse")]
+                let annotation = ReaderAnnotation(context: store.viewContext)
+                annotation.noteText = "Mi explicación de la lectura."
+                let oldBookmarks = VillaReferenceReaderContentsViewController(sections: sections, currentIndex: 0, bookmarks: [.init(paragraphID: paragraph.id, blockIndex: 3, title: "Mi marcador", detail: "Fragmento guardado")], annotations: [])
+                let newBookmarks = ReaderContentsViewController.fromStoryboard(sections: sections, currentIndex: 0, bookmarks: [.init(paragraphID: paragraph.id, blockIndex: 3, title: "Mi marcador", detail: "Fragmento guardado")], annotations: [])
+                let oldNotes = VillaReferenceReaderContentsViewController(sections: sections, currentIndex: 0, bookmarks: [], annotations: [.init(annotation: annotation, title: "Una idea para recordar", detail: paragraph.text)])
+                let newNotes = ReaderContentsViewController.fromStoryboard(sections: sections, currentIndex: 0, bookmarks: [], annotations: [.init(annotation: annotation, title: "Una idea para recordar", detail: paragraph.text)])
+                func select(_ segment: Int, in controller: UIViewController) {
+                    controller.loadViewIfNeeded()
+                    func find(_ view: UIView) -> UIButton? {
+                        if view.accessibilityIdentifier == "reader.contents.segment.\(segment)" { return view as? UIButton }
+                        return view.subviews.lazy.compactMap { find($0) }.first
+                    }
+                    find(controller.view)?.sendActions(for: .primaryActionTriggered)
+                }
+                select(1, in: oldBookmarks); select(1, in: newBookmarks)
+                select(2, in: oldNotes); select(2, in: newNotes)
                 let pairs: [(String, UIViewController, UIViewController)] = [
                     ("editor", VillaReferenceNoteEditorViewController(note: paragraph.text), NoteEditorViewController.fromStoryboard(note: paragraph.text)),
                     ("detalle", VillaReferenceReaderNoteDetailViewController(note: "Mi interpretación de la lectura.", quote: paragraph.text, canLocateQuote: true), ReaderNoteDetailViewController.fromStoryboard(note: "Mi interpretación de la lectura.", quote: paragraph.text, canLocateQuote: true)),
                     ("imagen", VillaReferenceImagePreviewViewController(image: image), ImagePreviewViewController.fromStoryboard(image: image)),
                     ("pdf", VillaReferencePDFPageImageViewController(url: pdf, pageIndex: 1), PDFPageImageViewController.fromStoryboard(url: pdf, pageIndex: 1)),
                     ("busqueda", VillaReferenceBookSearchViewController(documentID: doc.id, context: store.viewContext, initialQuery: "idea"), BookSearchViewController.fromStoryboard(documentID: doc.id, context: store.viewContext, initialQuery: "idea")),
-                    ("contenidos", VillaReferenceReaderContentsViewController(sections: [], currentIndex: nil, bookmarks: [], annotations: []), ReaderContentsViewController.fromStoryboard(sections: [], currentIndex: nil, bookmarks: [], annotations: [])),
+                    ("contenidos", VillaReferenceReaderContentsViewController(sections: sections, currentIndex: 0, bookmarks: [], annotations: []), ReaderContentsViewController.fromStoryboard(sections: sections, currentIndex: 0, bookmarks: [], annotations: [])),
+                    ("contenidos-vacio", VillaReferenceReaderContentsViewController(sections: [], currentIndex: nil, bookmarks: [], annotations: []), ReaderContentsViewController.fromStoryboard(sections: [], currentIndex: nil, bookmarks: [], annotations: [])),
+                    ("marcadores", oldBookmarks, newBookmarks),
+                    ("notas", oldNotes, newNotes),
                     ("narracion", oldFolio, folio),
                 ]
                 for (name, old, new) in pairs {
@@ -426,6 +446,10 @@ extension VillaStoryboardTests {
 
     private func renderVilla(_ controller: UIViewController, width: CGFloat, theme: UIUserInterfaceStyle,
                              waitForPDF: Bool = false) async throws -> (image: UIImage, frames: [String: [CGFloat]]) {
+        // Golden images describe resting layouts, not intermediate keyboard frames.
+        let animations = UIView.areAnimationsEnabled
+        UIView.setAnimationsEnabled(false)
+        defer { UIView.setAnimationsEnabled(animations) }
         let window = try villaWindow(width: width)
         let previous = window.windowScene?.windows.first(where: \.isKeyWindow)
         window.overrideUserInterfaceStyle = theme
@@ -438,6 +462,13 @@ extension VillaStoryboardTests {
         await villaSettle(0.15)
         controller.view.endEditing(true)
         await villaSettle(0.15)
+        if controller is NoteEditorViewController || controller is VillaReferenceNoteEditorViewController {
+            let deadline = Date().addingTimeInterval(3)
+            while controller.view.keyboardLayoutGuide.layoutFrame.minY < controller.view.safeAreaLayoutGuide.layoutFrame.maxY - 1 && Date() < deadline {
+                await villaSettle(0.05)
+                host.view.layoutIfNeeded()
+            }
+        }
         XCTAssertTrue(controller.view.window === window)
         XCTAssertEqual(window.bounds.width, width, accuracy: 0.1)
         if waitForPDF {
