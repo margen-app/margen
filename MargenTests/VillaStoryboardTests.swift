@@ -223,7 +223,8 @@ extension VillaStoryboardTests {
                     let label = "villa-\(name)-\(Int(width))-\(theme == .dark ? "oscuro" : "claro")"
                     let reference = try await renderVilla(old, width: width, theme: theme, waitForPDF: name == "pdf")
                     let candidate = try await renderVilla(new, width: width, theme: theme, waitForPDF: name == "pdf")
-                    let comparison = UIGraphicsImageRenderer(size: CGSize(width: width * 2, height: 874)).image { _ in
+                    let format = UIGraphicsImageRendererFormat(); format.scale = 1
+                    let comparison = UIGraphicsImageRenderer(size: CGSize(width: width * 2, height: 874), format: format).image { _ in
                         reference.image.draw(at: .zero)
                         candidate.image.draw(at: CGPoint(x: width, y: 0))
                     }
@@ -255,10 +256,10 @@ extension VillaStoryboardTests {
     func testEditorSavesOnceAndCancelDoesNotOverwriteTheSavedNote() async throws {
         let original = "Nota conservada"
         let root = UIViewController()
-        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 402, height: 874))
+        let window = try villaWindow(width: 402)
         window.rootViewController = root
         window.makeKeyAndVisible()
-        defer { window.isHidden = true }
+        defer { window.isHidden = true; window.rootViewController = nil }
         var saved = original
         var count = 0
         let editor = NoteEditorViewController.fromStoryboard(note: original)
@@ -292,10 +293,12 @@ extension VillaStoryboardTests {
         var deleted = false, edited = false
         note.onDelete = { deleted = true }
         note.onEdit = { edited = true }
-        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 320, height: 874))
+        let window = try villaWindow(width: 320)
         window.rootViewController = UINavigationController(rootViewController: note)
         window.makeKeyAndVisible()
-        defer { window.isHidden = true }
+        defer { window.isHidden = true; window.rootViewController = nil }
+        await villaSettle(0.2)
+        XCTAssertTrue(note.view.window === window)
         note.perform(NSSelectorFromString("editRequested"))
         XCTAssertTrue(edited)
         note.perform(NSSelectorFromString("confirmDeletion"))
@@ -349,29 +352,50 @@ extension VillaStoryboardTests {
         try? await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000))
     }
 
+    private func villaWindow(width: CGFloat) throws -> UIWindow {
+        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        let scene = try XCTUnwrap(scenes.first { $0.activationState == .foregroundActive } ?? scenes.first)
+        let window = UIWindow(windowScene: scene)
+        window.frame = CGRect(x: 0, y: 0, width: width, height: 874)
+        return window
+    }
+
     private func renderVilla(_ controller: UIViewController, width: CGFloat, theme: UIUserInterfaceStyle,
                              waitForPDF: Bool = false) async throws -> (image: UIImage, frames: [String: [CGFloat]]) {
-        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: width, height: 874))
+        let window = try villaWindow(width: width)
+        let previous = window.windowScene?.windows.first(where: \.isKeyWindow)
         window.overrideUserInterfaceStyle = theme
         let isImage = controller is ImagePreviewViewController || controller is VillaReferenceImagePreviewViewController
         let host = isImage ? controller : UINavigationController(rootViewController: controller)
         host.overrideUserInterfaceStyle = theme
         window.rootViewController = host
         window.makeKeyAndVisible()
-        defer { window.isHidden = true; window.rootViewController = nil }
+        defer { window.isHidden = true; window.rootViewController = nil; previous?.makeKey() }
         await villaSettle(0.15)
         controller.view.endEditing(true)
+        await villaSettle(0.15)
+        XCTAssertTrue(controller.view.window === window)
+        XCTAssertEqual(window.bounds.width, width, accuracy: 0.1)
         if waitForPDF {
+            func renderedImage(in view: UIView) -> UIImage? {
+                if let image = (view as? UIImageView)?.image { return image }
+                return view.subviews.lazy.compactMap { renderedImage(in: $0) }.first
+            }
             for _ in 0..<80 {
-                if (controller.value(forKey: "imageView") as? UIImageView)?.image != nil { break }
+                if renderedImage(in: controller.view) != nil { break }
                 await villaSettle(0.05)
             }
-            XCTAssertNotNil((controller.value(forKey: "imageView") as? UIImageView)?.image, "La página debe terminar de renderizar")
+            XCTAssertNotNil(renderedImage(in: controller.view), "La página debe terminar de renderizar")
         }
         host.view.layoutIfNeeded()
         controller.view.layoutIfNeeded()
         var frames: [String: [CGFloat]] = [:]
         func collect(_ view: UIView) {
+            let role: String? = view is UITableView ? "layout.table" : view is UISearchBar ? "layout.search" : view is UITextView ? "layout.editor" : nil
+            if let role {
+                let frame = view.convert(view.bounds, to: controller.view)
+                frames[role] = [frame.minX, frame.minY, frame.width, frame.height]
+            }
             if let id = view.accessibilityIdentifier, !id.isEmpty {
                 let frame = view.convert(view.bounds, to: controller.view)
                 frames[id] = [frame.minX, frame.minY, frame.width, frame.height]
@@ -380,8 +404,8 @@ extension VillaStoryboardTests {
         }
         collect(controller.view)
         let format = UIGraphicsImageRendererFormat(); format.scale = 1
-        let image = UIGraphicsImageRenderer(bounds: window.bounds, format: format).image { _ in
-            window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
+        let image = UIGraphicsImageRenderer(bounds: host.view.bounds, format: format).image { _ in
+            host.view.drawHierarchy(in: host.view.bounds, afterScreenUpdates: true)
         }
         return (image, frames)
     }
