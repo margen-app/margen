@@ -48,7 +48,6 @@
                                 <label opaque="NO" text="Don Quijote" lineBreakMode="wordWrap" numberOfLines="0" textAlignment="natural" adjustsFontForContentSizeCategory="YES" translatesAutoresizingMaskIntoConstraints="NO" id="mgn-xib-014">
                                     <rect key="frame" x="0" y="0" width="361" height="41" />
                                     <fontDescription key="fontDescription" pointSize="34" name="PlusJakartaSans-Bold" family="Plus Jakarta Sans" />
-                                    <color key="textColor" name="MargenText" />
                                 </label>
                                 <label opaque="NO" text="Capítulo primero · Voz del iPhone" lineBreakMode="wordWrap" numberOfLines="0" textAlignment="natural" adjustsFontForContentSizeCategory="YES" translatesAutoresizingMaskIntoConstraints="NO" id="mgn-xib-015">
                                     <rect key="frame" x="0" y="44" width="361" height="18" />
@@ -107,7 +106,6 @@
                                                 <label opaque="NO" text="Seguir la narración" lineBreakMode="wordWrap" numberOfLines="0" textAlignment="natural" adjustsFontForContentSizeCategory="YES" translatesAutoresizingMaskIntoConstraints="NO" id="mgn-xib-049">
                                                     <rect key="frame" x="0" y="0" width="299" height="18" />
                                                     <fontDescription key="fontDescription" pointSize="15" name="PlusJakartaSans-Bold" family="Plus Jakarta Sans" />
-                                                    <color key="textColor" name="MargenText" />
                                                 </label>
                                                 <label opaque="NO" text="Mueve el texto cuando avanza la voz." lineBreakMode="wordWrap" numberOfLines="0" textAlignment="natural" adjustsFontForContentSizeCategory="YES" translatesAutoresizingMaskIntoConstraints="NO" id="mgn-xib-050">
                                                     <rect key="frame" x="0" y="20" width="299" height="18" />

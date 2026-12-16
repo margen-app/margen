@@ -68,6 +68,7 @@ final class ReaderFolioViewController: UIViewController {
         navigationItem.leftBarButtonItem = closeButton
 
         Style.Typography.style(titleLabel, as: .largeTitle, weight: .bold)
+        titleLabel.textColor = .label
         titleLabel.text = document.title
         titleLabel.numberOfLines = 0
         titleLabel.lineBreakMode = .byWordWrapping
@@ -125,6 +126,7 @@ final class ReaderFolioViewController: UIViewController {
 
     private func configureFollowControl() {
         Style.Typography.style(followTitle, as: .subheadline, weight: .semibold)
+        followTitle.textColor = .label
         followTitle.isAccessibilityElement = false
         Style.Typography.style(followSubtitle, as: .footnote)
         followSubtitle.textColor = Style.muted
