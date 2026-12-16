@@ -45,17 +45,17 @@
                             <subviews>
                                 <stackView id="player-metadata" translatesAutoresizingMaskIntoConstraints="NO" axis="vertical" alignment="fill" spacing="2" distribution="fill">
                                     <subviews>
-                                        <label opaque="NO" adjustsFontSizeToFit="NO" id="player-status" translatesAutoresizingMaskIntoConstraints="NO" numberOfLines="1" adjustsFontForContentSizeCategory="YES" text="Reproduciendo fragmento" />
+                                        <label opaque="NO" adjustsFontSizeToFit="NO" id="player-status" translatesAutoresizingMaskIntoConstraints="NO" numberOfLines="1" text="Reproduciendo fragmento" />
                                         <view id="player-timeline-row" translatesAutoresizingMaskIntoConstraints="NO">
                                             <subviews>
                                                 <stackView id="player-timeline" translatesAutoresizingMaskIntoConstraints="NO" axis="horizontal" alignment="center" spacing="8" distribution="fill">
                                                     <subviews>
-                                                        <label opaque="NO" adjustsFontSizeToFit="NO" id="player-elapsed" translatesAutoresizingMaskIntoConstraints="NO" numberOfLines="1" adjustsFontForContentSizeCategory="YES">
+                                                        <label opaque="NO" adjustsFontSizeToFit="NO" id="player-elapsed" translatesAutoresizingMaskIntoConstraints="NO" numberOfLines="1">
                                                             <constraints>
                                                                 <constraint firstAttribute="width" constant="0" id="player-elapsed-layout-width" />
                                                             </constraints>
                                                         </label>
-                                                        <label opaque="NO" adjustsFontSizeToFit="NO" id="player-remaining" translatesAutoresizingMaskIntoConstraints="NO" numberOfLines="1" adjustsFontForContentSizeCategory="YES">
+                                                        <label opaque="NO" adjustsFontSizeToFit="NO" id="player-remaining" translatesAutoresizingMaskIntoConstraints="NO" numberOfLines="1">
                                                             <constraints>
                                                                 <constraint firstAttribute="width" constant="0" id="player-remaining-layout-width" />
                                                             </constraints>

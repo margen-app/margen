@@ -39,8 +39,8 @@
                                 </imageView>
                                 <stackView id="folio-copy" translatesAutoresizingMaskIntoConstraints="NO" axis="vertical" alignment="fill" spacing="2" distribution="fill">
                                     <subviews>
-                                        <label opaque="NO" adjustsFontSizeToFit="NO" id="folio-title" translatesAutoresizingMaskIntoConstraints="NO" numberOfLines="0" adjustsFontForContentSizeCategory="YES" />
-                                        <label opaque="NO" adjustsFontSizeToFit="NO" id="folio-status" translatesAutoresizingMaskIntoConstraints="NO" numberOfLines="0" adjustsFontForContentSizeCategory="YES" />
+                                        <label opaque="NO" adjustsFontSizeToFit="NO" id="folio-title" translatesAutoresizingMaskIntoConstraints="NO" numberOfLines="0" />
+                                        <label opaque="NO" adjustsFontSizeToFit="NO" id="folio-status" translatesAutoresizingMaskIntoConstraints="NO" numberOfLines="0" />
                                     </subviews>
                                 </stackView>
                             </subviews>

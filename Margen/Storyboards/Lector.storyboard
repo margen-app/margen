@@ -46,11 +46,11 @@
                                                     <constraint firstAttribute="height" constant="44" id="mgn-RD-009" />
                                                 </constraints>
                                             </imageView>
-                                            <label adjustsFontSizeToFit="NO" opaque="NO" text="No se pudo abrir el documento" textAlignment="center" translatesAutoresizingMaskIntoConstraints="NO" adjustsFontForContentSizeCategory="YES" id="mgn-RD-010">
+                                            <label adjustsFontSizeToFit="NO" opaque="NO" text="No se pudo abrir el documento" textAlignment="center" translatesAutoresizingMaskIntoConstraints="NO" id="mgn-RD-010">
                                                 <rect key="frame" x="30" y="56" width="285" height="24" />
                                                 <fontDescription key="fontDescription" type="system" weight="semibold" pointSize="20" />
                                             </label>
-                                            <label adjustsFontSizeToFit="NO" opaque="NO" text="El contenido no está disponible." textAlignment="center" lineBreakMode="wordWrap" numberOfLines="0" translatesAutoresizingMaskIntoConstraints="NO" adjustsFontForContentSizeCategory="YES" id="mgn-RD-011">
+                                            <label adjustsFontSizeToFit="NO" opaque="NO" text="El contenido no está disponible." textAlignment="center" lineBreakMode="wordWrap" numberOfLines="0" translatesAutoresizingMaskIntoConstraints="NO" id="mgn-RD-011">
                                                 <rect key="frame" x="52" y="92" width="241" height="19" />
                                                 <fontDescription key="fontDescription" type="system" pointSize="15" />
                                                 <color key="textColor" systemColor="secondaryLabelColor" />

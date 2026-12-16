@@ -17,7 +17,7 @@
                         <color key="backgroundColor" name="MargenCanvas" />
                         <viewLayoutGuide key="safeArea" id="villa-0-mgn-xib-002" />
                         <subviews>
-                            <textView clipsSubviews="YES" contentMode="scaleToFill" multipleTouchEnabled="YES" text="Leí este fragmento y quiero guardar una nota." adjustsFontForContentSizeCategory="YES" translatesAutoresizingMaskIntoConstraints="NO" id="villa-0-mgn-xib-004">
+                            <textView clipsSubviews="YES" contentMode="scaleToFill" multipleTouchEnabled="YES" text="Leí este fragmento y quiero guardar una nota." translatesAutoresizingMaskIntoConstraints="NO" id="villa-0-mgn-xib-004">
                                 <rect key="frame" x="20" y="71" width="353" height="408" />
                                 <color key="backgroundColor" name="MargenSurface" />
                                 <color key="textColor" name="MargenText" />
@@ -308,12 +308,12 @@
                                                 <rect key="frame" x="145" y="0" width="24" height="24" />
                                                 <color key="tintColor" red="0.60000000" green="0.22352941" blue="0.05098039" alpha="1" colorSpace="custom" customColorSpace="sRGB" />
                                             </imageView>
-                                            <label opaque="NO" text="Busca en el libro" lineBreakMode="wordWrap" numberOfLines="0" textAlignment="center" adjustsFontForContentSizeCategory="YES" translatesAutoresizingMaskIntoConstraints="NO" id="villa-4-mgn-xib-026">
+                                            <label opaque="NO" text="Busca en el libro" lineBreakMode="wordWrap" numberOfLines="0" textAlignment="center" translatesAutoresizingMaskIntoConstraints="NO" id="villa-4-mgn-xib-026">
                                                 <rect key="frame" x="0" y="34" width="313" height="22" />
                                                 <fontDescription key="fontDescription" pointSize="17" name="PlusJakartaSans-Bold" family="Plus Jakarta Sans" />
                                                 <color key="textColor" name="MargenText" />
                                             </label>
-                                            <label opaque="NO" text="Escribe una palabra o frase para buscar." lineBreakMode="wordWrap" numberOfLines="0" textAlignment="center" adjustsFontForContentSizeCategory="YES" translatesAutoresizingMaskIntoConstraints="NO" id="villa-4-mgn-xib-027">
+                                            <label opaque="NO" text="Escribe una palabra o frase para buscar." lineBreakMode="wordWrap" numberOfLines="0" textAlignment="center" translatesAutoresizingMaskIntoConstraints="NO" id="villa-4-mgn-xib-027">
                                                 <rect key="frame" x="0" y="66" width="313" height="31" />
                                                 <fontDescription key="fontDescription" pointSize="15" name="PlusJakartaSans-Regular" family="Plus Jakarta Sans" />
                                                 <color key="textColor" name="MargenMuted" />
@@ -432,12 +432,12 @@
                                                 <rect key="frame" x="145" y="0" width="24" height="24" />
                                                 <color key="tintColor" red="0.60000000" green="0.22352941" blue="0.05098039" alpha="1" colorSpace="custom" customColorSpace="sRGB" />
                                             </imageView>
-                                            <label opaque="NO" text="Sin secciones" lineBreakMode="wordWrap" numberOfLines="0" textAlignment="center" adjustsFontForContentSizeCategory="YES" translatesAutoresizingMaskIntoConstraints="NO" id="villa-5-mgn-xib-033">
+                                            <label opaque="NO" text="Sin secciones" lineBreakMode="wordWrap" numberOfLines="0" textAlignment="center" translatesAutoresizingMaskIntoConstraints="NO" id="villa-5-mgn-xib-033">
                                                 <rect key="frame" x="0" y="34" width="313" height="22" />
                                                 <fontDescription key="fontDescription" pointSize="17" name="PlusJakartaSans-Bold" family="Plus Jakarta Sans" />
                                                 <color key="textColor" name="MargenText" />
                                             </label>
-                                            <label opaque="NO" text="Este documento todavía no tiene secciones." lineBreakMode="wordWrap" numberOfLines="0" textAlignment="center" adjustsFontForContentSizeCategory="YES" translatesAutoresizingMaskIntoConstraints="NO" id="villa-5-mgn-xib-034">
+                                            <label opaque="NO" text="Este documento todavía no tiene secciones." lineBreakMode="wordWrap" numberOfLines="0" textAlignment="center" translatesAutoresizingMaskIntoConstraints="NO" id="villa-5-mgn-xib-034">
                                                 <rect key="frame" x="0" y="66" width="313" height="31" />
                                                 <fontDescription key="fontDescription" pointSize="15" name="PlusJakartaSans-Regular" family="Plus Jakarta Sans" />
                                                 <color key="textColor" name="MargenMuted" />
@@ -500,11 +500,11 @@
                                     <stackView opaque="NO" axis="vertical" spacing="12" translatesAutoresizingMaskIntoConstraints="NO" id="villa-6-mgn-xib-012">
                                         <rect key="frame" x="16" y="12" width="361" height="404" />
                                         <subviews>
-                                            <label opaque="NO" text="Don Quijote" lineBreakMode="wordWrap" numberOfLines="0" textAlignment="natural" adjustsFontForContentSizeCategory="YES" translatesAutoresizingMaskIntoConstraints="NO" id="villa-6-mgn-xib-014">
+                                            <label opaque="NO" text="Don Quijote" lineBreakMode="wordWrap" numberOfLines="0" textAlignment="natural" translatesAutoresizingMaskIntoConstraints="NO" id="villa-6-mgn-xib-014">
                                                 <rect key="frame" x="0" y="0" width="361" height="41" />
                                                 <fontDescription key="fontDescription" pointSize="34" name="PlusJakartaSans-Bold" family="Plus Jakarta Sans" />
                                             </label>
-                                            <label opaque="NO" text="Capítulo primero · Voz del iPhone" lineBreakMode="wordWrap" numberOfLines="0" textAlignment="natural" adjustsFontForContentSizeCategory="YES" translatesAutoresizingMaskIntoConstraints="NO" id="villa-6-mgn-xib-015">
+                                            <label opaque="NO" text="Capítulo primero · Voz del iPhone" lineBreakMode="wordWrap" numberOfLines="0" textAlignment="natural" translatesAutoresizingMaskIntoConstraints="NO" id="villa-6-mgn-xib-015">
                                                 <rect key="frame" x="0" y="44" width="361" height="18" />
                                                 <fontDescription key="fontDescription" pointSize="15" name="PlusJakartaSans-Regular" family="Plus Jakarta Sans" />
                                                 <color key="textColor" name="MargenMuted" />
@@ -547,7 +547,7 @@
                                                     <constraint firstItem="villa-6-mgn-xib-023" firstAttribute="bottom" secondItem="villa-6-mgn-xib-018" secondAttribute="bottom" constant="-6" id="villa-6-mgn-xib-043" />
                                                 </constraints>
                                             </view>
-                                            <label opaque="NO" text="Narración detenida" lineBreakMode="wordWrap" numberOfLines="0" textAlignment="natural" adjustsFontForContentSizeCategory="YES" translatesAutoresizingMaskIntoConstraints="NO" id="villa-6-mgn-xib-044">
+                                            <label opaque="NO" text="Narración detenida" lineBreakMode="wordWrap" numberOfLines="0" textAlignment="natural" translatesAutoresizingMaskIntoConstraints="NO" id="villa-6-mgn-xib-044">
                                                 <rect key="frame" x="0" y="294" width="361" height="18" />
                                                 <fontDescription key="fontDescription" pointSize="15" name="PlusJakartaSans-Bold" family="Plus Jakarta Sans" />
                                                 <color key="textColor" name="MargenMuted" />
@@ -558,11 +558,11 @@
                                                     <stackView opaque="NO" axis="vertical" spacing="2" translatesAutoresizingMaskIntoConstraints="NO" id="villa-6-mgn-xib-048">
                                                         <rect key="frame" x="0" y="3" width="299" height="38" />
                                                         <subviews>
-                                                            <label opaque="NO" text="Seguir la narración" lineBreakMode="wordWrap" numberOfLines="0" textAlignment="natural" adjustsFontForContentSizeCategory="YES" translatesAutoresizingMaskIntoConstraints="NO" id="villa-6-mgn-xib-049">
+                                                            <label opaque="NO" text="Seguir la narración" lineBreakMode="wordWrap" numberOfLines="0" textAlignment="natural" translatesAutoresizingMaskIntoConstraints="NO" id="villa-6-mgn-xib-049">
                                                                 <rect key="frame" x="0" y="0" width="299" height="18" />
                                                                 <fontDescription key="fontDescription" pointSize="15" name="PlusJakartaSans-Bold" family="Plus Jakarta Sans" />
                                                             </label>
-                                                            <label opaque="NO" text="Mueve el texto cuando avanza la voz." lineBreakMode="wordWrap" numberOfLines="0" textAlignment="natural" adjustsFontForContentSizeCategory="YES" translatesAutoresizingMaskIntoConstraints="NO" id="villa-6-mgn-xib-050">
+                                                            <label opaque="NO" text="Mueve el texto cuando avanza la voz." lineBreakMode="wordWrap" numberOfLines="0" textAlignment="natural" translatesAutoresizingMaskIntoConstraints="NO" id="villa-6-mgn-xib-050">
                                                                 <rect key="frame" x="0" y="20" width="299" height="18" />
                                                                 <fontDescription key="fontDescription" pointSize="13" name="PlusJakartaSans-Regular" family="Plus Jakarta Sans" />
                                                                 <color key="textColor" name="MargenMuted" />

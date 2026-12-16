@@ -35,10 +35,10 @@
                                         <constraint firstAttribute="height" constant="16" id="error-icon-layout-height" />
                                     </constraints>
                                 </imageView>
-                                <label opaque="NO" adjustsFontSizeToFit="NO" id="error-title" translatesAutoresizingMaskIntoConstraints="NO" numberOfLines="0" adjustsFontForContentSizeCategory="YES" text="No se pudo reproducir el audio" />
+                                <label opaque="NO" adjustsFontSizeToFit="NO" id="error-title" translatesAutoresizingMaskIntoConstraints="NO" numberOfLines="0" text="No se pudo reproducir el audio" />
                             </subviews>
                         </stackView>
-                        <label opaque="NO" adjustsFontSizeToFit="NO" id="error-message" translatesAutoresizingMaskIntoConstraints="NO" numberOfLines="0" adjustsFontForContentSizeCategory="YES" />
+                        <label opaque="NO" adjustsFontSizeToFit="NO" id="error-message" translatesAutoresizingMaskIntoConstraints="NO" numberOfLines="0" />
                         <stackView id="error-actions" translatesAutoresizingMaskIntoConstraints="NO" axis="horizontal" alignment="fill" spacing="16" distribution="fillEqually">
                             <subviews>
                                 <button id="error-retry" translatesAutoresizingMaskIntoConstraints="NO" buttonType="system">

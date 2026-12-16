@@ -30,10 +30,10 @@
                                         <constraint firstAttribute="width" constant="18" id="indicator-icon-layout-width" priority="999" />
                                     </constraints>
                                 </imageView>
-                                <label opaque="NO" adjustsFontSizeToFit="NO" id="indicator-cue-label" translatesAutoresizingMaskIntoConstraints="NO" numberOfLines="0" adjustsFontForContentSizeCategory="YES" />
+                                <label opaque="NO" adjustsFontSizeToFit="NO" id="indicator-cue-label" translatesAutoresizingMaskIntoConstraints="NO" numberOfLines="0" />
                             </subviews>
                         </stackView>
-                        <label opaque="NO" adjustsFontSizeToFit="NO" id="indicator-page-label" translatesAutoresizingMaskIntoConstraints="NO" numberOfLines="0" adjustsFontForContentSizeCategory="YES" />
+                        <label opaque="NO" adjustsFontSizeToFit="NO" id="indicator-page-label" translatesAutoresizingMaskIntoConstraints="NO" numberOfLines="0" />
                     </subviews>
                     <edgeInsets key="layoutMargins" top="8" left="16" bottom="8" right="16" />
                 </stackView>

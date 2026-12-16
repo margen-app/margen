@@ -28,7 +28,7 @@
                                 <constraint firstAttribute="height" secondItem="launch-artwork-host" secondAttribute="width" id="launch-artwork-square" />
                             </constraints>
                         </view>
-                        <label adjustsFontSizeToFit="NO" opaque="NO" text="Margen" textAlignment="center" adjustsFontForContentSizeCategory="YES" translatesAutoresizingMaskIntoConstraints="NO" id="launch-wordmark">
+                        <label adjustsFontSizeToFit="NO" opaque="NO" text="Margen" textAlignment="center" translatesAutoresizingMaskIntoConstraints="NO" id="launch-wordmark">
                             <rect key="frame" x="15" y="196" width="154" height="41" />
                             <fontDescription key="fontDescription" type="system" weight="bold" pointSize="34" />
                         </label>

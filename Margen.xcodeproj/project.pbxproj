@@ -91,7 +91,7 @@
 		514D47D857667586BEF10B29 /* ReaderNoteDetailViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9793BAF67BED9E0F8F53F4BB /* ReaderNoteDetailViewController.swift */; };
 		59E987EA29B2CFA6365FC1B0 /* ReaderFolioViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 049578B3909FCFD775D0B31B /* ReaderFolioViewController.swift */; };
 		B65FD2856ACABE0721735844 /* BookAudioSheetViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 74BF809999CCD14AAD46F4C8 /* BookAudioSheetViewController.swift */; };
-		619FFCFA1FB02E65899011CE /* ImportOptionsViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 741A4EF4388931FDBC404725 /* ImportOptionsViewController.swift */; };
+		619FFCFA1FB02E65899011CE /* ImportViewControllers.swift in Sources */ = {isa = PBXBuildFile; fileRef = 741A4EF4388931FDBC404725 /* ImportViewControllers.swift */; };
 		B0130AB7A1E04EE3166B5DF3 /* ImagePreviewViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 154DE85F56A09A64E158C32E /* ImagePreviewViewController.swift */; };
 		3F8ABC766D444F47318E98F1 /* PDFPageImageViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0B7BEBB7B2EA9C810A38E8DD /* PDFPageImageViewController.swift */; };
 		A86C211E2FA36573E69D74F6 /* LaunchOverlayView.xib in Resources */ = {isa = PBXBuildFile; fileRef = CC12345C5437417CD5C7A322 /* LaunchOverlayView.xib */; };
@@ -207,7 +207,7 @@
 		9793BAF67BED9E0F8F53F4BB /* ReaderNoteDetailViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReaderNoteDetailViewController.swift; sourceTree = "<group>"; };
 		049578B3909FCFD775D0B31B /* ReaderFolioViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReaderFolioViewController.swift; sourceTree = "<group>"; };
 		74BF809999CCD14AAD46F4C8 /* BookAudioSheetViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BookAudioSheetViewController.swift; sourceTree = "<group>"; };
-		741A4EF4388931FDBC404725 /* ImportOptionsViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImportOptionsViewController.swift; sourceTree = "<group>"; };
+		741A4EF4388931FDBC404725 /* ImportViewControllers.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImportViewControllers.swift; sourceTree = "<group>"; };
 		154DE85F56A09A64E158C32E /* ImagePreviewViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImagePreviewViewController.swift; sourceTree = "<group>"; };
 		0B7BEBB7B2EA9C810A38E8DD /* PDFPageImageViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PDFPageImageViewController.swift; sourceTree = "<group>"; };
 		CC12345C5437417CD5C7A322 /* LaunchOverlayView.xib */ = {isa = PBXFileReference; lastKnownFileType = file.xib; path = LaunchOverlayView.xib; sourceTree = "<group>"; };
@@ -311,7 +311,7 @@
 		BCE9E6D7739A9E2204CDB970 /* Importacion */ = {
 			isa = PBXGroup;
 			children = (
-				741A4EF4388931FDBC404725 /* ImportOptionsViewController.swift */,
+				741A4EF4388931FDBC404725 /* ImportViewControllers.swift */,
 			);
 			path = Importacion;
 			sourceTree = "<group>";
@@ -671,7 +671,7 @@ DA3E817AD94E41A880BC9701 /* ReaderFlowTests.swift in Sources */, 92E7CEB5B53447A
 				514D47D857667586BEF10B29 /* ReaderNoteDetailViewController.swift in Sources */,
 				59E987EA29B2CFA6365FC1B0 /* ReaderFolioViewController.swift in Sources */,
 				B65FD2856ACABE0721735844 /* BookAudioSheetViewController.swift in Sources */,
-				619FFCFA1FB02E65899011CE /* ImportOptionsViewController.swift in Sources */,
+				619FFCFA1FB02E65899011CE /* ImportViewControllers.swift in Sources */,
 				B0130AB7A1E04EE3166B5DF3 /* ImagePreviewViewController.swift in Sources */,
 				3F8ABC766D444F47318E98F1 /* PDFPageImageViewController.swift in Sources */,
 			);

@@ -36,19 +36,19 @@
             <subviews>
                 <stackView id="footer-status" translatesAutoresizingMaskIntoConstraints="NO" axis="vertical" alignment="leading" spacing="6" distribution="fill" layoutMarginsRelativeArrangement="YES">
                     <subviews>
-                        <activityIndicatorView id="footer-spinner" translatesAutoresizingMaskIntoConstraints="NO" style="medium" hidesWhenStopped="YES">
+                        <activityIndicatorView id="footer-spinner" hidden="YES" translatesAutoresizingMaskIntoConstraints="NO" style="medium" hidesWhenStopped="YES">
                             <color key="color" systemColor="secondaryLabelColor" />
                         </activityIndicatorView>
-                        <label opaque="NO" adjustsFontSizeToFit="NO" id="footer-empty" translatesAutoresizingMaskIntoConstraints="NO" numberOfLines="0" adjustsFontForContentSizeCategory="YES" text="Preparando el primer tramo…" />
+                        <label opaque="NO" adjustsFontSizeToFit="NO" id="footer-empty" translatesAutoresizingMaskIntoConstraints="NO" numberOfLines="0" text="Preparando el primer tramo…" />
                         <stackView id="footer-scanned-header" translatesAutoresizingMaskIntoConstraints="NO" axis="horizontal" alignment="top" spacing="8" distribution="fill">
                             <subviews>
                                 <imageView id="footer-scanned-icon" translatesAutoresizingMaskIntoConstraints="NO" contentMode="center" />
-                                <label opaque="NO" adjustsFontSizeToFit="NO" id="footer-scanned-copy" translatesAutoresizingMaskIntoConstraints="NO" numberOfLines="0" adjustsFontForContentSizeCategory="YES" />
+                                <label opaque="NO" adjustsFontSizeToFit="NO" id="footer-scanned-copy" translatesAutoresizingMaskIntoConstraints="NO" numberOfLines="0" />
                             </subviews>
                         </stackView>
-                        <label opaque="NO" adjustsFontSizeToFit="NO" id="footer-error" translatesAutoresizingMaskIntoConstraints="NO" numberOfLines="0" adjustsFontForContentSizeCategory="YES" />
+                        <label opaque="NO" adjustsFontSizeToFit="NO" id="footer-error" translatesAutoresizingMaskIntoConstraints="NO" numberOfLines="0" />
                         <progressView id="footer-progress" translatesAutoresizingMaskIntoConstraints="NO" progressViewStyle="default" />
-                        <label opaque="NO" adjustsFontSizeToFit="NO" id="footer-progress-label" translatesAutoresizingMaskIntoConstraints="NO" numberOfLines="0" adjustsFontForContentSizeCategory="YES" />
+                        <label opaque="NO" adjustsFontSizeToFit="NO" id="footer-progress-label" translatesAutoresizingMaskIntoConstraints="NO" numberOfLines="0" />
                         <button id="footer-cancel" translatesAutoresizingMaskIntoConstraints="NO" buttonType="system">
                             <state key="normal" title="Cancelar importación" />
                             <constraints>
@@ -68,10 +68,10 @@
                                         <stackView id="footer-ocr-title-row" translatesAutoresizingMaskIntoConstraints="NO" axis="horizontal" alignment="center" spacing="8" distribution="fill">
                                             <subviews>
                                                 <imageView id="footer-ocr-icon" translatesAutoresizingMaskIntoConstraints="NO" contentMode="center" />
-                                                <label opaque="NO" adjustsFontSizeToFit="NO" id="footer-ocr-title" translatesAutoresizingMaskIntoConstraints="NO" numberOfLines="0" adjustsFontForContentSizeCategory="YES" text="Páginas sin texto reconocido" />
+                                                <label opaque="NO" adjustsFontSizeToFit="NO" id="footer-ocr-title" translatesAutoresizingMaskIntoConstraints="NO" numberOfLines="0" text="Páginas sin texto reconocido" />
                                             </subviews>
                                         </stackView>
-                                        <label opaque="NO" adjustsFontSizeToFit="NO" id="footer-ocr-detail" translatesAutoresizingMaskIntoConstraints="NO" numberOfLines="0" adjustsFontForContentSizeCategory="YES" />
+                                        <label opaque="NO" adjustsFontSizeToFit="NO" id="footer-ocr-detail" translatesAutoresizingMaskIntoConstraints="NO" numberOfLines="0" />
                                         <button id="footer-ocr-button" translatesAutoresizingMaskIntoConstraints="NO" buttonType="system">
                                             <state key="normal" title="Reconocer páginas" />
                                             <constraints>

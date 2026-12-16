@@ -23,7 +23,7 @@
             <subviews>
                 <stackView id="selected-stack" translatesAutoresizingMaskIntoConstraints="NO" axis="vertical" alignment="fill" spacing="6" distribution="fill" layoutMarginsRelativeArrangement="YES">
                     <subviews>
-                        <label opaque="NO" adjustsFontSizeToFit="NO" id="selected-snippet" translatesAutoresizingMaskIntoConstraints="NO" numberOfLines="0" adjustsFontForContentSizeCategory="YES" />
+                        <label opaque="NO" adjustsFontSizeToFit="NO" id="selected-snippet" translatesAutoresizingMaskIntoConstraints="NO" numberOfLines="0" />
                         <stackView id="selected-buttons" translatesAutoresizingMaskIntoConstraints="NO" axis="horizontal" alignment="fill" spacing="8" distribution="fillEqually">
                             <subviews>
                                 <button id="selected-listen" translatesAutoresizingMaskIntoConstraints="NO" buttonType="system">
