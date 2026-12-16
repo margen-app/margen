@@ -1,0 +1,72 @@
+<?xml version='1.0' encoding='utf-8'?>
+<document type="com.apple.InterfaceBuilder3.CocoaTouch.XIB" version="3.0" toolsVersion="23094" targetRuntime="iOS.CocoaTouch" propertyAccessControl="none" useAutolayout="YES" useTraitCollections="YES" colorMatched="YES" useSafeAreas="YES">
+    <device id="retina6_12" orientation="portrait" appearance="light" />
+    <dependencies>
+        <deployment identifier="iOS" />
+        <plugIn identifier="com.apple.InterfaceBuilder.IBCocoaTouchPlugin" version="23085" />
+        <capability name="documents saved in the Xcode 8 format" minToolsVersion="8.0" />
+        <capability name="Safe area layout guides" minToolsVersion="9.0" />
+    </dependencies>
+    <objects>
+        <placeholder placeholderIdentifier="IBFilesOwner" id="-1" userLabel="File's Owner" customClass="ReaderSpeechErrorRow" customModule="Margen">
+            <connections>
+                <outlet property="stack" destination="error-card" id="ReaderSpeechErrorRow-out-0" />
+                <outlet property="titleRow" destination="error-title-row" id="ReaderSpeechErrorRow-out-1" />
+                <outlet property="icon" destination="error-icon" id="ReaderSpeechErrorRow-out-2" />
+                <outlet property="titleLabel" destination="error-title" id="ReaderSpeechErrorRow-out-3" />
+                <outlet property="messageLabel" destination="error-message" id="ReaderSpeechErrorRow-out-4" />
+                <outlet property="actionsRow" destination="error-actions" id="ReaderSpeechErrorRow-out-5" />
+                <outlet property="retryButton" destination="error-retry" id="ReaderSpeechErrorRow-out-6" />
+                <outlet property="closeButton" destination="error-close" id="ReaderSpeechErrorRow-out-7" />
+            </connections>
+        </placeholder>
+        <placeholder placeholderIdentifier="IBFirstResponder" id="-2" userLabel="First Responder" />
+        <view contentMode="scaleToFill" id="ReaderSpeechErrorRow-root">
+            <rect key="frame" x="0.0" y="0.0" width="393" height="120" />
+            <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES" />
+            <subviews>
+                <stackView id="error-card" translatesAutoresizingMaskIntoConstraints="NO" axis="vertical" alignment="fill" spacing="6" distribution="fill" layoutMarginsRelativeArrangement="YES">
+                    <subviews>
+                        <stackView id="error-title-row" translatesAutoresizingMaskIntoConstraints="NO" axis="horizontal" alignment="center" spacing="6" distribution="fill">
+                            <subviews>
+                                <imageView id="error-icon" translatesAutoresizingMaskIntoConstraints="NO" contentMode="center">
+                                    <constraints>
+                                        <constraint firstAttribute="width" constant="16" id="error-icon-layout-width" />
+                                        <constraint firstAttribute="height" constant="16" id="error-icon-layout-height" />
+                                    </constraints>
+                                </imageView>
+                                <label opaque="NO" adjustsFontSizeToFit="NO" id="error-title" translatesAutoresizingMaskIntoConstraints="NO" numberOfLines="0" adjustsFontForContentSizeCategory="YES" text="No se pudo reproducir el audio" />
+                            </subviews>
+                        </stackView>
+                        <label opaque="NO" adjustsFontSizeToFit="NO" id="error-message" translatesAutoresizingMaskIntoConstraints="NO" numberOfLines="0" adjustsFontForContentSizeCategory="YES" />
+                        <stackView id="error-actions" translatesAutoresizingMaskIntoConstraints="NO" axis="horizontal" alignment="fill" spacing="16" distribution="fillEqually">
+                            <subviews>
+                                <button id="error-retry" translatesAutoresizingMaskIntoConstraints="NO" buttonType="system">
+                                    <state key="normal" title="Reintentar" />
+                                    <constraints>
+                                        <constraint firstAttribute="height" constant="44" id="error-retry-layout-height" relation="greaterThanOrEqual" priority="999" />
+                                    </constraints>
+                                </button>
+                                <button id="error-close" translatesAutoresizingMaskIntoConstraints="NO" buttonType="system">
+                                    <state key="normal" title="Cerrar" />
+                                    <constraints>
+                                        <constraint firstAttribute="height" constant="44" id="error-close-layout-height" relation="greaterThanOrEqual" />
+                                    </constraints>
+                                </button>
+                            </subviews>
+                        </stackView>
+                    </subviews>
+                    <edgeInsets key="layoutMargins" top="8" left="16" bottom="8" right="16" />
+                </stackView>
+            </subviews>
+            <constraints>
+                <constraint firstItem="error-card" firstAttribute="top" secondItem="ReaderSpeechErrorRow-root" secondAttribute="top" id="ReaderSpeechErrorRow-pin-0" constant="0" />
+                <constraint firstItem="error-card" firstAttribute="leading" secondItem="ReaderSpeechErrorRow-safe" secondAttribute="leading" id="ReaderSpeechErrorRow-pin-1" constant="16" />
+                <constraint firstItem="error-card" firstAttribute="trailing" secondItem="ReaderSpeechErrorRow-safe" secondAttribute="trailing" id="ReaderSpeechErrorRow-pin-2" constant="-16" />
+                <constraint firstItem="error-card" firstAttribute="bottom" secondItem="ReaderSpeechErrorRow-root" secondAttribute="bottom" id="ReaderSpeechErrorRow-pin-3" constant="0" priority="999" />
+            </constraints>
+            <point key="canvasLocation" x="100" y="100" />
+            <viewLayoutGuide key="safeArea" id="ReaderSpeechErrorRow-safe" />
+        </view>
+    </objects>
+</document>
