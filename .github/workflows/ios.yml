@@ -401,7 +401,7 @@ jobs:
                       raise SystemExit("Refusing to package a bundle with a project service value embedded.")
           PY
 
-          for source in Margen/Resources/DefaultLibrary/*; do
+          for source in Margen/Recursos/DefaultLibrary/*; do
             cmp "$source" "$app/${source##*/}"
           done
 

@@ -177,8 +177,11 @@ final class RepasoViewTests: XCTestCase {
         let window = try makeWindow(width: 320, root: UINavigationController(rootViewController: repaso))
         await settle(seconds: 0.5)
 
-        // Chooser with a very long document title.
-        let chooseScroll = try XCTUnwrap(findScroll(in: repaso), "No chooser scroll surface.")
+        // The entry scene owns its chooser directly, without a child controller.
+        XCTAssertNotNil(repaso.storyboard)
+        let chooseScroll = try XCTUnwrap(findScroll(in: repaso) as? ChooseScreen, "No chooser scroll surface.")
+        XCTAssertTrue(chooseScroll.superview === repaso.view)
+        XCTAssertTrue(repaso.children.isEmpty)
         try assertColumnFitsViewport(scroll: chooseScroll, inset: 22, name: "elegir")
         try assertLastActionReachable(scroll: chooseScroll, root: repaso.view, name: "elegir")
 
@@ -190,7 +193,8 @@ final class RepasoViewTests: XCTestCase {
         sectionRow.sendActions(for: .primaryActionTriggered)
         await settle(seconds: 0.5)
 
-        let consentScroll = try XCTUnwrap(findScroll(in: repaso), "No consent scroll surface.")
+        let consentScroll = try XCTUnwrap(findScroll(in: repaso) as? ConsentScreen, "No consent scroll surface.")
+        XCTAssertNil(chooseScroll.superview)
         try assertColumnFitsViewport(scroll: consentScroll, inset: 22, name: "consentimiento")
         try assertLastActionReachable(scroll: consentScroll, root: repaso.view, name: "consentimiento")
 

@@ -1,0 +1,1009 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<document type="com.apple.InterfaceBuilder3.CocoaTouch.Storyboard.XIB" version="3.0" toolsVersion="23094" targetRuntime="iOS.CocoaTouch" propertyAccessControl="none" useAutolayout="YES" useTraitCollections="YES" useSafeAreas="YES" colorMatched="YES" initialViewController="main-tab-root">
+    <device id="retina6_12" orientation="portrait" appearance="light" />
+    <dependencies>
+        <deployment identifier="iOS" />
+        <plugIn identifier="com.apple.InterfaceBuilder.IBCocoaTouchPlugin" version="23085" />
+        <capability name="documents saved in the Xcode 8 format" minToolsVersion="8.0" />
+        <capability name="Safe area layout guides" minToolsVersion="9.0" />
+    </dependencies>
+    <customFonts>
+        <array key="PlusJakartaSans-Bold.ttf">
+            <string>PlusJakartaSans-Bold</string>
+        </array>
+        <array key="PlusJakartaSans-Regular.ttf">
+            <string>PlusJakartaSans-Regular</string>
+        </array>
+        <array key="PlusJakartaSans-SemiBold.ttf">
+            <string>PlusJakartaSans-SemiBold</string>
+        </array>
+    </customFonts>
+    <scenes>
+        <scene sceneID="main-tab-scene">
+            <objects>
+                <tabBarController id="main-tab-root" customClass="MargenTabBarController" customModule="Margen" customModuleProvider="target" sceneMemberID="viewController" userLabel="Pestañas · Inicio, Biblioteca y Repaso">
+                    <tabBar key="tabBar" contentMode="scaleToFill" id="main-tab-bar">
+                        <rect key="frame" x="0" y="803" width="393" height="49" />
+                        <autoresizingMask key="autoresizingMask" widthSizable="YES" flexibleMinY="YES" />
+                    </tabBar>
+                    <connections>
+                        <segue destination="main-home-nav" id="main-open-home" kind="relationship" relationship="viewControllers" />
+                        <segue destination="main-library-nav" id="main-open-library" kind="relationship" relationship="viewControllers" />
+                        <segue destination="main-review-nav" id="main-open-review" kind="relationship" relationship="viewControllers" />
+                        <segue destination="main-account-nav" id="main-open-account" kind="presentation" identifier="MostrarCuenta" modalPresentationStyle="pageSheet" />
+                    </connections>
+                </tabBarController>
+                <placeholder placeholderIdentifier="IBFirstResponder" id="main-tab-first" userLabel="First Responder" customClass="UIResponder" sceneMemberID="firstResponder" />
+            </objects>
+            <point key="canvasLocation" x="500" y="0" />
+        </scene>
+        <scene sceneID="main-home-scene">
+            <objects>
+                <navigationController id="main-home-nav" sceneMemberID="viewController" userLabel="Navegación · Inicio">
+                    <tabBarItem key="tabBarItem" title="Inicio" image="house" catalog="system" id="main-home-item" />
+                    <navigationBar key="navigationBar" contentMode="scaleToFill" id="main-home-bar">
+                        <rect key="frame" x="0" y="59" width="393" height="44" />
+                        <autoresizingMask key="autoresizingMask" />
+                    </navigationBar>
+                    <connections>
+                        <segue destination="mgn-HM-002" kind="relationship" relationship="rootViewController" id="main-home-root" />
+                    </connections>
+                </navigationController>
+                <placeholder placeholderIdentifier="IBFirstResponder" id="main-home-first" userLabel="First Responder" customClass="UIResponder" sceneMemberID="firstResponder" />
+            </objects>
+            <point key="canvasLocation" x="1050" y="-1000" />
+        </scene>
+        <scene sceneID="main-library-scene">
+            <objects>
+                <navigationController id="main-library-nav" sceneMemberID="viewController" userLabel="Navegación · Biblioteca">
+                    <tabBarItem key="tabBarItem" title="Biblioteca" image="books.vertical" catalog="system" id="main-library-item" />
+                    <navigationBar key="navigationBar" contentMode="scaleToFill" id="main-library-bar">
+                        <rect key="frame" x="0" y="59" width="393" height="44" />
+                        <autoresizingMask key="autoresizingMask" />
+                    </navigationBar>
+                    <connections>
+                        <segue destination="mgn-LB-002" kind="relationship" relationship="rootViewController" id="main-library-root" />
+                    </connections>
+                </navigationController>
+                <placeholder placeholderIdentifier="IBFirstResponder" id="main-library-first" userLabel="First Responder" customClass="UIResponder" sceneMemberID="firstResponder" />
+            </objects>
+            <point key="canvasLocation" x="1050" y="0" />
+        </scene>
+        <scene sceneID="main-review-scene">
+            <objects>
+                <navigationController id="main-review-nav" sceneMemberID="viewController" userLabel="Navegación · Mi Repaso">
+                    <tabBarItem key="tabBarItem" title="Repaso" image="checkmark.square" catalog="system" id="main-review-item" />
+                    <navigationBar key="navigationBar" contentMode="scaleToFill" id="main-review-bar">
+                        <rect key="frame" x="0" y="59" width="393" height="44" />
+                        <autoresizingMask key="autoresizingMask" />
+                    </navigationBar>
+                    <connections>
+                        <segue destination="mgn-RP-002" kind="relationship" relationship="rootViewController" id="main-review-root" />
+                    </connections>
+                </navigationController>
+                <placeholder placeholderIdentifier="IBFirstResponder" id="main-review-first" userLabel="First Responder" customClass="UIResponder" sceneMemberID="firstResponder" />
+            </objects>
+            <point key="canvasLocation" x="1050" y="1000" />
+        </scene>
+        <scene sceneID="main-account-scene">
+            <objects>
+                <navigationController id="main-account-nav" sceneMemberID="viewController" userLabel="Navegación · Cuenta">
+                    <navigationBar key="navigationBar" contentMode="scaleToFill" id="main-account-bar">
+                        <rect key="frame" x="0" y="59" width="393" height="44" />
+                        <autoresizingMask key="autoresizingMask" />
+                    </navigationBar>
+                    <connections>
+                        <segue destination="mgn-CT-002" kind="relationship" relationship="rootViewController" id="main-account-root" />
+                    </connections>
+                </navigationController>
+                <placeholder placeholderIdentifier="IBFirstResponder" id="main-account-first" userLabel="First Responder" customClass="UIResponder" sceneMemberID="firstResponder" />
+            </objects>
+            <point key="canvasLocation" x="1050" y="2000" />
+        </scene>
+        <scene sceneID="root-container-scene">
+            <objects>
+                <viewController storyboardIdentifier="RootContainerViewController" customClass="RootContainerViewController" customModule="Margen" customModuleProvider="target" id="root-container-vc" sceneMemberID="viewController" userLabel="Contenedor y lanzamiento">
+                    <view key="view" contentMode="scaleToFill" id="root-container-view">
+                        <rect key="frame" x="0" y="0" width="393" height="852" />
+                        <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES" />
+                        <subviews>
+                            <view contentMode="scaleToFill" translatesAutoresizingMaskIntoConstraints="NO" userLabel="Contenido principal" id="root-content-host">
+                                <rect key="frame" x="0" y="0" width="393" height="852" />
+                            </view>
+                            <stackView hidden="YES" opaque="NO" axis="vertical" alignment="center" spacing="12" translatesAutoresizingMaskIntoConstraints="NO" userLabel="Biblioteca no disponible" id="root-unavailable-stack">
+                                <rect key="frame" x="24" y="350" width="345" height="152" />
+                                <subviews>
+                                    <imageView opaque="NO" contentMode="center" image="externaldrive.badge.exclamationmark" catalog="system" translatesAutoresizingMaskIntoConstraints="NO" id="root-unavailable-icon">
+                                        <rect key="frame" x="150" y="0" width="45" height="44" />
+                                        <constraints>
+                                            <constraint firstAttribute="height" constant="44" id="root-unavailable-icon-height" />
+                                        </constraints>
+                                    </imageView>
+                                    <label opaque="NO" text="No se pudo abrir la biblioteca" textAlignment="center" numberOfLines="0" adjustsFontForContentSizeCategory="YES" translatesAutoresizingMaskIntoConstraints="NO" id="root-unavailable-title">
+                                        <rect key="frame" x="0" y="56" width="345" height="48" />
+                                        <fontDescription key="fontDescription" type="system" weight="semibold" pointSize="20" />
+                                    </label>
+                                    <label opaque="NO" text="El contenido local no está disponible." textAlignment="center" numberOfLines="0" adjustsFontForContentSizeCategory="YES" translatesAutoresizingMaskIntoConstraints="NO" id="root-unavailable-message">
+                                        <rect key="frame" x="0" y="116" width="345" height="36" />
+                                        <fontDescription key="fontDescription" type="system" pointSize="17" />
+                                    </label>
+                                </subviews>
+                            </stackView>
+                            <view contentMode="scaleToFill" translatesAutoresizingMaskIntoConstraints="NO" userLabel="Lanzamiento · LaunchOverlayView.xib" customClass="LaunchOverlayView" customModule="Margen" customModuleProvider="target" id="root-launch-overlay">
+                                <rect key="frame" x="0" y="0" width="393" height="852" />
+                            </view>
+                        </subviews>
+                        <color key="backgroundColor" systemColor="systemBackgroundColor" />
+                        <viewLayoutGuide key="safeArea" id="root-container-safe" />
+                        <constraints>
+                            <constraint firstItem="root-content-host" firstAttribute="top" secondItem="root-container-view" secondAttribute="top" id="root-host-top" />
+                            <constraint firstItem="root-content-host" firstAttribute="leading" secondItem="root-container-view" secondAttribute="leading" id="root-host-leading" />
+                            <constraint firstItem="root-content-host" firstAttribute="trailing" secondItem="root-container-view" secondAttribute="trailing" id="root-host-trailing" />
+                            <constraint firstItem="root-content-host" firstAttribute="bottom" secondItem="root-container-view" secondAttribute="bottom" id="root-host-bottom" />
+                            <constraint firstItem="root-unavailable-stack" firstAttribute="leading" secondItem="root-container-view" secondAttribute="leading" constant="24" id="root-error-leading" />
+                            <constraint firstItem="root-unavailable-stack" firstAttribute="trailing" secondItem="root-container-view" secondAttribute="trailing" constant="-24" id="root-error-trailing" />
+                            <constraint firstItem="root-unavailable-stack" firstAttribute="centerY" secondItem="root-container-view" secondAttribute="centerY" id="root-error-center" />
+                            <constraint firstItem="root-launch-overlay" firstAttribute="top" secondItem="root-container-view" secondAttribute="top" id="root-launch-top" />
+                            <constraint firstItem="root-launch-overlay" firstAttribute="leading" secondItem="root-container-view" secondAttribute="leading" id="root-launch-leading" />
+                            <constraint firstItem="root-launch-overlay" firstAttribute="trailing" secondItem="root-container-view" secondAttribute="trailing" id="root-launch-trailing" />
+                            <constraint firstItem="root-launch-overlay" firstAttribute="bottom" secondItem="root-container-view" secondAttribute="bottom" id="root-launch-bottom" />
+                        </constraints>
+                    </view>
+                    <connections>
+                        <outlet property="contentHost" destination="root-content-host" id="root-outlet-host" />
+                        <outlet property="launchOverlay" destination="root-launch-overlay" id="root-outlet-launch" />
+                        <outlet property="unavailableStack" destination="root-unavailable-stack" id="root-outlet-error" />
+                        <outlet property="unavailableIcon" destination="root-unavailable-icon" id="root-outlet-icon" />
+                        <outlet property="unavailableTitle" destination="root-unavailable-title" id="root-outlet-title" />
+                        <outlet property="unavailableMessage" destination="root-unavailable-message" id="root-outlet-message" />
+                    </connections>
+                </viewController>
+                <placeholder placeholderIdentifier="IBFirstResponder" id="root-container-first" userLabel="First Responder" customClass="UIResponder" sceneMemberID="firstResponder" />
+            </objects>
+            <point key="canvasLocation" x="-50" y="0" />
+        </scene>
+        <scene sceneID="mgn-HM-001">
+            <objects>
+                <viewController storyboardIdentifier="HomeViewController" customClass="HomeViewController" customModule="Margen" customModuleProvider="target" sceneMemberID="viewController" id="mgn-HM-002" userLabel="Inicio">
+                    <view key="view" contentMode="scaleToFill" id="mgn-HM-003">
+                        <rect key="frame" x="0" y="0" width="393" height="852" />
+                        <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES" />
+                        <subviews>
+                            <scrollView translatesAutoresizingMaskIntoConstraints="NO" clipsSubviews="YES" contentMode="scaleToFill" alwaysBounceVertical="YES" showsVerticalScrollIndicator="NO" id="mgn-HM-006">
+                                <rect key="frame" x="0" y="59" width="393" height="710" />
+                                <subviews>
+                                    <stackView translatesAutoresizingMaskIntoConstraints="NO" opaque="NO" contentMode="scaleToFill" axis="vertical" spacing="16" userLabel="Contenido de Inicio" id="mgn-HM-007">
+                                        <rect key="frame" x="20" y="16" width="353" height="484" />
+                                        <subviews>
+                                            <stackView translatesAutoresizingMaskIntoConstraints="NO" opaque="NO" contentMode="scaleToFill" axis="vertical" spacing="8" userLabel="Identidad" id="mgn-HM-010">
+                                                <rect key="frame" x="0" y="0" width="353" height="53" />
+                                                <subviews>
+                                                    <stackView translatesAutoresizingMaskIntoConstraints="NO" opaque="NO" contentMode="scaleToFill" axis="horizontal" spacing="8" userLabel="Marca" alignment="center" id="mgn-HM-011">
+                                                        <rect key="frame" x="0" y="0" width="353" height="44" />
+                                                        <subviews>
+                                                            <imageView translatesAutoresizingMaskIntoConstraints="NO" clipsSubviews="YES" contentMode="scaleAspectFit" id="mgn-HM-012" image="MargiCompact">
+                                                                <rect key="frame" x="0" y="6" width="32" height="32" />
+                                                                <constraints>
+                                                                    <constraint firstAttribute="width" constant="32" id="mgn-HM-026" />
+                                                                    <constraint firstAttribute="height" constant="32" id="mgn-HM-027" />
+                                                                </constraints>
+                                                            </imageView>
+                                                            <label translatesAutoresizingMaskIntoConstraints="NO" opaque="NO" contentMode="left" text="Margen" lineBreakMode="wordWrap" numberOfLines="0" id="mgn-HM-013">
+                                                                <rect key="frame" x="40" y="11" width="261" height="22" />
+                                                                <fontDescription key="fontDescription" pointSize="18" name="PlusJakartaSans-Bold" family="Plus Jakarta Sans" />
+                                                                <color key="textColor" name="MargenText" />
+                                                            </label>
+                                                            <button translatesAutoresizingMaskIntoConstraints="NO" buttonType="system" id="mgn-HM-055">
+                                                                <rect key="frame" x="309" y="0" width="44" height="44" />
+                                                                <constraints>
+                                                                    <constraint firstAttribute="width" constant="44" id="mgn-HM-056" />
+                                                                    <constraint firstAttribute="height" constant="44" id="mgn-HM-057" />
+                                                                </constraints>
+                                                                <state key="normal" title="Cuenta">
+                                                                    <color key="titleColor" name="MargenText" />
+                                                                </state>
+                                                                <connections>
+                                                                    <action selector="openAccount" destination="mgn-HM-002" eventType="primaryActionTriggered" id="mgn-HM-058" />
+                                                                </connections>
+                                                                <color key="backgroundColor" name="MargenInset" />
+                                                            </button>
+                                                        </subviews>
+                                                    </stackView>
+                                                    <view translatesAutoresizingMaskIntoConstraints="NO" userLabel="Separador de marca" id="mgn-HM-059">
+                                                        <rect key="frame" x="0" y="52" width="353" height="1" />
+                                                        <color key="backgroundColor" name="MargenRule" />
+                                                        <constraints>
+                                                            <constraint firstAttribute="height" constant="1" id="mgn-HM-060" />
+                                                        </constraints>
+                                                    </view>
+                                                </subviews>
+                                            </stackView>
+                                            <view translatesAutoresizingMaskIntoConstraints="NO" customClass="HomeRitualScene" customModule="Margen" customModuleProvider="target" userLabel="Umbral de lectura" id="mgn-HM-061">
+                                                <rect key="frame" x="0" y="69" width="353" height="295" />
+                                                <color key="backgroundColor" name="MargenUmbral" />
+                                                <subviews>
+                                                    <stackView translatesAutoresizingMaskIntoConstraints="NO" axis="vertical" spacing="0" userLabel="Contenido del umbral" id="mgn-HM-062">
+                                                        <rect key="frame" x="0" y="0" width="353" height="295" />
+                                                        <subviews>
+                                                            <stackView translatesAutoresizingMaskIntoConstraints="NO" axis="horizontal" spacing="6" userLabel="Bienvenida" id="mgn-HM-063" alignment="center">
+                                                                <rect key="frame" x="0" y="0" width="353" height="172" />
+                                                                <subviews>
+                                                                    <stackView translatesAutoresizingMaskIntoConstraints="NO" axis="vertical" spacing="7" userLabel="Texto de bienvenida" id="mgn-HM-064">
+                                                                        <rect key="frame" x="15" y="36" width="188" height="99" />
+                                                                        <subviews>
+                                                                            <label translatesAutoresizingMaskIntoConstraints="NO" opaque="NO" contentMode="left" text="Tu primera historia" lineBreakMode="wordWrap" numberOfLines="0" id="mgn-HM-014">
+                                                                                <rect key="frame" x="0" y="0" width="188" height="46" />
+                                                                                <fontDescription key="fontDescription" pointSize="37" name="PlusJakartaSans-Bold" family="Plus Jakarta Sans" />
+                                                                                <color key="textColor" name="MargenUmbralText" />
+                                                                            </label>
+                                                                            <label translatesAutoresizingMaskIntoConstraints="NO" opaque="NO" contentMode="left" text="Tu biblioteca empieza con un libro." lineBreakMode="wordWrap" numberOfLines="0" id="mgn-HM-015">
+                                                                                <rect key="frame" x="0" y="53" width="188" height="46" />
+                                                                                <fontDescription key="fontDescription" pointSize="15" name="PlusJakartaSans-Regular" family="Plus Jakarta Sans" />
+                                                                                <color key="textColor" name="MargenUmbralDetail" />
+                                                                            </label>
+                                                                        </subviews>
+                                                                    </stackView>
+                                                                    <imageView translatesAutoresizingMaskIntoConstraints="NO" userLabel="Espacio para Margi" id="mgn-HM-065" opaque="NO" image="MargiWelcome" contentMode="scaleAspectFit">
+                                                                        <rect key="frame" x="209" y="17" width="129" height="146" />
+                                                                        <constraints>
+                                                                            <constraint firstAttribute="height" constant="146" id="mgn-HM-066" />
+                                                                        </constraints>
+                                                                    </imageView>
+                                                                </subviews>
+                                                                <constraints>
+                                                                    <constraint firstItem="mgn-HM-065" firstAttribute="width" secondItem="mgn-HM-063" secondAttribute="width" multiplier="0.4" constant="-12" id="mgn-HM-068" />
+                                                                </constraints>
+                                                            </stackView>
+                                                            <button translatesAutoresizingMaskIntoConstraints="NO" opaque="NO" contentMode="scaleToFill" customClass="HomeReadingCard" customModule="Margen" customModuleProvider="target" id="mgn-HM-016" hidden="YES">
+                                                                <rect key="frame" x="0" y="145" width="353" height="142" />
+                                                                <state key="normal" title="Continuar leyendo" />
+                                                                <connections>
+                                                                    <action selector="openLatest" destination="mgn-HM-002" eventType="touchUpInside" id="mgn-HM-017" />
+                                                                </connections>
+                                                            </button>
+                                                            <button translatesAutoresizingMaskIntoConstraints="NO" opaque="NO" contentMode="scaleToFill" customClass="HomeReadingCard" customModule="Margen" customModuleProvider="target" id="mgn-HM-018">
+                                                                <rect key="frame" x="0" y="172" width="353" height="123" />
+                                                                <state key="normal" title="Abrir Biblioteca">
+                                                                    <color key="titleColor" name="MargenText" />
+                                                                </state>
+                                                                <connections>
+                                                                    <action selector="openLibrary" destination="mgn-HM-002" eventType="touchUpInside" id="mgn-HM-019" />
+                                                                </connections>
+                                                                <color key="backgroundColor" name="MargenMarker" />
+                                                            </button>
+                                                        </subviews>
+                                                    </stackView>
+                                                </subviews>
+                                                <constraints>
+                                                    <constraint firstItem="mgn-HM-062" firstAttribute="leading" secondItem="mgn-HM-061" secondAttribute="leading" id="mgn-HM-069" />
+                                                    <constraint firstItem="mgn-HM-062" firstAttribute="trailing" secondItem="mgn-HM-061" secondAttribute="trailing" id="mgn-HM-070" />
+                                                    <constraint firstItem="mgn-HM-062" firstAttribute="top" secondItem="mgn-HM-061" secondAttribute="top" id="mgn-HM-071" />
+                                                    <constraint firstItem="mgn-HM-062" firstAttribute="bottom" secondItem="mgn-HM-061" secondAttribute="bottom" id="mgn-HM-072" />
+                                                </constraints>
+                                                <connections>
+                                                    <outlet property="content" destination="mgn-HM-062" id="mgn-HM-073" />
+                                                </connections>
+                                            </view>
+                                            <stackView translatesAutoresizingMaskIntoConstraints="NO" opaque="NO" contentMode="scaleToFill" axis="horizontal" spacing="8" userLabel="Accesos de lectura" distribution="fillEqually" id="mgn-HM-020">
+                                                <rect key="frame" x="0" y="376" width="353" height="44" />
+                                                <subviews>
+                                                    <button translatesAutoresizingMaskIntoConstraints="NO" opaque="NO" id="mgn-HM-050">
+                                                        <rect key="frame" x="0" y="0" width="173" height="44" />
+                                                        <state key="normal" title="Importar texto">
+                                                            <color key="titleColor" name="MargenText" />
+                                                        </state>
+                                                        <connections>
+                                                            <action selector="importFile" destination="mgn-HM-002" eventType="touchUpInside" id="mgn-HM-051" />
+                                                        </connections>
+                                                        <color key="backgroundColor" name="MargenElevated" />
+                                                    </button>
+                                                    <button translatesAutoresizingMaskIntoConstraints="NO" opaque="NO" buttonType="system" id="mgn-HM-023">
+                                                        <rect key="frame" x="180" y="0" width="173" height="44" />
+                                                        <state key="normal" title="Preparar repaso">
+                                                            <color key="titleColor" name="MargenText" />
+                                                        </state>
+                                                        <connections>
+                                                            <action selector="openRepaso" destination="mgn-HM-002" eventType="touchUpInside" id="mgn-HM-024" />
+                                                        </connections>
+                                                        <color key="backgroundColor" name="MargenSelection" />
+                                                    </button>
+                                                </subviews>
+                                            </stackView>
+                                            <button translatesAutoresizingMaskIntoConstraints="NO" opaque="NO" id="mgn-HM-021">
+                                                <rect key="frame" x="0" y="424" width="353" height="44" />
+                                                <state key="normal" title="Elegir otro texto" />
+                                                <connections>
+                                                    <action selector="openLibrary" destination="mgn-HM-002" eventType="touchUpInside" id="mgn-HM-022" />
+                                                </connections>
+                                            </button>
+                                            <stackView translatesAutoresizingMaskIntoConstraints="NO" opaque="NO" contentMode="scaleToFill" axis="vertical" spacing="12" userLabel="Tarjeta de racha" id="mgn-HM-025">
+                                                <rect key="frame" x="0" y="484" width="353" height="0" />
+                                                <subviews />
+                                            </stackView>
+                                        </subviews>
+                                    </stackView>
+                                </subviews>
+                                <constraints>
+                                    <constraint firstItem="mgn-HM-074" firstAttribute="width" secondItem="mgn-HM-075" secondAttribute="width" id="mgn-HM-076" />
+                                    <constraint firstItem="mgn-HM-007" firstAttribute="leading" secondItem="mgn-HM-074" secondAttribute="leading" constant="20" id="mgn-HM-077" />
+                                    <constraint firstItem="mgn-HM-007" firstAttribute="trailing" secondItem="mgn-HM-074" secondAttribute="trailing" constant="-20" id="mgn-HM-078" />
+                                    <constraint firstItem="mgn-HM-007" firstAttribute="top" secondItem="mgn-HM-074" secondAttribute="top" constant="16" id="mgn-HM-079" />
+                                    <constraint firstItem="mgn-HM-007" firstAttribute="bottom" secondItem="mgn-HM-074" secondAttribute="bottom" id="mgn-HM-080" />
+                                </constraints>
+                                <viewLayoutGuide key="contentLayoutGuide" id="mgn-HM-074" />
+                                <viewLayoutGuide key="frameLayoutGuide" id="mgn-HM-075" />
+                            </scrollView>
+                        </subviews>
+                        <viewLayoutGuide key="safeArea" id="mgn-HM-004" />
+                        <color key="backgroundColor" name="MargenCanvas" />
+                        <constraints>
+                            <constraint firstItem="mgn-HM-006" firstAttribute="leading" secondItem="mgn-HM-004" secondAttribute="leading" id="mgn-HM-034" />
+                            <constraint firstItem="mgn-HM-006" firstAttribute="trailing" secondItem="mgn-HM-004" secondAttribute="trailing" id="mgn-HM-035" />
+                            <constraint firstItem="mgn-HM-006" firstAttribute="top" secondItem="mgn-HM-004" secondAttribute="top" id="mgn-HM-036" />
+                            <constraint firstItem="mgn-HM-006" firstAttribute="bottom" secondItem="mgn-HM-004" secondAttribute="bottom" id="mgn-HM-037" />
+                        </constraints>
+                    </view>
+                    <connections>
+                        <outlet property="scrollView" destination="mgn-HM-006" id="mgn-HM-038" />
+                        <outlet property="viewportBottomConstraint" destination="mgn-HM-037" id="mgn-HM-054" />
+                        <outlet property="contentStack" destination="mgn-HM-007" id="mgn-HM-039" />
+                        <outlet property="wordmarkLabel" destination="mgn-HM-013" id="mgn-HM-040" />
+                        <outlet property="brandIcon" destination="mgn-HM-012" id="mgn-HM-041" />
+                        <outlet property="headingLabel" destination="mgn-HM-014" id="mgn-HM-042" />
+                        <outlet property="introLabel" destination="mgn-HM-015" id="mgn-HM-043" />
+                        <outlet property="continueCard" destination="mgn-HM-016" id="mgn-HM-044" />
+                        <outlet property="emptyLibraryCard" destination="mgn-HM-018" id="mgn-HM-045" />
+                        <outlet property="shortcuts" destination="mgn-HM-020" id="mgn-HM-046" />
+                        <outlet property="importShortcut" destination="mgn-HM-050" id="mgn-HM-053" />
+                        <outlet property="goToLibraryButton" destination="mgn-HM-021" id="mgn-HM-047" />
+                        <outlet property="reviewButton" destination="mgn-HM-023" id="mgn-HM-048" />
+                        <outlet property="streakContainer" destination="mgn-HM-025" id="mgn-HM-049" />
+                        <outlet property="accountButton" destination="mgn-HM-055" id="mgn-HM-081" />
+                        <outlet property="identityDivider" destination="mgn-HM-059" id="mgn-HM-082" />
+                        <outlet property="ritualScene" destination="mgn-HM-061" id="mgn-HM-083" />
+                        <outlet property="welcome" destination="mgn-HM-063" id="mgn-HM-084" />
+                        <outlet property="welcomeArtworkWidth" destination="mgn-HM-068" id="mgn-HM-089" />
+                        <outlet property="welcomeArtwork" destination="mgn-HM-065" id="mgn-HM-085" />
+                        <outlet property="contentLeading" destination="mgn-HM-077" id="mgn-HM-087" />
+                        <outlet property="contentTrailing" destination="mgn-HM-078" id="mgn-HM-088" />
+                    </connections>
+                </viewController>
+                <placeholder placeholderIdentifier="IBFirstResponder" userLabel="First Responder" sceneMemberID="firstResponder" id="mgn-HM-005" />
+            </objects>
+            <point key="canvasLocation" x="1600" y="-1000" />
+        </scene>
+        <scene sceneID="mgn-LB-001">
+            <objects>
+                <viewController storyboardIdentifier="LibraryViewController" customClass="LibraryViewController" customModule="Margen" customModuleProvider="target" sceneMemberID="viewController" id="mgn-LB-002" userLabel="Biblioteca">
+                    <view key="view" contentMode="scaleToFill" id="mgn-LB-003">
+                        <rect key="frame" x="0" y="0" width="393" height="852" />
+                        <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES" />
+                        <subviews>
+                            <tableView translatesAutoresizingMaskIntoConstraints="NO" clipsSubviews="YES" contentMode="scaleToFill" alwaysBounceVertical="YES" style="plain" separatorStyle="none" rowHeight="-1" estimatedRowHeight="108" sectionHeaderHeight="0.0" sectionFooterHeight="0.0" id="mgn-LB-006">
+                                <rect key="frame" x="0" y="59" width="393" height="710" />
+                                <view key="tableHeaderView" contentMode="scaleToFill" userLabel="Encabezado desplazable" id="mgn-LB-007">
+                                    <rect key="frame" x="0" y="0" width="393" height="554" />
+                                    <subviews>
+                                        <stackView translatesAutoresizingMaskIntoConstraints="NO" opaque="NO" contentMode="scaleToFill" axis="vertical" spacing="12" userLabel="Encabezado y estado vacío" id="mgn-LB-008">
+                                            <rect key="frame" x="20" y="16" width="353" height="522" />
+                                            <subviews>
+                                                <stackView translatesAutoresizingMaskIntoConstraints="NO" axis="horizontal" spacing="8" alignment="center" userLabel="Marca y acción de importación" id="mgn-LB-044">
+                                                    <rect key="frame" x="0" y="0" width="353" height="44" />
+                                                    <subviews>
+                                                        <imageView translatesAutoresizingMaskIntoConstraints="NO" contentMode="scaleAspectFit" id="mgn-LB-045" image="MargiCompact">
+                                                            <rect key="frame" x="0" y="5" width="34" height="34" />
+                                                            <constraints>
+                                                                <constraint firstAttribute="width" constant="34" id="mgn-LB-046" />
+                                                                <constraint firstAttribute="height" constant="34" id="mgn-LB-047" />
+                                                            </constraints>
+                                                        </imageView>
+                                                        <label translatesAutoresizingMaskIntoConstraints="NO" opaque="NO" text="Margen" horizontalHuggingPriority="750" id="mgn-LB-060">
+                                                            <rect key="frame" x="42" y="11" width="64" height="22" />
+                                                            <fontDescription key="fontDescription" pointSize="18" name="PlusJakartaSans-Bold" family="Plus Jakarta Sans" />
+                                                            <color key="textColor" name="MargenText" />
+                                                        </label>
+                                                        <view translatesAutoresizingMaskIntoConstraints="NO" id="mgn-LB-048">
+                                                            <rect key="frame" x="114" y="21" width="111" height="1" />
+                                                            <constraints>
+                                                                <constraint firstAttribute="height" constant="1" id="mgn-LB-052" />
+                                                            </constraints>
+                                                        </view>
+                                                        <button translatesAutoresizingMaskIntoConstraints="NO" opaque="NO" contentMode="scaleToFill" buttonType="system" id="mgn-LB-011">
+                                                            <rect key="frame" x="233" y="0" width="120" height="44" />
+                                                            <state key="normal" title="Importar" />
+                                                            <constraints>
+                                                                <constraint firstAttribute="height" relation="greaterThanOrEqual" constant="44" id="mgn-LB-061" />
+                                                            </constraints>
+                                                            <connections>
+                                                                <action selector="chooseFile" destination="mgn-LB-002" eventType="touchUpInside" id="mgn-LB-012" />
+                                                            </connections>
+                                                        </button>
+                                                    </subviews>
+                                                </stackView>
+                                                <label translatesAutoresizingMaskIntoConstraints="NO" opaque="NO" contentMode="left" text="Biblioteca" lineBreakMode="wordWrap" numberOfLines="0" id="mgn-LB-009">
+                                                    <rect key="frame" x="0" y="56" width="353" height="50" />
+                                                    <fontDescription key="fontDescription" pointSize="42" name="PlusJakartaSans-Bold" family="Plus Jakarta Sans" />
+                                                    <color key="textColor" name="MargenText" />
+                                                </label>
+                                                <label translatesAutoresizingMaskIntoConstraints="NO" opaque="NO" contentMode="left" text="Documentos" lineBreakMode="wordWrap" numberOfLines="0" id="mgn-LB-010">
+                                                    <rect key="frame" x="0" y="118" width="353" height="18" />
+                                                    <fontDescription key="fontDescription" pointSize="15" name="PlusJakartaSans-Regular" family="Plus Jakarta Sans" />
+                                                    <color key="textColor" name="MargenMuted" />
+                                                </label>
+                                                <view translatesAutoresizingMaskIntoConstraints="NO" contentMode="scaleToFill" userLabel="Tarjeta de biblioteca vacía" id="mgn-LB-013">
+                                                    <rect key="frame" x="0" y="148" width="353" height="374" />
+                                                    <subviews>
+                                                        <stackView translatesAutoresizingMaskIntoConstraints="NO" opaque="NO" contentMode="scaleToFill" axis="vertical" spacing="10" userLabel="Contenido del estado vacío" id="mgn-LB-014">
+                                                            <rect key="frame" x="24" y="22" width="305" height="324" />
+                                                            <subviews>
+                                                                <imageView translatesAutoresizingMaskIntoConstraints="NO" contentMode="scaleAspectFit" id="mgn-LB-015" image="MargiLibrary">
+                                                                    <rect key="frame" x="0" y="0" width="305" height="184" />
+                                                                    <constraints>
+                                                                        <constraint firstAttribute="height" constant="184" id="mgn-LB-020" />
+                                                                    </constraints>
+                                                                </imageView>
+                                                                <label translatesAutoresizingMaskIntoConstraints="NO" opaque="NO" contentMode="left" text="Todavía no hay libros" lineBreakMode="wordWrap" numberOfLines="0" textAlignment="center" id="mgn-LB-016">
+                                                                    <rect key="frame" x="0" y="194" width="305" height="30" />
+                                                                    <fontDescription key="fontDescription" pointSize="25" name="PlusJakartaSans-Bold" family="Plus Jakarta Sans" />
+                                                                    <color key="textColor" name="MargenText" />
+                                                                </label>
+                                                                <view translatesAutoresizingMaskIntoConstraints="NO" id="mgn-LB-053">
+                                                                    <rect key="frame" x="0" y="234" width="305" height="36" />
+                                                                    <subviews>
+                                                                        <label translatesAutoresizingMaskIntoConstraints="NO" opaque="NO" contentMode="left" text="Importa un EPUB, PDF o TXT para empezar tu colección." lineBreakMode="wordWrap" numberOfLines="0" textAlignment="center" id="mgn-LB-017">
+                                                                            <rect key="frame" x="23.5" y="0" width="258" height="36" />
+                                                                            <fontDescription key="fontDescription" pointSize="15" name="PlusJakartaSans-Regular" family="Plus Jakarta Sans" />
+                                                                            <color key="textColor" name="MargenMuted" />
+                                                                        </label>
+                                                                    </subviews>
+                                                                    <constraints>
+                                                                        <constraint firstItem="mgn-LB-017" firstAttribute="top" secondItem="mgn-LB-053" secondAttribute="top" id="mgn-LB-054" />
+                                                                        <constraint firstItem="mgn-LB-017" firstAttribute="bottom" secondItem="mgn-LB-053" secondAttribute="bottom" id="mgn-LB-055" />
+                                                                        <constraint firstItem="mgn-LB-017" firstAttribute="centerX" secondItem="mgn-LB-053" secondAttribute="centerX" id="mgn-LB-056" />
+                                                                        <constraint firstItem="mgn-LB-017" firstAttribute="width" secondItem="mgn-LB-053" secondAttribute="width" relation="lessThanOrEqual" id="mgn-LB-057" />
+                                                                        <constraint firstItem="mgn-LB-017" firstAttribute="width" secondItem="mgn-LB-053" secondAttribute="width" priority="750" id="mgn-LB-058" />
+                                                                        <constraint firstItem="mgn-LB-017" firstAttribute="width" relation="lessThanOrEqual" constant="258" id="mgn-LB-059" />
+                                                                    </constraints>
+                                                                </view>
+                                                                <stackView translatesAutoresizingMaskIntoConstraints="NO" axis="vertical" alignment="center" userLabel="Acción principal del estado vacío" id="mgn-LB-049">
+                                                                    <rect key="frame" x="0" y="280" width="305" height="44" />
+                                                                    <subviews>
+                                                                        <button translatesAutoresizingMaskIntoConstraints="NO" opaque="NO" contentMode="scaleToFill" buttonType="system" id="mgn-LB-018">
+                                                                            <rect key="frame" x="71" y="0" width="163" height="44" />
+                                                                            <state key="normal" title="Importar archivo">
+                                                                                <color key="titleColor" name="MargenText" />
+                                                                            </state>
+                                                                            <constraints>
+                                                                                <constraint firstAttribute="height" relation="greaterThanOrEqual" constant="44" id="mgn-LB-062" />
+                                                                            </constraints>
+                                                                            <connections>
+                                                                                <action selector="chooseFile" destination="mgn-LB-002" eventType="touchUpInside" id="mgn-LB-019" />
+                                                                            </connections>
+                                                                            <color key="backgroundColor" name="MargenMarker" />
+                                                                        </button>
+                                                                    </subviews>
+                                                                </stackView>
+                                                            </subviews>
+                                                        </stackView>
+                                                    </subviews>
+                                                    <constraints>
+                                                        <constraint firstItem="mgn-LB-014" firstAttribute="leading" secondItem="mgn-LB-013" secondAttribute="leading" constant="24" id="mgn-LB-021" />
+                                                        <constraint firstItem="mgn-LB-014" firstAttribute="trailing" secondItem="mgn-LB-013" secondAttribute="trailing" constant="-24" id="mgn-LB-022" />
+                                                        <constraint firstItem="mgn-LB-014" firstAttribute="top" secondItem="mgn-LB-013" secondAttribute="top" constant="22" id="mgn-LB-023" />
+                                                        <constraint firstItem="mgn-LB-014" firstAttribute="bottom" secondItem="mgn-LB-013" secondAttribute="bottom" constant="-28" priority="999" id="mgn-LB-024" />
+                                                    </constraints>
+                                                </view>
+                                            </subviews>
+                                        </stackView>
+                                    </subviews>
+                                    <constraints>
+                                        <constraint firstItem="mgn-LB-008" firstAttribute="leading" secondItem="mgn-LB-007" secondAttribute="leadingMargin" id="mgn-LB-064" />
+                                        <constraint firstItem="mgn-LB-008" firstAttribute="trailing" secondItem="mgn-LB-007" secondAttribute="trailingMargin" id="mgn-LB-065" />
+                                        <constraint firstItem="mgn-LB-008" firstAttribute="top" secondItem="mgn-LB-007" secondAttribute="topMargin" id="mgn-LB-066" />
+                                        <constraint firstItem="mgn-LB-008" firstAttribute="bottom" secondItem="mgn-LB-007" secondAttribute="bottomMargin" id="mgn-LB-067" />
+                                    </constraints>
+                                    <color key="backgroundColor" name="MargenCanvas" />
+                                </view>
+                                <color key="backgroundColor" name="MargenCanvas" />
+                            </tableView>
+                        </subviews>
+                        <viewLayoutGuide key="safeArea" id="mgn-LB-004" />
+                        <color key="backgroundColor" name="MargenCanvas" />
+                        <constraints>
+                            <constraint firstItem="mgn-LB-006" firstAttribute="leading" secondItem="mgn-LB-004" secondAttribute="leading" id="mgn-LB-030" />
+                            <constraint firstItem="mgn-LB-006" firstAttribute="trailing" secondItem="mgn-LB-004" secondAttribute="trailing" id="mgn-LB-031" />
+                            <constraint firstItem="mgn-LB-006" firstAttribute="top" secondItem="mgn-LB-004" secondAttribute="top" id="mgn-LB-032" />
+                            <constraint firstItem="mgn-LB-006" firstAttribute="bottom" secondItem="mgn-LB-004" secondAttribute="bottom" id="mgn-LB-033" />
+                        </constraints>
+                    </view>
+                    <connections>
+                        <outlet property="tableView" destination="mgn-LB-006" id="mgn-LB-034" />
+                        <outlet property="viewportBottomConstraint" destination="mgn-LB-033" id="mgn-LB-099" />
+                        <outlet property="headerView" destination="mgn-LB-007" id="mgn-LB-035" />
+                        <outlet property="headerContent" destination="mgn-LB-008" id="mgn-LB-050" />
+                        <outlet property="wordmarkLabel" destination="mgn-LB-060" id="mgn-LB-063" />
+                        <outlet property="brandIcon" destination="mgn-LB-045" id="mgn-LB-051" />
+                        <outlet property="headingLabel" destination="mgn-LB-009" id="mgn-LB-036" />
+                        <outlet property="summaryLabel" destination="mgn-LB-010" id="mgn-LB-037" />
+                        <outlet property="importButton" destination="mgn-LB-011" id="mgn-LB-038" />
+                        <outlet property="emptyStateView" destination="mgn-LB-013" id="mgn-LB-039" />
+                        <outlet property="emptyIcon" destination="mgn-LB-015" id="mgn-LB-040" />
+                        <outlet property="emptyTitle" destination="mgn-LB-016" id="mgn-LB-041" />
+                        <outlet property="emptyDetail" destination="mgn-LB-017" id="mgn-LB-042" />
+                        <outlet property="emptyImportButton" destination="mgn-LB-018" id="mgn-LB-043" />
+                    </connections>
+                </viewController>
+                <placeholder placeholderIdentifier="IBFirstResponder" userLabel="First Responder" sceneMemberID="firstResponder" id="mgn-LB-005" />
+            </objects>
+            <point key="canvasLocation" x="1600" y="0" />
+        </scene>
+        <scene sceneID="mgn-RP-001">
+            <objects>
+                <viewController storyboardIdentifier="RepasoHomeViewController" customClass="RepasoHomeViewController" customModule="Margen" customModuleProvider="target" sceneMemberID="viewController" id="mgn-RP-002" userLabel="Mi Repaso">
+                    <view key="view" id="mgn-RP-003">
+                        <rect key="frame" x="0" y="0" width="393" height="852" />
+                        <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES" />
+                        <subviews>
+                            <scrollView translatesAutoresizingMaskIntoConstraints="NO" clipsSubviews="YES" alwaysBounceVertical="YES" id="mgn-RP-004">
+                                <rect key="frame" x="0" y="59" width="393" height="759" />
+                                <subviews>
+                                    <stackView translatesAutoresizingMaskIntoConstraints="NO" axis="vertical" spacing="24" userLabel="Contenido de Repaso" id="mgn-RP-005">
+                                        <rect key="frame" x="16" y="24" width="361" height="326" />
+                                        <subviews>
+                                            <stackView translatesAutoresizingMaskIntoConstraints="NO" axis="horizontal" spacing="9" alignment="center" userLabel="Marca" id="mgn-RP-006">
+                                                <rect key="frame" x="0" y="0" width="361" height="32" />
+                                                <subviews>
+                                                    <imageView translatesAutoresizingMaskIntoConstraints="NO" id="mgn-RP-007" image="MargiCompact" contentMode="scaleAspectFit">
+                                                        <rect key="frame" x="0" y="0" width="32" height="32" />
+                                                        <constraints>
+                                                            <constraint firstAttribute="width" constant="32" id="mgn-RP-008" />
+                                                            <constraint firstAttribute="height" constant="32" id="mgn-RP-009" />
+                                                        </constraints>
+                                                    </imageView>
+                                                    <label translatesAutoresizingMaskIntoConstraints="NO" opaque="NO" text="Margen" lineBreakMode="wordWrap" numberOfLines="0" id="mgn-RP-010">
+                                                        <rect key="frame" x="41" y="8" width="320" height="16" />
+                                                        <fontDescription key="fontDescription" pointSize="13" name="PlusJakartaSans-Bold" family="Plus Jakarta Sans" />
+                                                        <color key="textColor" name="MargenText" />
+                                                    </label>
+                                                </subviews>
+                                            </stackView>
+                                            <view translatesAutoresizingMaskIntoConstraints="NO" userLabel="Mi repaso" id="review-hero-card">
+                                                <rect key="frame" x="0" y="0" width="353" height="128" />
+                                                <color key="backgroundColor" name="MargenLearningFill" />
+                                                <subviews>
+                                                    <stackView translatesAutoresizingMaskIntoConstraints="NO" axis="horizontal" spacing="8" id="review-hero-row" alignment="center" customClass="StoryboardMargiStack" customModule="Margen" customModuleProvider="target">
+                                                        <rect key="frame" x="14" y="12" width="325" height="104" />
+                                                        <subviews>
+                                                            <stackView translatesAutoresizingMaskIntoConstraints="NO" axis="vertical" spacing="4" id="review-hero-copy">
+                                                                <rect key="frame" x="0" y="0" width="213" height="104" />
+                                                                <subviews>
+                                                                    <label translatesAutoresizingMaskIntoConstraints="NO" opaque="NO" text="Mi repaso" lineBreakMode="wordWrap" numberOfLines="0" id="review-hero-title">
+                                                                        <rect key="frame" x="0" y="15" width="213" height="28" />
+                                                                        <fontDescription key="fontDescription" pointSize="22" name="PlusJakartaSans-Bold" family="Plus Jakarta Sans" />
+                                                                        <color key="textColor" name="MargenLearningText" />
+                                                                    </label>
+                                                                    <label translatesAutoresizingMaskIntoConstraints="NO" opaque="NO" text="Tres preguntas sobre una sección que ya leíste." lineBreakMode="wordWrap" numberOfLines="0" id="review-hero-note">
+                                                                        <rect key="frame" x="0" y="47" width="213" height="52" />
+                                                                        <fontDescription key="fontDescription" pointSize="13" name="PlusJakartaSans-Regular" family="Plus Jakarta Sans" />
+                                                                        <color key="textColor" name="MargenMuted" />
+                                                                    </label>
+                                                                </subviews>
+                                                            </stackView>
+                                                            <imageView translatesAutoresizingMaskIntoConstraints="NO" opaque="NO" id="review-hero-art" image="MargiStudying" contentMode="scaleAspectFit">
+                                                                <rect key="frame" x="221" y="0" width="104" height="104" />
+                                                                <constraints>
+                                                                    <constraint firstAttribute="width" constant="104" id="review-hero-width" />
+                                                                    <constraint firstAttribute="height" constant="104" id="review-hero-height" />
+                                                                </constraints>
+                                                            </imageView>
+                                                        </subviews>
+                                                    </stackView>
+                                                </subviews>
+                                                <constraints>
+                                                    <constraint firstItem="review-hero-row" firstAttribute="leading" secondItem="review-hero-card" secondAttribute="leading" constant="14" id="review-hero-leading" />
+                                                    <constraint firstItem="review-hero-row" firstAttribute="trailing" secondItem="review-hero-card" secondAttribute="trailing" constant="-14" id="review-hero-trailing" />
+                                                    <constraint firstItem="review-hero-row" firstAttribute="top" secondItem="review-hero-card" secondAttribute="top" constant="12" id="review-hero-top" />
+                                                    <constraint firstItem="review-hero-row" firstAttribute="bottom" secondItem="review-hero-card" secondAttribute="bottom" constant="-12" id="review-hero-bottom" priority="999" />
+                                                </constraints>
+                                            </view>
+                                            <stackView translatesAutoresizingMaskIntoConstraints="NO" axis="vertical" spacing="11" userLabel="Biblioteca vacía" id="mgn-RP-011">
+                                                <rect key="frame" x="0" y="208" width="361" height="118" />
+                                                <subviews>
+                                                    <label translatesAutoresizingMaskIntoConstraints="NO" opaque="NO" text="Primero, una lectura" lineBreakMode="wordWrap" numberOfLines="0" id="mgn-RP-012">
+                                                        <rect key="frame" x="0" y="0" width="361" height="21" />
+                                                        <fontDescription key="fontDescription" pointSize="17" name="PlusJakartaSans-Bold" family="Plus Jakarta Sans" />
+                                                        <color key="textColor" name="MargenText" />
+                                                    </label>
+                                                    <label translatesAutoresizingMaskIntoConstraints="NO" opaque="NO" text="Abre un texto y vuelve a repasar cuando hayas leído una sección." lineBreakMode="wordWrap" numberOfLines="0" id="mgn-RP-013">
+                                                        <rect key="frame" x="0" y="32" width="361" height="31" />
+                                                        <fontDescription key="fontDescription" pointSize="13" name="PlusJakartaSans-Regular" family="Plus Jakarta Sans" />
+                                                        <color key="textColor" name="MargenMuted" />
+                                                    </label>
+                                                    <button translatesAutoresizingMaskIntoConstraints="NO" buttonType="system" id="mgn-RP-014">
+                                                        <rect key="frame" x="0" y="74" width="361" height="44" />
+                                                        <constraints>
+                                                            <constraint firstAttribute="height" relation="greaterThanOrEqual" constant="44" id="mgn-RP-015" />
+                                                        </constraints>
+                                                        <state key="normal" title="Ir a Biblioteca">
+                                                            <color key="titleColor" name="MargenText" />
+                                                        </state>
+                                                        <connections>
+                                                            <action selector="openLibrary" destination="mgn-RP-002" eventType="primaryActionTriggered" id="mgn-RP-016" />
+                                                        </connections>
+                                                        <color key="backgroundColor" name="MargenSelection" />
+                                                    </button>
+                                                </subviews>
+                                            </stackView>
+                                        </subviews>
+                                        <constraints>
+                                            <constraint firstAttribute="width" relation="lessThanOrEqual" constant="620" id="mgn-RP-017" />
+                                        </constraints>
+                                    </stackView>
+                                </subviews>
+                                <constraints>
+                                    <constraint firstItem="mgn-RP-018" firstAttribute="width" secondItem="mgn-RP-019" secondAttribute="width" id="mgn-RP-020" />
+                                    <constraint firstItem="mgn-RP-005" firstAttribute="top" secondItem="mgn-RP-018" secondAttribute="top" constant="24" id="mgn-RP-021" />
+                                    <constraint firstItem="mgn-RP-005" firstAttribute="bottom" secondItem="mgn-RP-018" secondAttribute="bottom" constant="-24" id="mgn-RP-022" />
+                                    <constraint firstItem="mgn-RP-005" firstAttribute="leading" relation="greaterThanOrEqual" secondItem="mgn-RP-018" secondAttribute="leading" constant="16" id="mgn-RP-023" />
+                                    <constraint firstItem="mgn-RP-005" firstAttribute="trailing" relation="lessThanOrEqual" secondItem="mgn-RP-018" secondAttribute="trailing" constant="-16" id="mgn-RP-024" />
+                                    <constraint firstItem="mgn-RP-005" firstAttribute="centerX" secondItem="mgn-RP-018" secondAttribute="centerX" id="mgn-RP-025" />
+                                    <constraint firstItem="mgn-RP-005" firstAttribute="width" secondItem="mgn-RP-019" secondAttribute="width" priority="750" constant="-32" id="mgn-RP-026" />
+                                </constraints>
+                                <viewLayoutGuide key="contentLayoutGuide" id="mgn-RP-018" />
+                                <viewLayoutGuide key="frameLayoutGuide" id="mgn-RP-019" />
+                            </scrollView>
+                        </subviews>
+                        <viewLayoutGuide key="safeArea" id="mgn-RP-027" />
+                        <color key="backgroundColor" name="MargenCanvas" />
+                        <constraints>
+                            <constraint firstItem="mgn-RP-004" firstAttribute="top" secondItem="mgn-RP-027" secondAttribute="top" id="mgn-RP-028" />
+                            <constraint firstItem="mgn-RP-004" firstAttribute="leading" secondItem="mgn-RP-027" secondAttribute="leading" id="mgn-RP-029" />
+                            <constraint firstItem="mgn-RP-004" firstAttribute="trailing" secondItem="mgn-RP-027" secondAttribute="trailing" id="mgn-RP-030" />
+                            <constraint firstItem="mgn-RP-004" firstAttribute="bottom" secondItem="mgn-RP-027" secondAttribute="bottom" id="mgn-RP-031" />
+                        </constraints>
+                    </view>
+                    <connections>
+                        <outlet property="scrollView" destination="mgn-RP-004" id="mgn-RP-032" />
+                        <outlet property="contentStack" destination="mgn-RP-005" id="mgn-RP-033" />
+                        <outlet property="viewportBottomConstraint" destination="mgn-RP-031" id="mgn-RP-034" />
+                        <outlet property="brandIcon" destination="mgn-RP-007" id="mgn-RP-035" />
+                        <outlet property="brandLabel" destination="mgn-RP-010" id="mgn-RP-036" />
+                        <outlet property="emptyLibrary" destination="mgn-RP-011" id="mgn-RP-037" />
+                        <outlet property="emptyTitle" destination="mgn-RP-012" id="mgn-RP-038" />
+                        <outlet property="emptyDetail" destination="mgn-RP-013" id="mgn-RP-039" />
+                        <outlet property="libraryButton" destination="mgn-RP-014" id="mgn-RP-040" />
+                        <outlet property="heroCard" destination="review-hero-card" id="review-hero-out-0" />
+                        <outlet property="heroTitle" destination="review-hero-title" id="review-hero-out-1" />
+                        <outlet property="heroDetail" destination="review-hero-note" id="review-hero-out-2" />
+                        <outlet property="heroArt" destination="review-hero-art" id="review-hero-out-3" />
+                    </connections>
+                </viewController>
+                <placeholder placeholderIdentifier="IBFirstResponder" userLabel="First Responder" sceneMemberID="firstResponder" id="mgn-RP-041" />
+            </objects>
+            <point key="canvasLocation" x="1600" y="1000" />
+        </scene>
+        <scene sceneID="mgn-CT-001">
+            <objects>
+                <viewController storyboardIdentifier="AccountViewController" title="Cuenta" customClass="AccountViewController" customModule="Margen" customModuleProvider="target" sceneMemberID="viewController" id="mgn-CT-002" userLabel="Cuenta">
+                    <view key="view" id="mgn-CT-003">
+                        <rect key="frame" x="0" y="0" width="393" height="852" />
+                        <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES" />
+                        <subviews>
+                            <scrollView translatesAutoresizingMaskIntoConstraints="NO" clipsSubviews="YES" alwaysBounceVertical="YES" keyboardDismissMode="interactive" id="mgn-CT-004">
+                                <rect key="frame" x="0" y="59" width="393" height="759" />
+                                <subviews>
+                                    <stackView translatesAutoresizingMaskIntoConstraints="NO" axis="vertical" spacing="16" userLabel="Contenido de Cuenta" id="mgn-CT-005">
+                                        <rect key="frame" x="20" y="24" width="353" height="633" />
+                                        <subviews>
+                                            <view translatesAutoresizingMaskIntoConstraints="NO" userLabel="Lees como invitado" id="account-hero-card">
+                                                <rect key="frame" x="0" y="0" width="353" height="128" />
+                                                <color key="backgroundColor" name="MargenInset" />
+                                                <subviews>
+                                                    <stackView translatesAutoresizingMaskIntoConstraints="NO" axis="horizontal" spacing="8" id="account-hero-row" alignment="center" customClass="StoryboardMargiStack" customModule="Margen" customModuleProvider="target">
+                                                        <rect key="frame" x="14" y="12" width="325" height="104" />
+                                                        <subviews>
+                                                            <stackView translatesAutoresizingMaskIntoConstraints="NO" axis="vertical" spacing="4" id="account-hero-copy">
+                                                                <rect key="frame" x="0" y="0" width="213" height="104" />
+                                                                <subviews>
+                                                                    <label translatesAutoresizingMaskIntoConstraints="NO" opaque="NO" text="Lees como invitado" lineBreakMode="wordWrap" numberOfLines="0" id="account-hero-title">
+                                                                        <rect key="frame" x="0" y="15" width="213" height="28" />
+                                                                        <fontDescription key="fontDescription" pointSize="22" name="PlusJakartaSans-Bold" family="Plus Jakarta Sans" />
+                                                                        <color key="textColor" name="MargenText" />
+                                                                    </label>
+                                                                    <label translatesAutoresizingMaskIntoConstraints="NO" opaque="NO" text="La cuenta es opcional. Puedes seguir leyendo como invitado: la biblioteca, el avance y Repaso se guardan en este iPhone." lineBreakMode="wordWrap" numberOfLines="0" id="account-hero-note">
+                                                                        <rect key="frame" x="0" y="47" width="213" height="52" />
+                                                                        <fontDescription key="fontDescription" pointSize="13" name="PlusJakartaSans-Regular" family="Plus Jakarta Sans" />
+                                                                        <color key="textColor" name="MargenMuted" />
+                                                                    </label>
+                                                                </subviews>
+                                                            </stackView>
+                                                            <imageView translatesAutoresizingMaskIntoConstraints="NO" opaque="NO" id="account-hero-art" image="MargiWelcome" contentMode="scaleAspectFit">
+                                                                <rect key="frame" x="221" y="0" width="104" height="104" />
+                                                                <constraints>
+                                                                    <constraint firstAttribute="width" constant="104" id="account-hero-width" />
+                                                                    <constraint firstAttribute="height" constant="104" id="account-hero-height" />
+                                                                </constraints>
+                                                            </imageView>
+                                                        </subviews>
+                                                    </stackView>
+                                                </subviews>
+                                                <constraints>
+                                                    <constraint firstItem="account-hero-row" firstAttribute="leading" secondItem="account-hero-card" secondAttribute="leading" constant="14" id="account-hero-leading" />
+                                                    <constraint firstItem="account-hero-row" firstAttribute="trailing" secondItem="account-hero-card" secondAttribute="trailing" constant="-14" id="account-hero-trailing" />
+                                                    <constraint firstItem="account-hero-row" firstAttribute="top" secondItem="account-hero-card" secondAttribute="top" constant="12" id="account-hero-top" />
+                                                    <constraint firstItem="account-hero-row" firstAttribute="bottom" secondItem="account-hero-card" secondAttribute="bottom" constant="-12" id="account-hero-bottom" priority="999" />
+                                                </constraints>
+                                            </view>
+                                            <stackView translatesAutoresizingMaskIntoConstraints="NO" axis="vertical" spacing="10" userLabel="Cuenta sin configurar" id="mgn-CT-006" hidden="YES">
+                                                <rect key="frame" x="0" y="0" width="353" height="109" />
+                                                <subviews>
+                                                    <label translatesAutoresizingMaskIntoConstraints="NO" opaque="NO" text="Cuentas no configuradas" lineBreakMode="wordWrap" numberOfLines="0" id="mgn-CT-007">
+                                                        <rect key="frame" x="16" y="16" width="321" height="24" />
+                                                        <fontDescription key="fontDescription" pointSize="20" name="PlusJakartaSans-Bold" family="Plus Jakarta Sans" />
+                                                        <color key="textColor" name="MargenText" />
+                                                    </label>
+                                                    <label translatesAutoresizingMaskIntoConstraints="NO" opaque="NO" text="Esta compilación no tiene un proyecto de Supabase. Todo el contenido local sigue disponible." lineBreakMode="wordWrap" numberOfLines="0" id="mgn-CT-008">
+                                                        <rect key="frame" x="16" y="50" width="321" height="43" />
+                                                        <fontDescription key="fontDescription" pointSize="13" name="PlusJakartaSans-Regular" family="Plus Jakarta Sans" />
+                                                        <color key="textColor" name="MargenMuted" />
+                                                    </label>
+                                                </subviews>
+                                                <color key="backgroundColor" name="MargenSurface" />
+                                            </stackView>
+                                            <stackView translatesAutoresizingMaskIntoConstraints="NO" axis="vertical" spacing="10" id="account-signin-form" layoutMarginsRelativeArrangement="YES">
+                                                <rect key="frame" x="0" y="144" width="353" height="296" />
+                                                <subviews>
+                                                    <label translatesAutoresizingMaskIntoConstraints="NO" opaque="NO" text="Iniciar sesión o crear una cuenta" lineBreakMode="wordWrap" numberOfLines="0" id="account-signin-title">
+                                                        <rect key="frame" x="16" y="16" width="321" height="24" />
+                                                        <fontDescription key="fontDescription" pointSize="20" name="PlusJakartaSans-Bold" family="Plus Jakarta Sans" />
+                                                        <color key="textColor" name="MargenText" />
+                                                    </label>
+                                                    <stackView translatesAutoresizingMaskIntoConstraints="NO" axis="vertical" spacing="4" id="account-row-email">
+                                                        <rect key="frame" x="16" y="50" width="321" height="68" />
+                                                        <subviews>
+                                                            <label translatesAutoresizingMaskIntoConstraints="NO" opaque="NO" text="Correo electrónico" lineBreakMode="wordWrap" numberOfLines="0" id="account-email-label">
+                                                                <rect key="frame" x="0" y="0" width="321" height="16" />
+                                                                <fontDescription key="fontDescription" pointSize="13" name="PlusJakartaSans-Regular" family="Plus Jakarta Sans" />
+                                                                <color key="textColor" name="MargenMuted" />
+                                                            </label>
+                                                            <textField translatesAutoresizingMaskIntoConstraints="NO" opaque="NO" placeholder="correo@ejemplo.com" id="account-email-field">
+                                                                <rect key="frame" x="0" y="20" width="321" height="48" />
+                                                                <fontDescription key="fontDescription" type="system" pointSize="17" />
+                                                                <color key="backgroundColor" name="MargenInset" />
+                                                                <color key="textColor" name="MargenText" />
+                                                                <textInputTraits key="textInputTraits" keyboardType="emailAddress" autocapitalizationType="none" autocorrectionType="no" textContentType="emailAddress" />
+                                                                <constraints>
+                                                                    <constraint firstAttribute="height" relation="greaterThanOrEqual" constant="48" id="account-field-min-email" />
+                                                                </constraints>
+                                                            </textField>
+                                                        </subviews>
+                                                    </stackView>
+                                                    <stackView translatesAutoresizingMaskIntoConstraints="NO" axis="vertical" spacing="4" id="account-row-password">
+                                                        <rect key="frame" x="16" y="124" width="321" height="68" />
+                                                        <subviews>
+                                                            <label translatesAutoresizingMaskIntoConstraints="NO" opaque="NO" text="Contraseña" lineBreakMode="wordWrap" numberOfLines="0" id="account-password-label">
+                                                                <rect key="frame" x="0" y="0" width="321" height="16" />
+                                                                <fontDescription key="fontDescription" pointSize="13" name="PlusJakartaSans-Regular" family="Plus Jakarta Sans" />
+                                                                <color key="textColor" name="MargenMuted" />
+                                                            </label>
+                                                            <textField translatesAutoresizingMaskIntoConstraints="NO" opaque="NO" placeholder="Contraseña (mínimo 6 caracteres)" id="account-password-field">
+                                                                <rect key="frame" x="0" y="20" width="321" height="48" />
+                                                                <fontDescription key="fontDescription" type="system" pointSize="17" />
+                                                                <color key="backgroundColor" name="MargenInset" />
+                                                                <color key="textColor" name="MargenText" />
+                                                                <textInputTraits key="textInputTraits" secureTextEntry="YES" autocapitalizationType="none" autocorrectionType="no" textContentType="password" />
+                                                                <constraints>
+                                                                    <constraint firstAttribute="height" relation="greaterThanOrEqual" constant="48" id="account-field-min-password" />
+                                                                </constraints>
+                                                            </textField>
+                                                        </subviews>
+                                                    </stackView>
+                                                    <stackView translatesAutoresizingMaskIntoConstraints="NO" axis="vertical" spacing="4" id="account-row-username">
+                                                        <rect key="frame" x="16" y="198" width="321" height="68" />
+                                                        <subviews>
+                                                            <label translatesAutoresizingMaskIntoConstraints="NO" opaque="NO" text="Nombre visible (opcional)" lineBreakMode="wordWrap" numberOfLines="0" id="account-username-label">
+                                                                <rect key="frame" x="0" y="0" width="321" height="16" />
+                                                                <fontDescription key="fontDescription" pointSize="13" name="PlusJakartaSans-Regular" family="Plus Jakarta Sans" />
+                                                                <color key="textColor" name="MargenMuted" />
+                                                            </label>
+                                                            <textField translatesAutoresizingMaskIntoConstraints="NO" opaque="NO" placeholder="Nombre visible (opcional)" id="account-username-field">
+                                                                <rect key="frame" x="0" y="20" width="321" height="48" />
+                                                                <fontDescription key="fontDescription" type="system" pointSize="17" />
+                                                                <color key="backgroundColor" name="MargenInset" />
+                                                                <color key="textColor" name="MargenText" />
+                                                                <textInputTraits key="textInputTraits" autocapitalizationType="words" textContentType="nickname" />
+                                                                <constraints>
+                                                                    <constraint firstAttribute="height" relation="greaterThanOrEqual" constant="48" id="account-field-min-username" />
+                                                                </constraints>
+                                                            </textField>
+                                                        </subviews>
+                                                    </stackView>
+                                                </subviews>
+                                                <edgeInsets key="layoutMargins" top="16" left="16" bottom="16" right="16" />
+                                                <color key="backgroundColor" name="MargenSurface" />
+                                            </stackView>
+                                            <button translatesAutoresizingMaskIntoConstraints="NO" opaque="NO" buttonType="system" id="account-submit">
+                                                <rect key="frame" x="0" y="457" width="353" height="44" />
+                                                <constraints>
+                                                    <constraint firstAttribute="height" relation="greaterThanOrEqual" constant="44" id="account-submit-min" />
+                                                </constraints>
+                                                <color key="backgroundColor" name="MargenMarker" />
+                                                <state key="normal" title="Iniciar sesión">
+                                                    <color key="titleColor" name="MargenText" />
+                                                </state>
+                                                <connections>
+                                                    <action selector="signIn" destination="mgn-CT-002" eventType="primaryActionTriggered" id="account-submit-event" />
+                                                </connections>
+                                            </button>
+                                            <button translatesAutoresizingMaskIntoConstraints="NO" opaque="NO" buttonType="system" id="account-register">
+                                                <rect key="frame" x="0" y="517" width="353" height="44" />
+                                                <constraints>
+                                                    <constraint firstAttribute="height" relation="greaterThanOrEqual" constant="44" id="account-register-min" />
+                                                </constraints>
+                                                <color key="backgroundColor" name="MargenSelection" />
+                                                <state key="normal" title="Crear cuenta">
+                                                    <color key="titleColor" name="MargenText" />
+                                                </state>
+                                                <connections>
+                                                    <action selector="signUp" destination="mgn-CT-002" eventType="primaryActionTriggered" id="account-register-event" />
+                                                </connections>
+                                            </button>
+                                            <label translatesAutoresizingMaskIntoConstraints="NO" opaque="NO" text="Con una cuenta podrás activar estadísticas de uso. El nombre visible es opcional; el correo no se guarda en la base de estadísticas." lineBreakMode="wordWrap" numberOfLines="0" id="account-privacy">
+                                                <rect key="frame" x="0" y="577" width="353" height="56" />
+                                                <fontDescription key="fontDescription" pointSize="13" name="PlusJakartaSans-Regular" family="Plus Jakarta Sans" />
+                                                <color key="textColor" name="MargenMuted" />
+                                            </label>
+                                        </subviews>
+                                        <constraints>
+                                            <constraint firstAttribute="width" relation="lessThanOrEqual" constant="600" id="mgn-CT-009" />
+                                        </constraints>
+                                    </stackView>
+                                </subviews>
+                                <constraints>
+                                    <constraint firstItem="mgn-CT-010" firstAttribute="width" secondItem="mgn-CT-011" secondAttribute="width" id="mgn-CT-012" />
+                                    <constraint firstItem="mgn-CT-005" firstAttribute="top" secondItem="mgn-CT-010" secondAttribute="top" constant="24" id="mgn-CT-013" />
+                                    <constraint firstItem="mgn-CT-005" firstAttribute="bottom" secondItem="mgn-CT-010" secondAttribute="bottom" constant="-24" id="mgn-CT-014" />
+                                    <constraint firstItem="mgn-CT-005" firstAttribute="centerX" secondItem="mgn-CT-011" secondAttribute="centerX" id="mgn-CT-015" />
+                                    <constraint firstItem="mgn-CT-005" firstAttribute="width" secondItem="mgn-CT-011" secondAttribute="width" priority="999" constant="-40" id="mgn-CT-016" />
+                                </constraints>
+                                <viewLayoutGuide key="contentLayoutGuide" id="mgn-CT-010" />
+                                <viewLayoutGuide key="frameLayoutGuide" id="mgn-CT-011" />
+                            </scrollView>
+                        </subviews>
+                        <viewLayoutGuide key="safeArea" id="mgn-CT-017" />
+                        <color key="backgroundColor" name="MargenCanvas" />
+                        <constraints>
+                            <constraint firstItem="mgn-CT-004" firstAttribute="top" secondItem="mgn-CT-017" secondAttribute="top" id="mgn-CT-018" />
+                            <constraint firstItem="mgn-CT-004" firstAttribute="leading" secondItem="mgn-CT-003" secondAttribute="leading" id="mgn-CT-019" />
+                            <constraint firstItem="mgn-CT-004" firstAttribute="trailing" secondItem="mgn-CT-003" secondAttribute="trailing" id="mgn-CT-020" />
+                            <constraint firstItem="mgn-CT-004" firstAttribute="bottom" secondItem="mgn-CT-017" secondAttribute="bottom" id="mgn-CT-021" />
+                        </constraints>
+                    </view>
+                    <navigationItem key="navigationItem" title="Cuenta" id="mgn-CT-022" />
+                    <connections>
+                        <outlet property="scrollView" destination="mgn-CT-004" id="mgn-CT-025" />
+                        <outlet property="contentStack" destination="mgn-CT-005" id="mgn-CT-026" />
+                        <outlet property="viewportBottomConstraint" destination="mgn-CT-021" id="mgn-CT-027" />
+                        <outlet property="unconfiguredCard" destination="mgn-CT-006" id="mgn-CT-028" />
+                        <outlet property="unconfiguredTitle" destination="mgn-CT-007" id="mgn-CT-029" />
+                        <outlet property="unconfiguredDetail" destination="mgn-CT-008" id="mgn-CT-030" />
+                        <outlet property="heroCard" destination="account-hero-card" id="account-hero-out-0" />
+                        <outlet property="heroTitle" destination="account-hero-title" id="account-hero-out-1" />
+                        <outlet property="heroDetail" destination="account-hero-note" id="account-hero-out-2" />
+                        <outlet property="heroArt" destination="account-hero-art" id="account-hero-out-3" />
+                        <outlet property="emailField" destination="account-email-field" id="account-form-out-0" />
+                        <outlet property="emailLabel" destination="account-email-label" id="account-form-out-1" />
+                        <outlet property="passwordField" destination="account-password-field" id="account-form-out-2" />
+                        <outlet property="passwordLabel" destination="account-password-label" id="account-form-out-3" />
+                        <outlet property="usernameField" destination="account-username-field" id="account-form-out-4" />
+                        <outlet property="usernameLabel" destination="account-username-label" id="account-form-out-5" />
+                        <outlet property="formCard" destination="account-signin-form" id="account-form-out-6" />
+                        <outlet property="formTitle" destination="account-signin-title" id="account-form-out-7" />
+                        <outlet property="signInButton" destination="account-submit" id="account-form-out-8" />
+                        <outlet property="signUpButton" destination="account-register" id="account-form-out-9" />
+                        <outlet property="privacyNote" destination="account-privacy" id="account-form-out-10" />
+                    </connections>
+                </viewController>
+                <placeholder placeholderIdentifier="IBFirstResponder" userLabel="First Responder" sceneMemberID="firstResponder" id="mgn-CT-031" />
+            </objects>
+            <point key="canvasLocation" x="1600" y="2000" />
+        </scene>
+    </scenes>
+    <resources>
+        <image name="house" catalog="system" width="128" height="128" />
+        <image name="books.vertical" catalog="system" width="128" height="128" />
+        <image name="checkmark.square" catalog="system" width="128" height="128" />
+        <image name="externaldrive.badge.exclamationmark" catalog="system" width="128" height="128" />
+        <systemColor name="systemBackgroundColor">
+            <color white="1" alpha="1" colorSpace="custom" customColorSpace="genericGamma22GrayColorSpace" />
+        </systemColor>
+        <namedColor name="MargenCanvas">
+            <color red="1.0" green="0.984314" blue="0.952941" alpha="1" colorSpace="custom" customColorSpace="sRGB" />
+        </namedColor>
+        <namedColor name="MargenElevated">
+            <color red="0.968627" green="0.94902" blue="0.921569" alpha="1" colorSpace="custom" customColorSpace="sRGB" />
+        </namedColor>
+        <namedColor name="MargenInset">
+            <color red="0.956863" green="0.929412" blue="0.894118" alpha="1" colorSpace="custom" customColorSpace="sRGB" />
+        </namedColor>
+        <namedColor name="MargenMarker">
+            <color red="0.960784" green="0.741176" blue="0.407843" alpha="1" colorSpace="custom" customColorSpace="sRGB" />
+        </namedColor>
+        <namedColor name="MargenRule">
+            <color red="0.85098" green="0.784314" blue="0.858824" alpha="1" colorSpace="custom" customColorSpace="sRGB" />
+        </namedColor>
+        <namedColor name="MargenSelection">
+            <color red="0.92549" green="0.87451" blue="0.956863" alpha="1" colorSpace="custom" customColorSpace="sRGB" />
+        </namedColor>
+        <namedColor name="MargenText">
+            <color red="0.14902" green="0.129412" blue="0.12549" alpha="1" colorSpace="custom" customColorSpace="sRGB" />
+        </namedColor>
+        <namedColor name="MargenUmbral">
+            <color red="0.960784" green="0.866667" blue="0.768627" alpha="1" colorSpace="custom" customColorSpace="sRGB" />
+        </namedColor>
+        <namedColor name="MargenUmbralDetail">
+            <color red="0.407843" green="0.254902" blue="0.121569" alpha="1" colorSpace="custom" customColorSpace="sRGB" />
+        </namedColor>
+        <namedColor name="MargenUmbralText">
+            <color red="0.211765" green="0.145098" blue="0.117647" alpha="1" colorSpace="custom" customColorSpace="sRGB" />
+        </namedColor>
+        <image name="MargiCompact" width="160" height="160" />
+        <image name="MargiWelcome" width="160" height="160" />
+        <namedColor name="MargenMuted">
+            <color red="0.384314" green="0.337255" blue="0.305882" alpha="1" colorSpace="custom" customColorSpace="sRGB" />
+        </namedColor>
+        <image name="MargiLibrary" width="160" height="160" />
+        <namedColor name="MargenLearningFill">
+            <color red="0.933333" green="0.882353" blue="0.964706" alpha="1" colorSpace="custom" customColorSpace="sRGB" />
+        </namedColor>
+        <namedColor name="MargenLearningText">
+            <color red="0.298039" green="0.164706" blue="0.388235" alpha="1" colorSpace="custom" customColorSpace="sRGB" />
+        </namedColor>
+        <image name="MargiStudying" width="160" height="160" />
+        <image name="text.book.closed" catalog="system" width="240" height="240" />
+        <namedColor name="FlowCanvas">
+            <color red="1.0" green="0.984313725490196" blue="0.9529411764705882" alpha="1" colorSpace="custom" customColorSpace="sRGB" />
+        </namedColor>
+        <namedColor name="FlowLearningFill">
+            <color red="0.9333333333333333" green="0.8823529411764706" blue="0.9647058823529412" alpha="1" colorSpace="custom" customColorSpace="sRGB" />
+        </namedColor>
+        <namedColor name="FlowLearningText">
+            <color red="0.2980392156862745" green="0.16470588235294117" blue="0.38823529411764707" alpha="1" colorSpace="custom" customColorSpace="sRGB" />
+        </namedColor>
+        <namedColor name="FlowMuted">
+            <color red="0.3843137254901961" green="0.33725490196078434" blue="0.3058823529411765" alpha="1" colorSpace="custom" customColorSpace="sRGB" />
+        </namedColor>
+        <namedColor name="FlowText">
+            <color red="0.14901960784313725" green="0.12941176470588237" blue="0.12549019607843137" alpha="1" colorSpace="custom" customColorSpace="sRGB" />
+        </namedColor>
+        <namedColor name="FlowInset">
+            <color red="0.9568627450980393" green="0.9294117647058824" blue="0.8941176470588236" alpha="1" colorSpace="custom" customColorSpace="sRGB" />
+        </namedColor>
+        <namedColor name="FlowMarginal">
+            <color red="0.4549019607843137" green="0.3137254901960784" blue="0.5019607843137255" alpha="1" colorSpace="custom" customColorSpace="sRGB" />
+        </namedColor>
+        <namedColor name="FlowSelection">
+            <color red="0.9254901960784314" green="0.8745098039215686" blue="0.9568627450980393" alpha="1" colorSpace="custom" customColorSpace="sRGB" />
+        </namedColor>
+        <image name="MargiThinking" width="240" height="240" />
+        <namedColor name="FlowRule">
+            <color red="0.8901960784313725" green="0.8392156862745098" blue="0.7843137254901961" alpha="1" colorSpace="custom" customColorSpace="sRGB" />
+        </namedColor>
+        <image name="MargiCelebrating" width="240" height="240" />
+        <namedColor name="FlowSuccessFill">
+            <color red="0.9098039215686274" green="0.9176470588235294" blue="0.803921568627451" alpha="1" colorSpace="custom" customColorSpace="sRGB" />
+        </namedColor>
+        <namedColor name="FlowSuccessText">
+            <color red="0.24313725490196078" green="0.2901960784313726" blue="0.13333333333333333" alpha="1" colorSpace="custom" customColorSpace="sRGB" />
+        </namedColor>
+        <image name="arrow.uturn.left.circle" catalog="system" width="240" height="240" />
+        <image name="text.quote" catalog="system" width="240" height="240" />
+        <namedColor name="FlowWarning">
+            <color red="0.4666666666666667" green="0.3254901960784314" blue="0.07450980392156863" alpha="1" colorSpace="custom" customColorSpace="sRGB" />
+        </namedColor>
+        <image name="exclamationmark.circle" catalog="system" width="128" height="123" />
+        <namedColor name="MargenSurface">
+            <color red="1.0" green="1.0" blue="1.0" alpha="1" colorSpace="custom" customColorSpace="sRGB" />
+        </namedColor>
+    </resources>
+</document>

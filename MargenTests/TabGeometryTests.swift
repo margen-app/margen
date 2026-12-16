@@ -60,7 +60,7 @@ final class TabGeometryTests: XCTestCase {
         context.automaticallyMergesChangesFromParent = true
         let importer = ImportCoordinator()
         var opened: [UUID] = []
-        let library: LibraryViewController = UIStoryboard(name: "Biblioteca", bundle: nil)
+        let library: LibraryViewController = UIStoryboard(name: "Main", bundle: nil)
             .instantiateViewController(identifier: "LibraryViewController") { coder in
                 LibraryViewController(coder: coder, context: context, importer: importer,
                                       client: ReaderAPI(configuredURL: nil, token: nil), onOpenReader: { opened.append($0) })
@@ -188,7 +188,7 @@ final class TabGeometryTests: XCTestCase {
         }
     }
 
-    func testInicioColumnAndShortcutsFitBothConstructionPaths() async throws {
+    func testInicioStoryboardColumnAndShortcutsFitTheViewport() async throws {
         let savedPlace = "THE FULL PROJECT GUTENBERG LICENSE"
         for hasDocuments in [false, true] {
             let container = try await store(populated: hasDocuments)
@@ -199,85 +199,83 @@ final class TabGeometryTests: XCTestCase {
                 try container.viewContext.save()
             }
             let streak = try makeStreak()
-            for storyboard in [true, false] {
-                for width in widths {
-                    for category in categories {
-                        let home = makeHome(container.viewContext, streak: streak, storyboard: storyboard)
-                        home.traitOverrides.preferredContentSizeCategory = category
-                        try withWindow(root: home, width: width) { window in
-                            let column = try view("Inicio.Contenido", in: home.view)
-                            let scroll = try XCTUnwrap(column.superview as? UIScrollView)
-                            assertColumn(column, in: home.view, width: width)
-                            XCTAssertEqual(scroll.contentSize.width, width, accuracy: 1)
-                            let card = try view(hasDocuments ? "Inicio.Continuar" : "Inicio.PrimeraLectura", in: column)
-                            XCTAssertFalse(card.isHidden)
-                            XCTAssertEqual(card.bounds.width, column.bounds.width, accuracy: 1)
-                            XCTAssertFalse(card.hasAmbiguousLayout)
-                            let title = try XCTUnwrap(view("Inicio.Título", in: column) as? UILabel)
-                            XCTAssertFalse(title.hasAmbiguousLayout)
-                            XCTAssertEqual(title.text, hasDocuments ? "Vuelve a tu historia" : "Tu primera historia")
-                            let intro = try XCTUnwrap(view("Inicio.Descripción", in: column) as? UILabel)
-                            XCTAssertEqual(intro.text, hasDocuments ? "Continúa donde lo dejaste." : "Tu biblioteca empieza con un libro.")
-                            let importButton = try view("Inicio.Importar", in: column)
-                            let library = try view("Inicio.Biblioteca", in: column)
-                            let review = try view("Inicio.Repaso", in: column)
-                            let importFrame = importButton.convert(importButton.bounds, to: column)
-                            let libraryFrame = library.convert(library.bounds, to: column)
-                            let reviewFrame = review.convert(review.bounds, to: column)
-                            XCTAssertEqual(library.isHidden, !hasDocuments)
-                            for frame in [importFrame, reviewFrame] + (hasDocuments ? [libraryFrame] : []) {
-                                XCTAssertGreaterThanOrEqual(frame.width, 44)
-                                XCTAssertGreaterThanOrEqual(frame.height, 44)
-                                XCTAssertTrue(column.bounds.insetBy(dx: -1, dy: -1).contains(frame))
-                            }
-                            let margi = try view("Inicio.Margi", in: column)
-                            XCTAssertTrue(margi.accessibilityElementsHidden)
-                            XCTAssertFalse(margi.hasAmbiguousLayout)
-                            XCTAssertEqual((margi as? MargiView)?.context, .reading)
-                            if hasDocuments {
-                                let cover = try view("Inicio.Portada", in: card)
-                                let position = try XCTUnwrap(view("Inicio.PosiciónGuardada", in: card) as? UILabel)
-                                let state = try XCTUnwrap(view("Inicio.EstadoLectura", in: card) as? UILabel)
-                                XCTAssertEqual(state.text, "EPUB · Guardado")
-                                XCTAssertEqual(position.text, savedPlace.capitalized)
-                                XCTAssertEqual(position.numberOfLines, category.isAccessibilityCategory ? 0 : 1)
-                                XCTAssertTrue(card.accessibilityLabel?.contains(savedPlace) == true)
-                                XCTAssertGreaterThanOrEqual(cover.bounds.height, 116)
-                                XCTAssertGreaterThanOrEqual(libraryFrame.minY + 1, max(importFrame.maxY, reviewFrame.maxY))
-                            }
-                            let readingFrame = card.convert(card.bounds, to: column)
-                            XCTAssertGreaterThanOrEqual(min(importFrame.minY, reviewFrame.minY) + 1, readingFrame.maxY)
-                            if category.isAccessibilityCategory {
-                                XCTAssertGreaterThanOrEqual(reviewFrame.minY + 1, importFrame.maxY)
-                            } else {
-                                XCTAssertEqual(importFrame.minY, reviewFrame.minY, accuracy: 1)
-                                XCTAssertGreaterThanOrEqual(reviewFrame.minX + 1, importFrame.maxX)
-                            }
-                            let week = try XCTUnwrap(view("Inicio.Semana", in: column) as? UIStackView)
-                            XCTAssertEqual(week.arrangedSubviews.count, 7)
-                            let heatmap = try XCTUnwrap(view("Inicio.Calendario", in: column) as? UIStackView)
-                            XCTAssertEqual(heatmap.arrangedSubviews.count, 13)
-                            let historyButton = try XCTUnwrap(view("Inicio.Historial", in: column) as? UIButton)
-                            let history = try XCTUnwrap(heatmap.superview?.superview)
-                            XCTAssertTrue(history.isHidden)
-                            historyButton.sendActions(for: .primaryActionTriggered)
-                            window.layoutIfNeeded()
-                            XCTAssertFalse(history.isHidden)
-                            XCTAssertEqual(heatmap.arrangedSubviews.count, 13)
-                            XCTAssertLessThan(week.convert(week.bounds, to: column).maxY, heatmap.convert(heatmap.bounds, to: column).minY)
-                            XCTAssertLessThanOrEqual(heatmap.convert(heatmap.bounds, to: column).maxX, column.bounds.maxX + 1)
-                            historyButton.sendActions(for: .primaryActionTriggered)
-                            window.layoutIfNeeded()
-                            XCTAssertTrue(history.isHidden)
-                            let action = try view("Inicio.AcciónLectura", in: card)
-                            let actionFrame = action.convert(action.bounds, to: scroll)
-                            scroll.scrollRectToVisible(actionFrame, animated: false)
-                            XCTAssertTrue(scroll.bounds.insetBy(dx: -1, dy: -1).contains(actionFrame))
-                            for control in [review, importButton] {
-                                let frame = control.convert(control.bounds, to: scroll)
-                                scroll.scrollRectToVisible(frame, animated: false)
-                                XCTAssertTrue(scroll.bounds.insetBy(dx: -1, dy: -1).contains(frame))
-                            }
+            for width in widths {
+                for category in categories {
+                    let home = makeHome(container.viewContext, streak: streak)
+                    home.traitOverrides.preferredContentSizeCategory = category
+                    try withWindow(root: home, width: width) { window in
+                        let column = try view("Inicio.Contenido", in: home.view)
+                        let scroll = try XCTUnwrap(column.superview as? UIScrollView)
+                        assertColumn(column, in: home.view, width: width)
+                        XCTAssertEqual(scroll.contentSize.width, width, accuracy: 1)
+                        let card = try view(hasDocuments ? "Inicio.Continuar" : "Inicio.PrimeraLectura", in: column)
+                        XCTAssertFalse(card.isHidden)
+                        XCTAssertEqual(card.bounds.width, column.bounds.width, accuracy: 1)
+                        XCTAssertFalse(card.hasAmbiguousLayout)
+                        let title = try XCTUnwrap(view("Inicio.Título", in: column) as? UILabel)
+                        XCTAssertFalse(title.hasAmbiguousLayout)
+                        XCTAssertEqual(title.text, hasDocuments ? "Vuelve a tu historia" : "Tu primera historia")
+                        let intro = try XCTUnwrap(view("Inicio.Descripción", in: column) as? UILabel)
+                        XCTAssertEqual(intro.text, hasDocuments ? "Continúa donde lo dejaste." : "Tu biblioteca empieza con un libro.")
+                        let importButton = try view("Inicio.Importar", in: column)
+                        let library = try view("Inicio.Biblioteca", in: column)
+                        let review = try view("Inicio.Repaso", in: column)
+                        let importFrame = importButton.convert(importButton.bounds, to: column)
+                        let libraryFrame = library.convert(library.bounds, to: column)
+                        let reviewFrame = review.convert(review.bounds, to: column)
+                        XCTAssertEqual(library.isHidden, !hasDocuments)
+                        for frame in [importFrame, reviewFrame] + (hasDocuments ? [libraryFrame] : []) {
+                            XCTAssertGreaterThanOrEqual(frame.width, 44)
+                            XCTAssertGreaterThanOrEqual(frame.height, 44)
+                            XCTAssertTrue(column.bounds.insetBy(dx: -1, dy: -1).contains(frame))
+                        }
+                        let margi = try view("Inicio.Margi", in: column)
+                        XCTAssertTrue(margi.accessibilityElementsHidden)
+                        XCTAssertFalse(margi.hasAmbiguousLayout)
+                        XCTAssertEqual((margi as? MargiView)?.context, .reading)
+                        if hasDocuments {
+                            let cover = try view("Inicio.Portada", in: card)
+                            let position = try XCTUnwrap(view("Inicio.PosiciónGuardada", in: card) as? UILabel)
+                            let state = try XCTUnwrap(view("Inicio.EstadoLectura", in: card) as? UILabel)
+                            XCTAssertEqual(state.text, "EPUB · Guardado")
+                            XCTAssertEqual(position.text, savedPlace.capitalized)
+                            XCTAssertEqual(position.numberOfLines, category.isAccessibilityCategory ? 0 : 1)
+                            XCTAssertTrue(card.accessibilityLabel?.contains(savedPlace) == true)
+                            XCTAssertGreaterThanOrEqual(cover.bounds.height, 116)
+                            XCTAssertGreaterThanOrEqual(libraryFrame.minY + 1, max(importFrame.maxY, reviewFrame.maxY))
+                        }
+                        let readingFrame = card.convert(card.bounds, to: column)
+                        XCTAssertGreaterThanOrEqual(min(importFrame.minY, reviewFrame.minY) + 1, readingFrame.maxY)
+                        if category.isAccessibilityCategory {
+                            XCTAssertGreaterThanOrEqual(reviewFrame.minY + 1, importFrame.maxY)
+                        } else {
+                            XCTAssertEqual(importFrame.minY, reviewFrame.minY, accuracy: 1)
+                            XCTAssertGreaterThanOrEqual(reviewFrame.minX + 1, importFrame.maxX)
+                        }
+                        let week = try XCTUnwrap(view("Inicio.Semana", in: column) as? UIStackView)
+                        XCTAssertEqual(week.arrangedSubviews.count, 7)
+                        let heatmap = try XCTUnwrap(view("Inicio.Calendario", in: column) as? UIStackView)
+                        XCTAssertEqual(heatmap.arrangedSubviews.count, 13)
+                        let historyButton = try XCTUnwrap(view("Inicio.Historial", in: column) as? UIButton)
+                        let history = try XCTUnwrap(heatmap.superview?.superview)
+                        XCTAssertTrue(history.isHidden)
+                        historyButton.sendActions(for: .primaryActionTriggered)
+                        window.layoutIfNeeded()
+                        XCTAssertFalse(history.isHidden)
+                        XCTAssertEqual(heatmap.arrangedSubviews.count, 13)
+                        XCTAssertLessThan(week.convert(week.bounds, to: column).maxY, heatmap.convert(heatmap.bounds, to: column).minY)
+                        XCTAssertLessThanOrEqual(heatmap.convert(heatmap.bounds, to: column).maxX, column.bounds.maxX + 1)
+                        historyButton.sendActions(for: .primaryActionTriggered)
+                        window.layoutIfNeeded()
+                        XCTAssertTrue(history.isHidden)
+                        let action = try view("Inicio.AcciónLectura", in: card)
+                        let actionFrame = action.convert(action.bounds, to: scroll)
+                        scroll.scrollRectToVisible(actionFrame, animated: false)
+                        XCTAssertTrue(scroll.bounds.insetBy(dx: -1, dy: -1).contains(actionFrame))
+                        for control in [review, importButton] {
+                            let frame = control.convert(control.bounds, to: scroll)
+                            scroll.scrollRectToVisible(frame, animated: false)
+                            XCTAssertTrue(scroll.bounds.insetBy(dx: -1, dy: -1).contains(frame))
                         }
                     }
                 }
@@ -288,29 +286,27 @@ final class TabGeometryTests: XCTestCase {
     func testBibliotecaHeaderEmptyStateAndRowsFitTheViewport() async throws {
         for hasDocuments in [false, true] {
             let container = try await store(populated: hasDocuments)
-            for storyboard in [true, false] {
-                for width in widths {
-                    for category in categories {
-                        let library = makeLibrary(container.viewContext, storyboard: storyboard)
-                        library.traitOverrides.preferredContentSizeCategory = category
-                        try withWindow(root: library, width: width) { _ in
-                            let table = try XCTUnwrap(view("Biblioteca.Lista", in: library.view) as? UITableView)
-                            let heading = try view("Biblioteca.Título", in: table)
-                            assertColumn(heading, in: library.view, width: width)
-                            XCTAssertGreaterThanOrEqual(try view("Biblioteca.Importar", in: table).bounds.height, 44)
-                            let empty = try view("Biblioteca.Vacía", in: table)
-                            XCTAssertEqual(empty.isHidden, hasDocuments)
-                            let usesSpread = width >= 390 && !category.isAccessibilityCategory
-                            XCTAssertEqual(table.numberOfRows(inSection: 0), hasDocuments ? (usesSpread ? 3 : 5) : 0)
-                            XCTAssertLessThanOrEqual(table.contentSize.width, width + 1)
-                            if hasDocuments {
-                                let cell = try XCTUnwrap(table.visibleCells.first)
-                                let card = try view("Biblioteca.Tarjeta", in: cell)
-                                assertColumn(card, in: library.view, width: width)
-                            } else {
-                                assertColumn(empty, in: library.view, width: width)
-                                XCTAssertGreaterThanOrEqual(try view("Biblioteca.PrimeraImportación", in: empty).bounds.height, 44)
-                            }
+            for width in widths {
+                for category in categories {
+                    let library = makeLibrary(container.viewContext)
+                    library.traitOverrides.preferredContentSizeCategory = category
+                    try withWindow(root: library, width: width) { _ in
+                        let table = try XCTUnwrap(view("Biblioteca.Lista", in: library.view) as? UITableView)
+                        let heading = try view("Biblioteca.Título", in: table)
+                        assertColumn(heading, in: library.view, width: width)
+                        XCTAssertGreaterThanOrEqual(try view("Biblioteca.Importar", in: table).bounds.height, 44)
+                        let empty = try view("Biblioteca.Vacía", in: table)
+                        XCTAssertEqual(empty.isHidden, hasDocuments)
+                        let usesSpread = width >= 390 && !category.isAccessibilityCategory
+                        XCTAssertEqual(table.numberOfRows(inSection: 0), hasDocuments ? (usesSpread ? 3 : 5) : 0)
+                        XCTAssertLessThanOrEqual(table.contentSize.width, width + 1)
+                        if hasDocuments {
+                            let cell = try XCTUnwrap(table.visibleCells.first)
+                            let card = try view("Biblioteca.Tarjeta", in: cell)
+                            assertColumn(card, in: library.view, width: width)
+                        } else {
+                            assertColumn(empty, in: library.view, width: width)
+                            XCTAssertGreaterThanOrEqual(try view("Biblioteca.PrimeraImportación", in: empty).bounds.height, 44)
                         }
                     }
                 }
@@ -339,10 +335,7 @@ final class TabGeometryTests: XCTestCase {
             try context.save()
             let all = try context.fetch(request)
             var opened = Set<UUID>()
-            let library = LibraryViewController(
-                context: context, importer: ImportCoordinator(), client: ReaderAPI(configuredURL: nil, token: nil),
-                onOpenReader: { _ = opened.insert($0) }
-            )
+            let library = makeLibrary(context, onOpenReader: { _ = opened.insert($0) })
             try withWindow(root: library, width: 700) { window in
                 let table = try XCTUnwrap(view("Biblioteca.Lista", in: library.view) as? UITableView)
                 let rowCount = 1 + count / 2
@@ -549,7 +542,7 @@ final class TabGeometryTests: XCTestCase {
             try container.viewContext.save()
 
             for width in [CGFloat(320), 393] {
-                let library = makeLibrary(container.viewContext, storyboard: true)
+                let library = makeLibrary(container.viewContext)
                 try withWindow(root: library, width: width) { window in
                     let table = try XCTUnwrap(view("Biblioteca.Lista", in: library.view) as? UITableView)
                     let indexPath = IndexPath(row: width == 320 ? 3 : 2, section: 0)
@@ -567,8 +560,8 @@ final class TabGeometryTests: XCTestCase {
 
     func testNativeTabsKeepTheirCapsuleInsideTheSafeAreaAndHideWithTheReader() async throws {
         let container = try await store(populated: true)
-        let home = makeHome(container.viewContext, streak: try makeStreak(), storyboard: true)
-        let library = makeLibrary(container.viewContext, storyboard: true)
+        let home = makeHome(container.viewContext, streak: try makeStreak())
+        let library = makeLibrary(container.viewContext)
         let repaso = RepasoHomeViewController.instantiate(
             context: container.viewContext, onOpenLibrary: {}, onOpenRepaso: { _ in }, onOpenReader: { _, _ in }
         )
@@ -754,7 +747,7 @@ final class TabGeometryTests: XCTestCase {
 
     func testContentsFitsLongTitlesAndAccessibleDestinations() throws {
         let title = String(repeating: "Una sección con un título real largo. ", count: 6)
-        let controller = ReaderContentsViewController(
+        let controller = ReaderContentsViewController.fromStoryboard(
             sections: [DocumentSection(index: 0, title: title)], currentIndex: 0,
             bookmarks: [], annotations: []
         )
@@ -1442,7 +1435,7 @@ final class TabGeometryTests: XCTestCase {
             let container = try await store(populated: hasDocuments)
             let streak = try makeStreak()
             var opened: [String] = []
-            let controller = UIStoryboard(name: "Inicio", bundle: nil).instantiateViewController(
+            let controller = UIStoryboard(name: "Main", bundle: nil).instantiateViewController(
                 identifier: "HomeViewController"
             ) { coder in
                 HomeViewController(
@@ -1532,8 +1525,8 @@ final class TabGeometryTests: XCTestCase {
     func testCaptureVisualHandoff() async throws {
         for hasDocuments in [false, true] {
             let container = try await store(populated: hasDocuments, compactTitles: true)
-            let home = makeHome(container.viewContext, streak: try makeStreak(), storyboard: true)
-            let library = makeLibrary(container.viewContext, storyboard: true)
+            let home = makeHome(container.viewContext, streak: try makeStreak())
+            let library = makeLibrary(container.viewContext)
             let tabs = makeTabs(home: home, library: library)
             try await withCaptureWindow(root: tabs) { window in
                 for (style, appearance) in [(UIUserInterfaceStyle.light, "claro"), (.dark, "oscuro")] {
@@ -1671,30 +1664,25 @@ private func makeTabs(
 
 @MainActor
 private func makeHome(
-    _ context: NSManagedObjectContext, streak: ReadingStreak, storyboard: Bool,
+    _ context: NSManagedObjectContext, streak: ReadingStreak,
     onOpenAccount: (() -> Void)? = nil
 ) -> HomeViewController {
-    if storyboard {
-        return UIStoryboard(name: "Inicio", bundle: nil).instantiateViewController(identifier: "HomeViewController") { coder in
-            HomeViewController(coder: coder, context: context, importer: ImportCoordinator(), streak: streak,
-                               onOpenLibrary: {}, onOpenReader: { _ in }, onOpenRepaso: {},
-                               onOpenAccount: onOpenAccount)
-        }
+    UIStoryboard(name: "Main", bundle: nil).instantiateViewController(identifier: "HomeViewController") { coder in
+        HomeViewController(coder: coder, context: context, importer: ImportCoordinator(), streak: streak,
+                           onOpenLibrary: {}, onOpenReader: { _ in }, onOpenRepaso: {},
+                           onOpenAccount: onOpenAccount)
     }
-    return HomeViewController(context: context, importer: ImportCoordinator(), streak: streak,
-                              onOpenLibrary: {}, onOpenReader: { _ in }, onOpenRepaso: {},
-                              onOpenAccount: onOpenAccount)
 }
 
 @MainActor
-private func makeLibrary(_ context: NSManagedObjectContext, storyboard: Bool) -> LibraryViewController {
+private func makeLibrary(
+    _ context: NSManagedObjectContext, onOpenReader: @escaping (UUID) -> Void = { _ in }
+) -> LibraryViewController {
     let client = ReaderAPI(configuredURL: nil, token: nil)
-    if storyboard {
-        return UIStoryboard(name: "Biblioteca", bundle: nil).instantiateViewController(identifier: "LibraryViewController") { coder in
-            LibraryViewController(coder: coder, context: context, importer: ImportCoordinator(), client: client, onOpenReader: { _ in })
-        }
+    return UIStoryboard(name: "Main", bundle: nil).instantiateViewController(identifier: "LibraryViewController") { coder in
+        LibraryViewController(coder: coder, context: context, importer: ImportCoordinator(),
+                              client: client, onOpenReader: onOpenReader)
     }
-    return LibraryViewController(context: context, importer: ImportCoordinator(), client: client, onOpenReader: { _ in })
 }
 
 @MainActor
@@ -1717,10 +1705,10 @@ final class IntegratedOfflineCaptureTests: XCTestCase {
 
             try await self.withLibrary([.txt, .pdf, .epub]) { context, defaults, books, scratch in
                 var requestedAccount = false
-                let home = makeHome(context, streak: ReadingStreak(defaults: defaults), storyboard: true) {
+                let home = makeHome(context, streak: ReadingStreak(defaults: defaults)) {
                     requestedAccount = true
                 }
-                let library = makeLibrary(context, storyboard: true)
+                let library = makeLibrary(context)
                 let tabs = makeTabs(home: home, library: library)
 
                 try await withCaptureWindow(root: tabs) { window in
@@ -1827,8 +1815,8 @@ final class IntegratedOfflineCaptureTests: XCTestCase {
                     }
                 }
                 streak.dismissCelebration()
-                let home = makeHome(context, streak: streak, storyboard: true, onOpenAccount: {})
-                let library = makeLibrary(context, storyboard: true)
+                let home = makeHome(context, streak: streak, onOpenAccount: {})
+                let library = makeLibrary(context)
                 let repaso = RepasoHomeViewController.instantiate(
                     context: context, onOpenLibrary: {}, onOpenRepaso: { _ in }, onOpenReader: { _, _ in }
                 )
@@ -1929,8 +1917,8 @@ final class IntegratedOfflineCaptureTests: XCTestCase {
                 try context.save()
                 let streak = ReadingStreak(defaults: defaults)
                 streak.recordOpen()
-                let home = makeHome(context, streak: streak, storyboard: true, onOpenAccount: {})
-                let library = makeLibrary(context, storyboard: true)
+                let home = makeHome(context, streak: streak, onOpenAccount: {})
+                let library = makeLibrary(context)
                 let repaso = RepasoHomeViewController.instantiate(
                     context: context, onOpenLibrary: {}, onOpenRepaso: { _ in }, onOpenReader: { _, _ in }
                 )
@@ -1976,7 +1964,7 @@ final class IntegratedOfflineCaptureTests: XCTestCase {
                 }
 
                 for (style, suffix) in [(UIUserInterfaceStyle.light, "claro"), (.dark, "oscuro")] {
-                    let folio = ReaderFolioViewController(document: book, onFollowChange: { _ in })
+                    let folio = ReaderFolioViewController.fromStoryboard(document: book, onFollowChange: { _ in })
                     var state = ReaderBottomBarState.hidden
                     state.player = .init(
                         speed: 1, speedOptions: [0.75, 1, 1.25], elapsed: 6, remaining: nil,
@@ -2014,7 +2002,7 @@ final class IntegratedOfflineCaptureTests: XCTestCase {
                 book.lastParagraphID = excerpt.id
                 try context.save()
                 var tabsReference: MargenTabBarController?
-                let home = UIStoryboard(name: "Inicio", bundle: nil).instantiateViewController(identifier: "HomeViewController") { coder in
+                let home = UIStoryboard(name: "Main", bundle: nil).instantiateViewController(identifier: "HomeViewController") { coder in
                     HomeViewController(coder: coder, context: context, importer: ImportCoordinator(),
                                        streak: ReadingStreak(defaults: defaults), onOpenLibrary: {},
                                        onOpenReader: { documentID in
@@ -2025,7 +2013,7 @@ final class IntegratedOfflineCaptureTests: XCTestCase {
                         navigation.pushViewController(reader, animated: false)
                     }, onOpenRepaso: {})
                 }
-                let library = makeLibrary(context, storyboard: true)
+                let library = makeLibrary(context)
                 let repaso = RepasoHomeViewController.instantiate(context: context, onOpenLibrary: {}, onOpenRepaso: { _ in },
                                                       onOpenReader: { _, _ in })
                 let tabs = makeTabs(home: home, library: library, repaso: repaso)
@@ -2128,8 +2116,8 @@ final class IntegratedOfflineCaptureTests: XCTestCase {
             try await self.withLibrary([.epub]) { context, defaults, books, _ in
                 let book = try XCTUnwrap(books[.epub])
                 let excerpt = try self.readingExcerpt(from: book, in: context)
-                let home = makeHome(context, streak: ReadingStreak(defaults: defaults), storyboard: true)
-                let library = makeLibrary(context, storyboard: true)
+                let home = makeHome(context, streak: ReadingStreak(defaults: defaults))
+                let library = makeLibrary(context)
                 let repaso = RepasoHomeViewController.instantiate(context: context, onOpenLibrary: {}, onOpenRepaso: { _ in },
                                                      onOpenReader: { _, _ in })
                 let tabs = makeTabs(home: home, library: library, repaso: repaso)
@@ -2572,7 +2560,7 @@ final class IntegratedOfflineCaptureTests: XCTestCase {
                 ))
                 try await self.withReaderState(in: context) {
                     let reader = ReaderViewController.instantiate(documentID: book.id, initialParagraphID: excerpt.id, client: self.client)
-                    let navigation = UINavigationController(rootViewController: makeLibrary(context, storyboard: true))
+                    let navigation = UINavigationController(rootViewController: makeLibrary(context))
                     try await withCaptureWindow(root: navigation) { window in
                         navigation.pushViewController(reader, animated: false)
                         try await self.capture("MargenOffline-resaltado-en-lector-fixture", window: window) {
@@ -2613,7 +2601,7 @@ final class IntegratedOfflineCaptureTests: XCTestCase {
                     }
                 }
 
-                let contents = ReaderContentsViewController(
+                let contents = ReaderContentsViewController.fromStoryboard(
                     sections: book.sections, currentIndex: section,
                     bookmarks: [.init(paragraphID: bookmark.paragraphID, blockIndex: Int(bookmark.blockIndex),
                                       title: bookmark.sectionTitle ?? "Marcador", detail: String(quote))],
@@ -2657,7 +2645,7 @@ final class IntegratedOfflineCaptureTests: XCTestCase {
 
             try await self.withLibrary([.epub]) { context, _, books, _ in
                 let book = try XCTUnwrap(books[.epub])
-                let search = BookSearchViewController(documentID: book.id, context: context, initialQuery: "Quijote")
+                let search = BookSearchViewController.fromStoryboard(documentID: book.id, context: context, initialQuery: "Quijote")
                 let navigation = UINavigationController(rootViewController: search)
                 try await self.capture("MargenOffline-busqueda", root: navigation)
                 try await self.capture("MargenOffline-busqueda-oscuro", root: navigation, style: .dark)
@@ -2837,8 +2825,8 @@ final class IntegratedOfflineCaptureTests: XCTestCase {
             try await self.withLibrary([.epub]) { context, defaults, books, _ in
                 let repaso = RepasoHomeViewController.instantiate(context: context, onOpenLibrary: {}, onOpenRepaso: { _ in },
                                                       onOpenReader: { _, _ in })
-                let tabs = makeTabs(home: makeHome(context, streak: ReadingStreak(defaults: defaults), storyboard: true),
-                                    library: makeLibrary(context, storyboard: true), repaso: repaso)
+                let tabs = makeTabs(home: makeHome(context, streak: ReadingStreak(defaults: defaults)),
+                                    library: makeLibrary(context), repaso: repaso)
                 tabs.selectedIndex = AppTab.repaso.index
                 try await self.capture("MargenOffline-repaso-sin-sesion", root: tabs)
                 try await self.capture("MargenOffline-repaso-oscuro", root: tabs, style: .dark)
@@ -2847,7 +2835,7 @@ final class IntegratedOfflineCaptureTests: XCTestCase {
                 let session = try self.savedRepasoFixture(book: book, context: context)
                 try book.savePosition(session.lastParagraphID)
                 try await self.capture("MargenOffline-repaso-lectura-guardada-fixture", root: tabs)
-                let results = RepasoViewController(
+                let results = RepasoViewController.instantiate(
                     context: context, documentID: book.id, client: self.client,
                     currentParagraphID: session.lastParagraphID, initialSessionID: session.id,
                     usesCompanionResults: true,
@@ -2874,7 +2862,7 @@ final class IntegratedOfflineCaptureTests: XCTestCase {
                 draft.completedAt = nil
                 draft.answersData = try ReviewPayloadCodec.encodeAnswers([0, nil, nil])
                 try context.save()
-                let quiz = RepasoViewController(
+                let quiz = RepasoViewController.instantiate(
                     context: context, documentID: book.id, client: self.client,
                     currentParagraphID: draft.lastParagraphID, initialSessionID: draft.id,
                     onOpenCitation: { _ in }
@@ -2918,7 +2906,7 @@ final class IntegratedOfflineCaptureTests: XCTestCase {
         request.fetchLimit = 4
         let lastRead = try XCTUnwrap(context.fetch(request).last)
         let section = try XCTUnwrap(book.sections.first { $0.index == Int(lastRead.sectionIndex) })
-        let consent = RepasoViewController(
+        let consent = RepasoViewController.instantiate(
             context: context, documentID: book.id, client: client,
             currentParagraphID: lastRead.id, onOpenCitation: { _ in }
         )
@@ -3002,7 +2990,7 @@ final class IntegratedOfflineCaptureTests: XCTestCase {
                 let sourceDocument = try XCTUnwrap(PDFDocument(url: source))
                 let sourcePage = try XCTUnwrap(sourceDocument.page(at: 0))
                 let crop = sourcePage.bounds(for: .cropBox)
-                let pdf = PDFPageImageViewController(url: source, pageIndex: 0)
+                let pdf = PDFPageImageViewController.fromStoryboard(url: source, pageIndex: 0)
                 try await withCaptureWindow(root: UINavigationController(rootViewController: pdf)) { window in
                     try await waitForCapture("PDF thumbnail fitted in its viewport") {
                         (findSubview(in: pdf.view) { $0.accessibilityIdentifier == "pdf.preview.page" } as? UIImageView)

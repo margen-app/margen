@@ -105,7 +105,7 @@ final class ReaderFolioTests: XCTestCase {
                 for theme in [UIUserInterfaceStyle.light, .dark] {
                     var follows = false
                     var closed = false
-                    let folio = ReaderFolioViewController(document: document) { follows = $0 }
+                    let folio = ReaderFolioViewController.fromStoryboard(document: document) { follows = $0 }
                     folio.onClose = { closed = true }
                     folio.traitOverrides.preferredContentSizeCategory = category
                     let root = UINavigationController(rootViewController: folio)
