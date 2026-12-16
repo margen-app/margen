@@ -1,0 +1,509 @@
+<?xml version='1.0' encoding='utf-8'?>
+<document type="com.apple.InterfaceBuilder3.CocoaTouch.Storyboard.XIB" version="3.0" toolsVersion="23095" targetRuntime="iOS.CocoaTouch" propertyAccessControl="none" useAutolayout="YES" useTraitCollections="YES" useSafeAreas="YES" colorMatched="YES">
+    <device id="retina6_12" orientation="portrait" appearance="light" />
+    <dependencies>
+        <deployment identifier="iOS" />
+        <plugIn identifier="com.apple.InterfaceBuilder.IBCocoaTouchPlugin" version="23084" />
+        <capability name="Safe area layout guides" minToolsVersion="9.0" />
+        <capability name="Named colors" minToolsVersion="9.0" />
+        <capability name="documents saved in the Xcode 8 format" minToolsVersion="8.0" />
+    </dependencies>
+    <customFonts>
+        <array key="PlusJakartaSans-Bold.ttf">
+            <string>PlusJakartaSans-Bold</string>
+        </array>
+        <array key="PlusJakartaSans-Regular.ttf">
+            <string>PlusJakartaSans-Regular</string>
+        </array>
+        <array key="PlusJakartaSans-SemiBold.ttf">
+            <string>PlusJakartaSans-SemiBold</string>
+        </array>
+    </customFonts>
+    <resources>
+        <image name="MargiCelebrating" width="240" height="240" />
+        <image name="MargiEncouraging" width="240" height="240" />
+        <image name="MargiScanning" width="240" height="240" />
+        <image name="exclamationmark.circle" catalog="system" width="240" height="240" />
+        <image name="exclamationmark.triangle" catalog="system" width="240" height="240" />
+        <namedColor name="FlowCanvas">
+            <color red="1.0" green="0.984313725490196" blue="0.9529411764705882" alpha="1" colorSpace="custom" customColorSpace="sRGB" />
+        </namedColor>
+        <namedColor name="FlowInset">
+            <color red="0.9568627450980393" green="0.9294117647058824" blue="0.8941176470588236" alpha="1" colorSpace="custom" customColorSpace="sRGB" />
+        </namedColor>
+        <namedColor name="FlowLearningFill">
+            <color red="0.9333333333333333" green="0.8823529411764706" blue="0.9647058823529412" alpha="1" colorSpace="custom" customColorSpace="sRGB" />
+        </namedColor>
+        <namedColor name="FlowLearningText">
+            <color red="0.2980392156862745" green="0.16470588235294117" blue="0.38823529411764707" alpha="1" colorSpace="custom" customColorSpace="sRGB" />
+        </namedColor>
+        <namedColor name="FlowMarginal">
+            <color red="0.4549019607843137" green="0.3137254901960784" blue="0.5019607843137255" alpha="1" colorSpace="custom" customColorSpace="sRGB" />
+        </namedColor>
+        <namedColor name="FlowMuted">
+            <color red="0.3843137254901961" green="0.33725490196078434" blue="0.3058823529411765" alpha="1" colorSpace="custom" customColorSpace="sRGB" />
+        </namedColor>
+        <namedColor name="FlowSelection">
+            <color red="0.9254901960784314" green="0.8745098039215686" blue="0.9568627450980393" alpha="1" colorSpace="custom" customColorSpace="sRGB" />
+        </namedColor>
+        <namedColor name="FlowSuccessFill">
+            <color red="0.9098039215686274" green="0.9176470588235294" blue="0.803921568627451" alpha="1" colorSpace="custom" customColorSpace="sRGB" />
+        </namedColor>
+        <namedColor name="FlowSuccessText">
+            <color red="0.24313725490196078" green="0.2901960784313726" blue="0.13333333333333333" alpha="1" colorSpace="custom" customColorSpace="sRGB" />
+        </namedColor>
+        <namedColor name="FlowText">
+            <color red="0.14901960784313725" green="0.12941176470588237" blue="0.12549019607843137" alpha="1" colorSpace="custom" customColorSpace="sRGB" />
+        </namedColor>
+        <namedColor name="FlowWarning">
+            <color red="0.4666666666666667" green="0.3254901960784314" blue="0.07450980392156863" alpha="1" colorSpace="custom" customColorSpace="sRGB" />
+        </namedColor>
+    </resources>
+    <scenes>
+        <scene sceneID="mgn-OCR-scene">
+            <objects>
+                <viewController storyboardIdentifier="ScannedPagesViewController" customClass="ScannedPagesViewController" customModule="Margen" customModuleProvider="target" sceneMemberID="viewController" id="mgn-OCR-001">
+                    <view key="view" id="OCR-000-001" contentMode="scaleToFill">
+                        <rect key="frame" x="0" y="0" width="393" height="750" />
+                        <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES" />
+                        <subviews>
+                            <scrollView id="OCR-000-004" translatesAutoresizingMaskIntoConstraints="NO" alwaysBounceVertical="YES" clipsSubviews="YES">
+                                <rect key="frame" x="0" y="59" width="393" height="691" />
+                                <subviews>
+                                    <stackView id="OCR-000-011" translatesAutoresizingMaskIntoConstraints="NO" axis="vertical" spacing="16">
+                                        <rect key="frame" x="22" y="22" width="349" height="400" />
+                                        <subviews>
+                                            <stackView id="OCR-000-018" translatesAutoresizingMaskIntoConstraints="NO" axis="vertical" spacing="14" userLabel="Antes de reconocer">
+                                                <rect key="frame" x="0" y="0" width="349" height="342" />
+                                                <subviews>
+                                                    <view id="OCR-000-019" translatesAutoresizingMaskIntoConstraints="NO" opaque="NO" customClass="MargiSectionScene" customModule="Margen" customModuleProvider="target">
+                                                        <rect key="frame" x="0" y="0" width="349" height="128" />
+                                                        <subviews>
+                                                            <stackView id="OCR-000-020" translatesAutoresizingMaskIntoConstraints="NO" axis="horizontal" alignment="center" spacing="8">
+                                                                <rect key="frame" x="14" y="12" width="321" height="104" />
+                                                                <subviews>
+                                                                    <stackView id="OCR-000-021" translatesAutoresizingMaskIntoConstraints="NO" axis="vertical" spacing="4">
+                                                                        <rect key="frame" x="0" y="23" width="209" height="55" />
+                                                                        <subviews>
+                                                                            <label adjustsFontSizeToFit="NO" id="OCR-000-022" translatesAutoresizingMaskIntoConstraints="NO" text="Reconocimiento en el dispositivo" opaque="NO" numberOfLines="0" lineBreakMode="wordWrap">
+                                                                                <rect key="frame" x="0" y="0" width="209" height="30" />
+                                                                                <fontDescription key="fontDescription" name="PlusJakartaSans-Bold" family="Plus Jakarta Sans" pointSize="22" />
+                                                                                <color key="textColor" name="FlowLearningText" />
+                                                                            </label>
+                                                                            <label adjustsFontSizeToFit="NO" id="OCR-000-023" translatesAutoresizingMaskIntoConstraints="NO" text="Página pendiente: 1" opaque="NO" numberOfLines="0" lineBreakMode="wordWrap">
+                                                                                <rect key="frame" x="0" y="34" width="209" height="21" />
+                                                                                <fontDescription key="fontDescription" name="PlusJakartaSans-Regular" family="Plus Jakarta Sans" pointSize="13" />
+                                                                                <color key="textColor" name="FlowMuted" />
+                                                                            </label>
+                                                                        </subviews>
+                                                                    </stackView>
+                                                                    <view id="OCR-000-024" translatesAutoresizingMaskIntoConstraints="NO" opaque="NO" userInteractionEnabled="NO">
+                                                                        <rect key="frame" x="217" y="0" width="104" height="104" />
+                                                                        <constraints>
+                                                                            <constraint id="OCR-000-025" firstAttribute="width" constant="104" />
+                                                                            <constraint id="OCR-000-026" firstAttribute="height" constant="104" />
+                                                                        </constraints>
+                                                                    </view>
+                                                                </subviews>
+                                                            </stackView>
+                                                        </subviews>
+                                                        <color key="backgroundColor" name="FlowLearningFill" />
+                                                        <constraints>
+                                                            <constraint id="OCR-000-027" firstItem="OCR-000-020" firstAttribute="top" secondItem="OCR-000-019" secondAttribute="top" constant="12" />
+                                                            <constraint id="OCR-000-028" firstItem="OCR-000-020" firstAttribute="leading" secondItem="OCR-000-019" secondAttribute="leading" constant="14" />
+                                                            <constraint id="OCR-000-029" firstItem="OCR-000-020" firstAttribute="trailing" secondItem="OCR-000-019" secondAttribute="trailing" constant="-14" />
+                                                            <constraint id="OCR-000-030" firstItem="OCR-000-020" firstAttribute="bottom" secondItem="OCR-000-019" secondAttribute="bottom" constant="-12" priority="999" />
+                                                        </constraints>
+                                                        <connections>
+                                                            <outlet property="heading" destination="OCR-000-022" id="OCR-000-031" />
+                                                            <outlet property="subtitle" destination="OCR-000-023" id="OCR-000-032" />
+                                                            <outlet property="layout" destination="OCR-000-020" id="OCR-000-033" />
+                                                            <outlet property="previewArt" destination="OCR-000-024" id="OCR-000-034" />
+                                                            <outlet property="copyStack" destination="OCR-000-021" id="OCR-000-019-copy" />
+                                                        </connections>
+                                                    </view>
+                                                    <label adjustsFontSizeToFit="NO" id="OCR-000-037" translatesAutoresizingMaskIntoConstraints="NO" text="El iPhone reconoce el texto sin conexión. Las imágenes se quedan en el dispositivo." opaque="NO" numberOfLines="0" lineBreakMode="wordWrap">
+                                                        <rect key="frame" x="0" y="142" width="349" height="46" />
+                                                        <fontDescription key="fontDescription" name="PlusJakartaSans-Regular" family="Plus Jakarta Sans" pointSize="13" />
+                                                        <color key="textColor" name="FlowMuted" />
+                                                    </label>
+                                                    <button id="OCR-000-038" translatesAutoresizingMaskIntoConstraints="NO" buttonType="system" opaque="NO">
+                                                        <rect key="frame" x="0" y="202" width="349" height="50" />
+                                                        <fontDescription key="fontDescription" type="system" weight="semibold" pointSize="15" />
+                                                        <color key="backgroundColor" name="FlowSelection" />
+                                                        <constraints>
+                                                            <constraint id="OCR-000-039" firstAttribute="height" constant="50" relation="greaterThanOrEqual" />
+                                                        </constraints>
+                                                        <state key="normal" title="Reconocer texto">
+                                                            <color key="titleColor" name="FlowText" />
+                                                        </state>
+                                                        <connections>
+                                                            <action selector="recognize" destination="mgn-OCR-001" eventType="primaryActionTriggered" id="OCR-000-152" />
+                                                        </connections>
+                                                    </button>
+                                                    <stackView id="OCR-000-040" translatesAutoresizingMaskIntoConstraints="NO" axis="horizontal" alignment="top" spacing="8">
+                                                        <rect key="frame" x="0" y="266" width="349" height="57" />
+                                                        <subviews>
+                                                            <imageView id="OCR-000-041" translatesAutoresizingMaskIntoConstraints="NO" image="exclamationmark.triangle" catalog="system" contentMode="center" opaque="NO" userInteractionEnabled="NO">
+                                                                <rect key="frame" x="12" y="11" width="16" height="16" />
+                                                            </imageView>
+                                                            <label adjustsFontSizeToFit="NO" id="OCR-000-042" translatesAutoresizingMaskIntoConstraints="NO" text="El reconocimiento puede contener errores. Revisa el resultado antes de guardar." opaque="NO" numberOfLines="0" lineBreakMode="wordWrap">
+                                                                <rect key="frame" x="36" y="11" width="301" height="35" />
+                                                                <fontDescription key="fontDescription" name="PlusJakartaSans-Regular" family="Plus Jakarta Sans" pointSize="13" />
+                                                                <color key="textColor" name="FlowWarning" />
+                                                            </label>
+                                                        </subviews>
+                                                        <color key="backgroundColor" name="FlowInset" />
+                                                    </stackView>
+                                                </subviews>
+                                            </stackView>
+                                            <stackView id="OCR-000-043" axis="vertical" alignment="leading" spacing="12" userLabel="Reconociendo páginas" translatesAutoresizingMaskIntoConstraints="NO">
+                                                <rect key="frame" x="0" y="0" width="349" height="290" />
+                                                <subviews>
+                                                    <view id="OCR-000-044" translatesAutoresizingMaskIntoConstraints="NO" opaque="NO" customClass="MargiSectionScene" customModule="Margen" customModuleProvider="target">
+                                                        <rect key="frame" x="0" y="0" width="349" height="128" />
+                                                        <subviews>
+                                                            <stackView id="OCR-000-045" translatesAutoresizingMaskIntoConstraints="NO" axis="horizontal" alignment="center" spacing="8">
+                                                                <rect key="frame" x="14" y="12" width="321" height="104" />
+                                                                <subviews>
+                                                                    <stackView id="OCR-000-046" translatesAutoresizingMaskIntoConstraints="NO" axis="vertical" spacing="4">
+                                                                        <rect key="frame" x="0" y="23" width="209" height="55" />
+                                                                        <subviews>
+                                                                            <label adjustsFontSizeToFit="NO" id="OCR-000-047" translatesAutoresizingMaskIntoConstraints="NO" text="Reconociendo el texto…" opaque="NO" numberOfLines="0" lineBreakMode="wordWrap">
+                                                                                <rect key="frame" x="0" y="0" width="209" height="30" />
+                                                                                <fontDescription key="fontDescription" name="PlusJakartaSans-Bold" family="Plus Jakarta Sans" pointSize="22" />
+                                                                                <color key="textColor" name="FlowLearningText" />
+                                                                            </label>
+                                                                            <label adjustsFontSizeToFit="NO" id="OCR-000-048" translatesAutoresizingMaskIntoConstraints="NO" opaque="NO" numberOfLines="0" lineBreakMode="wordWrap">
+                                                                                <rect key="frame" x="0" y="34" width="209" height="21" />
+                                                                                <fontDescription key="fontDescription" name="PlusJakartaSans-Regular" family="Plus Jakarta Sans" pointSize="13" />
+                                                                                <color key="textColor" name="FlowMuted" />
+                                                                            </label>
+                                                                        </subviews>
+                                                                    </stackView>
+                                                                    <view id="OCR-000-049" translatesAutoresizingMaskIntoConstraints="NO" opaque="NO" userInteractionEnabled="NO">
+                                                                        <rect key="frame" x="217" y="0" width="104" height="104" />
+                                                                        <constraints>
+                                                                            <constraint id="OCR-000-050" firstAttribute="width" constant="104" />
+                                                                            <constraint id="OCR-000-051" firstAttribute="height" constant="104" />
+                                                                        </constraints>
+                                                                    </view>
+                                                                </subviews>
+                                                            </stackView>
+                                                        </subviews>
+                                                        <color key="backgroundColor" name="FlowLearningFill" />
+                                                        <constraints>
+                                                            <constraint id="OCR-000-052" firstItem="OCR-000-045" firstAttribute="top" secondItem="OCR-000-044" secondAttribute="top" constant="12" />
+                                                            <constraint id="OCR-000-053" firstItem="OCR-000-045" firstAttribute="leading" secondItem="OCR-000-044" secondAttribute="leading" constant="14" />
+                                                            <constraint id="OCR-000-054" firstItem="OCR-000-045" firstAttribute="trailing" secondItem="OCR-000-044" secondAttribute="trailing" constant="-14" />
+                                                            <constraint id="OCR-000-055" firstItem="OCR-000-045" firstAttribute="bottom" secondItem="OCR-000-044" secondAttribute="bottom" constant="-12" priority="999" />
+                                                        </constraints>
+                                                        <connections>
+                                                            <outlet property="heading" destination="OCR-000-047" id="OCR-000-056" />
+                                                            <outlet property="subtitle" destination="OCR-000-048" id="OCR-000-057" />
+                                                            <outlet property="layout" destination="OCR-000-045" id="OCR-000-058" />
+                                                            <outlet property="previewArt" destination="OCR-000-049" id="OCR-000-059" />
+                                                            <outlet property="copyStack" destination="OCR-000-046" id="OCR-000-044-copy" />
+                                                        </connections>
+                                                    </view>
+                                                    <progressView id="OCR-000-062" translatesAutoresizingMaskIntoConstraints="NO" progress="0.45">
+                                                        <rect key="frame" x="0" y="140" width="349" height="4" />
+                                                        <color key="progressTintColor" name="FlowMarginal" />
+                                                    </progressView>
+                                                    <label adjustsFontSizeToFit="NO" id="OCR-000-063" translatesAutoresizingMaskIntoConstraints="NO" text="Página 1 de 2…" opaque="NO" numberOfLines="0" lineBreakMode="wordWrap">
+                                                        <rect key="frame" x="0" y="156" width="349" height="25" />
+                                                        <fontDescription key="fontDescription" name="PlusJakartaSans-SemiBold" family="Plus Jakarta Sans" pointSize="15" />
+                                                        <color key="textColor" name="FlowText" />
+                                                    </label>
+                                                    <button id="OCR-000-064" translatesAutoresizingMaskIntoConstraints="NO" buttonType="system" opaque="NO">
+                                                        <rect key="frame" x="0" y="193" width="120" height="44" />
+                                                        <fontDescription key="fontDescription" type="system" weight="semibold" pointSize="15" />
+                                                        <color key="backgroundColor" name="FlowInset" />
+                                                        <constraints>
+                                                            <constraint id="OCR-000-065" firstAttribute="height" constant="44" relation="greaterThanOrEqual" />
+                                                        </constraints>
+                                                        <state key="normal" title="Cancelar">
+                                                            <color key="titleColor" name="FlowText" />
+                                                        </state>
+                                                        <connections>
+                                                            <action selector="cancelRecognition" destination="mgn-OCR-001" eventType="primaryActionTriggered" id="OCR-000-154" />
+                                                        </connections>
+                                                    </button>
+                                                </subviews>
+                                                <point key="canvasLocation" x="485" y="0" />
+                                            </stackView>
+                                            <stackView id="OCR-000-066" axis="vertical" alignment="leading" spacing="16" userLabel="Vista previa del texto" translatesAutoresizingMaskIntoConstraints="NO">
+                                                <rect key="frame" x="0" y="0" width="349" height="432" />
+                                                <subviews>
+                                                    <view id="OCR-000-067" translatesAutoresizingMaskIntoConstraints="NO" opaque="NO" customClass="MargiSectionScene" customModule="Margen" customModuleProvider="target">
+                                                        <rect key="frame" x="0" y="0" width="349" height="128" />
+                                                        <subviews>
+                                                            <stackView id="OCR-000-068" translatesAutoresizingMaskIntoConstraints="NO" axis="horizontal" alignment="center" spacing="8">
+                                                                <rect key="frame" x="14" y="12" width="321" height="104" />
+                                                                <subviews>
+                                                                    <stackView id="OCR-000-069" translatesAutoresizingMaskIntoConstraints="NO" axis="vertical" spacing="4">
+                                                                        <rect key="frame" x="0" y="23" width="209" height="55" />
+                                                                        <subviews>
+                                                                            <label adjustsFontSizeToFit="NO" id="OCR-000-070" translatesAutoresizingMaskIntoConstraints="NO" text="Texto reconocido" opaque="NO" numberOfLines="0" lineBreakMode="wordWrap">
+                                                                                <rect key="frame" x="0" y="0" width="209" height="30" />
+                                                                                <fontDescription key="fontDescription" name="PlusJakartaSans-Bold" family="Plus Jakarta Sans" pointSize="22" />
+                                                                                <color key="textColor" name="FlowSuccessText" />
+                                                                            </label>
+                                                                            <label adjustsFontSizeToFit="NO" id="OCR-000-071" translatesAutoresizingMaskIntoConstraints="NO" text="Vista previa" opaque="NO" numberOfLines="0" lineBreakMode="wordWrap">
+                                                                                <rect key="frame" x="0" y="34" width="209" height="21" />
+                                                                                <fontDescription key="fontDescription" name="PlusJakartaSans-Bold" family="Plus Jakarta Sans" pointSize="22" />
+                                                                                <color key="textColor" name="FlowSuccessText" />
+                                                                            </label>
+                                                                        </subviews>
+                                                                    </stackView>
+                                                                    <view id="OCR-000-072" translatesAutoresizingMaskIntoConstraints="NO" opaque="NO" userInteractionEnabled="NO">
+                                                                        <rect key="frame" x="217" y="0" width="104" height="104" />
+                                                                        <constraints>
+                                                                            <constraint id="OCR-000-073" firstAttribute="width" constant="104" />
+                                                                            <constraint id="OCR-000-074" firstAttribute="height" constant="104" />
+                                                                        </constraints>
+                                                                    </view>
+                                                                </subviews>
+                                                            </stackView>
+                                                        </subviews>
+                                                        <color key="backgroundColor" name="FlowSuccessFill" />
+                                                        <constraints>
+                                                            <constraint id="OCR-000-075" firstItem="OCR-000-068" firstAttribute="top" secondItem="OCR-000-067" secondAttribute="top" constant="12" />
+                                                            <constraint id="OCR-000-076" firstItem="OCR-000-068" firstAttribute="leading" secondItem="OCR-000-067" secondAttribute="leading" constant="14" />
+                                                            <constraint id="OCR-000-077" firstItem="OCR-000-068" firstAttribute="trailing" secondItem="OCR-000-067" secondAttribute="trailing" constant="-14" />
+                                                            <constraint id="OCR-000-078" firstItem="OCR-000-068" firstAttribute="bottom" secondItem="OCR-000-067" secondAttribute="bottom" constant="-12" priority="999" />
+                                                        </constraints>
+                                                        <connections>
+                                                            <outlet property="heading" destination="OCR-000-070" id="OCR-000-079" />
+                                                            <outlet property="subtitle" destination="OCR-000-071" id="OCR-000-080" />
+                                                            <outlet property="layout" destination="OCR-000-068" id="OCR-000-081" />
+                                                            <outlet property="previewArt" destination="OCR-000-072" id="OCR-000-082" />
+                                                            <outlet property="copyStack" destination="OCR-000-069" id="OCR-000-067-copy" />
+                                                        </connections>
+                                                    </view>
+                                                    <stackView id="OCR-000-085" translatesAutoresizingMaskIntoConstraints="NO" axis="horizontal" alignment="top" spacing="8">
+                                                        <rect key="frame" x="0" y="144" width="349" height="57" />
+                                                        <subviews>
+                                                            <imageView id="OCR-000-086" translatesAutoresizingMaskIntoConstraints="NO" image="exclamationmark.triangle" catalog="system" contentMode="center" opaque="NO" userInteractionEnabled="NO">
+                                                                <rect key="frame" x="12" y="11" width="16" height="16" />
+                                                            </imageView>
+                                                            <label adjustsFontSizeToFit="NO" id="OCR-000-087" translatesAutoresizingMaskIntoConstraints="NO" text="Revisa el texto antes de añadirlo al documento." opaque="NO" numberOfLines="0" lineBreakMode="wordWrap">
+                                                                <rect key="frame" x="36" y="11" width="301" height="35" />
+                                                                <fontDescription key="fontDescription" name="PlusJakartaSans-Regular" family="Plus Jakarta Sans" pointSize="13" />
+                                                                <color key="textColor" name="FlowWarning" />
+                                                            </label>
+                                                        </subviews>
+                                                        <color key="backgroundColor" name="FlowInset" />
+                                                    </stackView>
+                                                    <stackView id="OCR-000-088" translatesAutoresizingMaskIntoConstraints="NO" axis="vertical" spacing="16">
+                                                        <rect key="frame" x="0" y="220" width="185" height="104" />
+                                                        <subviews>
+                                                            <button id="OCR-000-089" translatesAutoresizingMaskIntoConstraints="NO" buttonType="system" opaque="NO">
+                                                                <rect key="frame" x="0" y="0" width="185" height="44" />
+                                                                <fontDescription key="fontDescription" type="system" weight="semibold" pointSize="15" />
+                                                                <color key="backgroundColor" name="FlowSelection" />
+                                                                <constraints>
+                                                                    <constraint id="OCR-000-090" firstAttribute="height" constant="44" relation="greaterThanOrEqual" />
+                                                                </constraints>
+                                                                <state key="normal" title="Guardar texto">
+                                                                    <color key="titleColor" name="FlowText" />
+                                                                </state>
+                                                                <connections>
+                                                                    <action selector="savePreview" destination="mgn-OCR-001" eventType="primaryActionTriggered" id="OCR-000-155" />
+                                                                </connections>
+                                                            </button>
+                                                            <button id="OCR-000-091" translatesAutoresizingMaskIntoConstraints="NO" buttonType="system" opaque="NO">
+                                                                <rect key="frame" x="0" y="60" width="185" height="44" />
+                                                                <fontDescription key="fontDescription" type="system" weight="semibold" pointSize="15" />
+                                                                <color key="backgroundColor" name="FlowInset" />
+                                                                <constraints>
+                                                                    <constraint id="OCR-000-092" firstAttribute="height" constant="44" relation="greaterThanOrEqual" />
+                                                                </constraints>
+                                                                <state key="normal" title="Descartar">
+                                                                    <color key="titleColor" name="FlowWarning" />
+                                                                </state>
+                                                                <connections>
+                                                                    <action selector="discardPreview" destination="mgn-OCR-001" eventType="primaryActionTriggered" id="OCR-000-156" />
+                                                                </connections>
+                                                            </button>
+                                                        </subviews>
+                                                    </stackView>
+                                                </subviews>
+                                                <point key="canvasLocation" x="485" y="377" />
+                                            </stackView>
+                                            <stackView id="OCR-000-093" axis="horizontal" spacing="8" userLabel="Guardando el texto" translatesAutoresizingMaskIntoConstraints="NO">
+                                                <rect key="frame" x="0" y="0" width="349" height="50" />
+                                                <subviews>
+                                                    <activityIndicatorView id="OCR-000-094" translatesAutoresizingMaskIntoConstraints="NO" style="medium" opaque="NO">
+                                                        <rect key="frame" x="0" y="0" width="20" height="20" />
+                                                    </activityIndicatorView>
+                                                    <label adjustsFontSizeToFit="NO" id="OCR-000-095" translatesAutoresizingMaskIntoConstraints="NO" text="Guardando el texto reconocido…" opaque="NO" numberOfLines="0" lineBreakMode="wordWrap">
+                                                        <rect key="frame" x="28" y="0" width="321" height="20" />
+                                                        <fontDescription key="fontDescription" name="PlusJakartaSans-Regular" family="Plus Jakarta Sans" pointSize="13" />
+                                                        <color key="textColor" name="FlowMuted" />
+                                                    </label>
+                                                </subviews>
+                                                <point key="canvasLocation" x="1050" y="400" />
+                                            </stackView>
+                                            <stackView id="OCR-000-096" axis="vertical" alignment="leading" spacing="12" userLabel="Error de reconocimiento" translatesAutoresizingMaskIntoConstraints="NO">
+                                                <rect key="frame" x="0" y="0" width="349" height="290" />
+                                                <subviews>
+                                                    <view id="OCR-000-097" translatesAutoresizingMaskIntoConstraints="NO" opaque="NO" customClass="MargiSectionScene" customModule="Margen" customModuleProvider="target">
+                                                        <rect key="frame" x="0" y="0" width="349" height="128" />
+                                                        <subviews>
+                                                            <stackView id="OCR-000-098" translatesAutoresizingMaskIntoConstraints="NO" axis="horizontal" alignment="center" spacing="8">
+                                                                <rect key="frame" x="14" y="12" width="321" height="104" />
+                                                                <subviews>
+                                                                    <stackView id="OCR-000-099" translatesAutoresizingMaskIntoConstraints="NO" axis="vertical" spacing="4">
+                                                                        <rect key="frame" x="0" y="23" width="209" height="55" />
+                                                                        <subviews>
+                                                                            <label adjustsFontSizeToFit="NO" id="OCR-000-100" translatesAutoresizingMaskIntoConstraints="NO" text="Revisa el reconocimiento" opaque="NO" numberOfLines="0" lineBreakMode="wordWrap">
+                                                                                <rect key="frame" x="0" y="0" width="209" height="30" />
+                                                                                <fontDescription key="fontDescription" name="PlusJakartaSans-Bold" family="Plus Jakarta Sans" pointSize="22" />
+                                                                                <color key="textColor" name="FlowLearningText" />
+                                                                            </label>
+                                                                            <label adjustsFontSizeToFit="NO" id="OCR-000-101" translatesAutoresizingMaskIntoConstraints="NO" opaque="NO" numberOfLines="0" lineBreakMode="wordWrap">
+                                                                                <rect key="frame" x="0" y="34" width="209" height="21" />
+                                                                                <fontDescription key="fontDescription" name="PlusJakartaSans-Regular" family="Plus Jakarta Sans" pointSize="13" />
+                                                                                <color key="textColor" name="FlowMuted" />
+                                                                            </label>
+                                                                        </subviews>
+                                                                    </stackView>
+                                                                    <view id="OCR-000-102" translatesAutoresizingMaskIntoConstraints="NO" opaque="NO" userInteractionEnabled="NO">
+                                                                        <rect key="frame" x="217" y="0" width="104" height="104" />
+                                                                        <constraints>
+                                                                            <constraint id="OCR-000-103" firstAttribute="width" constant="104" />
+                                                                            <constraint id="OCR-000-104" firstAttribute="height" constant="104" />
+                                                                        </constraints>
+                                                                    </view>
+                                                                </subviews>
+                                                            </stackView>
+                                                        </subviews>
+                                                        <color key="backgroundColor" name="FlowLearningFill" />
+                                                        <constraints>
+                                                            <constraint id="OCR-000-105" firstItem="OCR-000-098" firstAttribute="top" secondItem="OCR-000-097" secondAttribute="top" constant="12" />
+                                                            <constraint id="OCR-000-106" firstItem="OCR-000-098" firstAttribute="leading" secondItem="OCR-000-097" secondAttribute="leading" constant="14" />
+                                                            <constraint id="OCR-000-107" firstItem="OCR-000-098" firstAttribute="trailing" secondItem="OCR-000-097" secondAttribute="trailing" constant="-14" />
+                                                            <constraint id="OCR-000-108" firstItem="OCR-000-098" firstAttribute="bottom" secondItem="OCR-000-097" secondAttribute="bottom" constant="-12" priority="999" />
+                                                        </constraints>
+                                                        <connections>
+                                                            <outlet property="heading" destination="OCR-000-100" id="OCR-000-109" />
+                                                            <outlet property="subtitle" destination="OCR-000-101" id="OCR-000-110" />
+                                                            <outlet property="layout" destination="OCR-000-098" id="OCR-000-111" />
+                                                            <outlet property="previewArt" destination="OCR-000-102" id="OCR-000-112" />
+                                                            <outlet property="copyStack" destination="OCR-000-099" id="OCR-000-097-copy" />
+                                                        </connections>
+                                                    </view>
+                                                    <stackView id="OCR-000-115" translatesAutoresizingMaskIntoConstraints="NO" axis="horizontal" alignment="top" spacing="6">
+                                                        <rect key="frame" x="0" y="140" width="349" height="32" />
+                                                        <subviews>
+                                                            <imageView id="OCR-000-116" translatesAutoresizingMaskIntoConstraints="NO" image="exclamationmark.circle" catalog="system" contentMode="center" opaque="NO" userInteractionEnabled="NO">
+                                                                <rect key="frame" x="0" y="0" width="16" height="16" />
+                                                            </imageView>
+                                                            <label adjustsFontSizeToFit="NO" id="OCR-000-117" translatesAutoresizingMaskIntoConstraints="NO" text="No se reconoció texto en estas páginas." opaque="NO" numberOfLines="0" lineBreakMode="wordWrap">
+                                                                <rect key="frame" x="22" y="0" width="327" height="32" />
+                                                                <fontDescription key="fontDescription" name="PlusJakartaSans-Regular" family="Plus Jakarta Sans" pointSize="15" />
+                                                                <color key="textColor" name="FlowWarning" />
+                                                            </label>
+                                                        </subviews>
+                                                    </stackView>
+                                                    <button id="OCR-000-118" translatesAutoresizingMaskIntoConstraints="NO" buttonType="system" opaque="NO">
+                                                        <rect key="frame" x="0" y="184" width="125" height="44" />
+                                                        <fontDescription key="fontDescription" type="system" weight="semibold" pointSize="15" />
+                                                        <color key="backgroundColor" name="FlowInset" />
+                                                        <constraints>
+                                                            <constraint id="OCR-000-119" firstAttribute="height" constant="44" relation="greaterThanOrEqual" />
+                                                        </constraints>
+                                                        <state key="normal" title="Reintentar">
+                                                            <color key="titleColor" name="FlowText" />
+                                                        </state>
+                                                        <connections>
+                                                            <action selector="recognize" destination="mgn-OCR-001" eventType="primaryActionTriggered" id="OCR-000-153" />
+                                                        </connections>
+                                                    </button>
+                                                    <button id="OCR-000-120" translatesAutoresizingMaskIntoConstraints="NO" buttonType="system" opaque="NO">
+                                                        <rect key="frame" x="0" y="240" width="100" height="44" />
+                                                        <fontDescription key="fontDescription" type="system" weight="semibold" pointSize="15" />
+                                                        <color key="backgroundColor" name="FlowInset" />
+                                                        <constraints>
+                                                            <constraint id="OCR-000-121" firstAttribute="height" constant="44" relation="greaterThanOrEqual" />
+                                                        </constraints>
+                                                        <state key="normal" title="Cerrar">
+                                                            <color key="titleColor" name="FlowText" />
+                                                        </state>
+                                                        <connections>
+                                                            <action selector="closeFailure" destination="mgn-OCR-001" eventType="primaryActionTriggered" id="OCR-000-157" />
+                                                        </connections>
+                                                    </button>
+                                                </subviews>
+                                                <point key="canvasLocation" x="1050" y="0" />
+                                            </stackView>
+                                        </subviews>
+                                    </stackView>
+                                </subviews>
+                                <viewLayoutGuide key="contentLayoutGuide" id="OCR-000-009" />
+                                <viewLayoutGuide key="frameLayoutGuide" id="OCR-000-010" />
+                                <constraints>
+                                    <constraint id="OCR-000-012" firstItem="OCR-000-009" firstAttribute="width" secondItem="OCR-000-010" secondAttribute="width" />
+                                    <constraint id="OCR-000-013" firstItem="OCR-000-011" firstAttribute="top" secondItem="OCR-000-009" secondAttribute="top" constant="22" />
+                                    <constraint id="OCR-000-014" firstItem="OCR-000-011" firstAttribute="bottom" secondItem="OCR-000-009" secondAttribute="bottom" constant="-22" />
+                                    <constraint id="OCR-000-015" firstItem="OCR-000-011" firstAttribute="centerX" secondItem="OCR-000-010" secondAttribute="centerX" />
+                                    <constraint id="OCR-000-016" firstItem="OCR-000-011" firstAttribute="width" constant="620" relation="lessThanOrEqual" />
+                                    <constraint id="OCR-000-017" firstItem="OCR-000-011" firstAttribute="width" secondItem="OCR-000-010" secondAttribute="width" priority="999" constant="-44" />
+                                </constraints>
+                            </scrollView>
+                        </subviews>
+                        <viewLayoutGuide key="safeArea" id="OCR-000-002" />
+                        <color key="backgroundColor" name="FlowCanvas" />
+                        <constraints>
+                            <constraint id="OCR-000-005" firstItem="OCR-000-004" firstAttribute="top" secondItem="OCR-000-002" secondAttribute="top" />
+                            <constraint id="OCR-000-006" firstItem="OCR-000-004" firstAttribute="leading" secondItem="OCR-000-001" secondAttribute="leading" />
+                            <constraint id="OCR-000-007" firstItem="OCR-000-004" firstAttribute="trailing" secondItem="OCR-000-001" secondAttribute="trailing" />
+                            <constraint id="OCR-000-008" firstItem="OCR-000-004" firstAttribute="bottom" secondItem="OCR-000-001" secondAttribute="bottom" />
+                        </constraints>
+                    </view>
+                    <navigationItem key="navigationItem" title="Reconocer páginas" largeTitleDisplayMode="never" id="OCR-navigation">
+                        <barButtonItem key="rightBarButtonItem" title="Cerrar" id="OCR-close">
+                            <connections>
+                                <action selector="closeOCR" destination="mgn-OCR-001" id="OCR-close-action" />
+                            </connections>
+                        </barButtonItem>
+                    </navigationItem>
+                    <connections>
+                        <outlet property="contentStack" destination="OCR-000-011" id="OCR-000-122" />
+                        <outlet property="readyView" destination="OCR-000-018" id="OCR-000-123" />
+                        <outlet property="readyScene" destination="OCR-000-019" id="OCR-000-124" />
+                        <outlet property="readyNote" destination="OCR-000-037" id="OCR-000-125" />
+                        <outlet property="recognizeButton" destination="OCR-000-038" id="OCR-000-126" />
+                        <outlet property="readyWarning" destination="OCR-000-040" id="OCR-000-127" />
+                        <outlet property="readyWarningIcon" destination="OCR-000-041" id="OCR-000-128" />
+                        <outlet property="readyWarningLabel" destination="OCR-000-042" id="OCR-000-129" />
+                        <outlet property="workingView" destination="OCR-000-043" id="OCR-000-130" />
+                        <outlet property="workingScene" destination="OCR-000-044" id="OCR-000-131" />
+                        <outlet property="workingProgress" destination="OCR-000-062" id="OCR-000-132" />
+                        <outlet property="workingLabel" destination="OCR-000-063" id="OCR-000-133" />
+                        <outlet property="cancelButton" destination="OCR-000-064" id="OCR-000-134" />
+                        <outlet property="previewView" destination="OCR-000-066" id="OCR-000-135" />
+                        <outlet property="previewScene" destination="OCR-000-067" id="OCR-000-136" />
+                        <outlet property="previewWarning" destination="OCR-000-085" id="OCR-000-137" />
+                        <outlet property="previewWarningIcon" destination="OCR-000-086" id="OCR-000-138" />
+                        <outlet property="previewWarningLabel" destination="OCR-000-087" id="OCR-000-139" />
+                        <outlet property="previewActions" destination="OCR-000-088" id="OCR-000-140" />
+                        <outlet property="saveButton" destination="OCR-000-089" id="OCR-000-141" />
+                        <outlet property="discardButton" destination="OCR-000-091" id="OCR-000-142" />
+                        <outlet property="savingView" destination="OCR-000-093" id="OCR-000-143" />
+                        <outlet property="savingSpinner" destination="OCR-000-094" id="OCR-000-144" />
+                        <outlet property="savingLabel" destination="OCR-000-095" id="OCR-000-145" />
+                        <outlet property="failedView" destination="OCR-000-096" id="OCR-000-146" />
+                        <outlet property="failedScene" destination="OCR-000-097" id="OCR-000-147" />
+                        <outlet property="failedLabel" destination="OCR-000-117" id="OCR-000-148" />
+                        <outlet property="failedIcon" destination="OCR-000-116" id="OCR-000-149" />
+                        <outlet property="retryButton" destination="OCR-000-118" id="OCR-000-150" />
+                        <outlet property="closeButton" destination="OCR-000-120" id="OCR-000-151" />
+                    </connections>
+                </viewController>
+                <placeholder placeholderIdentifier="IBFirstResponder" id="mgn-OCR-first-responder" userLabel="First Responder" sceneMemberID="firstResponder" />
+            </objects>
+        </scene>
+    </scenes>
+</document>
