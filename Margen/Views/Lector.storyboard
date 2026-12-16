@@ -1,0 +1,138 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<document type="com.apple.InterfaceBuilder3.CocoaTouch.Storyboard.XIB" version="3.0" toolsVersion="23094" targetRuntime="iOS.CocoaTouch" propertyAccessControl="none" useAutolayout="YES" useTraitCollections="YES" useSafeAreas="YES" colorMatched="YES">
+    <device id="retina6_12" orientation="portrait" appearance="light"/>
+    <dependencies>
+        <deployment identifier="iOS"/>
+        <plugIn identifier="com.apple.InterfaceBuilder.IBCocoaTouchPlugin" version="23085"/>
+        <capability name="Safe area layout guides" minToolsVersion="9.0"/>
+        <capability name="documents saved in the Xcode 8 format" minToolsVersion="8.0"/>
+    </dependencies>
+    <scenes>
+        <scene sceneID="mgn-RD-001">
+            <objects>
+                <viewController storyboardIdentifier="ReaderViewController" customClass="ReaderViewController" customModule="Margen" customModuleProvider="target" id="mgn-RD-002" sceneMemberID="viewController">
+                    <view key="view" contentMode="scaleToFill" id="mgn-RD-003">
+                        <rect key="frame" x="0.0" y="0.0" width="393" height="852"/>
+                        <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES"/>
+                        <subviews>
+                            <view contentMode="scaleToFill" translatesAutoresizingMaskIntoConstraints="NO" userLabel="Área del documento" id="mgn-RD-004">
+                                <rect key="frame" x="0.0" y="103" width="393" height="681"/>
+                                <subviews>
+                                    <tableView opaque="NO" clipsSubviews="YES" contentMode="scaleToFill" alwaysBounceVertical="YES" keyboardDismissMode="onDrag" style="plain" separatorStyle="none" rowHeight="-1" estimatedRowHeight="80" translatesAutoresizingMaskIntoConstraints="NO" userLabel="Lectura en Scroll" id="mgn-RD-005">
+                                        <rect key="frame" x="0.0" y="0.0" width="393" height="681"/>
+                                        <color key="backgroundColor" white="0.0" alpha="0.0" colorSpace="custom" customColorSpace="genericGamma22GrayColorSpace"/>
+                                    </tableView>
+                                    <view hidden="YES" contentMode="scaleToFill" translatesAutoresizingMaskIntoConstraints="NO" userLabel="Lectura en Páginas" id="mgn-RD-006" customClass="PagedReaderView" customModule="Margen" customModuleProvider="target">
+                                        <rect key="frame" x="0.0" y="0.0" width="393" height="681"/>
+                                    </view>
+                                    <stackView hidden="YES" opaque="NO" axis="vertical" alignment="center" spacing="12" translatesAutoresizingMaskIntoConstraints="NO" userLabel="Documento no disponible" id="mgn-RD-007">
+                                        <rect key="frame" x="24" y="284" width="345" height="114"/>
+                                        <subviews>
+                                            <imageView clipsSubviews="YES" opaque="NO" contentMode="scaleAspectFit" image="doc.questionmark" catalog="system" translatesAutoresizingMaskIntoConstraints="NO" id="mgn-RD-008">
+                                                <rect key="frame" x="151" y="0.0" width="43" height="44"/>
+                                                <constraints>
+                                                    <constraint firstAttribute="height" constant="44" id="mgn-RD-009"/>
+                                                </constraints>
+                                            </imageView>
+                                            <label adjustsFontSizeToFit="NO" opaque="NO" text="No se pudo abrir el documento" textAlignment="center" translatesAutoresizingMaskIntoConstraints="NO" adjustsFontForContentSizeCategory="YES" id="mgn-RD-010">
+                                                <rect key="frame" x="30" y="56" width="285" height="24"/>
+                                                <fontDescription key="fontDescription" type="system" weight="semibold" pointSize="20"/>
+                                            </label>
+                                            <label adjustsFontSizeToFit="NO" opaque="NO" text="El contenido no está disponible." textAlignment="center" lineBreakMode="wordWrap" numberOfLines="0" translatesAutoresizingMaskIntoConstraints="NO" adjustsFontForContentSizeCategory="YES" id="mgn-RD-011">
+                                                <rect key="frame" x="52" y="92" width="241" height="19"/>
+                                                <fontDescription key="fontDescription" type="system" pointSize="15"/>
+                                                <color key="textColor" systemColor="secondaryLabelColor"/>
+                                            </label>
+                                        </subviews>
+                                    </stackView>
+                                </subviews>
+                                <viewLayoutGuide key="safeArea" id="mgn-RD-012"/>
+                                <constraints>
+                                    <constraint firstItem="mgn-RD-005" firstAttribute="top" secondItem="mgn-RD-004" secondAttribute="top" id="mgn-RD-020"/>
+                                    <constraint firstItem="mgn-RD-005" firstAttribute="bottom" secondItem="mgn-RD-004" secondAttribute="bottom" id="mgn-RD-021"/>
+                                    <constraint firstItem="mgn-RD-005" firstAttribute="leading" secondItem="mgn-RD-012" secondAttribute="leading" id="mgn-RD-022"/>
+                                    <constraint firstItem="mgn-RD-005" firstAttribute="trailing" secondItem="mgn-RD-012" secondAttribute="trailing" id="mgn-RD-023"/>
+                                    <constraint firstItem="mgn-RD-006" firstAttribute="top" secondItem="mgn-RD-004" secondAttribute="top" id="mgn-RD-024"/>
+                                    <constraint firstItem="mgn-RD-006" firstAttribute="bottom" secondItem="mgn-RD-004" secondAttribute="bottom" id="mgn-RD-025"/>
+                                    <constraint firstItem="mgn-RD-006" firstAttribute="leading" secondItem="mgn-RD-012" secondAttribute="leading" id="mgn-RD-026"/>
+                                    <constraint firstItem="mgn-RD-006" firstAttribute="trailing" secondItem="mgn-RD-012" secondAttribute="trailing" id="mgn-RD-027"/>
+                                    <constraint firstItem="mgn-RD-007" firstAttribute="centerY" secondItem="mgn-RD-004" secondAttribute="centerY" id="mgn-RD-028"/>
+                                    <constraint firstItem="mgn-RD-007" firstAttribute="leading" secondItem="mgn-RD-004" secondAttribute="leading" constant="24" id="mgn-RD-029"/>
+                                    <constraint firstItem="mgn-RD-007" firstAttribute="trailing" secondItem="mgn-RD-004" secondAttribute="trailing" constant="-24" id="mgn-RD-030"/>
+                                </constraints>
+                            </view>
+                            <stackView opaque="NO" axis="vertical" translatesAutoresizingMaskIntoConstraints="NO" userLabel="Acciones de selección" id="mgn-RD-013">
+                                <rect key="frame" x="0.0" y="784" width="393" height="0.0"/>
+                                <constraints>
+                                    <constraint firstAttribute="height" id="mgn-RD-014"/>
+                                </constraints>
+                            </stackView>
+                            <view contentMode="scaleToFill" translatesAutoresizingMaskIntoConstraints="NO" userLabel="Controles de lectura y audio · Indicador de página" id="mgn-RD-015" customClass="ReaderBottomBarView" customModule="Margen" customModuleProvider="target">
+                                <rect key="frame" x="0.0" y="784" width="393" height="34"/>
+                            </view>
+                        </subviews>
+                        <color key="backgroundColor" systemColor="systemBackgroundColor"/>
+                        <viewLayoutGuide key="safeArea" id="mgn-RD-016"/>
+                        <constraints>
+                            <constraint firstItem="mgn-RD-004" firstAttribute="top" secondItem="mgn-RD-016" secondAttribute="top" id="mgn-RD-040"/>
+                            <constraint firstItem="mgn-RD-004" firstAttribute="leading" secondItem="mgn-RD-003" secondAttribute="leading" id="mgn-RD-041"/>
+                            <constraint firstItem="mgn-RD-004" firstAttribute="trailing" secondItem="mgn-RD-003" secondAttribute="trailing" id="mgn-RD-042"/>
+                            <constraint firstItem="mgn-RD-004" firstAttribute="bottom" secondItem="mgn-RD-013" secondAttribute="top" id="mgn-RD-043"/>
+                            <constraint firstItem="mgn-RD-013" firstAttribute="leading" secondItem="mgn-RD-016" secondAttribute="leading" id="mgn-RD-044"/>
+                            <constraint firstItem="mgn-RD-013" firstAttribute="trailing" secondItem="mgn-RD-016" secondAttribute="trailing" id="mgn-RD-045"/>
+                            <constraint firstItem="mgn-RD-013" firstAttribute="bottom" secondItem="mgn-RD-015" secondAttribute="top" id="mgn-RD-046"/>
+                            <constraint firstItem="mgn-RD-015" firstAttribute="leading" secondItem="mgn-RD-003" secondAttribute="leading" id="mgn-RD-047"/>
+                            <constraint firstItem="mgn-RD-015" firstAttribute="trailing" secondItem="mgn-RD-003" secondAttribute="trailing" id="mgn-RD-048"/>
+                            <constraint firstItem="mgn-RD-015" firstAttribute="bottom" secondItem="mgn-RD-016" secondAttribute="bottom" id="mgn-RD-049"/>
+                        </constraints>
+                    </view>
+                    <navigationItem key="navigationItem" title="Lector" largeTitleDisplayMode="never" id="mgn-RD-017">
+                        <rightBarButtonItems>
+                            <barButtonItem image="rectangle.split.2x1" catalog="system" id="mgn-RD-050">
+                                <connections>
+                                    <action selector="switchDisplayMode" destination="mgn-RD-002" id="mgn-RD-051"/>
+                                </connections>
+                            </barButtonItem>
+                            <barButtonItem image="list.bullet" catalog="system" id="mgn-RD-052">
+                                <connections>
+                                    <action selector="showTOC" destination="mgn-RD-002" id="mgn-RD-053"/>
+                                </connections>
+                            </barButtonItem>
+                            <barButtonItem image="ellipsis.circle" catalog="system" id="mgn-RD-054"/>
+                        </rightBarButtonItems>
+                    </navigationItem>
+                    <simulatedNavigationBarMetrics key="simulatedTopBarMetrics" prompted="NO"/>
+                    <connections>
+                        <outlet property="containerView" destination="mgn-RD-004" id="mgn-RD-060"/>
+                        <outlet property="tableView" destination="mgn-RD-005" id="mgn-RD-061"/>
+                        <outlet property="pager" destination="mgn-RD-006" id="mgn-RD-062"/>
+                        <outlet property="errorStack" destination="mgn-RD-007" id="mgn-RD-063"/>
+                        <outlet property="errorIcon" destination="mgn-RD-008" id="mgn-RD-064"/>
+                        <outlet property="errorTitle" destination="mgn-RD-010" id="mgn-RD-065"/>
+                        <outlet property="errorMessage" destination="mgn-RD-011" id="mgn-RD-066"/>
+                        <outlet property="selectionDock" destination="mgn-RD-013" id="mgn-RD-067"/>
+                        <outlet property="emptySelectionDock" destination="mgn-RD-014" id="mgn-RD-068"/>
+                        <outlet property="bottomBar" destination="mgn-RD-015" id="mgn-RD-069"/>
+                        <outlet property="modeItem" destination="mgn-RD-050" id="mgn-RD-070"/>
+                        <outlet property="contentsItem" destination="mgn-RD-052" id="mgn-RD-071"/>
+                        <outlet property="optionsItem" destination="mgn-RD-054" id="mgn-RD-072"/>
+                    </connections>
+                </viewController>
+                <placeholder placeholderIdentifier="IBFirstResponder" userLabel="First Responder" sceneMemberID="firstResponder" id="mgn-RD-099"/>
+            </objects>
+            <point key="canvasLocation" x="62" y="92"/>
+        </scene>
+    </scenes>
+    <resources>
+        <image name="doc.questionmark" catalog="system" width="115" height="128"/>
+        <image name="ellipsis.circle" catalog="system" width="128" height="123"/>
+        <image name="list.bullet" catalog="system" width="128" height="100"/>
+        <image name="rectangle.split.2x1" catalog="system" width="128" height="93"/>
+        <systemColor name="secondaryLabelColor">
+            <color red="0.235294" green="0.235294" blue="0.262745" alpha="0.6" colorSpace="custom" customColorSpace="sRGB"/>
+        </systemColor>
+        <systemColor name="systemBackgroundColor">
+            <color white="1" alpha="1" colorSpace="custom" customColorSpace="genericGamma22GrayColorSpace"/>
+        </systemColor>
+    </resources>
+</document>
