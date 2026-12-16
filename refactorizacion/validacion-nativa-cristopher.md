@@ -79,5 +79,15 @@ pasaje de lectura normal; no se repitió su instalación durante este cierre.
 La prueba de lectura digital PDF no acredita OCR de páginas escaneadas. No se
 infiere funcionamiento de red a partir de fixtures offline.
 
-La identidad de candidato no es un commit: parte de `d3a3abad93c93ed1e93a2505f9d9fe3aa6144385`
-y se define por el mapa SHA-256. El árbol de trabajo queda local y sin publicar.
+La identidad validada del candidato se define por el mapa SHA-256
+`candidate-inputs.sha256.json` (168 entradas) sobre `d3a3abad93c93ed1e93a2505f9d9fe3aa6144385`.
+Ese contenido se publicó después de la validación en la rama
+`codex/cristopher-storyboards` y el PR #27, sin cambios de código entre la
+medición y el commit. `candidato-cristopher.json` es una instantánea anterior
+del candidato y no describe el árbol fusionado.
+
+## Publicación
+
+La validación se hizo sobre el árbol local sin commit. Después se agrupó el
+mismo contenido en commits por propósito y se publicó en el PR #27. Un commit
+posterior solo añade esta nota; no modifica fuentes, recursos ni pruebas.
