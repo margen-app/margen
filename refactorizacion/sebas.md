@@ -9,6 +9,10 @@ escenas de Opciones y Progreso. Su integración en el target corresponde a
 Cristopher, junto con la extracción de Opciones. Los originales recuperados
 siguen disponibles en el [paquete de Sebas](recuperacion.md#procedencia-y-descarga).
 
+La [preparación local de Cristopher](plan-cristopher.md#entrega-0-separación-realizada)
+ya separa `ImportOptionsViewController.swift` y registra su fuente. La
+compilación nativa sigue pendiente; adapta su hunk en el archivo nuevo.
+
 ## Material y primera entrega
 
 Progreso tiene un inicializador de storyboard conectado desde Biblioteca.
@@ -43,9 +47,9 @@ El nombre de cada clase es también el Storyboard ID propuesto. Los enlaces apun
 
   Revisar la tabla, encabezado, resumen, importación, estado vacío y celdas de lista y estantería existentes. Revisar portadas, menú, reanudación y eliminación. Mantener contexto, importador, cliente y onOpenReader con el ID elegido. Comprobar que la última fila no queda tapada por las pestañas.
 
-- [ ] **3. Opciones de importación** en `Importacion.storyboard` · [`ImportOptionsViewController`](../Margen/Views/ReaderSheets.swift)
+- [ ] **3. Opciones de importación** en `Importacion.storyboard` · [`ImportOptionsViewController`](../Margen/Views/ImportOptionsViewController.swift)
 
-  Esperar la extracción de esta clase. Recibir fileName después del selector de iOS. Mostrar la explicación del audio del libro y el interruptor apagado. onCancel descarta y onConfirm devuelve wantsBookAudio. Comprobar que rechazar audio permite importar.
+  Usar la clase extraída. Recibir fileName después del selector de iOS. Mostrar la explicación del audio del libro y el interruptor apagado. onCancel descarta y onConfirm devuelve wantsBookAudio. Comprobar que rechazar audio permite importar.
 
 - [ ] **4. Progreso** en `Importacion.storyboard` · [`ImportProgressViewController`](../Margen/Views/LibraryViewController.swift)
 

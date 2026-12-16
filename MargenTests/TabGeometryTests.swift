@@ -550,7 +550,7 @@ final class TabGeometryTests: XCTestCase {
             (393, .dark, [0, 2], "Páginas pendientes: 1, 3"),
         ]
         for (width, style, pages, pending) in cases {
-            let controller = ScannedPagesViewController(documentID: UUID(), pdfURL: source, pages: pages, context: context)
+            let controller = ScannedPagesViewController.instantiate(documentID: UUID(), pdfURL: source, pages: pages, context: context)
             controller.overrideUserInterfaceStyle = style
             controller.loadViewIfNeeded()
 
@@ -606,7 +606,7 @@ final class TabGeometryTests: XCTestCase {
             defaults.removePersistentDomain(forName: suite)
             _ = ReaderSettings.load()
         }
-        let settings = ReaderSettingsViewController(settings: ReaderSettings(), defaults: defaults)
+        let settings = ReaderSettingsViewController.instantiate(settings: ReaderSettings(), defaults: defaults)
         settings.traitOverrides.preferredContentSizeCategory = .accessibilityExtraExtraExtraLarge
         try withWindow(root: UINavigationController(rootViewController: settings), width: 320) { window in
             let table = try XCTUnwrap(view("reader.settings", in: settings.view) as? UITableView)
@@ -630,7 +630,7 @@ final class TabGeometryTests: XCTestCase {
     }
 
     func testMarginsUseReadableFullWidthControlsAt320Points() throws {
-        let settings = ReaderSettingsViewController(settings: ReaderSettings())
+        let settings = ReaderSettingsViewController.instantiate(settings: ReaderSettings())
         try withWindow(root: UINavigationController(rootViewController: settings), width: 320) { window in
             let table = try XCTUnwrap(view("reader.settings", in: settings.view) as? UITableView)
             table.scrollToRow(at: IndexPath(row: 1, section: 1), at: .top, animated: false)
@@ -673,7 +673,7 @@ final class TabGeometryTests: XCTestCase {
     }
 
     func testHelpToolSelectionUsesAnOpaqueReadablePairAndAnOutline() throws {
-        let help = ParagraphHelpViewController(
+        let help = ParagraphHelpViewController.instantiate(
             paragraph: "Fragmento para comparar herramientas.", client: ReaderAPI(configuredURL: nil)
         )
         let tools = ["hint", "claro", "explain"]
@@ -732,7 +732,7 @@ final class TabGeometryTests: XCTestCase {
         let draft = "Mi interpretación todavía no se ha enviado."
         for width in [320, 375, 390, 393, 402, 430] as [CGFloat] {
             for category in [UIContentSizeCategory.large, .accessibilityExtraExtraExtraLarge] {
-                let help = ParagraphHelpViewController(
+                let help = ParagraphHelpViewController.instantiate(
                     paragraph: original, client: ReaderAPI(configuredURL: nil),
                     results: .init(explanation: draft), reduceMotionEnabled: { false }
                 )
@@ -784,7 +784,7 @@ final class TabGeometryTests: XCTestCase {
         ]
         for (category, reducesMotion, wrappedInNavigation) in configurations {
             let host = UIViewController()
-            let help = ParagraphHelpViewController(
+            let help = ParagraphHelpViewController.instantiate(
                 paragraph: "Este es el fragmento original.", client: ReaderAPI(configuredURL: nil),
                 reduceMotionEnabled: { reducesMotion }
             )
@@ -1818,29 +1818,88 @@ final class IntegratedOfflineCaptureTests: XCTestCase {
 
     func testCaptureReaderModes() async {
         await runGroup("reader-modes") {
-            try await self.withLibrary([.epub]) { context, defaults, books, _ in
-                let book = try XCTUnwrap(books[.epub])
+            try await self.withLibrary([.txt]) { context, defaults, books, _ in
+                let book = try XCTUnwrap(books[.txt])
                 let excerpt = try self.readingExcerpt(from: book, in: context)
-                let home = makeHome(context, streak: ReadingStreak(defaults: defaults), storyboard: true)
+                let fixtureText = "Este párrafo de prueba conserva el texto original del documento mientras se verifica la lectura con desplazamiento y las acciones del fragmento."
+                let paragraphRequest = NSFetchRequest<ReadingParagraph>(entityName: "ReadingParagraph")
+                paragraphRequest.predicate = NSPredicate(format: "document == %@", book)
+                let allParagraphs = try context.fetch(paragraphRequest)
+                for paragraph in allParagraphs where paragraph.id != excerpt.id {
+                    context.delete(paragraph)
+                }
+                excerpt.position = 0
+                excerpt.sectionIndex = 0
+                excerpt.orderInSection = 0
+                excerpt.text = fixtureText
+                book.originalText = fixtureText
+                book.paragraphCount = 1
+                book.lastParagraphID = excerpt.id
+                try context.save()
+                var tabsReference: MargenTabBarController?
+                let home = UIStoryboard(name: "Inicio", bundle: nil).instantiateViewController(identifier: "HomeViewController") { coder in
+                    HomeViewController(coder: coder, context: context, importer: ImportCoordinator(),
+                                       streak: ReadingStreak(defaults: defaults), onOpenLibrary: {},
+                                       onOpenReader: { documentID in
+                        guard let navigation = tabsReference?.viewControllers?.first as? UINavigationController else { return }
+                        let reader = ReaderViewController.instantiate(documentID: documentID, client: self.client)
+                        reader.hidesBottomBarWhenPushed = true
+                        navigation.setNavigationBarHidden(false, animated: false)
+                        navigation.pushViewController(reader, animated: false)
+                    }, onOpenRepaso: {})
+                }
                 let library = makeLibrary(context, storyboard: true)
                 let repaso = RepasoHomeViewController.instantiate(context: context, onOpenLibrary: {}, onOpenRepaso: { _ in },
                                                       onOpenReader: { _, _ in })
                 let tabs = makeTabs(home: home, library: library, repaso: repaso)
-                tabs.selectedIndex = AppTab.biblioteca.index
+                tabsReference = tabs
                 try await self.withReaderState(in: context) {
                     try await withCaptureWindow(root: tabs) { window in
-                        let navigation = try XCTUnwrap(tabs.selectedViewController as? UINavigationController)
-                        let reader = ReaderViewController(documentID: book.id, initialParagraphID: excerpt.id, client: self.client)
-                        navigation.setNavigationBarHidden(false, animated: false)
-                        navigation.pushViewController(reader, animated: false)
+                        let navigation = try XCTUnwrap(tabs.viewControllers?.first as? UINavigationController)
+                        try await waitForCapture("Home resumes the fixture book") {
+                            findSubview(in: home.view) { $0.accessibilityIdentifier == "Inicio.Continuar" }?.isHidden == false
+                        }
+                        let continueButton = try XCTUnwrap(findSubview(in: home.view) {
+                            $0.accessibilityIdentifier == "Inicio.Continuar"
+                        } as? UIButton)
+                        continueButton.sendActions(for: .touchUpInside)
+                        try await waitForCapture("Home routes to the reader") {
+                            navigation.topViewController is ReaderViewController
+                        }
+                        let reader = try XCTUnwrap(navigation.topViewController as? ReaderViewController)
+                        try await waitForCapture("Main route reader transition completes") {
+                            navigation.transitionCoordinator == nil && reader.viewIfLoaded?.window === window
+                        }
                         let verifyNavigation: @MainActor () throws -> Void = {
-                            guard navigation.navigationBar.backItem === library.navigationItem else {
+                            guard navigation.navigationBar.backItem === home.navigationItem else {
                                 throw CaptureError.notReady("Reader shows native Back")
                             }
                             try self.verifyReaderTitle(book.title, reader: reader, window: window)
                         }
-                        try await self.capture("MargenOffline-lector-scroll", window: window, validate: verifyNavigation)
                         let table = try XCTUnwrap(findSubview(in: reader.view) { $0 is UITableView } as? UITableView)
+                        try await waitForCapture("Reader text visible before scroll capture") {
+                            table.layoutIfNeeded()
+                            return table.visibleCells.compactMap { $0 as? ReaderBlockCell }.contains { cell in
+                                guard let text = cell.content.readingTextView, text.hasText,
+                                      text.bounds.width > 0, text.bounds.height > 0 else { return false }
+                                return text.convert(text.bounds, to: table).intersects(table.bounds)
+                            }
+                        }
+                        let bodyCell = try XCTUnwrap(table.visibleCells.compactMap { $0 as? ReaderBlockCell }
+                            .first { $0.content.kind == .body && $0.content.block?.paragraphID == excerpt.id })
+                        let textView = try XCTUnwrap(bodyCell.content.readingTextView)
+                        XCTAssertEqual(textView.text, bodyCell.content.block?.text)
+                        let textRect = textView.convert(textView.bounds, to: table)
+                            .intersection(table.bounds)
+                        XCTAssertGreaterThan(textRect.width, 0)
+                        XCTAssertGreaterThan(textRect.height, 0,
+                                             "The saved body paragraph must intersect the reader viewport")
+                        await waitForStableReaderViewport(table: table, textView: textView, window: window)
+                        let firstScroll = try await capturePNG(
+                            named: "MargenOffline-lector-scroll", in: window, validate: verifyNavigation
+                        )
+                        try assertReaderPixels(firstScroll.png, textView: textView, in: window, viewport: table)
+                        self.attachCapture(firstScroll, named: "MargenOffline-lector-scroll")
                         let cell = try XCTUnwrap(table.visibleCells.compactMap { $0 as? ReaderBlockCell }
                             .first { $0.content.kind == .body && $0.content.onSelect != nil })
                         cell.content.onSelect?()
@@ -1878,10 +1937,11 @@ final class IntegratedOfflineCaptureTests: XCTestCase {
                         window.overrideUserInterfaceStyle = .dark
                         try await self.capture("MargenOffline-lector-paginas-oscuro", window: window, validate: verifyNavigation)
                         XCTAssertTrue(navigation.popViewController(animated: false) === reader)
-                        XCTAssertTrue(navigation.visibleViewController === library)
-                        XCTAssertEqual(tabs.selectedIndex, AppTab.biblioteca.index)
+                        XCTAssertTrue(navigation.visibleViewController === home)
+                        XCTAssertEqual(tabs.selectedIndex, AppTab.inicio.index)
                     }
                 }
+                tabsReference = nil
             }
         }
     }
@@ -1958,7 +2018,7 @@ final class IntegratedOfflineCaptureTests: XCTestCase {
                         let nav = try XCTUnwrap(tabs.selectedViewController as? UINavigationController)
                         nav.setNavigationBarHidden(false, animated: false)
                         UserDefaults.standard.set("sepia", forKey: "readerTheme")
-                        let reader = ReaderViewController(documentID: book.id, initialParagraphID: excerpt.id, client: self.client)
+                        let reader = ReaderViewController.instantiate(documentID: book.id, initialParagraphID: excerpt.id, client: self.client)
                         nav.pushViewController(reader, animated: false)
                         try await self.capture("MargenOffline-lector-sepia", window: window) {
                             try self.verifyReaderTitle(book.title, reader: reader, window: window)
@@ -2004,7 +2064,7 @@ final class IntegratedOfflineCaptureTests: XCTestCase {
                         ] {
                             UserDefaults.standard.set(theme.rawValue, forKey: "readerTheme")
                             window.overrideUserInterfaceStyle = style
-                            let guided = ReaderViewController(
+                            let guided = ReaderViewController.instantiate(
                                 documentID: book.id, initialParagraphID: excerpt.id, client: self.client
                             )
                             nav.pushViewController(guided, animated: false)
@@ -2160,7 +2220,7 @@ final class IntegratedOfflineCaptureTests: XCTestCase {
                         audioSession: .init(activate: {}, deactivate: {})
                     )
                     defer { speech.stop() }
-                    let reader = ReaderViewController(
+                    let reader = ReaderViewController.instantiate(
                         documentID: book.id, initialParagraphID: paragraphs[0].id, client: self.client, speech: speech
                     )
                     let library = UIViewController()
@@ -2334,7 +2394,7 @@ final class IntegratedOfflineCaptureTests: XCTestCase {
                     note: "Nota de prueba para la captura."
                 ))
                 try await self.withReaderState(in: context) {
-                    let reader = ReaderViewController(documentID: book.id, initialParagraphID: excerpt.id, client: self.client)
+                    let reader = ReaderViewController.instantiate(documentID: book.id, initialParagraphID: excerpt.id, client: self.client)
                     let navigation = UINavigationController(rootViewController: makeLibrary(context, storyboard: true))
                     try await withCaptureWindow(root: navigation) { window in
                         navigation.pushViewController(reader, animated: false)
@@ -2398,7 +2458,7 @@ final class IntegratedOfflineCaptureTests: XCTestCase {
 
     func testCaptureSettingsAndSearch() async {
         await runGroup("settings-search") {
-            let settings = ReaderSettingsViewController(settings: ReaderSettings())
+            let settings = ReaderSettingsViewController.instantiate(settings: ReaderSettings())
             try await withCaptureWindow(root: UINavigationController(rootViewController: settings)) { window in
                 try await self.capture("MargenOffline-personalizacion", window: window)
                 let table = try XCTUnwrap(settings.view.subviews.compactMap { $0 as? UITableView }.first)
@@ -2429,7 +2489,7 @@ final class IntegratedOfflineCaptureTests: XCTestCase {
         await runGroup("audio-help") {
             try await self.withLibrary([.epub]) { context, _, books, _ in
                 let book = try XCTUnwrap(books[.epub])
-                let audio = BookAudioSheetViewController(documentID: book.id, context: context,
+                let audio = BookAudioSheetViewController.instantiate(documentID: book.id, context: context,
                                                          client: self.client, preparation: BookAudioPreparation())
                 let audioNavigation = UINavigationController(rootViewController: audio)
                 try await withCaptureWindow(root: audioNavigation) { window in
@@ -2441,7 +2501,7 @@ final class IntegratedOfflineCaptureTests: XCTestCase {
                     try await self.capture("MargenOffline-audio-oscuro", window: window)
                 }
                 let excerpt = try self.readingExcerpt(from: book, in: context)
-                let help = ParagraphHelpViewController(paragraph: excerpt.text, client: self.client)
+                let help = ParagraphHelpViewController.instantiate(paragraph: excerpt.text, client: self.client)
                 try await withCaptureWindow(root: UINavigationController(rootViewController: help)) { window in
                     try await self.capture("MargenOffline-ayuda-fragmento-sin-enviar", window: window)
                     window.overrideUserInterfaceStyle = .dark
@@ -2509,7 +2569,7 @@ final class IntegratedOfflineCaptureTests: XCTestCase {
             )),
         ]
         for (name, heading, appearance, results) in cases {
-            let help = ParagraphHelpViewController(paragraph: paragraph, client: client, results: results)
+            let help = ParagraphHelpViewController.instantiate(paragraph: paragraph, client: client, results: results)
             try await withCaptureWindow(root: UINavigationController(rootViewController: help), style: appearance) { window in
                 if name == "claro" {
                     let picker = try XCTUnwrap(findSubview(in: help.view) { $0 is UISegmentedControl } as? UISegmentedControl)
@@ -2533,7 +2593,7 @@ final class IntegratedOfflineCaptureTests: XCTestCase {
         let session = URLSession(configuration: configuration)
         defer { session.invalidateAndCancel() }
         let offlineFixture = ReaderAPI(configuredURL: "https://margen-fixture.invalid", token: nil, session: session)
-        let help = ParagraphHelpViewController(paragraph: paragraph, client: offlineFixture)
+        let help = ParagraphHelpViewController.instantiate(paragraph: paragraph, client: offlineFixture)
         try await withCaptureWindow(root: UINavigationController(rootViewController: help), style: .dark) { window in
             let explain = try XCTUnwrap(view("paragraphHelp.explain", in: help.view) as? UIButton)
             explain.sendActions(for: .primaryActionTriggered)
@@ -2859,7 +2919,7 @@ final class IntegratedOfflineCaptureTests: XCTestCase {
             }
             let source = try XCTUnwrap(scanned.storedSourceURL)
             captureLog("ocr controller: instantiate begin")
-            let ocr = ScannedPagesViewController(documentID: id, pdfURL: source, pages: [0], context: context)
+            let ocr = ScannedPagesViewController.instantiate(documentID: id, pdfURL: source, pages: [0], context: context)
             captureLog("ocr controller: instantiate complete")
             captureLog("ocr controller: loadViewIfNeeded begin")
             ocr.loadViewIfNeeded()
@@ -3085,6 +3145,163 @@ private func waitForCapture(_ step: String, until ready: @MainActor () -> Bool) 
 }
 
 @MainActor
+private func awaitCaptureDisplayCommit(in window: UIWindow) async {
+    window.setNeedsLayout()
+    window.layoutIfNeeded()
+    window.setNeedsDisplay()
+    window.layer.setNeedsDisplay()
+    await withCheckedContinuation { continuation in
+        CATransaction.begin()
+        CATransaction.setCompletionBlock { continuation.resume() }
+        window.layoutIfNeeded()
+        window.layer.displayIfNeeded()
+        CATransaction.commit()
+    }
+    await CaptureDisplayLinkFrame.wait()
+}
+
+@MainActor
+private final class CaptureDisplayLinkFrame: NSObject {
+    private var continuation: CheckedContinuation<Void, Never>?
+
+    static func wait() async {
+        let waiter = CaptureDisplayLinkFrame()
+        await waiter.waitForFrame()
+    }
+
+    private func waitForFrame() async {
+        await withCheckedContinuation { continuation in
+            self.continuation = continuation
+            let displayLink = CADisplayLink(target: self, selector: #selector(didDisplayFrame(_:)))
+            displayLink.add(to: .main, forMode: .common)
+        }
+    }
+
+    @objc private func didDisplayFrame(_ displayLink: CADisplayLink) {
+        displayLink.invalidate()
+        continuation?.resume()
+        continuation = nil
+    }
+}
+
+@MainActor
+private func waitForStableReaderViewport(table: UITableView, textView: UITextView, window: UIWindow) async {
+    struct State: Equatable {
+        let offsetX: CGFloat
+        let offsetY: CGFloat
+        let contentWidth: CGFloat
+        let contentHeight: CGFloat
+        let textFrame: CGRect
+        let viewportFrame: CGRect
+    }
+
+    var previous: State?
+    var stableFrames = 0
+    let deadline = ContinuousClock.now + .seconds(8)
+    while stableFrames < 3, ContinuousClock.now < deadline {
+        window.layoutIfNeeded()
+        table.layoutIfNeeded()
+        textView.layoutIfNeeded()
+        await CaptureDisplayLinkFrame.wait()
+
+        let isAnimating: Bool
+        if #available(iOS 17.4, *) {
+            isAnimating = table.isScrollAnimating
+        } else {
+            isAnimating = false
+        }
+        let state = State(
+            offsetX: table.contentOffset.x,
+            offsetY: table.contentOffset.y,
+            contentWidth: table.contentSize.width,
+            contentHeight: table.contentSize.height,
+            textFrame: textView.convert(textView.bounds, to: window),
+            viewportFrame: table.convert(table.bounds, to: window)
+        )
+        if table.isTracking || table.isDecelerating || isAnimating
+            || table.layer.animationKeys()?.isEmpty == false
+            || textView.layer.animationKeys()?.isEmpty == false {
+            stableFrames = 0
+        } else if state == previous {
+            stableFrames += 1
+        } else {
+            stableFrames = 0
+        }
+        previous = state
+    }
+    XCTAssertEqual(stableFrames, 3, "The reader must finish scrolling and layout before its first screenshot")
+}
+
+@MainActor
+func assertReaderPixels(_ png: Data, textView: UITextView, in window: UIWindow,
+                        viewport: UIView? = nil,
+                               file: StaticString = #filePath, line: UInt = #line) throws {
+    guard let image = UIImage(data: png)?.cgImage else {
+        XCTFail("First reader capture must decode as a raster image", file: file, line: line)
+        return
+    }
+    let scaleX = CGFloat(image.width) / window.bounds.width
+    let scaleY = CGFloat(image.height) / window.bounds.height
+    var body = textView.convert(textView.bounds, to: window).intersection(window.bounds)
+    if let viewport {
+        body = body.intersection(viewport.convert(viewport.bounds, to: window))
+    }
+    guard body.width > 0, body.height > 0 else {
+        XCTFail("First reader capture must include the visible source text", file: file, line: line)
+        return
+    }
+    let pixelRect = CGRect(x: body.minX * scaleX,
+                           y: body.minY * scaleY,
+                           width: body.width * scaleX,
+                           height: body.height * scaleY).integral.intersection(
+                            CGRect(x: 0, y: 0, width: image.width, height: image.height))
+    guard pixelRect.width > 0, pixelRect.height > 0 else {
+        XCTFail("First reader capture must include the visible body region", file: file, line: line)
+        return
+    }
+    let expected = textView.textColor?.resolvedColor(with: window.traitCollection) ?? .label
+    var red: CGFloat = 0, green: CGFloat = 0, blue: CGFloat = 0, alpha: CGFloat = 0
+    guard expected.getRed(&red, green: &green, blue: &blue, alpha: &alpha) else {
+        XCTFail("Visible source text must have a measurable foreground color", file: file, line: line)
+        return
+    }
+    let foreground = [red, green, blue].map { UInt8(($0 * 255).rounded()) }
+    let textPixels = readerForegroundPixelCount(image, in: pixelRect, foreground: foreground)
+    XCTAssertGreaterThan(textPixels, 250,
+                         "The first reader PNG must contain rasterized source text (\(textPixels) foreground pixels)",
+                         file: file, line: line)
+}
+
+@MainActor
+func readerForegroundPixelCount(_ image: CGImage, in pixelRect: CGRect, foreground: [UInt8]) -> Int {
+    let bytesPerPixel = 4
+    let bytesPerRow = image.width * bytesPerPixel
+    var pixels = [UInt8](repeating: 0, count: image.height * bytesPerRow)
+    let left = max(0, Int(pixelRect.minX)), right = min(image.width, Int(pixelRect.maxX))
+    let top = max(0, Int(pixelRect.minY)), bottom = min(image.height, Int(pixelRect.maxY))
+    guard right > left, bottom > top else { return 0 }
+    return pixels.withUnsafeMutableBytes { rawPixels -> Int in
+        guard let context = CGContext(data: rawPixels.baseAddress, width: image.width, height: image.height,
+                                      bitsPerComponent: 8, bytesPerRow: bytesPerRow,
+                                      space: CGColorSpaceCreateDeviceRGB(),
+                                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return 0 }
+        context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+        let bytes = rawPixels.bindMemory(to: UInt8.self)
+        var foregroundPixels = 0
+        for y in top..<bottom {
+            for x in left..<right {
+                let offset = y * bytesPerRow + x * bytesPerPixel
+                let distance = abs(Int(bytes[offset]) - Int(foreground[0]))
+                    + abs(Int(bytes[offset + 1]) - Int(foreground[1]))
+                    + abs(Int(bytes[offset + 2]) - Int(foreground[2]))
+                if distance <= 72 { foregroundPixels += 1 }
+            }
+        }
+        return foregroundPixels
+    }
+}
+
+@MainActor
 private func findSubview(in root: UIView, matching predicate: @MainActor (UIView) -> Bool) -> UIView? {
     if predicate(root) { return root }
     for child in root.subviews {
@@ -3182,9 +3399,7 @@ private func capturePNG(
     window.layoutIfNeeded()
     captureLog("\(name): layoutIfNeeded complete")
 
-    captureLog("\(name): Task.sleep begin")
-    try await Task.sleep(for: .milliseconds(250))
-    captureLog("\(name): Task.sleep complete")
+    await awaitCaptureDisplayCommit(in: window)
 
     if let validate {
         captureLog("\(name): validating the visible state")

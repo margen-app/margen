@@ -1,0 +1,50 @@
+<?xml version='1.0' encoding='utf-8'?>
+<document type="com.apple.InterfaceBuilder3.CocoaTouch.XIB" version="3.0" toolsVersion="23094" targetRuntime="iOS.CocoaTouch" propertyAccessControl="none" useAutolayout="YES" useTraitCollections="YES" colorMatched="YES" useSafeAreas="YES">
+    <device id="retina6_12" orientation="portrait" appearance="light" />
+    <dependencies>
+        <deployment identifier="iOS" />
+        <plugIn identifier="com.apple.InterfaceBuilder.IBCocoaTouchPlugin" version="23085" />
+        <capability name="documents saved in the Xcode 8 format" minToolsVersion="8.0" />
+    </dependencies>
+    <objects>
+        <placeholder placeholderIdentifier="IBFilesOwner" id="-1" userLabel="File's Owner" customClass="ReaderPageIndicatorView" customModule="Margen">
+            <connections>
+                <outlet property="stack" destination="indicator-stack" id="ReaderPageIndicatorView-out-0" />
+                <outlet property="cueRow" destination="indicator-cue-row" id="ReaderPageIndicatorView-out-1" />
+                <outlet property="cueIcon" destination="indicator-icon" id="ReaderPageIndicatorView-out-2" />
+                <outlet property="cueLabel" destination="indicator-cue-label" id="ReaderPageIndicatorView-out-3" />
+                <outlet property="pageLabel" destination="indicator-page-label" id="ReaderPageIndicatorView-out-4" />
+            </connections>
+        </placeholder>
+        <placeholder placeholderIdentifier="IBFirstResponder" id="-2" userLabel="First Responder" />
+        <view contentMode="scaleToFill" id="ReaderPageIndicatorView-root">
+            <rect key="frame" x="0.0" y="0.0" width="393" height="120" />
+            <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES" />
+            <subviews>
+                <stackView id="indicator-stack" translatesAutoresizingMaskIntoConstraints="NO" axis="horizontal" alignment="center" spacing="8" distribution="fill" layoutMarginsRelativeArrangement="YES">
+                    <subviews>
+                        <stackView id="indicator-cue-row" translatesAutoresizingMaskIntoConstraints="NO" axis="horizontal" alignment="center" spacing="8" distribution="fill">
+                            <subviews>
+                                <imageView id="indicator-icon" translatesAutoresizingMaskIntoConstraints="NO" contentMode="center">
+                                    <constraints>
+                                        <constraint firstAttribute="width" constant="18" id="indicator-icon-layout-width" priority="999" />
+                                    </constraints>
+                                </imageView>
+                                <label opaque="NO" adjustsFontSizeToFit="NO" id="indicator-cue-label" translatesAutoresizingMaskIntoConstraints="NO" numberOfLines="0" adjustsFontForContentSizeCategory="YES" />
+                            </subviews>
+                        </stackView>
+                        <label opaque="NO" adjustsFontSizeToFit="NO" id="indicator-page-label" translatesAutoresizingMaskIntoConstraints="NO" numberOfLines="0" adjustsFontForContentSizeCategory="YES" />
+                    </subviews>
+                    <edgeInsets key="layoutMargins" top="8" left="16" bottom="8" right="16" />
+                </stackView>
+            </subviews>
+            <constraints>
+                <constraint firstItem="indicator-stack" firstAttribute="top" secondItem="ReaderPageIndicatorView-root" secondAttribute="top" id="ReaderPageIndicatorView-pin-0" constant="0" />
+                <constraint firstItem="indicator-stack" firstAttribute="leading" secondItem="ReaderPageIndicatorView-root" secondAttribute="leading" id="ReaderPageIndicatorView-pin-1" constant="0" />
+                <constraint firstItem="indicator-stack" firstAttribute="trailing" secondItem="ReaderPageIndicatorView-root" secondAttribute="trailing" id="ReaderPageIndicatorView-pin-2" constant="0" />
+                <constraint firstItem="indicator-stack" firstAttribute="bottom" secondItem="ReaderPageIndicatorView-root" secondAttribute="bottom" id="ReaderPageIndicatorView-pin-3" constant="0" priority="999" />
+            </constraints>
+            <point key="canvasLocation" x="100" y="100" />
+        </view>
+    </objects>
+</document>

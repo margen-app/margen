@@ -1,0 +1,43 @@
+{
+  "date": "2026-12-15",
+  "base": "d3a3abad93c93ed1e93a2505f9d9fe3aa6144385",
+  "candidate_identity": "candidate-inputs.sha256.json",
+  "verification": {
+    "focused": "01-focused.xcresult: 2 passed",
+    "full": "02-full.xcresult: 219 passed, 0 failed, 0 skipped",
+    "gallery": "02-gallery/MANIFEST.json: 95/95"
+  },
+  "capture_fixture": {
+    "file": "MargenTests/TabGeometryTests.swift",
+    "sha256": "2c12540de924259c955d9e8b47ff4ffac22deab2bbfdc0bbb268f86a27e466cc",
+    "classification": "deterministic XCTest fixture; one in-memory TXT paragraph and saved resume anchor in isolated test store",
+    "limits": "Not evidence of whole-book text fidelity. Existing EPUB/PDF/TXT and long-document tests remain enabled and passed."
+  },
+  "observations": {
+    "integrated_scroll": "Paragraph visible in PNG; some line endings appear clipped in drawHierarchy capture. This was not reproduced in candidate installed-app screenshot or Main route test screenshot.",
+    "main_route": "Main → Inicio → Lector test passed with readable text and return navigation.",
+    "gallery_review": "All 95 PNGs scanned in five contact sheets; representative scenes were inspected at native size. Unchanged state PNGs compared byte-for-byte with d3a3aba reference.",
+    "contact_sheets": "02-gallery/contact-01.png through contact-05.png"
+  },
+  "environment": {
+    "xcode": "27.2 (27B52)",
+    "sdk": "27.2",
+    "runtime": "iOS 27.2 (24B8117)",
+    "device": "iPhone 17 Pro Simulator",
+    "architecture": "arm64",
+    "offline": true
+  },
+  "artifacts": "/Users/cristopherarias/Documents/Dev/margen-validacion-cristopher-20261215/worker-coordination/finish-resume-01",
+  "protected_paths_compared": 41,
+  "protected_path_differences": 0,
+  "static_checks": {
+    "interface_xml": 20,
+    "duplicate_ids": 0,
+    "missing_connection_destinations": 0,
+    "compiled_storyboards": 10,
+    "compiled_xib_nibs": 10,
+    "main_base_scenes_retained": 9,
+    "main_initial_controller": "main-tab-root",
+    "decode_scope_unchanged": true
+  }
+}

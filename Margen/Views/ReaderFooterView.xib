@@ -1,0 +1,105 @@
+<?xml version='1.0' encoding='utf-8'?>
+<document type="com.apple.InterfaceBuilder3.CocoaTouch.XIB" version="3.0" toolsVersion="23094" targetRuntime="iOS.CocoaTouch" propertyAccessControl="none" useAutolayout="YES" useTraitCollections="YES" colorMatched="YES" useSafeAreas="YES">
+    <device id="retina6_12" orientation="portrait" appearance="light" />
+    <dependencies>
+        <deployment identifier="iOS" />
+        <plugIn identifier="com.apple.InterfaceBuilder.IBCocoaTouchPlugin" version="23085" />
+        <capability name="documents saved in the Xcode 8 format" minToolsVersion="8.0" />
+    </dependencies>
+    <objects>
+        <placeholder placeholderIdentifier="IBFilesOwner" id="-1" userLabel="File's Owner" customClass="ReaderFooterView" customModule="Margen">
+            <connections>
+                <outlet property="statusStack" destination="footer-status" id="ReaderFooterView-out-0" />
+                <outlet property="emptySpinner" destination="footer-spinner" id="ReaderFooterView-out-1" />
+                <outlet property="emptyLabel" destination="footer-empty" id="ReaderFooterView-out-2" />
+                <outlet property="scannedHeader" destination="footer-scanned-header" id="ReaderFooterView-out-3" />
+                <outlet property="scannedNoticeIcon" destination="footer-scanned-icon" id="ReaderFooterView-out-4" />
+                <outlet property="scannedNoticeLabel" destination="footer-scanned-copy" id="ReaderFooterView-out-5" />
+                <outlet property="importErrorLabel" destination="footer-error" id="ReaderFooterView-out-6" />
+                <outlet property="importProgress" destination="footer-progress" id="ReaderFooterView-out-7" />
+                <outlet property="importProgressLabel" destination="footer-progress-label" id="ReaderFooterView-out-8" />
+                <outlet property="cancelImportButton" destination="footer-cancel" id="ReaderFooterView-out-9" />
+                <outlet property="continueImportButton" destination="footer-continue" id="ReaderFooterView-out-10" />
+                <outlet property="ocrBox" destination="footer-ocr-box" id="ReaderFooterView-out-11" />
+                <outlet property="ocrContent" destination="footer-ocr-content" id="ReaderFooterView-out-12" />
+                <outlet property="ocrTitleRow" destination="footer-ocr-title-row" id="ReaderFooterView-out-13" />
+                <outlet property="ocrIcon" destination="footer-ocr-icon" id="ReaderFooterView-out-14" />
+                <outlet property="ocrTitle" destination="footer-ocr-title" id="ReaderFooterView-out-15" />
+                <outlet property="ocrDetailLabel" destination="footer-ocr-detail" id="ReaderFooterView-out-16" />
+                <outlet property="ocrButton" destination="footer-ocr-button" id="ReaderFooterView-out-17" />
+            </connections>
+        </placeholder>
+        <placeholder placeholderIdentifier="IBFirstResponder" id="-2" userLabel="First Responder" />
+        <view contentMode="scaleToFill" id="ReaderFooterView-root">
+            <rect key="frame" x="0.0" y="0.0" width="393" height="240" />
+            <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES" />
+            <subviews>
+                <stackView id="footer-status" translatesAutoresizingMaskIntoConstraints="NO" axis="vertical" alignment="leading" spacing="6" distribution="fill" layoutMarginsRelativeArrangement="YES">
+                    <subviews>
+                        <activityIndicatorView id="footer-spinner" translatesAutoresizingMaskIntoConstraints="NO" style="medium" hidesWhenStopped="YES">
+                            <color key="color" systemColor="secondaryLabelColor" />
+                        </activityIndicatorView>
+                        <label opaque="NO" adjustsFontSizeToFit="NO" id="footer-empty" translatesAutoresizingMaskIntoConstraints="NO" numberOfLines="0" adjustsFontForContentSizeCategory="YES" text="Preparando el primer tramo…" />
+                        <stackView id="footer-scanned-header" translatesAutoresizingMaskIntoConstraints="NO" axis="horizontal" alignment="top" spacing="8" distribution="fill">
+                            <subviews>
+                                <imageView id="footer-scanned-icon" translatesAutoresizingMaskIntoConstraints="NO" contentMode="center" />
+                                <label opaque="NO" adjustsFontSizeToFit="NO" id="footer-scanned-copy" translatesAutoresizingMaskIntoConstraints="NO" numberOfLines="0" adjustsFontForContentSizeCategory="YES" />
+                            </subviews>
+                        </stackView>
+                        <label opaque="NO" adjustsFontSizeToFit="NO" id="footer-error" translatesAutoresizingMaskIntoConstraints="NO" numberOfLines="0" adjustsFontForContentSizeCategory="YES" />
+                        <progressView id="footer-progress" translatesAutoresizingMaskIntoConstraints="NO" progressViewStyle="default" />
+                        <label opaque="NO" adjustsFontSizeToFit="NO" id="footer-progress-label" translatesAutoresizingMaskIntoConstraints="NO" numberOfLines="0" adjustsFontForContentSizeCategory="YES" />
+                        <button id="footer-cancel" translatesAutoresizingMaskIntoConstraints="NO" buttonType="system">
+                            <state key="normal" title="Cancelar importación" />
+                            <constraints>
+                                <constraint firstAttribute="height" constant="44" id="footer-cancel-layout-height" relation="greaterThanOrEqual" priority="999" />
+                            </constraints>
+                        </button>
+                        <button id="footer-continue" translatesAutoresizingMaskIntoConstraints="NO" buttonType="system">
+                            <state key="normal" title="Continuar importación" />
+                            <constraints>
+                                <constraint firstAttribute="height" constant="44" id="footer-continue-layout-height" relation="greaterThanOrEqual" priority="999" />
+                            </constraints>
+                        </button>
+                        <view id="footer-ocr-box" translatesAutoresizingMaskIntoConstraints="NO">
+                            <subviews>
+                                <stackView id="footer-ocr-content" translatesAutoresizingMaskIntoConstraints="NO" axis="vertical" alignment="leading" spacing="6" distribution="fill" layoutMarginsRelativeArrangement="YES">
+                                    <subviews>
+                                        <stackView id="footer-ocr-title-row" translatesAutoresizingMaskIntoConstraints="NO" axis="horizontal" alignment="center" spacing="8" distribution="fill">
+                                            <subviews>
+                                                <imageView id="footer-ocr-icon" translatesAutoresizingMaskIntoConstraints="NO" contentMode="center" />
+                                                <label opaque="NO" adjustsFontSizeToFit="NO" id="footer-ocr-title" translatesAutoresizingMaskIntoConstraints="NO" numberOfLines="0" adjustsFontForContentSizeCategory="YES" text="Páginas sin texto reconocido" />
+                                            </subviews>
+                                        </stackView>
+                                        <label opaque="NO" adjustsFontSizeToFit="NO" id="footer-ocr-detail" translatesAutoresizingMaskIntoConstraints="NO" numberOfLines="0" adjustsFontForContentSizeCategory="YES" />
+                                        <button id="footer-ocr-button" translatesAutoresizingMaskIntoConstraints="NO" buttonType="system">
+                                            <state key="normal" title="Reconocer páginas" />
+                                            <constraints>
+                                                <constraint firstAttribute="height" constant="44" id="footer-ocr-button-layout-height" relation="greaterThanOrEqual" />
+                                            </constraints>
+                                        </button>
+                                    </subviews>
+                                    <edgeInsets key="layoutMargins" top="12" left="12" bottom="12" right="12" />
+                                </stackView>
+                            </subviews>
+                            <constraints>
+                                <constraint firstItem="footer-ocr-content" firstAttribute="top" secondItem="footer-ocr-box" secondAttribute="top" id="footer-ocr-box-inner-0" />
+                                <constraint firstItem="footer-ocr-content" firstAttribute="leading" secondItem="footer-ocr-box" secondAttribute="leading" id="footer-ocr-box-inner-1" />
+                                <constraint firstItem="footer-ocr-content" firstAttribute="trailing" secondItem="footer-ocr-box" secondAttribute="trailing" id="footer-ocr-box-inner-2" />
+                                <constraint firstItem="footer-ocr-content" firstAttribute="bottom" secondItem="footer-ocr-box" secondAttribute="bottom" id="footer-ocr-box-inner-3" priority="999" />
+                            </constraints>
+                        </view>
+                    </subviews>
+                    <edgeInsets key="layoutMargins" top="8" left="22" bottom="40" right="22" />
+                </stackView>
+            </subviews>
+            <constraints>
+                <constraint firstItem="footer-status" firstAttribute="top" secondItem="ReaderFooterView-root" secondAttribute="top" id="ReaderFooterView-pin-0" constant="0" />
+                <constraint firstItem="footer-status" firstAttribute="leading" secondItem="ReaderFooterView-root" secondAttribute="leading" id="ReaderFooterView-pin-1" constant="0" />
+                <constraint firstItem="footer-status" firstAttribute="trailing" secondItem="ReaderFooterView-root" secondAttribute="trailing" id="ReaderFooterView-pin-2" constant="0" />
+                <constraint firstItem="footer-status" firstAttribute="bottom" secondItem="ReaderFooterView-root" secondAttribute="bottom" id="ReaderFooterView-pin-3" constant="0" />
+            </constraints>
+            <point key="canvasLocation" x="100" y="100" />
+        </view>
+    </objects>
+</document>

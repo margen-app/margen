@@ -1,8 +1,21 @@
 # Margen · Plan de migración a Storyboard
 
+> **Cierre nativo de Cristopher, 2026-12-15:** suite XCTest 219/219 y galería actual 95/95 en iOS 27.2. El fixture integrado acota el TXT en memoria a un párrafo y la referencia visual de esa captura no es equivalente. Consulte la [validación nativa y sus límites](validacion-nativa-cristopher.md).
+
 Este plan conserva las siete responsabilidades de cada integrante y aprovecha
 los avances y borradores de Sebas. La revisión del 15 de diciembre de 2026 usa
 `main` en `9a91be3` y los paquetes publicados en `db3cdfb`.
+
+La [preparación y el plan de ejecución de Cristopher](plan-cristopher.md)
+registran la base acordada y la extracción de nueve clases en el diff local.
+La compilación, las pruebas y la revisión visual del candidato están cerradas según la validación enlazada arriba. La preparación no inició workers ni migró las cinco escenas pendientes. La
+[etapa de ejecución autorizada](ejecucion-cristopher.md) amplía los contratos
+y asigna los tres workers en full access.
+
+La [entrega local de Cristopher](entrega-cristopher.md) registra las cinco
+escenas integradas y los componentes del contenedor y lector. La validación
+actual registra la suite XCTest completa y 95 PNG; cada comparación visual
+se interpreta según la equivalencia del estado y contenido.
 
 Seguimos usando UIKit, Swift e iOS 17+. Trasladamos la estructura visual estable
 a escenas editables de Storyboard. Swift conserva datos, acciones, navegación,
@@ -73,6 +86,9 @@ estables. Acordar cualquier cambio de nombre con quien conecta la pantalla.
 - [Sebas](sebas.md)
 - [Villa](villa.md)
 - [Cristopher](cristopher.md)
+- [Preparación y plan de ejecución de Cristopher](plan-cristopher.md)
+- [Ejecución detallada de Cristopher con tres workers](ejecucion-cristopher.md)
+- [Entrega local y validación nativa de Cristopher](entrega-cristopher.md)
 - [Borradores y evidencia revisada](recuperacion.md)
 - [Separación, navegación e integración](integracion.md)
 

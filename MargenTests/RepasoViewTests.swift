@@ -327,7 +327,7 @@ final class RepasoViewTests: XCTestCase {
                 // The reader sheet pushes the citation reader on the same
                 // navigation stack, exactly like the reader's Repaso shortcut.
                 guard let navigation else { return }
-                let reader = ReaderViewController(
+                let reader = ReaderViewController.instantiate(
                     documentID: document.id,
                     initialParagraphID: paragraphID,
                     client: client,

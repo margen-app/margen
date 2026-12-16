@@ -1,0 +1,454 @@
+<?xml version='1.0' encoding='utf-8'?>
+<document type="com.apple.InterfaceBuilder3.CocoaTouch.Storyboard.XIB" version="3.0" toolsVersion="23094" targetRuntime="iOS.CocoaTouch" propertyAccessControl="none" useAutolayout="YES" useTraitCollections="YES" useSafeAreas="YES" colorMatched="YES">
+    <device id="retina6_12" orientation="portrait" appearance="light" />
+    <dependencies>
+        <deployment identifier="iOS" />
+        <plugIn identifier="com.apple.InterfaceBuilder.IBCocoaTouchPlugin" version="23085" />
+        <capability name="Safe area layout guides" minToolsVersion="9.0" />
+        <capability name="documents saved in the Xcode 8 format" minToolsVersion="8.0" />
+    </dependencies>
+    <resources>
+        <image name="MargiThinking" width="500" height="500" />
+        <image name="text.quote" catalog="system" width="128" height="109" />
+    </resources>
+    <scenes>
+        <scene sceneID="mgn-AI-scene">
+            <objects>
+                <viewController storyboardIdentifier="ParagraphHelpViewController" customClass="ParagraphHelpViewController" customModule="Margen" customModuleProvider="target" sceneMemberID="viewController" id="mgn-AI-001">
+                    <view key="view" id="mgn-EN-100" contentMode="scaleToFill">
+                        <rect key="frame" x="0" y="0" width="393" height="852" />
+                        <autoresizingMask key="autoresizingMask" heightSizable="YES" widthSizable="YES" />
+                        <subviews>
+                            <scrollView id="mgn-EN-101" clipsSubviews="YES" alwaysBounceVertical="YES" keyboardDismissMode="onDrag" translatesAutoresizingMaskIntoConstraints="NO">
+                                <rect key="frame" x="0" y="59" width="393" height="759" />
+                                <subviews>
+                                    <stackView id="mgn-EN-102" opaque="NO" axis="vertical" spacing="14" translatesAutoresizingMaskIntoConstraints="NO" userLabel="Herramientas para el fragmento">
+                                        <rect key="frame" x="16" y="24" width="361" height="510" />
+                                        <subviews>
+                                            <view id="mgn-EN-103" contentMode="scaleToFill" translatesAutoresizingMaskIntoConstraints="NO" userLabel="Orientación de Margi" customClass="MargiSectionScene" customModule="Margen" customModuleProvider="target">
+                                                <rect key="frame" x="0" y="0" width="361" height="128" />
+                                                <color key="backgroundColor" red="0.961" green="0.867" blue="0.769" alpha="1" colorSpace="custom" customColorSpace="sRGB" />
+                                                <subviews>
+                                                    <stackView id="mgn-EN-104" opaque="NO" axis="horizontal" spacing="8" translatesAutoresizingMaskIntoConstraints="NO" alignment="center">
+                                                        <rect key="frame" x="14" y="12" width="333" height="104" />
+                                                        <subviews>
+                                                            <stackView id="mgn-EN-105" opaque="NO" axis="vertical" spacing="4" translatesAutoresizingMaskIntoConstraints="NO">
+                                                                <rect key="frame" x="0" y="29" width="221" height="46" />
+                                                                <subviews>
+                                                                    <label adjustsFontSizeToFit="NO" id="mgn-EN-106" opaque="NO" text="Pista" numberOfLines="0" lineBreakMode="wordWrap" translatesAutoresizingMaskIntoConstraints="NO" adjustsFontForContentSizeCategory="YES">
+                                                                        <rect key="frame" x="0" y="0" width="221" height="27" />
+                                                                        <fontDescription key="fontDescription" type="system" pointSize="22" weight="bold" />
+                                                                        <color key="textColor" red="0.2" green="0.125" blue="0.098" alpha="1" colorSpace="custom" customColorSpace="sRGB" />
+                                                                    </label>
+                                                                    <label adjustsFontSizeToFit="NO" id="mgn-EN-107" opaque="NO" text="Una indicación para volver a leer el fragmento." numberOfLines="0" lineBreakMode="wordWrap" translatesAutoresizingMaskIntoConstraints="NO" adjustsFontForContentSizeCategory="YES">
+                                                                        <rect key="frame" x="0" y="31" width="221" height="32" />
+                                                                        <fontDescription key="fontDescription" type="system" pointSize="13" weight="regular" />
+                                                                        <color key="textColor" red="0.384" green="0.337" blue="0.306" alpha="1" colorSpace="custom" customColorSpace="sRGB" />
+                                                                    </label>
+                                                                </subviews>
+                                                            </stackView>
+                                                            <view id="mgn-EN-108" opaque="NO" clipsSubviews="YES" translatesAutoresizingMaskIntoConstraints="NO">
+                                                                <rect key="frame" x="229" y="0" width="104" height="104" />
+                                                                <constraints>
+                                                                    <constraint firstAttribute="width" id="mgn-EN-109" constant="104" />
+                                                                    <constraint firstAttribute="height" id="mgn-EN-110" constant="104" />
+                                                                </constraints>
+                                                            </view>
+                                                        </subviews>
+                                                    </stackView>
+                                                </subviews>
+                                                <constraints>
+                                                    <constraint firstAttribute="top" id="mgn-EN-111" firstItem="mgn-EN-104" secondItem="mgn-EN-103" secondAttribute="top" constant="12" />
+                                                    <constraint firstAttribute="leading" id="mgn-EN-112" firstItem="mgn-EN-104" secondItem="mgn-EN-103" secondAttribute="leading" constant="14" />
+                                                    <constraint firstAttribute="bottom" id="mgn-EN-113" firstItem="mgn-EN-104" secondItem="mgn-EN-103" secondAttribute="bottom" constant="-12" priority="999" />
+                                                    <constraint firstAttribute="trailing" id="mgn-EN-114" firstItem="mgn-EN-104" secondItem="mgn-EN-103" secondAttribute="trailing" constant="-14" />
+                                                </constraints>
+                                                <connections>
+                                                    <outlet property="heading" destination="mgn-EN-106" id="mgn-EN-115" />
+                                                    <outlet property="subtitle" destination="mgn-EN-107" id="mgn-EN-116" />
+                                                    <outlet property="copyStack" destination="mgn-EN-105" id="mgn-EN-117" />
+                                                    <outlet property="layout" destination="mgn-EN-104" id="mgn-EN-118" />
+                                                    <outlet property="previewArt" destination="mgn-EN-108" id="mgn-EN-119" />
+                                                </connections>
+                                            </view>
+                                            <stackView id="mgn-EN-120" opaque="NO" axis="horizontal" spacing="4" translatesAutoresizingMaskIntoConstraints="NO" distribution="fillEqually" userLabel="Pista, Claro y Explícalo tú">
+                                                <rect key="frame" x="0" y="142" width="361" height="44" />
+                                                <subviews>
+                                                    <button id="mgn-EN-121" buttonType="system" translatesAutoresizingMaskIntoConstraints="NO">
+                                                        <rect key="frame" x="0" y="0" width="118" height="44" />
+                                                        <constraints>
+                                                            <constraint firstAttribute="height" constant="44" id="mgn-EN-122" relation="greaterThanOrEqual" />
+                                                        </constraints>
+                                                        <state key="normal" title="Pista" />
+                                                        <connections>
+                                                            <action selector="selectHint" destination="mgn-AI-001" eventType="primaryActionTriggered" id="mgn-EN-123" />
+                                                        </connections>
+                                                        <color key="backgroundColor" red="0.961" green="0.867" blue="0.769" alpha="1" colorSpace="custom" customColorSpace="sRGB" />
+                                                    </button>
+                                                    <button id="mgn-EN-124" buttonType="system" translatesAutoresizingMaskIntoConstraints="NO">
+                                                        <rect key="frame" x="122" y="0" width="118" height="44" />
+                                                        <constraints>
+                                                            <constraint firstAttribute="height" constant="44" id="mgn-EN-125" relation="greaterThanOrEqual" />
+                                                        </constraints>
+                                                        <state key="normal" title="Claro" />
+                                                        <connections>
+                                                            <action selector="selectClaro" destination="mgn-AI-001" eventType="primaryActionTriggered" id="mgn-EN-126" />
+                                                        </connections>
+                                                    </button>
+                                                    <button id="mgn-EN-127" buttonType="system" translatesAutoresizingMaskIntoConstraints="NO">
+                                                        <rect key="frame" x="244" y="0" width="117" height="44" />
+                                                        <constraints>
+                                                            <constraint firstAttribute="height" constant="44" id="mgn-EN-128" relation="greaterThanOrEqual" />
+                                                        </constraints>
+                                                        <state key="normal" title="Explícalo tú" />
+                                                        <connections>
+                                                            <action selector="selectExplanation" destination="mgn-AI-001" eventType="primaryActionTriggered" id="mgn-EN-129" />
+                                                        </connections>
+                                                    </button>
+                                                </subviews>
+                                            </stackView>
+                                            <view id="mgn-EN-130" contentMode="scaleToFill" translatesAutoresizingMaskIntoConstraints="NO" userLabel="Separador">
+                                                <rect key="frame" x="0" y="200" width="361" height="1" />
+                                                <color key="backgroundColor" red="0.5" green="0.45" blue="0.46" alpha="0.33" colorSpace="custom" customColorSpace="sRGB" />
+                                                <constraints>
+                                                    <constraint firstAttribute="height" constant="1" id="mgn-EN-131" />
+                                                </constraints>
+                                            </view>
+                                            <stackView id="mgn-EN-132" opaque="NO" axis="horizontal" spacing="0" translatesAutoresizingMaskIntoConstraints="NO" userLabel="Fragmento original">
+                                                <rect key="frame" x="0" y="215" width="361" height="143" />
+                                                <subviews>
+                                                    <view id="mgn-EN-133" contentMode="scaleToFill" translatesAutoresizingMaskIntoConstraints="NO" userLabel="Marca editorial">
+                                                        <rect key="frame" x="0" y="0" width="3" height="143" />
+                                                        <color key="backgroundColor" red="0.45" green="0.314" blue="0.5" alpha="1" colorSpace="custom" customColorSpace="sRGB" />
+                                                        <constraints>
+                                                            <constraint firstAttribute="width" constant="3" id="mgn-EN-134" />
+                                                        </constraints>
+                                                    </view>
+                                                    <stackView id="mgn-EN-135" opaque="NO" axis="vertical" spacing="8" translatesAutoresizingMaskIntoConstraints="NO">
+                                                        <rect key="frame" x="3" y="0" width="358" height="143" />
+                                                        <subviews>
+                                                            <stackView id="mgn-EN-136" opaque="NO" axis="horizontal" spacing="6" translatesAutoresizingMaskIntoConstraints="NO" alignment="center">
+                                                                <rect key="frame" x="14" y="2" width="340" height="17" />
+                                                                <subviews>
+                                                                    <imageView id="mgn-EN-137" opaque="NO" contentMode="center" image="text.quote" catalog="system" translatesAutoresizingMaskIntoConstraints="NO">
+                                                                        <rect key="frame" x="0" y="0" width="16" height="14" />
+                                                                        <constraints>
+                                                                            <constraint firstAttribute="width" constant="16" id="mgn-EN-138" />
+                                                                        </constraints>
+                                                                    </imageView>
+                                                                    <label adjustsFontSizeToFit="NO" id="mgn-EN-139" opaque="NO" text="Fragmento original" numberOfLines="0" lineBreakMode="wordWrap" translatesAutoresizingMaskIntoConstraints="NO" adjustsFontForContentSizeCategory="YES">
+                                                                        <rect key="frame" x="22" y="0" width="318" height="17" />
+                                                                        <fontDescription key="fontDescription" type="system" pointSize="12" weight="semibold" />
+                                                                    </label>
+                                                                </subviews>
+                                                            </stackView>
+                                                            <textView id="mgn-EN-140" opaque="NO" clipsSubviews="YES" editable="NO" scrollEnabled="NO" text="Cada página deja espacio para una idea nueva." textAlignment="natural" translatesAutoresizingMaskIntoConstraints="NO" userLabel="Texto del documento">
+                                                                <rect key="frame" x="14" y="27" width="340" height="49" />
+                                                                <fontDescription key="fontDescription" type="system" pointSize="17" />
+                                                                <constraints>
+                                                                    <constraint firstAttribute="height" constant="40" id="mgn-EN-141" relation="greaterThanOrEqual" />
+                                                                </constraints>
+                                                            </textView>
+                                                            <button id="mgn-EN-142" buttonType="system" translatesAutoresizingMaskIntoConstraints="NO" contentHorizontalAlignment="left">
+                                                                <rect key="frame" x="14" y="84" width="340" height="44" />
+                                                                <constraints>
+                                                                    <constraint firstAttribute="height" constant="44" id="mgn-EN-143" relation="greaterThanOrEqual" />
+                                                                </constraints>
+                                                                <state key="normal" title="Ver el fragmento completo" />
+                                                                <connections>
+                                                                    <action selector="toggleFragment" destination="mgn-AI-001" eventType="primaryActionTriggered" id="mgn-EN-144" />
+                                                                </connections>
+                                                            </button>
+                                                        </subviews>
+                                                    </stackView>
+                                                </subviews>
+                                            </stackView>
+                                            <view id="mgn-EN-145" contentMode="scaleToFill" translatesAutoresizingMaskIntoConstraints="NO" userLabel="Idea para releer" customClass="HelpSectionView" customModule="Margen" customModuleProvider="target">
+                                                <rect key="frame" x="0" y="372" width="361" height="102" />
+                                                <subviews>
+                                                    <stackView id="mgn-EN-146" opaque="NO" axis="vertical" spacing="10" translatesAutoresizingMaskIntoConstraints="NO">
+                                                        <rect key="frame" x="0" y="0" width="361" height="102" />
+                                                        <subviews>
+                                                            <view id="mgn-EN-147" contentMode="scaleToFill" translatesAutoresizingMaskIntoConstraints="NO" userLabel="Separador">
+                                                                <rect key="frame" x="4" y="6" width="353" height="1" />
+                                                                <color key="backgroundColor" red="0.5" green="0.45" blue="0.46" alpha="0.33" colorSpace="custom" customColorSpace="sRGB" />
+                                                                <constraints>
+                                                                    <constraint firstAttribute="height" constant="1" id="mgn-EN-148" />
+                                                                </constraints>
+                                                            </view>
+                                                            <label adjustsFontSizeToFit="NO" id="mgn-EN-149" opaque="NO" text="Idea para releer" numberOfLines="0" lineBreakMode="wordWrap" translatesAutoresizingMaskIntoConstraints="NO" adjustsFontForContentSizeCategory="YES">
+                                                                <rect key="frame" x="4" y="17" width="353" height="24" />
+                                                                <fontDescription key="fontDescription" type="system" pointSize="20" weight="bold" />
+                                                            </label>
+                                                            <stackView id="mgn-EN-150" opaque="NO" axis="vertical" spacing="10" translatesAutoresizingMaskIntoConstraints="NO">
+                                                                <rect key="frame" x="4" y="51" width="353" height="45" />
+                                                                <subviews>
+                                                                    <button id="mgn-EN-159" buttonType="system" translatesAutoresizingMaskIntoConstraints="NO">
+                                                                        <rect key="frame" x="0" y="0" width="353" height="44" />
+                                                                        <constraints>
+                                                                            <constraint firstAttribute="height" constant="44" id="mgn-EN-160" relation="greaterThanOrEqual" />
+                                                                        </constraints>
+                                                                        <state key="normal" title="Solicitar pista" />
+                                                                        <connections>
+                                                                            <action selector="requestHint" destination="mgn-AI-001" eventType="primaryActionTriggered" id="mgn-EN-161" />
+                                                                        </connections>
+                                                                        <color key="backgroundColor" red="0.961" green="0.741" blue="0.408" alpha="1" colorSpace="custom" customColorSpace="sRGB" />
+                                                                    </button>
+                                                                </subviews>
+                                                            </stackView>
+                                                        </subviews>
+                                                    </stackView>
+                                                </subviews>
+                                                <constraints>
+                                                    <constraint firstAttribute="top" id="mgn-EN-151" firstItem="mgn-EN-146" secondItem="mgn-EN-145" secondAttribute="top" />
+                                                    <constraint firstAttribute="leading" id="mgn-EN-152" firstItem="mgn-EN-146" secondItem="mgn-EN-145" secondAttribute="leading" />
+                                                    <constraint firstAttribute="bottom" id="mgn-EN-153" firstItem="mgn-EN-146" secondItem="mgn-EN-145" secondAttribute="bottom" priority="999" />
+                                                    <constraint firstAttribute="trailing" id="mgn-EN-154" firstItem="mgn-EN-146" secondItem="mgn-EN-145" secondAttribute="trailing" />
+                                                </constraints>
+                                                <connections>
+                                                    <outlet property="sectionStack" destination="mgn-EN-146" id="mgn-EN-155" />
+                                                    <outlet property="contentStack" destination="mgn-EN-150" id="mgn-EN-156" />
+                                                    <outlet property="headline" destination="mgn-EN-149" id="mgn-EN-157" />
+                                                    <outlet property="rule" destination="mgn-EN-147" id="mgn-EN-158" />
+                                                </connections>
+                                            </view>
+                                            <view id="mgn-EN-162" contentMode="scaleToFill" translatesAutoresizingMaskIntoConstraints="NO" userLabel="Compara las versiones" customClass="HelpSectionView" customModule="Margen" customModuleProvider="target" hidden="YES">
+                                                <rect key="frame" x="0" y="488" width="361" height="157" />
+                                                <subviews>
+                                                    <stackView id="mgn-EN-163" opaque="NO" axis="vertical" spacing="10" translatesAutoresizingMaskIntoConstraints="NO">
+                                                        <rect key="frame" x="0" y="0" width="361" height="157" />
+                                                        <subviews>
+                                                            <view id="mgn-EN-164" contentMode="scaleToFill" translatesAutoresizingMaskIntoConstraints="NO" userLabel="Separador">
+                                                                <rect key="frame" x="4" y="6" width="353" height="1" />
+                                                                <color key="backgroundColor" red="0.5" green="0.45" blue="0.46" alpha="0.33" colorSpace="custom" customColorSpace="sRGB" />
+                                                                <constraints>
+                                                                    <constraint firstAttribute="height" constant="1" id="mgn-EN-165" />
+                                                                </constraints>
+                                                            </view>
+                                                            <label adjustsFontSizeToFit="NO" id="mgn-EN-166" opaque="NO" text="Compara las versiones" numberOfLines="0" lineBreakMode="wordWrap" translatesAutoresizingMaskIntoConstraints="NO" adjustsFontForContentSizeCategory="YES">
+                                                                <rect key="frame" x="4" y="17" width="353" height="24" />
+                                                                <fontDescription key="fontDescription" type="system" pointSize="20" weight="bold" />
+                                                            </label>
+                                                            <stackView id="mgn-EN-167" opaque="NO" axis="vertical" spacing="10" translatesAutoresizingMaskIntoConstraints="NO">
+                                                                <rect key="frame" x="4" y="51" width="353" height="100" />
+                                                                <subviews>
+                                                                    <segmentedControl id="mgn-EN-176" contentMode="scaleToFill" selectedSegmentIndex="1" segmentControlStyle="plain" translatesAutoresizingMaskIntoConstraints="NO">
+                                                                        <rect key="frame" x="0" y="0" width="353" height="44" />
+                                                                        <constraints>
+                                                                            <constraint firstAttribute="height" constant="44" id="mgn-EN-177" relation="greaterThanOrEqual" />
+                                                                        </constraints>
+                                                                        <segments>
+                                                                            <segment title="Original" />
+                                                                            <segment title="Versión clara" />
+                                                                        </segments>
+                                                                        <connections>
+                                                                            <action selector="chooseClaroVersion" destination="mgn-AI-001" eventType="valueChanged" id="mgn-EN-178" />
+                                                                        </connections>
+                                                                    </segmentedControl>
+                                                                    <button id="mgn-EN-179" buttonType="system" translatesAutoresizingMaskIntoConstraints="NO">
+                                                                        <rect key="frame" x="0" y="54" width="353" height="44" />
+                                                                        <constraints>
+                                                                            <constraint firstAttribute="height" constant="44" id="mgn-EN-180" relation="greaterThanOrEqual" />
+                                                                        </constraints>
+                                                                        <state key="normal" title="Pedir versión clara" />
+                                                                        <connections>
+                                                                            <action selector="requestClaro" destination="mgn-AI-001" eventType="primaryActionTriggered" id="mgn-EN-181" />
+                                                                        </connections>
+                                                                        <color key="backgroundColor" red="0.914" green="0.867" blue="0.945" alpha="1" colorSpace="custom" customColorSpace="sRGB" />
+                                                                    </button>
+                                                                </subviews>
+                                                            </stackView>
+                                                        </subviews>
+                                                    </stackView>
+                                                </subviews>
+                                                <constraints>
+                                                    <constraint firstAttribute="top" id="mgn-EN-168" firstItem="mgn-EN-163" secondItem="mgn-EN-162" secondAttribute="top" />
+                                                    <constraint firstAttribute="leading" id="mgn-EN-169" firstItem="mgn-EN-163" secondItem="mgn-EN-162" secondAttribute="leading" />
+                                                    <constraint firstAttribute="bottom" id="mgn-EN-170" firstItem="mgn-EN-163" secondItem="mgn-EN-162" secondAttribute="bottom" priority="999" />
+                                                    <constraint firstAttribute="trailing" id="mgn-EN-171" firstItem="mgn-EN-163" secondItem="mgn-EN-162" secondAttribute="trailing" />
+                                                </constraints>
+                                                <connections>
+                                                    <outlet property="sectionStack" destination="mgn-EN-163" id="mgn-EN-172" />
+                                                    <outlet property="contentStack" destination="mgn-EN-167" id="mgn-EN-173" />
+                                                    <outlet property="headline" destination="mgn-EN-166" id="mgn-EN-174" />
+                                                    <outlet property="rule" destination="mgn-EN-164" id="mgn-EN-175" />
+                                                </connections>
+                                            </view>
+                                            <view id="mgn-EN-182" contentMode="scaleToFill" translatesAutoresizingMaskIntoConstraints="NO" userLabel="Tu explicación" customClass="HelpSectionView" customModule="Margen" customModuleProvider="target" hidden="YES">
+                                                <rect key="frame" x="0" y="659" width="361" height="366" />
+                                                <subviews>
+                                                    <stackView id="mgn-EN-183" opaque="NO" axis="vertical" spacing="10" translatesAutoresizingMaskIntoConstraints="NO">
+                                                        <rect key="frame" x="0" y="0" width="361" height="366" />
+                                                        <subviews>
+                                                            <view id="mgn-EN-184" contentMode="scaleToFill" translatesAutoresizingMaskIntoConstraints="NO" userLabel="Separador">
+                                                                <rect key="frame" x="4" y="6" width="353" height="1" />
+                                                                <color key="backgroundColor" red="0.5" green="0.45" blue="0.46" alpha="0.33" colorSpace="custom" customColorSpace="sRGB" />
+                                                                <constraints>
+                                                                    <constraint firstAttribute="height" constant="1" id="mgn-EN-185" />
+                                                                </constraints>
+                                                            </view>
+                                                            <label adjustsFontSizeToFit="NO" id="mgn-EN-186" opaque="NO" text="Tu explicación" numberOfLines="0" lineBreakMode="wordWrap" translatesAutoresizingMaskIntoConstraints="NO" adjustsFontForContentSizeCategory="YES">
+                                                                <rect key="frame" x="4" y="17" width="353" height="24" />
+                                                                <fontDescription key="fontDescription" type="system" pointSize="20" weight="bold" />
+                                                            </label>
+                                                            <stackView id="mgn-EN-187" opaque="NO" axis="vertical" spacing="10" translatesAutoresizingMaskIntoConstraints="NO">
+                                                                <rect key="frame" x="4" y="51" width="353" height="309" />
+                                                                <subviews>
+                                                                    <view id="mgn-EN-196" contentMode="scaleToFill" translatesAutoresizingMaskIntoConstraints="NO" userLabel="Editor de explicación">
+                                                                        <rect key="frame" x="0" y="0" width="353" height="144" />
+                                                                        <subviews>
+                                                                            <textView id="mgn-EN-197" opaque="NO" clipsSubviews="YES" translatesAutoresizingMaskIntoConstraints="NO">
+                                                                                <rect key="frame" x="0" y="0" width="353" height="144" />
+                                                                                <color key="backgroundColor" red="0.949" green="0.913" blue="0.858" alpha="1" colorSpace="custom" customColorSpace="sRGB" />
+                                                                                <fontDescription key="fontDescription" type="system" pointSize="17" />
+                                                                                <constraints>
+                                                                                    <constraint firstAttribute="height" constant="144" id="mgn-EN-198" />
+                                                                                </constraints>
+                                                                            </textView>
+                                                                            <label adjustsFontSizeToFit="NO" id="mgn-EN-199" opaque="NO" text="Tu explicación…" numberOfLines="0" lineBreakMode="wordWrap" translatesAutoresizingMaskIntoConstraints="NO" adjustsFontForContentSizeCategory="YES">
+                                                                                <rect key="frame" x="13" y="11" width="332" height="21" />
+                                                                                <fontDescription key="fontDescription" type="system" pointSize="17" weight="regular" />
+                                                                                <color key="textColor" red="0.384" green="0.337" blue="0.306" alpha="1" colorSpace="custom" customColorSpace="sRGB" />
+                                                                            </label>
+                                                                        </subviews>
+                                                                        <constraints>
+                                                                            <constraint firstAttribute="top" id="mgn-EN-200" firstItem="mgn-EN-197" secondItem="mgn-EN-196" secondAttribute="top" />
+                                                                            <constraint firstAttribute="leading" id="mgn-EN-201" firstItem="mgn-EN-197" secondItem="mgn-EN-196" secondAttribute="leading" />
+                                                                            <constraint firstAttribute="bottom" id="mgn-EN-202" firstItem="mgn-EN-197" secondItem="mgn-EN-196" secondAttribute="bottom" />
+                                                                            <constraint firstAttribute="trailing" id="mgn-EN-203" firstItem="mgn-EN-197" secondItem="mgn-EN-196" secondAttribute="trailing" />
+                                                                            <constraint firstAttribute="top" id="mgn-EN-204" firstItem="mgn-EN-199" secondItem="mgn-EN-197" secondAttribute="top" constant="11" />
+                                                                            <constraint firstAttribute="leading" id="mgn-EN-205" firstItem="mgn-EN-199" secondItem="mgn-EN-197" secondAttribute="leading" constant="13" />
+                                                                            <constraint firstAttribute="trailing" id="mgn-EN-206" firstItem="mgn-EN-199" secondItem="mgn-EN-197" secondAttribute="trailing" constant="-8" relation="lessThanOrEqual" />
+                                                                        </constraints>
+                                                                    </view>
+                                                                    <stackView id="mgn-EN-207" opaque="NO" axis="horizontal" spacing="8" translatesAutoresizingMaskIntoConstraints="NO" alignment="center" userLabel="Consentimiento de envío">
+                                                                        <rect key="frame" x="0" y="154" width="353" height="74" />
+                                                                        <subviews>
+                                                                            <label adjustsFontSizeToFit="NO" id="mgn-EN-208" opaque="NO" text="Acepto enviar este fragmento y mi explicación a un servicio externo de IA." numberOfLines="0" lineBreakMode="wordWrap" translatesAutoresizingMaskIntoConstraints="NO" adjustsFontForContentSizeCategory="YES">
+                                                                                <rect key="frame" x="0" y="11" width="292" height="52" />
+                                                                                <fontDescription key="fontDescription" type="system" pointSize="13" weight="regular" />
+                                                                            </label>
+                                                                            <view id="mgn-EN-209" contentMode="scaleToFill" translatesAutoresizingMaskIntoConstraints="NO" userLabel="Área táctil del consentimiento" customClass="UIControl">
+                                                                                <rect key="frame" x="300" y="0" width="53" height="74" />
+                                                                                <subviews>
+                                                                                    <switch id="mgn-EN-210" contentMode="scaleToFill" contentHorizontalAlignment="center" contentVerticalAlignment="center" translatesAutoresizingMaskIntoConstraints="NO" customClass="ExplanationConsentSwitch" customModule="Margen" customModuleProvider="target">
+                                                                                        <rect key="frame" x="2" y="21" width="49" height="31" />
+                                                                                        <connections>
+                                                                                            <action selector="consentChanged" destination="mgn-AI-001" eventType="valueChanged" id="mgn-EN-211" />
+                                                                                        </connections>
+                                                                                    </switch>
+                                                                                </subviews>
+                                                                                <constraints>
+                                                                                    <constraint firstAttribute="width" id="mgn-EN-212" constant="44" />
+                                                                                    <constraint firstAttribute="height" id="mgn-EN-213" constant="44" />
+                                                                                    <constraint firstAttribute="centerX" id="mgn-EN-214" firstItem="mgn-EN-210" secondItem="mgn-EN-209" secondAttribute="centerX" />
+                                                                                    <constraint firstAttribute="centerY" id="mgn-EN-215" firstItem="mgn-EN-210" secondItem="mgn-EN-209" secondAttribute="centerY" />
+                                                                                </constraints>
+                                                                            </view>
+                                                                        </subviews>
+                                                                    </stackView>
+                                                                    <button id="mgn-EN-216" buttonType="system" translatesAutoresizingMaskIntoConstraints="NO">
+                                                                        <rect key="frame" x="0" y="238" width="353" height="44" />
+                                                                        <constraints>
+                                                                            <constraint firstAttribute="height" constant="44" id="mgn-EN-217" relation="greaterThanOrEqual" />
+                                                                        </constraints>
+                                                                        <state key="normal" title="Revisar mi explicación" />
+                                                                        <connections>
+                                                                            <action selector="submitExplanation" destination="mgn-AI-001" eventType="primaryActionTriggered" id="mgn-EN-218" />
+                                                                        </connections>
+                                                                        <color key="backgroundColor" red="0.914" green="0.867" blue="0.945" alpha="1" colorSpace="custom" customColorSpace="sRGB" />
+                                                                    </button>
+                                                                    <label adjustsFontSizeToFit="NO" id="mgn-EN-219" opaque="NO" text="La explicación es demasiado larga." numberOfLines="0" lineBreakMode="wordWrap" translatesAutoresizingMaskIntoConstraints="NO" adjustsFontForContentSizeCategory="YES" hidden="YES">
+                                                                        <rect key="frame" x="0" y="292" width="353" height="22" />
+                                                                        <fontDescription key="fontDescription" type="system" pointSize="13" weight="regular" />
+                                                                    </label>
+                                                                </subviews>
+                                                            </stackView>
+                                                        </subviews>
+                                                    </stackView>
+                                                </subviews>
+                                                <constraints>
+                                                    <constraint firstAttribute="top" id="mgn-EN-188" firstItem="mgn-EN-183" secondItem="mgn-EN-182" secondAttribute="top" />
+                                                    <constraint firstAttribute="leading" id="mgn-EN-189" firstItem="mgn-EN-183" secondItem="mgn-EN-182" secondAttribute="leading" />
+                                                    <constraint firstAttribute="bottom" id="mgn-EN-190" firstItem="mgn-EN-183" secondItem="mgn-EN-182" secondAttribute="bottom" priority="999" />
+                                                    <constraint firstAttribute="trailing" id="mgn-EN-191" firstItem="mgn-EN-183" secondItem="mgn-EN-182" secondAttribute="trailing" />
+                                                </constraints>
+                                                <connections>
+                                                    <outlet property="sectionStack" destination="mgn-EN-183" id="mgn-EN-192" />
+                                                    <outlet property="contentStack" destination="mgn-EN-187" id="mgn-EN-193" />
+                                                    <outlet property="headline" destination="mgn-EN-186" id="mgn-EN-194" />
+                                                    <outlet property="rule" destination="mgn-EN-184" id="mgn-EN-195" />
+                                                </connections>
+                                            </view>
+                                        </subviews>
+                                    </stackView>
+                                </subviews>
+                                <viewLayoutGuide key="contentLayoutGuide" id="mgn-EN-225" />
+                                <viewLayoutGuide key="frameLayoutGuide" id="mgn-EN-226" />
+                                <constraints>
+                                    <constraint firstAttribute="width" id="mgn-EN-227" firstItem="mgn-EN-102" constant="620" relation="lessThanOrEqual" />
+                                    <constraint firstAttribute="width" id="mgn-EN-228" firstItem="mgn-EN-225" secondItem="mgn-EN-226" secondAttribute="width" />
+                                    <constraint firstAttribute="centerX" id="mgn-EN-229" firstItem="mgn-EN-102" secondItem="mgn-EN-226" secondAttribute="centerX" />
+                                    <constraint firstAttribute="top" id="mgn-EN-230" firstItem="mgn-EN-102" secondItem="mgn-EN-225" secondAttribute="top" constant="24" />
+                                    <constraint firstAttribute="bottom" id="mgn-EN-231" firstItem="mgn-EN-102" secondItem="mgn-EN-225" secondAttribute="bottom" constant="-24" />
+                                    <constraint firstAttribute="width" id="mgn-EN-232" firstItem="mgn-EN-102" secondItem="mgn-EN-226" secondAttribute="width" constant="-32" priority="999" />
+                                </constraints>
+                            </scrollView>
+                        </subviews>
+                        <viewLayoutGuide key="safeArea" id="mgn-EN-220" />
+                        <color key="backgroundColor" red="1" green="0.984" blue="0.953" alpha="1" colorSpace="custom" customColorSpace="sRGB" />
+                        <constraints>
+                            <constraint firstAttribute="top" id="mgn-EN-221" firstItem="mgn-EN-101" secondItem="mgn-EN-220" secondAttribute="top" />
+                            <constraint firstAttribute="leading" id="mgn-EN-222" firstItem="mgn-EN-101" secondItem="mgn-EN-100" secondAttribute="leading" />
+                            <constraint firstAttribute="trailing" id="mgn-EN-223" firstItem="mgn-EN-101" secondItem="mgn-EN-100" secondAttribute="trailing" />
+                            <constraint firstAttribute="bottom" id="mgn-EN-224" firstItem="mgn-EN-101" secondItem="mgn-EN-220" secondAttribute="bottom" />
+                        </constraints>
+                    </view>
+                    <navigationItem key="navigationItem" title="Entender" largeTitleDisplayMode="never" id="AyudaIA-navigation">
+                        <barButtonItem key="rightBarButtonItem" title="Cerrar" id="AyudaIA-close">
+                            <connections>
+                                <action selector="closeHelp" destination="mgn-AI-001" id="AyudaIA-close-action" />
+                            </connections>
+                        </barButtonItem>
+                    </navigationItem>
+                    <connections>
+                        <outlet property="scrollView" destination="mgn-EN-101" id="mgn-EN-234" />
+                        <outlet property="viewportBottomConstraint" destination="mgn-EN-224" id="mgn-EN-235" />
+                        <outlet property="contentStack" destination="mgn-EN-102" id="mgn-EN-236" />
+                        <outlet property="fragmentTextLabel" destination="mgn-EN-140" id="mgn-EN-237" />
+                        <outlet property="fragmentCaption" destination="mgn-EN-139" id="mgn-EN-238" />
+                        <outlet property="fragmentIcon" destination="mgn-EN-137" id="mgn-EN-239" />
+                        <outlet property="fragmentAccentRule" destination="mgn-EN-133" id="mgn-EN-240" />
+                        <outlet property="quoteStack" destination="mgn-EN-135" id="mgn-EN-241" />
+                        <outlet property="toolScene" destination="mgn-EN-103" id="mgn-EN-242" />
+                        <outlet property="toolRow" destination="mgn-EN-120" id="mgn-EN-243" />
+                        <outlet property="toolDivider" destination="mgn-EN-130" id="mgn-EN-244" />
+                        <outlet property="toggleFragmentButton" destination="mgn-EN-142" id="mgn-EN-245" />
+                        <outlet property="hintActionButton" destination="mgn-EN-121" id="mgn-EN-246" />
+                        <outlet property="claroActionButton" destination="mgn-EN-124" id="mgn-EN-247" />
+                        <outlet property="explainActionButton" destination="mgn-EN-127" id="mgn-EN-248" />
+                        <outlet property="hintSection" destination="mgn-EN-145" id="mgn-EN-249" />
+                        <outlet property="claroSection" destination="mgn-EN-162" id="mgn-EN-250" />
+                        <outlet property="explainSection" destination="mgn-EN-182" id="mgn-EN-251" />
+                        <outlet property="hintRequestButton" destination="mgn-EN-159" id="mgn-EN-252" />
+                        <outlet property="claroRequestButton" destination="mgn-EN-179" id="mgn-EN-253" />
+                        <outlet property="editorContainer" destination="mgn-EN-196" id="mgn-EN-254" />
+                        <outlet property="explanationEditor" destination="mgn-EN-197" id="mgn-EN-255" />
+                        <outlet property="explanationEditorHeight" destination="mgn-EN-198" id="mgn-EN-256" />
+                        <outlet property="explanationPlaceholder" destination="mgn-EN-199" id="mgn-EN-257" />
+                        <outlet property="consentToggle" destination="mgn-EN-210" id="mgn-EN-258" />
+                        <outlet property="consentTarget" destination="mgn-EN-209" id="mgn-EN-259" />
+                        <outlet property="consentTargetWidth" destination="mgn-EN-212" id="mgn-EN-260" />
+                        <outlet property="consentTargetHeight" destination="mgn-EN-213" id="mgn-EN-261" />
+                        <outlet property="consentLabel" destination="mgn-EN-208" id="mgn-EN-262" />
+                        <outlet property="explanationConsentRow" destination="mgn-EN-207" id="mgn-EN-263" />
+                        <outlet property="submitButton" destination="mgn-EN-216" id="mgn-EN-264" />
+                        <outlet property="tooLongLabel" destination="mgn-EN-219" id="mgn-EN-265" />
+                        <outlet property="claroPicker" destination="mgn-EN-176" id="mgn-EN-266" />
+                    </connections>
+                </viewController>
+                <placeholder placeholderIdentifier="IBFirstResponder" id="mgn-AI-first-responder" userLabel="First Responder" sceneMemberID="firstResponder" />
+            </objects>
+        </scene>
+    </scenes>
+</document>

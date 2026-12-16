@@ -1,10 +1,18 @@
 # Integración de las escenas
 
+> **Actualización 2026-12-15:** suite XCTest actual 219/219 y galería 95/95 en iOS 27.2. La captura integrada usa un fixture TXT acotado en memoria; la comparación de lectura no se trata como equivalente. Ver [validación y límites](validacion-nativa-cristopher.md).
+
 [Plan general](README.md) · [Sebas](sebas.md) · [Villa](villa.md) · [Cristopher](cristopher.md)
 
-La base actual es `9a91be3`. Preservar las cuatro escenas de Sebas,
+El acuerdo inicial usa `9a91be3`. Preservar las cuatro escenas de Sebas,
 `Main.storyboard`, `LibraryDocumentCell.xib` y el icono integrado. Consultar
 [recuperación](recuperacion.md) para los ZIP de `db3cdfb`.
+
+La [preparación de Cristopher](plan-cristopher.md#entrega-0-separación-realizada)
+contiene la extracción local sobre `d3a3aba`. El estado y los límites actuales
+están en la validación enlazada arriba. Usar esas rutas para las próximas
+adaptaciones; no repetir la extracción ni aplicar los parches completos sobre
+los archivos originales.
 
 ## Preparación a cargo de Cristopher
 
@@ -37,7 +45,7 @@ La extracción es la primera entrega de código. Mantener los archivos nuevos
 en `Margen/Views/` durante esta etapa reduce movimientos de rutas. No hace
 falta reorganizar toda la estructura para empezar la migración.
 
-| Archivo nuevo propuesto | Dueño después de extraer |
+| Archivo nuevo preparado localmente | Dueño después de extraer |
 | --- | --- |
 | ReaderContentsViewController.swift, BookSearchViewController.swift | Villa |
 | NoteEditorViewController.swift, ReaderNoteDetailViewController.swift | Villa |
