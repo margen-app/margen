@@ -1,0 +1,56 @@
+<?xml version='1.0' encoding='utf-8'?>
+<document type="com.apple.InterfaceBuilder3.CocoaTouch.XIB" version="3.0" toolsVersion="23094" targetRuntime="iOS.CocoaTouch" propertyAccessControl="none" useAutolayout="YES" useTraitCollections="YES" colorMatched="YES" useSafeAreas="YES">
+    <device id="retina6_12" orientation="portrait" appearance="light" />
+    <dependencies>
+        <deployment identifier="iOS" />
+        <plugIn identifier="com.apple.InterfaceBuilder.IBCocoaTouchPlugin" version="23085" />
+        <capability name="documents saved in the Xcode 8 format" minToolsVersion="8.0" />
+    </dependencies>
+    <objects>
+        <placeholder placeholderIdentifier="IBFilesOwner" id="-1" userLabel="File's Owner" customClass="ReaderSelectedActionsRow" customModule="Margen">
+            <connections>
+                <outlet property="stack" destination="selected-stack" id="ReaderSelectedActionsRow-out-0" />
+                <outlet property="snippetLabel" destination="selected-snippet" id="ReaderSelectedActionsRow-out-1" />
+                <outlet property="buttonsStack" destination="selected-buttons" id="ReaderSelectedActionsRow-out-2" />
+                <outlet property="listenButton" destination="selected-listen" id="ReaderSelectedActionsRow-out-3" />
+                <outlet property="understandButton" destination="selected-understand" id="ReaderSelectedActionsRow-out-4" />
+            </connections>
+        </placeholder>
+        <placeholder placeholderIdentifier="IBFirstResponder" id="-2" userLabel="First Responder" />
+        <view contentMode="scaleToFill" id="ReaderSelectedActionsRow-root">
+            <rect key="frame" x="0.0" y="0.0" width="393" height="120" />
+            <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES" />
+            <subviews>
+                <stackView id="selected-stack" translatesAutoresizingMaskIntoConstraints="NO" axis="vertical" alignment="fill" spacing="6" distribution="fill" layoutMarginsRelativeArrangement="YES">
+                    <subviews>
+                        <label opaque="NO" adjustsFontSizeToFit="NO" id="selected-snippet" translatesAutoresizingMaskIntoConstraints="NO" numberOfLines="0" adjustsFontForContentSizeCategory="YES" />
+                        <stackView id="selected-buttons" translatesAutoresizingMaskIntoConstraints="NO" axis="horizontal" alignment="fill" spacing="8" distribution="fillEqually">
+                            <subviews>
+                                <button id="selected-listen" translatesAutoresizingMaskIntoConstraints="NO" buttonType="system">
+                                    <state key="normal" title="Escuchar" />
+                                    <constraints>
+                                        <constraint firstAttribute="height" constant="44" id="selected-listen-layout-height" relation="greaterThanOrEqual" />
+                                    </constraints>
+                                </button>
+                                <button id="selected-understand" translatesAutoresizingMaskIntoConstraints="NO" buttonType="system">
+                                    <state key="normal" title="Entender" />
+                                    <constraints>
+                                        <constraint firstAttribute="height" constant="44" id="selected-understand-layout-height" relation="greaterThanOrEqual" />
+                                    </constraints>
+                                </button>
+                            </subviews>
+                        </stackView>
+                    </subviews>
+                    <edgeInsets key="layoutMargins" top="6" left="16" bottom="6" right="16" />
+                </stackView>
+            </subviews>
+            <constraints>
+                <constraint firstItem="selected-stack" firstAttribute="top" secondItem="ReaderSelectedActionsRow-root" secondAttribute="top" id="ReaderSelectedActionsRow-pin-0" constant="0" />
+                <constraint firstItem="selected-stack" firstAttribute="leading" secondItem="ReaderSelectedActionsRow-root" secondAttribute="leading" id="ReaderSelectedActionsRow-pin-1" constant="0" />
+                <constraint firstItem="selected-stack" firstAttribute="trailing" secondItem="ReaderSelectedActionsRow-root" secondAttribute="trailing" id="ReaderSelectedActionsRow-pin-2" constant="0" />
+                <constraint firstItem="selected-stack" firstAttribute="bottom" secondItem="ReaderSelectedActionsRow-root" secondAttribute="bottom" id="ReaderSelectedActionsRow-pin-3" constant="0" priority="999" />
+            </constraints>
+            <point key="canvasLocation" x="100" y="100" />
+        </view>
+    </objects>
+</document>
