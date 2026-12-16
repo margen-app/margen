@@ -32,6 +32,8 @@
                         <constraint firstItem="image-preview-art" firstAttribute="centerY" secondItem="image-preview-content-guide" secondAttribute="centerY" id="image-preview-center-y" />
                         <constraint firstItem="image-preview-art" firstAttribute="width" secondItem="image-preview-frame-guide" secondAttribute="width" id="image-preview-width" />
                         <constraint firstItem="image-preview-art" firstAttribute="height" secondItem="image-preview-frame-guide" secondAttribute="height" id="image-preview-height" />
+                        <constraint firstItem="image-preview-content-guide" firstAttribute="width" secondItem="image-preview-frame-guide" secondAttribute="width" id="image-content-width" />
+                        <constraint firstItem="image-preview-content-guide" firstAttribute="height" secondItem="image-preview-frame-guide" secondAttribute="height" id="image-content-height" />
                     </constraints>
                     <viewLayoutGuide key="contentLayoutGuide" id="image-preview-content-guide" />
                     <viewLayoutGuide key="frameLayoutGuide" id="image-preview-frame-guide" />

@@ -27,6 +27,8 @@
                                     <constraint firstItem="villa-2-image-preview-art" firstAttribute="centerY" secondItem="villa-2-image-preview-content-guide" secondAttribute="centerY" id="villa-2-image-preview-center-y" />
                                     <constraint firstItem="villa-2-image-preview-art" firstAttribute="width" secondItem="villa-2-image-preview-frame-guide" secondAttribute="width" id="villa-2-image-preview-width" />
                                     <constraint firstItem="villa-2-image-preview-art" firstAttribute="height" secondItem="villa-2-image-preview-frame-guide" secondAttribute="height" id="villa-2-image-preview-height" />
+                                    <constraint firstItem="villa-2-image-preview-content-guide" firstAttribute="width" secondItem="villa-2-image-preview-frame-guide" secondAttribute="width" id="image-content-width" />
+                                    <constraint firstItem="villa-2-image-preview-content-guide" firstAttribute="height" secondItem="villa-2-image-preview-frame-guide" secondAttribute="height" id="image-content-height" />
                                 </constraints>
                                 <viewLayoutGuide key="contentLayoutGuide" id="villa-2-image-preview-content-guide" />
                                 <viewLayoutGuide key="frameLayoutGuide" id="villa-2-image-preview-frame-guide" />
