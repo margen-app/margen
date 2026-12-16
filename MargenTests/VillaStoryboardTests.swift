@@ -348,6 +348,47 @@ extension VillaStoryboardTests {
         }
     }
 
+    func testContentsRoutesSectionsBookmarksAndNotesWithoutMovingTheSavedPosition() async throws {
+        let store = Persistence.makeContainer(inMemory: true)
+        try await Persistence.load(store)
+        let document = makeDocument(in: store.viewContext)
+        let saved = UUID()
+        document.lastParagraphID = saved
+        let section = DocumentSection(index: 2, title: "Capítulo con un título extenso para comprobar el ajuste")
+        let bookmark = ReaderContentsViewController.BookmarkRow(paragraphID: saved, blockIndex: 7, title: "Mi marcador", detail: "Fragmento guardado")
+        let annotation = ReaderAnnotation(context: store.viewContext)
+        annotation.noteText = "Una nota personal"
+        let row = ReaderContentsViewController.AnnotationRow(annotation: annotation, title: "Nota", detail: "Cita")
+        let contents = ReaderContentsViewController.fromStoryboard(sections: [section], currentIndex: 2, bookmarks: [bookmark], annotations: [row])
+        var selectedSection: Int?, selectedBlock: Int?, selectedNote: ReaderAnnotation?
+        contents.onSelect = { selectedSection = $0.index }
+        contents.onSelectBookmark = { selectedBlock = $0.blockIndex }
+        contents.onSelectAnnotation = { selectedNote = $0.annotation }
+        contents.loadViewIfNeeded()
+        let table = try XCTUnwrap(contents.value(forKey: "table") as? UITableView)
+        let selector = try XCTUnwrap(contents.value(forKey: "selector") as? UIStackView)
+        let cell = contents.tableView(table, cellForRowAt: IndexPath(row: 0, section: 0))
+        XCTAssertTrue(cell.accessibilityTraits.contains(.selected))
+        contents.tableView(table, didSelectRowAt: IndexPath(row: 0, section: 0))
+        XCTAssertEqual(selectedSection, 2)
+        (selector.arrangedSubviews[1] as? UIButton)?.sendActions(for: .primaryActionTriggered)
+        contents.tableView(table, didSelectRowAt: IndexPath(row: 0, section: 0))
+        XCTAssertEqual(selectedBlock, 7)
+        (selector.arrangedSubviews[2] as? UIButton)?.sendActions(for: .primaryActionTriggered)
+        contents.tableView(table, didSelectRowAt: IndexPath(row: 0, section: 0))
+        XCTAssertTrue(selectedNote === annotation)
+        let swipe = try XCTUnwrap(contents.tableView(table, trailingSwipeActionsConfigurationForRowAt: IndexPath(row: 0, section: 0)))
+        XCTAssertFalse(swipe.performsFirstActionWithFullSwipe)
+        XCTAssertEqual(document.lastParagraphID, saved)
+    }
+
+    func testImagePreviewUsesTheOriginalTapDismissalWithoutAnAddedOverlay() {
+        let controller = ImagePreviewViewController.fromStoryboard(image: UIImage())
+        controller.loadViewIfNeeded()
+        XCTAssertEqual(controller.view.gestureRecognizers?.compactMap { $0 as? UITapGestureRecognizer }.count, 1)
+        XCTAssertFalse(controller.view.subviews.contains { $0 is UIButton })
+    }
+
     private func villaSettle(_ seconds: Double) async {
         try? await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000))
     }

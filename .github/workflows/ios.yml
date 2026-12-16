@@ -61,6 +61,7 @@ jobs:
 
   ios:
     name: iOS simulator build and XCTest
+    timeout-minutes: 35
     runs-on: ${{ inputs.toolchain == 'ios26' && 'macos-26' || 'macos-15' }}
     permissions:
       contents: read
@@ -133,7 +134,7 @@ jobs:
           python3 - <<'PY'
           import json, os, re, subprocess
 
-          data = json.loads(subprocess.check_output(["xcrun", "simctl", "list", "devices", "available", "-j"]))
+          data = json.loads(subprocess.check_output(["xcrun", "simctl", "list", "devices", "available", "-j"], timeout=90))
           modern = os.environ["MARGEN_CI_TOOLCHAIN"] == "ios26"
           candidates = []
           for runtime, devices in data["devices"].items():
