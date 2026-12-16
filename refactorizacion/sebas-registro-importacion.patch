@@ -1,0 +1,11 @@
+diff --git a/Margen.xcodeproj/project.pbxproj b/Margen.xcodeproj/project.pbxproj
+--- a/Margen.xcodeproj/project.pbxproj
++++ b/Margen.xcodeproj/project.pbxproj
+@@ -60,0 +61 @@
++		5BF401AC9C7F6ED001D36A32 /* Importacion.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 5BF401AC9C7F6ED001D36A31 /* Importacion.storyboard */; };
+@@ -169,0 +171 @@
++		5BF401AC9C7F6ED001D36A31 /* Importacion.storyboard */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; path = Importacion.storyboard; sourceTree = "<group>"; };
+@@ -353,0 +356 @@
++				5BF401AC9C7F6ED001D36A31 /* Importacion.storyboard */,
+@@ -500,0 +504 @@
++				5BF401AC9C7F6ED001D36A32 /* Importacion.storyboard in Resources */,

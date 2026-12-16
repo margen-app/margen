@@ -213,9 +213,6 @@ final class StoredImageView: UIView {
     }
 }
 
-/// Full-screen figure preview: tap to dismiss, pinch and zoom by dragging
-/// with the standard scroll view interaction.
-
 // MARK: - Block content
 
 /// The exact text of one reading block, with the spoken-word highlight only

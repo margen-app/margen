@@ -1,0 +1,92 @@
+<?xml version='1.0' encoding='utf-8'?>
+<document type="com.apple.InterfaceBuilder3.CocoaTouch.XIB" version="3.0" toolsVersion="23094" targetRuntime="iOS.CocoaTouch" propertyAccessControl="none" useAutolayout="YES" useTraitCollections="YES" colorMatched="YES" useSafeAreas="YES">
+    <device id="retina6_12" orientation="portrait" appearance="light" />
+    <dependencies>
+        <deployment identifier="iOS" />
+        <plugIn identifier="com.apple.InterfaceBuilder.IBCocoaTouchPlugin" version="23085" />
+        <capability name="documents saved in the Xcode 8 format" minToolsVersion="8.0" />
+        <capability name="Safe area layout guides" minToolsVersion="9.0" />
+    </dependencies>
+    <objects>
+        <placeholder placeholderIdentifier="IBFilesOwner" id="-1" userLabel="File's Owner" customClass="ReaderFolioCompactView" customModule="Margen">
+            <connections>
+                <outlet property="row" destination="folio-row" id="ReaderFolioCompactView-out-0" />
+                <outlet property="portrait" destination="folio-portrait" id="ReaderFolioCompactView-out-1" />
+                <outlet property="artContainer" destination="folio-art" id="ReaderFolioCompactView-out-2" />
+                <outlet property="copyStack" destination="folio-copy" id="ReaderFolioCompactView-out-3" />
+                <outlet property="titleLabel" destination="folio-title" id="ReaderFolioCompactView-out-4" />
+                <outlet property="statusLabel" destination="folio-status" id="ReaderFolioCompactView-out-5" />
+                <outlet property="transport" destination="folio-transport" id="ReaderFolioCompactView-out-6" />
+                <outlet property="playButton" destination="folio-play" id="ReaderFolioCompactView-out-7" />
+                <outlet property="stopButton" destination="folio-stop" id="ReaderFolioCompactView-out-8" />
+                <outlet property="expandButton" destination="folio-expand" id="ReaderFolioCompactView-out-9" />
+            </connections>
+        </placeholder>
+        <placeholder placeholderIdentifier="IBFirstResponder" id="-2" userLabel="First Responder" />
+        <view contentMode="scaleToFill" id="ReaderFolioCompactView-root">
+            <rect key="frame" x="0.0" y="0.0" width="393" height="120" />
+            <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES" />
+            <subviews>
+                <stackView id="folio-row" translatesAutoresizingMaskIntoConstraints="NO" axis="horizontal" alignment="center" spacing="4" distribution="fill" layoutMarginsRelativeArrangement="YES">
+                    <subviews>
+                        <stackView id="folio-portrait" translatesAutoresizingMaskIntoConstraints="NO" axis="horizontal" alignment="center" spacing="7" distribution="fill">
+                            <subviews>
+                                <imageView id="folio-art" translatesAutoresizingMaskIntoConstraints="NO" contentMode="center">
+                                    <constraints>
+                                        <constraint firstAttribute="width" constant="42" id="folio-art-layout-width" />
+                                        <constraint firstAttribute="height" constant="42" id="folio-art-layout-height" />
+                                    </constraints>
+                                </imageView>
+                                <stackView id="folio-copy" translatesAutoresizingMaskIntoConstraints="NO" axis="vertical" alignment="fill" spacing="2" distribution="fill">
+                                    <subviews>
+                                        <label opaque="NO" adjustsFontSizeToFit="NO" id="folio-title" translatesAutoresizingMaskIntoConstraints="NO" numberOfLines="0" adjustsFontForContentSizeCategory="YES" />
+                                        <label opaque="NO" adjustsFontSizeToFit="NO" id="folio-status" translatesAutoresizingMaskIntoConstraints="NO" numberOfLines="0" adjustsFontForContentSizeCategory="YES" />
+                                    </subviews>
+                                </stackView>
+                            </subviews>
+                        </stackView>
+                        <stackView id="folio-transport" translatesAutoresizingMaskIntoConstraints="NO" axis="horizontal" alignment="center" spacing="0" distribution="fill">
+                            <subviews>
+                                <button id="folio-play" translatesAutoresizingMaskIntoConstraints="NO" buttonType="system">
+                                    <state key="normal" image="play.fill" catalog="system" />
+                                    <constraints>
+                                        <constraint firstAttribute="width" constant="44" id="folio-play-layout-width" />
+                                        <constraint firstAttribute="height" constant="44" id="folio-play-layout-height" />
+                                    </constraints>
+                                </button>
+                                <button id="folio-stop" translatesAutoresizingMaskIntoConstraints="NO" buttonType="system">
+                                    <state key="normal" image="stop.fill" catalog="system" />
+                                    <constraints>
+                                        <constraint firstAttribute="width" constant="44" id="folio-stop-layout-width" />
+                                        <constraint firstAttribute="height" constant="44" id="folio-stop-layout-height" />
+                                    </constraints>
+                                </button>
+                                <button id="folio-expand" translatesAutoresizingMaskIntoConstraints="NO" buttonType="system">
+                                    <state key="normal" image="chevron.up.2" catalog="system" />
+                                    <constraints>
+                                        <constraint firstAttribute="width" constant="44" id="folio-expand-layout-width" />
+                                        <constraint firstAttribute="height" constant="44" id="folio-expand-layout-height" />
+                                    </constraints>
+                                </button>
+                            </subviews>
+                        </stackView>
+                    </subviews>
+                    <edgeInsets key="layoutMargins" top="5" left="8" bottom="5" right="8" />
+                </stackView>
+            </subviews>
+            <constraints>
+                <constraint firstItem="folio-row" firstAttribute="top" secondItem="ReaderFolioCompactView-root" secondAttribute="top" id="ReaderFolioCompactView-pin-0" constant="4" />
+                <constraint firstItem="folio-row" firstAttribute="leading" secondItem="ReaderFolioCompactView-safe" secondAttribute="leading" id="ReaderFolioCompactView-pin-1" constant="10" />
+                <constraint firstItem="folio-row" firstAttribute="trailing" secondItem="ReaderFolioCompactView-safe" secondAttribute="trailing" id="ReaderFolioCompactView-pin-2" constant="-10" />
+                <constraint firstItem="folio-row" firstAttribute="bottom" secondItem="ReaderFolioCompactView-root" secondAttribute="bottom" id="ReaderFolioCompactView-pin-3" constant="-2" priority="999" />
+            </constraints>
+            <point key="canvasLocation" x="100" y="100" />
+            <viewLayoutGuide key="safeArea" id="ReaderFolioCompactView-safe" />
+        </view>
+    </objects>
+    <resources>
+        <image name="play.fill" catalog="system" width="128" height="128" />
+        <image name="stop.fill" catalog="system" width="128" height="128" />
+        <image name="chevron.up.2" catalog="system" width="128" height="128" />
+    </resources>
+</document>

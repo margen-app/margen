@@ -107,8 +107,8 @@ final class ReaderViewController: UIViewController {
     private let annotationsStore = AnnotationsStore()
     private let lineGuide = LineGuideController()
     private let selectionBar = SelectionActionsBar()
-    private let selectionDock = UIStackView()
-    private lazy var emptySelectionDock = selectionDock.heightAnchor.constraint(equalToConstant: 0)
+    @IBOutlet private var selectionDock: UIStackView!
+    @IBOutlet private var emptySelectionDock: NSLayoutConstraint!
     /// Selection the reader had before opening a sheet; help and search
     /// return to the same passage.
     private var selectionActions: SelectionActions?
@@ -173,39 +173,50 @@ final class ReaderViewController: UIViewController {
     private var lastToolbarHasPosition = false
 
     // Views
-    private let containerView = UIView()
-    private let tableView = UITableView(frame: .zero, style: .plain)
-    private let pager = PagedReaderView()
-    private let loadingLabel = UILabel()
-    private let errorIcon = UIImageView()
-    private let errorTitle = UILabel()
-    private let errorMessage = UILabel()
-    private let footerView = ReaderFooterView()
-    private let bottomBar = ReaderBottomBarView()
+    @IBOutlet private var containerView: UIView!
+    @IBOutlet private var tableView: UITableView!
+    @IBOutlet private var pager: PagedReaderView!
+    @IBOutlet private var errorStack: UIStackView!
+    @IBOutlet private var errorIcon: UIImageView!
+    @IBOutlet private var errorTitle: UILabel!
+    @IBOutlet private var errorMessage: UILabel!
+    @IBOutlet private var bottomBar: ReaderBottomBarView!
+    @IBOutlet private var modeItem: UIBarButtonItem!
+    @IBOutlet private var contentsItem: UIBarButtonItem!
+    @IBOutlet private var optionsItem: UIBarButtonItem!
+    private var footerView = ReaderFooterView()
     private var cancellables: Set<AnyCancellable> = []
     private var contextObserver: NSObjectProtocol?
     private var isApplyingReload = false
 
-    init(
-        documentID: UUID,
-        initialParagraphID: UUID? = nil,
-        client: ReaderAPI,
-        showsRepasoShortcut: Bool = true,
-        analytics: AnalyticsService? = nil,
-        speech: ParagraphSpeech? = nil
-    ) {
+    private init?(coder: NSCoder, documentID: UUID, initialParagraphID: UUID?, client: ReaderAPI,
+                  showsRepasoShortcut: Bool, analytics: AnalyticsService?, speech: ParagraphSpeech?) {
         self.documentID = documentID
         self.initialParagraphID = initialParagraphID
         self.client = client
         self.showsRepasoShortcut = showsRepasoShortcut
         self.analytics = analytics
         self.speech = speech ?? ParagraphSpeech()
-        super.init(nibName: nil, bundle: nil)
+        super.init(coder: coder)
         hidesBottomBarWhenPushed = true
     }
 
-    @available(*, unavailable)
-    required init?(coder: NSCoder) { fatalError("Programmatic UI only") }
+    required init?(coder: NSCoder) { return nil }
+
+    static func instantiate(
+        documentID: UUID,
+        initialParagraphID: UUID? = nil,
+        client: ReaderAPI,
+        showsRepasoShortcut: Bool = true,
+        analytics: AnalyticsService? = nil,
+        speech: ParagraphSpeech? = nil
+    ) -> ReaderViewController {
+        UIStoryboard(name: "Lector", bundle: nil).instantiateViewController(identifier: "ReaderViewController") { coder in
+            ReaderViewController(coder: coder, documentID: documentID, initialParagraphID: initialParagraphID,
+                                 client: client, showsRepasoShortcut: showsRepasoShortcut,
+                                 analytics: analytics, speech: speech)
+        }
+    }
 
     deinit {
         contextObserver.map { NotificationCenter.default.removeObserver($0) }
@@ -221,7 +232,7 @@ final class ReaderViewController: UIViewController {
         view.backgroundColor = .systemBackground
         navigationItem.backButtonDisplayMode = .minimal
         navigationItem.largeTitleDisplayMode = .never
-        buildLayout()
+        configureReadingSurfaces()
         installSelectionBar()
         installLineGuide()
         bindModel()
@@ -327,6 +338,7 @@ final class ReaderViewController: UIViewController {
 
     override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
         super.traitCollectionDidChange(previousTraitCollection)
+        guard isViewLoaded else { return }
         let textSizeChanged = previousTraitCollection?.preferredContentSizeCategory
             != traitCollection.preferredContentSizeCategory
         let contrastChanged = previousTraitCollection?.accessibilityContrast != traitCollection.accessibilityContrast
@@ -348,7 +360,7 @@ final class ReaderViewController: UIViewController {
 
     // MARK: - Layout
 
-    private func buildLayout() {
+    private func configureReadingSurfaces() {
         tableView.separatorStyle = .none
         tableView.backgroundColor = .clear
         tableView.rowHeight = UITableView.automaticDimension
@@ -358,10 +370,6 @@ final class ReaderViewController: UIViewController {
         tableView.delegate = self
         tableView.register(ReaderBlockCell.self, forCellReuseIdentifier: ReaderBlockCell.reuseIdentifier)
         tableView.tableFooterView = footerView
-        tableView.translatesAutoresizingMaskIntoConstraints = false
-        containerView.addSubview(tableView)
-
-        pager.translatesAutoresizingMaskIntoConstraints = false
         pager.onPageChange = { [weak self] change in self?.handlePageChange(change) }
         pager.onPageTurnCancelled = { [weak self] in self?.view.setNeedsLayout() }
         pager.onPageSwipe = { [weak self] direction in self?.flipPage(by: direction) }
@@ -370,28 +378,10 @@ final class ReaderViewController: UIViewController {
             self?.selectBlock(block)
         }
         pager.onSelectParagraph = { [weak self] block in self?.selectParagraph(containing: block) }
-        containerView.addSubview(pager)
-
-        // The single coherent bottom control area: playback, an error, or the
-        // page indicator. It hides entirely when there is nothing to control.
-        bottomBar.translatesAutoresizingMaskIntoConstraints = false
-        // The container is placed with constraints below; leaving its
-        // autoresizing mask in place pins it to its zero initial frame, which
-        // collapses the whole reading surface in every display mode.
-        containerView.translatesAutoresizingMaskIntoConstraints = false
-        view.addSubview(containerView)
-        selectionDock.translatesAutoresizingMaskIntoConstraints = false
-        view.addSubview(selectionDock)
-        view.addSubview(bottomBar)
-
-        let errorStack = UIStackView(arrangedSubviews: [errorIcon, errorTitle, errorMessage])
         errorStack.axis = .vertical
         errorStack.alignment = .center
         errorStack.spacing = MargenTheme.Spacing.m
-        errorStack.translatesAutoresizingMaskIntoConstraints = false
         errorStack.isHidden = true
-        containerView.addSubview(errorStack)
-        errorIcon.isHidden = true
         errorTitle.font = MargenTheme.sans(.title3, weight: .semibold)
         errorTitle.textAlignment = .center
         errorTitle.adjustsFontForContentSizeCategory = true
@@ -400,37 +390,6 @@ final class ReaderViewController: UIViewController {
         errorMessage.textAlignment = .center
         errorMessage.numberOfLines = 0
         errorMessage.adjustsFontForContentSizeCategory = true
-
-        NSLayoutConstraint.activate([
-            containerView.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
-            containerView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
-            containerView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-            containerView.bottomAnchor.constraint(equalTo: selectionDock.topAnchor),
-
-            selectionDock.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor),
-            selectionDock.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor),
-            selectionDock.bottomAnchor.constraint(equalTo: bottomBar.topAnchor),
-
-            bottomBar.leadingAnchor.constraint(equalTo: view.leadingAnchor),
-            bottomBar.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-            bottomBar.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor),
-
-            tableView.topAnchor.constraint(equalTo: containerView.topAnchor),
-            tableView.leadingAnchor.constraint(equalTo: containerView.safeAreaLayoutGuide.leadingAnchor),
-            tableView.trailingAnchor.constraint(equalTo: containerView.safeAreaLayoutGuide.trailingAnchor),
-            tableView.bottomAnchor.constraint(equalTo: containerView.bottomAnchor),
-
-            pager.topAnchor.constraint(equalTo: containerView.topAnchor),
-            pager.leadingAnchor.constraint(equalTo: containerView.safeAreaLayoutGuide.leadingAnchor),
-            pager.trailingAnchor.constraint(equalTo: containerView.safeAreaLayoutGuide.trailingAnchor),
-            pager.bottomAnchor.constraint(equalTo: containerView.bottomAnchor),
-
-            errorStack.centerYAnchor.constraint(equalTo: containerView.centerYAnchor),
-            errorStack.leadingAnchor.constraint(equalTo: containerView.leadingAnchor, constant: MargenTheme.Spacing.xl),
-            errorStack.trailingAnchor.constraint(equalTo: containerView.trailingAnchor, constant: -MargenTheme.Spacing.xl),
-            errorIcon.heightAnchor.constraint(equalToConstant: 44),
-        ])
-        errorStack.isHidden = true
 
         let tableBackgroundTap = UITapGestureRecognizer(target: self, action: #selector(backgroundTapped(_:)))
         tableBackgroundTap.cancelsTouchesInView = false
@@ -441,11 +400,8 @@ final class ReaderViewController: UIViewController {
         }
         pager.onSelectionChanged = { [weak self] block, range in
             guard let self else { return }
-            if let range {
-                self.showSelectionActions(for: block, blockRange: range)
-            } else if self.selectionActions?.block.id == block.id {
-                self.hideSelectionBar()
-            }
+            if let range { self.showSelectionActions(for: block, blockRange: range) }
+            else if self.selectionActions?.block.id == block.id { self.hideSelectionBar() }
         }
     }
 
@@ -1035,29 +991,13 @@ final class ReaderViewController: UIViewController {
         }
         lastToolbarSectionCount = model.sections.count
         lastToolbarHasPosition = model.currentBlockID != nil
-        var items: [UIBarButtonItem] = []
-
         let modeSymbol = displayMode == .scroll ? "rectangle.split.2x1" : "text.justify.leading"
-        let modeItem = UIBarButtonItem(
-            image: UIImage(systemName: modeSymbol),
-            style: .plain,
-            target: self,
-            action: #selector(switchDisplayMode)
-        )
+        modeItem.image = UIImage(systemName: modeSymbol)
         modeItem.accessibilityLabel = displayMode == .scroll
-            ? "Cambiar a lectura paginada"
-            : "Cambiar a lectura con scroll"
-        items.append(modeItem)
-
-        let tocItem = UIBarButtonItem(
-            image: UIImage(systemName: "list.bullet"),
-            style: .plain,
-            target: self,
-            action: #selector(showTOC)
-        )
-        tocItem.accessibilityLabel = "Índice"
-        tocItem.isEnabled = !model.sections.isEmpty
-        items.append(tocItem)
+            ? "Cambiar a lectura paginada" : "Cambiar a lectura con scroll"
+        contentsItem.image = UIImage(systemName: "list.bullet")
+        contentsItem.accessibilityLabel = "Índice"
+        contentsItem.isEnabled = !model.sections.isEmpty
 
         let bookmarkTitled = currentLocationBookmarked
         let bookmarkAction = UIAction(
@@ -1139,20 +1079,15 @@ final class ReaderViewController: UIViewController {
             reminderMenu,
         ]
 
-        let moreItem = UIBarButtonItem(
-            image: UIImage(systemName: "ellipsis.circle"),
-            menu: UIMenu(children: groups)
-        )
-        moreItem.accessibilityLabel = "Más opciones"
-        if hasPosition {
-            moreItem.accessibilityHint = "Incluye Escuchar desde aquí y las herramientas del libro."
-        }
-        items.append(moreItem)
-
-        for item in items {
+        optionsItem.image = UIImage(systemName: "ellipsis.circle")
+        optionsItem.menu = UIMenu(children: groups)
+        optionsItem.accessibilityLabel = "Más opciones"
+        optionsItem.accessibilityHint = hasPosition
+            ? "Incluye Escuchar desde aquí y las herramientas del libro." : nil
+        let navigationItems: [UIBarButtonItem] = [modeItem, contentsItem, optionsItem]
+        for item in navigationItems {
             item.tintColor = readerChromeColor(.label)
         }
-        navigationItem.rightBarButtonItems = items
     }
 
     // MARK: - Blocks
@@ -1344,7 +1279,7 @@ final class ReaderViewController: UIViewController {
             + "compositionHeight=\(String(describing: lastPageSignature?.height)) \(pager.positionDiagnostic)"
     }
 
-    @objc private func switchDisplayMode() {
+    @IBAction private func switchDisplayMode() {
         selectedBlockID = nil
         hideSelectionBar()
         lastReportedTopBlock = nil
@@ -1389,7 +1324,7 @@ final class ReaderViewController: UIViewController {
 
     // MARK: - Actions and sheets
 
-    @objc private func showTOC() {
+    @IBAction private func showTOC() {
         let bookmarks = (annotationsStore.bookmarksByDocument[documentID] ?? []).map { bookmark in
             ReaderContentsViewController.BookmarkRow(
                 paragraphID: bookmark.paragraphID,
@@ -1599,7 +1534,7 @@ final class ReaderViewController: UIViewController {
     }
 
     private func showSettings() {
-        let settings = ReaderSettingsViewController(settings: readerSettings)
+        let settings = ReaderSettingsViewController.instantiate(settings: readerSettings)
         settings.onChange = { [weak self] _ in
             self?.applyReaderSettings(animated: false)
         }
@@ -1618,11 +1553,8 @@ final class ReaderViewController: UIViewController {
     private func showBookAudio() {
         guard let context = AppServices.context,
               let preparation = AppServices.audioPreparation else { return }
-        let sheet = BookAudioSheetViewController(
-            documentID: documentID,
-            context: context,
-            client: client,
-            preparation: preparation
+        let sheet = BookAudioSheetViewController.instantiate(
+            documentID: documentID, context: context, client: client, preparation: preparation
         )
         let navigation = UINavigationController(rootViewController: sheet)
         navigation.modalPresentationStyle = .pageSheet
@@ -1646,7 +1578,7 @@ final class ReaderViewController: UIViewController {
             onOpenCitation: { [weak self] paragraphID in
                 guard let self else { return }
                 guard let navigation = self.presentedViewController as? UINavigationController else { return }
-                let reader = ReaderViewController(
+                let reader = ReaderViewController.instantiate(
                     documentID: document.id,
                     initialParagraphID: paragraphID,
                     client: self.client,
@@ -1672,7 +1604,7 @@ final class ReaderViewController: UIViewController {
 
     private func showScannedPages() {
         guard let url = model.sourceURL, let context = AppServices.context else { return }
-        let controller = ScannedPagesViewController(
+        let controller = ScannedPagesViewController.instantiate(
             documentID: documentID,
             pdfURL: url,
             pages: ScannedPageOCR.nextGroup(from: model.missingPages),
@@ -1861,7 +1793,12 @@ final class ReaderViewController: UIViewController {
 
     private func openHelp(block: ReadingBlock, passage: String? = nil) {
         helpReturnBlockID = block.id
-        let help = ParagraphHelpViewController(paragraph: passage ?? block.text, client: client, analytics: analytics)
+        let help = ParagraphHelpViewController.instantiate(
+            paragraph: passage ?? block.text,
+            client: client,
+            results: nil,
+            analytics: analytics
+        )
         help.modalPresentationStyle = .pageSheet
         if let sheet = help.sheetPresentationController {
             sheet.detents = [.medium(), .large()]
@@ -2460,6 +2397,15 @@ final class PagedReaderView: UIView {
 
     override init(frame: CGRect) {
         super.init(frame: frame)
+        installContent()
+    }
+
+    required init?(coder: NSCoder) {
+        super.init(coder: coder)
+        installContent()
+    }
+
+    private func installContent() {
         scrollView.isPagingEnabled = true
         scrollView.backgroundColor = paperColor
         scrollView.showsHorizontalScrollIndicator = false
@@ -2487,9 +2433,6 @@ final class PagedReaderView: UIView {
             scrollView.bottomAnchor.constraint(equalTo: bottomAnchor),
         ])
     }
-
-    @available(*, unavailable)
-    required init?(coder: NSCoder) { fatalError("Programmatic UI only") }
 
     /// Displays the composed pages for the current window and reading anchor.
     /// `annotationsByBlock` carries the block-local highlight ranges so marks
@@ -2878,151 +2821,91 @@ final class ReaderPageContentView: UIView {
     }
 }
 
+// Component XIBs use the existing view as File's Owner and a plain UIView root.
+private func loadReaderComponentNib(_ name: String, into owner: UIView) {
+    // UITableView owns the footer's frame; the other components use Auto Layout.
+    owner.translatesAutoresizingMaskIntoConstraints = name == "ReaderFooterView"
+    let bundle = Bundle(for: type(of: owner))
+    guard let content = UINib(nibName: name, bundle: bundle)
+        .instantiate(withOwner: owner, options: nil).first as? UIView else {
+        preconditionFailure("Missing reader component XIB: \(name)")
+    }
+    content.translatesAutoresizingMaskIntoConstraints = false
+    owner.addSubview(content)
+    NSLayoutConstraint.activate([
+        content.topAnchor.constraint(equalTo: owner.topAnchor),
+        content.leadingAnchor.constraint(equalTo: owner.leadingAnchor),
+        content.trailingAnchor.constraint(equalTo: owner.trailingAnchor),
+        content.bottomAnchor.constraint(equalTo: owner.bottomAnchor),
+    ])
+}
+
 // MARK: - Footer
 
 /// The footer after the text: import state, recoverable imports, and the
 /// bounded on-device OCR entry for scanned PDF pages.
 final class ReaderFooterView: UIView {
-    private let statusStack = UIStackView()
-    private let emptySpinner = UIActivityIndicatorView(style: .medium)
-    private let emptyLabel = UILabel()
-    private let scannedNoticeLabel = UILabel()
-    private let scannedNoticeIcon = UIImageView()
-    private let scannedHeader = UIStackView()
-    private let importErrorLabel = UILabel()
-    private let importProgress = UIProgressView(progressViewStyle: .default)
-    private let importProgressLabel = UILabel()
-    private let cancelImportButton = UIButton(type: .system)
-    private let continueImportButton = UIButton(type: .system)
-    private let ocrBox = UIView()
-    private let ocrTitleRow = UIStackView()
-    private let ocrDetailLabel = UILabel()
-    private let ocrButton = UIButton(type: .system)
-
+    @IBOutlet private var statusStack: UIStackView!
+    @IBOutlet private var emptySpinner: UIActivityIndicatorView!
+    @IBOutlet private var emptyLabel: UILabel!
+    @IBOutlet private var scannedNoticeLabel: UILabel!
+    @IBOutlet private var scannedNoticeIcon: UIImageView!
+    @IBOutlet private var scannedHeader: UIStackView!
+    @IBOutlet private var importErrorLabel: UILabel!
+    @IBOutlet private var importProgress: UIProgressView!
+    @IBOutlet private var importProgressLabel: UILabel!
+    @IBOutlet private var cancelImportButton: UIButton!
+    @IBOutlet private var continueImportButton: UIButton!
+    @IBOutlet private var ocrBox: UIView!
+    @IBOutlet private var ocrTitleRow: UIStackView!
+    @IBOutlet private var ocrTitle: UILabel!
+    @IBOutlet private var ocrIcon: UIImageView!
+    @IBOutlet private var ocrContent: UIStackView!
+    @IBOutlet private var ocrDetailLabel: UILabel!
+    @IBOutlet private var ocrButton: UIButton!
     private var importAction: (() -> Void)?
     private var cancelAction: (() -> Void)?
     private var ocrAction: (() -> Void)?
 
     override init(frame: CGRect) {
         super.init(frame: frame)
+        loadReaderComponentNib("ReaderFooterView", into: self)
+        configureLoadedViews()
+    }
+    required init?(coder: NSCoder) {
+        super.init(coder: coder)
+        loadReaderComponentNib("ReaderFooterView", into: self)
+        configureLoadedViews()
+    }
 
-        emptyLabel.font = MargenTheme.TabContent.font(.subheadline)
-        emptyLabel.textColor = .secondaryLabel
-        emptyLabel.numberOfLines = 0
-        emptyLabel.adjustsFontForContentSizeCategory = true
-        emptyLabel.text = "Preparando el primer tramo…"
-
-        scannedNoticeIcon.contentMode = .center
-        scannedNoticeIcon.tintColor = .secondaryLabel
-        scannedNoticeLabel.font = MargenTheme.TabContent.font(.subheadline)
-        scannedNoticeLabel.textColor = .secondaryLabel
-        scannedNoticeLabel.numberOfLines = 0
-        scannedNoticeLabel.adjustsFontForContentSizeCategory = true
-        scannedHeader.axis = .horizontal
-        scannedHeader.alignment = .top
-        scannedHeader.spacing = 8
-        scannedHeader.addArrangedSubview(scannedNoticeIcon)
-        scannedHeader.addArrangedSubview(scannedNoticeLabel)
-
-        importErrorLabel.font = MargenTheme.TabContent.font(.footnote)
-        importErrorLabel.textColor = .secondaryLabel
-        importErrorLabel.numberOfLines = 0
-        importErrorLabel.adjustsFontForContentSizeCategory = true
-
-        importProgressLabel.font = MargenTheme.TabContent.font(.footnote)
-        importProgressLabel.textColor = .secondaryLabel
-        importProgressLabel.numberOfLines = 0
-        importProgressLabel.adjustsFontForContentSizeCategory = true
-
-        cancelImportButton.setTitle("Cancelar importación", for: .normal)
-        cancelImportButton.setTitleColor(.systemRed, for: .normal)
-        cancelImportButton.titleLabel?.font = MargenTheme.TabContent.font(.footnote)
-        cancelImportButton.contentHorizontalAlignment = .left
-
-        continueImportButton.setTitle("Continuar importación", for: .normal)
-        continueImportButton.setTitleColor(MargenTheme.TabContent.accentText, for: .normal)
-        continueImportButton.titleLabel?.font = MargenTheme.TabContent.font(.footnote, weight: .semibold)
-        continueImportButton.contentHorizontalAlignment = .left
-
+    private func configureLoadedViews() {
+        emptyLabel.font = MargenTheme.TabContent.font(.subheadline); emptyLabel.textColor = .secondaryLabel
+        emptyLabel.numberOfLines = 0; emptyLabel.adjustsFontForContentSizeCategory = true; emptyLabel.text = "Preparando el primer tramo…"
+        scannedNoticeIcon.contentMode = .center; scannedNoticeIcon.tintColor = .secondaryLabel
+        scannedNoticeLabel.font = MargenTheme.TabContent.font(.subheadline); scannedNoticeLabel.textColor = .secondaryLabel
+        scannedNoticeLabel.numberOfLines = 0; scannedNoticeLabel.adjustsFontForContentSizeCategory = true
+        importErrorLabel.font = MargenTheme.TabContent.font(.footnote); importErrorLabel.textColor = .secondaryLabel
+        importErrorLabel.numberOfLines = 0; importErrorLabel.adjustsFontForContentSizeCategory = true
+        importProgressLabel.font = MargenTheme.TabContent.font(.footnote); importProgressLabel.textColor = .secondaryLabel
+        importProgressLabel.numberOfLines = 0; importProgressLabel.adjustsFontForContentSizeCategory = true
+        cancelImportButton.setTitle("Cancelar importación", for: .normal); cancelImportButton.setTitleColor(.systemRed, for: .normal)
+        cancelImportButton.titleLabel?.font = MargenTheme.TabContent.font(.footnote); cancelImportButton.contentHorizontalAlignment = .left
+        continueImportButton.setTitle("Continuar importación", for: .normal); continueImportButton.setTitleColor(MargenTheme.TabContent.accentText, for: .normal)
+        continueImportButton.titleLabel?.font = MargenTheme.TabContent.font(.footnote, weight: .semibold); continueImportButton.contentHorizontalAlignment = .left
         MargenTheme.Interface.card(ocrBox, fill: MargenTheme.Interface.warning)
-
-        ocrTitleRow.axis = .horizontal
-        ocrTitleRow.spacing = 8
-        ocrTitleRow.alignment = .center
-        let ocrTitle = UILabel()
-        ocrTitle.text = "Páginas sin texto reconocido"
-        ocrTitle.font = MargenTheme.TabContent.font(.subheadline, weight: .semibold)
-        ocrTitle.adjustsFontForContentSizeCategory = true
-        ocrTitle.numberOfLines = 0
-        let ocrIcon = UIImageView(image: UIImage(systemName: "text.viewfinder"))
-        ocrIcon.tintColor = MargenTheme.TabContent.accentText
+        ocrBox.widthAnchor.constraint(equalTo: statusStack.layoutMarginsGuide.widthAnchor).isActive = true
+        ocrTitle.font = MargenTheme.TabContent.font(.subheadline, weight: .semibold); ocrTitle.adjustsFontForContentSizeCategory = true; ocrTitle.numberOfLines = 0
+        ocrIcon.image = UIImage(systemName: "text.viewfinder"); ocrIcon.tintColor = MargenTheme.TabContent.accentText
         ocrIcon.setContentCompressionResistancePriority(.required, for: .horizontal)
-        ocrTitleRow.addArrangedSubview(ocrIcon)
-        ocrTitleRow.addArrangedSubview(ocrTitle)
-
-        ocrDetailLabel.font = MargenTheme.TabContent.font(.footnote)
-        ocrDetailLabel.textColor = .secondaryLabel
-        ocrDetailLabel.numberOfLines = 0
-        ocrDetailLabel.adjustsFontForContentSizeCategory = true
-
+        ocrDetailLabel.font = MargenTheme.TabContent.font(.footnote); ocrDetailLabel.textColor = .secondaryLabel
+        ocrDetailLabel.numberOfLines = 0; ocrDetailLabel.adjustsFontForContentSizeCategory = true
         ocrButton.setTitle("Reconocer hasta \(ScannedPageOCR.maxPagesPerBatch) páginas", for: .normal)
-        ocrButton.setTitleColor(MargenTheme.TabContent.accentText, for: .normal)
-        ocrButton.titleLabel?.font = MargenTheme.TabContent.font(.footnote, weight: .semibold)
-        ocrButton.titleLabel?.numberOfLines = 0
-        ocrButton.titleLabel?.adjustsFontForContentSizeCategory = true
-        ocrButton.contentHorizontalAlignment = .left
-
-        statusStack.axis = .vertical
-        statusStack.alignment = .leading
-        statusStack.spacing = 6
-        statusStack.translatesAutoresizingMaskIntoConstraints = false
-        statusStack.isLayoutMarginsRelativeArrangement = true
-        statusStack.layoutMargins = UIEdgeInsets(top: 8, left: 22, bottom: 40, right: 22)
-        addSubview(statusStack)
-
-        statusStack.addArrangedSubview(emptySpinner)
-        statusStack.addArrangedSubview(emptyLabel)
-        statusStack.addArrangedSubview(scannedHeader)
-        statusStack.addArrangedSubview(importErrorLabel)
-        statusStack.addArrangedSubview(importProgress)
-        statusStack.addArrangedSubview(importProgressLabel)
-        statusStack.addArrangedSubview(cancelImportButton)
-        statusStack.addArrangedSubview(continueImportButton)
-        statusStack.addArrangedSubview(ocrBox)
-
-        let ocrContent = UIStackView(arrangedSubviews: [ocrTitleRow, ocrDetailLabel, ocrButton])
-        ocrContent.axis = .vertical
-        ocrContent.alignment = .leading
-        ocrContent.spacing = 6
-        ocrContent.translatesAutoresizingMaskIntoConstraints = false
-        ocrContent.isLayoutMarginsRelativeArrangement = true
-        ocrContent.layoutMargins = UIEdgeInsets(top: 12, left: 12, bottom: 12, right: 12)
-        ocrBox.addSubview(ocrContent)
-
-        NSLayoutConstraint.activate([
-            statusStack.leadingAnchor.constraint(equalTo: leadingAnchor),
-            statusStack.trailingAnchor.constraint(equalTo: trailingAnchor),
-            statusStack.topAnchor.constraint(equalTo: topAnchor),
-            statusStack.bottomAnchor.constraint(equalTo: bottomAnchor),
-
-            ocrContent.topAnchor.constraint(equalTo: ocrBox.topAnchor),
-            ocrContent.bottomAnchor.constraint(equalTo: ocrBox.bottomAnchor).withFallbackPriority(),
-            ocrContent.leadingAnchor.constraint(equalTo: ocrBox.leadingAnchor),
-            ocrContent.trailingAnchor.constraint(equalTo: ocrBox.trailingAnchor),
-            ocrBox.trailingAnchor.constraint(equalTo: statusStack.layoutMarginsGuide.trailingAnchor),
-
-            ocrButton.heightAnchor.constraint(greaterThanOrEqualToConstant: 44),
-            cancelImportButton.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).withFallbackPriority(),
-            continueImportButton.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).withFallbackPriority(),
-        ])
-
+        ocrButton.setTitleColor(MargenTheme.TabContent.accentText, for: .normal); ocrButton.titleLabel?.font = MargenTheme.TabContent.font(.footnote, weight: .semibold)
+        ocrButton.titleLabel?.numberOfLines = 0; ocrButton.titleLabel?.adjustsFontForContentSizeCategory = true; ocrButton.contentHorizontalAlignment = .left
         cancelImportButton.addAction(UIAction { [weak self] _ in self?.cancelAction?() }, for: .primaryActionTriggered)
         continueImportButton.addAction(UIAction { [weak self] _ in self?.importAction?() }, for: .primaryActionTriggered)
         ocrButton.addAction(UIAction { [weak self] _ in self?.ocrAction?() }, for: .primaryActionTriggered)
     }
-
-    @available(*, unavailable)
-    required init?(coder: NSCoder) { fatalError("Programmatic UI only") }
 
     func configure(
         document: ReadingDocument,
@@ -3186,36 +3069,22 @@ struct ReaderBottomBarState {
 /// request moves to the error row with retry. Playback controls keep at
 /// least 44 pt of touch area.
 final class ReaderBottomBarView: UIView {
-    private let contentStack = UIStackView()
-    private let errorRow = ReaderSpeechErrorRow()
-    private let playerRow = ReaderPlayerBarView()
+    @IBOutlet private var contentStack: UIStackView!
+    @IBOutlet private var errorRow: ReaderSpeechErrorRow!
+    @IBOutlet private var playerRow: ReaderPlayerBarView!
     private var folioRow: ReaderFolioCompactView?
-    private let selectedActionsRow = ReaderSelectedActionsRow()
-    private let indicatorRow = ReaderPageIndicatorView()
+    @IBOutlet private var selectedActionsRow: ReaderSelectedActionsRow!
+    @IBOutlet private var indicatorRow: ReaderPageIndicatorView!
 
     var indicatorHeight: CGFloat { indicatorRow.isHidden ? 0 : indicatorRow.bounds.height }
     override init(frame: CGRect) {
         super.init(frame: frame)
-        translatesAutoresizingMaskIntoConstraints = false
-
-        contentStack.axis = .vertical
-        contentStack.spacing = 4
-        contentStack.translatesAutoresizingMaskIntoConstraints = false
-        addSubview(contentStack)
-        contentStack.addArrangedSubview(errorRow)
-        contentStack.addArrangedSubview(selectedActionsRow)
-        contentStack.addArrangedSubview(indicatorRow)
-
-        NSLayoutConstraint.activate([
-            contentStack.topAnchor.constraint(equalTo: topAnchor),
-            contentStack.leadingAnchor.constraint(equalTo: leadingAnchor),
-            contentStack.trailingAnchor.constraint(equalTo: trailingAnchor),
-            contentStack.bottomAnchor.constraint(equalTo: bottomAnchor),
-        ])
+        loadReaderComponentNib("ReaderBottomBarView", into: self)
     }
-
-    @available(*, unavailable)
-    required init?(coder: NSCoder) { fatalError("Programmatic UI only") }
+    required init?(coder: NSCoder) {
+        super.init(coder: coder)
+        loadReaderComponentNib("ReaderBottomBarView", into: self)
+    }
 
     func configure(state: ReaderBottomBarState) {
         isHidden = state.isHidden
@@ -3292,82 +3161,65 @@ final class ReaderBottomBarView: UIView {
 private final class ReaderFolioCompactView: UIView {
     private typealias Style = MargenTheme.Companion
 
-    private let art = MargiView(context: .listening)
-    private let titleLabel = UILabel()
-    private let statusLabel = UILabel()
-    private let playButton = UIButton(type: .system)
-    private let stopButton = UIButton(type: .system)
-    let expandButton = UIButton(type: .system)
-    private let row = UIStackView()
-    private let copy = UIStackView()
+    @IBOutlet private var artContainer: UIImageView!
+    private var art: MargiView!
+    @IBOutlet private var portrait: UIStackView!
+    @IBOutlet private var transport: UIStackView!
+    @IBOutlet private var titleLabel: UILabel!
+    @IBOutlet private var statusLabel: UILabel!
+    @IBOutlet private var playButton: UIButton!
+    @IBOutlet private var stopButton: UIButton!
+    @IBOutlet var expandButton: UIButton!
+    @IBOutlet private var row: UIStackView!
+    @IBOutlet private var copyStack: UIStackView!
     private var player: ReaderBottomBarState.PlayerState?
     private var folio: ReaderBottomBarState.Folio?
 
     override init(frame: CGRect) {
         super.init(frame: frame)
-        accessibilityIdentifier = "reader.folio.compact"
-        art.translatesAutoresizingMaskIntoConstraints = false
-        art.widthAnchor.constraint(equalToConstant: 42).isActive = true
-        art.heightAnchor.constraint(equalToConstant: 42).isActive = true
-        Style.Typography.style(titleLabel, as: .subheadline, weight: .bold)
-        Style.Typography.style(statusLabel, as: .caption1)
-        titleLabel.accessibilityIdentifier = "reader.folio.compact.title"
-        statusLabel.accessibilityIdentifier = "reader.audio.status"
-        statusLabel.textColor = Style.muted
-        copy.axis = .vertical
-        copy.spacing = 2
-        copy.addArrangedSubview(titleLabel)
-        copy.addArrangedSubview(statusLabel)
+        loadReaderComponentNib("ReaderFolioCompactView", into: self)
+        configureLoadedViews()
+    }
+    required init?(coder: NSCoder) {
+        super.init(coder: coder)
+        loadReaderComponentNib("ReaderFolioCompactView", into: self)
+        configureLoadedViews()
+    }
 
-        for button in [playButton, stopButton, expandButton] {
-            button.translatesAutoresizingMaskIntoConstraints = false
-            button.widthAnchor.constraint(equalToConstant: 44).isActive = true
-            button.heightAnchor.constraint(equalToConstant: 44).isActive = true
+    private func configureLoadedViews() {
+        accessibilityIdentifier = "reader.folio.compact"
+        artContainer.image = nil
+        art = MargiView(context: .listening)
+        art.translatesAutoresizingMaskIntoConstraints = false
+        artContainer.addSubview(art)
+        NSLayoutConstraint.activate([
+            art.topAnchor.constraint(equalTo: artContainer.topAnchor), art.leadingAnchor.constraint(equalTo: artContainer.leadingAnchor),
+            art.trailingAnchor.constraint(equalTo: artContainer.trailingAnchor), art.bottomAnchor.constraint(equalTo: artContainer.bottomAnchor),
+            art.widthAnchor.constraint(equalToConstant: 42), art.heightAnchor.constraint(equalToConstant: 42),
+        ])
+        Style.Typography.style(titleLabel, as: .subheadline, weight: .bold); Style.Typography.style(statusLabel, as: .caption1)
+        titleLabel.accessibilityIdentifier = "reader.folio.compact.title"; statusLabel.accessibilityIdentifier = "reader.audio.status"
+        statusLabel.textColor = Style.muted
+        portrait.alignment = .center; portrait.spacing = 7
+        transport.alignment = .center; transport.spacing = 0
+        row.spacing = 4; row.directionalLayoutMargins = .init(top: 5, leading: 8, bottom: 5, trailing: 8)
+        row.isLayoutMarginsRelativeArrangement = true
+        MargenTheme.Interface.card(row, fill: Style.surface, radius: 18)
+        playButton.backgroundColor = Style.marker; playButton.tintColor = Style.ink
+        stopButton.setImage(UIImage(systemName: "stop.fill"), for: .normal); stopButton.accessibilityLabel = "Detener"; stopButton.tintColor = Style.text
+        let glyph = UIImage(systemName: "chevron.up.2") ?? UIImage(systemName: "chevron.up")
+        expandButton.setImage(glyph?.withRenderingMode(.alwaysTemplate), for: .normal); expandButton.accessibilityLabel = "Abrir reproductor"
+        expandButton.accessibilityIdentifier = "reader.folio.expand"; expandButton.tintColor = Style.text
+        let controls: [UIButton] = [playButton, stopButton, expandButton]
+        for button in controls {
             button.layer.cornerRadius = 22
         }
-        playButton.backgroundColor = Style.marker
-        playButton.tintColor = Style.ink
-        stopButton.setImage(UIImage(systemName: "stop.fill"), for: .normal)
-        stopButton.accessibilityLabel = "Detener"
-        stopButton.tintColor = Style.text
-        let expandGlyph = UIImage(systemName: "chevron.up.2") ?? UIImage(systemName: "chevron.up")
-        expandButton.setImage(expandGlyph?.withRenderingMode(.alwaysTemplate), for: .normal)
-        expandButton.accessibilityLabel = "Abrir reproductor"
-        expandButton.accessibilityIdentifier = "reader.folio.expand"
-        expandButton.tintColor = Style.text
-
-        let transport = UIStackView(arrangedSubviews: [playButton, stopButton, expandButton])
-        transport.alignment = .center
-        transport.spacing = 0
-        let portrait = UIStackView(arrangedSubviews: [art, copy])
-        portrait.alignment = .center
-        portrait.spacing = 7
-        row.addArrangedSubview(portrait)
-        row.addArrangedSubview(transport)
-        row.spacing = 4
-        row.directionalLayoutMargins = .init(top: 5, leading: 8, bottom: 5, trailing: 8)
-        row.isLayoutMarginsRelativeArrangement = true
-        row.translatesAutoresizingMaskIntoConstraints = false
-        MargenTheme.Interface.card(row, fill: Style.surface, radius: 18)
-        addSubview(row)
-        NSLayoutConstraint.activate([
-            row.leadingAnchor.constraint(equalTo: safeAreaLayoutGuide.leadingAnchor, constant: 10),
-            row.trailingAnchor.constraint(equalTo: safeAreaLayoutGuide.trailingAnchor, constant: -10),
-            row.topAnchor.constraint(equalTo: topAnchor, constant: 4),
-            row.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -2).withFallbackPriority(),
-        ])
-
         playButton.addAction(UIAction { [weak self] _ in self?.player?.onPlayPause() }, for: .primaryActionTriggered)
         stopButton.addAction(UIAction { [weak self] _ in self?.player?.onStop() }, for: .primaryActionTriggered)
         expandButton.addAction(UIAction { [weak self] _ in self?.folio?.onExpand() }, for: .primaryActionTriggered)
         updateLayout()
-        registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (view: ReaderFolioCompactView, _) in
-            view.updateLayout()
-        }
+        registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (view: ReaderFolioCompactView, _) in view.updateLayout() }
     }
-
-    @available(*, unavailable)
-    required init?(coder: NSCoder) { fatalError("Programmatic UI only") }
 
     private func updateLayout() {
         let accessible = traitCollection.preferredContentSizeCategory.isAccessibilityCategory
@@ -3399,85 +3251,45 @@ private final class ReaderFolioCompactView: UIView {
 /// A failed request is its own state: what failed, the cause, and the next
 /// action. Cloud retries pass through the same explicit consent.
 final class ReaderSpeechErrorRow: UIView {
-    private let titleLabel: UILabel = {
-        let label = UILabel()
-        label.text = "No se pudo reproducir el audio"
-        label.textColor = MargenTheme.Companion.destructiveText
-        label.accessibilityIdentifier = "reader.audio.error.title"
-        label.numberOfLines = 0
-        label.font = MargenTheme.TabContent.font(.footnote, weight: .semibold)
-        label.adjustsFontForContentSizeCategory = true
-        return label
-    }()
-
-    private let messageLabel: UILabel = {
-        let label = UILabel()
-        label.font = MargenTheme.TabContent.font(.caption1)
-        label.textColor = MargenTheme.Companion.text
-        label.accessibilityIdentifier = "reader.audio.error.message"
-        label.numberOfLines = 0
-        label.adjustsFontForContentSizeCategory = true
-        return label
-    }()
-
-    private let retryButton = UIButton(type: .system)
-    private let closeButton = UIButton(type: .system)
-    private let actionsRow = UIStackView()
-
+    @IBOutlet private var titleLabel: UILabel!
+    @IBOutlet private var messageLabel: UILabel!
+    @IBOutlet private var icon: UIImageView!
+    @IBOutlet private var titleRow: UIStackView!
+    @IBOutlet private var retryButton: UIButton!
+    @IBOutlet private var closeButton: UIButton!
+    @IBOutlet private var actionsRow: UIStackView!
+    @IBOutlet private var stack: UIStackView!
     private static let retryActionID = UIAction.Identifier("ReaderSpeechErrorRow.retry")
     private static let closeActionID = UIAction.Identifier("ReaderSpeechErrorRow.close")
 
     override init(frame: CGRect) {
         super.init(frame: frame)
-
-        let icon = UIImageView(image: UIImage(systemName: "exclamationmark.triangle"))
-        icon.tintColor = MargenTheme.Companion.destructiveText
-        icon.contentMode = .center
-        icon.accessibilityElementsHidden = true
-        let titleRow = UIStackView(arrangedSubviews: [icon, titleLabel])
-        titleRow.axis = .horizontal
-        titleRow.spacing = 6
-        titleRow.alignment = .center
-
-        retryButton.setTitle("Reintentar", for: .normal)
-        retryButton.tintColor = MargenTheme.Companion.destructiveText
-        retryButton.titleLabel?.font = MargenTheme.TabContent.font(.footnote, weight: .semibold)
-        retryButton.titleLabel?.adjustsFontForContentSizeCategory = true
-        retryButton.contentHorizontalAlignment = .leading
-        closeButton.setTitle("Cerrar", for: .normal)
-        closeButton.tintColor = MargenTheme.Companion.text
-        closeButton.titleLabel?.font = MargenTheme.TabContent.font(.footnote)
-        closeButton.titleLabel?.adjustsFontForContentSizeCategory = true
-        closeButton.contentHorizontalAlignment = .leading
-        actionsRow.addArrangedSubview(retryButton)
-        actionsRow.addArrangedSubview(closeButton)
-        let stack = UIStackView(arrangedSubviews: [titleRow, messageLabel, actionsRow])
-        stack.axis = .vertical
-        stack.spacing = 6
-        stack.translatesAutoresizingMaskIntoConstraints = false
+        loadReaderComponentNib("ReaderSpeechErrorRow", into: self)
+        configureLoadedViews()
+    }
+    required init?(coder: NSCoder) {
+        super.init(coder: coder)
+        loadReaderComponentNib("ReaderSpeechErrorRow", into: self)
+        configureLoadedViews()
+    }
+    private func configureLoadedViews() {
+        titleLabel.text = "No se pudo reproducir el audio"; titleLabel.textColor = MargenTheme.Companion.destructiveText
+        titleLabel.accessibilityIdentifier = "reader.audio.error.title"; titleLabel.numberOfLines = 0
+        titleLabel.font = MargenTheme.TabContent.font(.footnote, weight: .semibold); titleLabel.adjustsFontForContentSizeCategory = true
+        messageLabel.font = MargenTheme.TabContent.font(.caption1); messageLabel.textColor = MargenTheme.Companion.text
+        messageLabel.accessibilityIdentifier = "reader.audio.error.message"; messageLabel.numberOfLines = 0; messageLabel.adjustsFontForContentSizeCategory = true
+        icon.image = UIImage(systemName: "exclamationmark.triangle"); icon.tintColor = MargenTheme.Companion.destructiveText
+        icon.contentMode = .center; icon.accessibilityElementsHidden = true
+        retryButton.setTitle("Reintentar", for: .normal); retryButton.tintColor = MargenTheme.Companion.destructiveText
+        retryButton.titleLabel?.font = MargenTheme.TabContent.font(.footnote, weight: .semibold); retryButton.titleLabel?.adjustsFontForContentSizeCategory = true
+        retryButton.contentHorizontalAlignment = .leading; closeButton.setTitle("Cerrar", for: .normal)
+        closeButton.tintColor = MargenTheme.Companion.text; closeButton.titleLabel?.font = MargenTheme.TabContent.font(.footnote)
+        closeButton.titleLabel?.adjustsFontForContentSizeCategory = true; closeButton.contentHorizontalAlignment = .leading
+        MargenTheme.Interface.card(stack, fill: MargenTheme.Companion.errorFill)
         stack.isLayoutMarginsRelativeArrangement = true
         stack.layoutMargins = UIEdgeInsets(top: 8, left: 16, bottom: 8, right: 16)
-        MargenTheme.Interface.card(stack, fill: MargenTheme.Companion.errorFill)
-        addSubview(stack)
-        updateActionsLayout()
-        registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (row: ReaderSpeechErrorRow, _) in
-            row.updateActionsLayout()
-        }
-
-        NSLayoutConstraint.activate([
-            stack.topAnchor.constraint(equalTo: topAnchor),
-            stack.bottomAnchor.constraint(equalTo: bottomAnchor).withFallbackPriority(),
-            stack.leadingAnchor.constraint(equalTo: safeAreaLayoutGuide.leadingAnchor, constant: 16),
-            stack.trailingAnchor.constraint(equalTo: safeAreaLayoutGuide.trailingAnchor, constant: -16),
-            icon.widthAnchor.constraint(equalToConstant: 16),
-            icon.heightAnchor.constraint(equalToConstant: 16),
-            retryButton.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).withFallbackPriority(),
-            closeButton.heightAnchor.constraint(greaterThanOrEqualToConstant: 44),
-        ])
+        updateActionsLayout(); registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (row: ReaderSpeechErrorRow, _) in row.updateActionsLayout() }
     }
-
-    @available(*, unavailable)
-    required init?(coder: NSCoder) { fatalError("Programmatic UI only") }
 
     private func updateActionsLayout() {
         let accessible = traitCollection.preferredContentSizeCategory.isAccessibilityCategory
@@ -3507,66 +3319,62 @@ final class ReaderSpeechErrorRow: UIView {
 /// The player bar: speed menu, elapsed and remaining time, ±15-second skips,
 /// the central play/pause circle, and stop.
 final class ReaderPlayerBarView: UIView {
-    private let speedButton = UIButton(type: .system)
-    private let elapsedLabel: UILabel = {
-        let label = UILabel()
-        label.font = MargenTheme.TabContent.font(.caption1, weight: .regular)
-        label.textColor = MargenTheme.Companion.transportDetail
-        label.adjustsFontForContentSizeCategory = true
-        return label
-    }()
-    private let skipBackButton = UIButton(type: .system)
-    private let playPauseButton = UIButton(type: .system)
-    private let skipForwardButton = UIButton(type: .system)
-    private let remainingLabel: UILabel = {
-        let label = UILabel()
-        label.font = MargenTheme.TabContent.font(.caption1, weight: .regular)
-        label.textColor = MargenTheme.Companion.transportDetail
-        label.adjustsFontForContentSizeCategory = true
-        return label
-    }()
-    private let stopButton = UIButton(type: .system)
-    private let statusLabel = UILabel()
-    private let timeline = UIStackView()
-    private let metadata = UIStackView()
-    private let details = UIStackView()
-    private let transport = UIStackView()
-    private let speedRow = UIStackView()
-    private let stack = UIStackView()
-    private lazy var elapsedWidth = elapsedLabel.widthAnchor.constraint(equalToConstant: 0)
-    private lazy var remainingWidth = remainingLabel.widthAnchor.constraint(equalToConstant: 0)
-    private lazy var speedWidth = speedButton.widthAnchor.constraint(equalToConstant: 44)
-    private var cardLeading: NSLayoutConstraint!
-    private var cardTrailing: NSLayoutConstraint!
+    @IBOutlet private var speedButton: UIButton!
+    @IBOutlet private var elapsedLabel: UILabel!
+    @IBOutlet private var skipBackButton: UIButton!
+    @IBOutlet private var playPauseButton: UIButton!
+    @IBOutlet private var skipForwardButton: UIButton!
+    @IBOutlet private var remainingLabel: UILabel!
+    @IBOutlet private var stopButton: UIButton!
+    @IBOutlet private var statusLabel: UILabel!
+    @IBOutlet private var timeline: UIStackView!
+    @IBOutlet private var timelineRow: UIView!
+    @IBOutlet private var metadata: UIStackView!
+    @IBOutlet private var details: UIStackView!
+    @IBOutlet private var transport: UIStackView!
+    @IBOutlet private var speedRow: UIStackView!
+    @IBOutlet private var stack: UIStackView!
+    @IBOutlet private var elapsedWidth: NSLayoutConstraint!
+    @IBOutlet private var remainingWidth: NSLayoutConstraint!
+    @IBOutlet private var speedWidth: NSLayoutConstraint!
+    @IBOutlet private var cardLeading: NSLayoutConstraint!
+    @IBOutlet private var cardTrailing: NSLayoutConstraint!
 
     private var state: ReaderBottomBarState.PlayerState?
     private var isFolioTransport = false
     private var playDiameter: CGFloat { isFolioTransport ? 64 : 48 }
-    private lazy var playWidth = playPauseButton.widthAnchor.constraint(equalToConstant: playDiameter)
-    private lazy var playHeight = playPauseButton.heightAnchor.constraint(equalToConstant: playDiameter)
+    @IBOutlet private var playWidth: NSLayoutConstraint!
+    @IBOutlet private var playHeight: NSLayoutConstraint!
 
     override init(frame: CGRect) {
         super.init(frame: frame)
+        loadReaderComponentNib("ReaderPlayerBarView", into: self)
+        configureLoadedViews()
+    }
 
+    required init?(coder: NSCoder) {
+        super.init(coder: coder)
+        loadReaderComponentNib("ReaderPlayerBarView", into: self)
+        configureLoadedViews()
+    }
+
+    private func configureLoadedViews() {
         speedButton.titleLabel?.font = MargenTheme.TabContent.font(.subheadline, weight: .semibold)
         speedButton.titleLabel?.adjustsFontForContentSizeCategory = true
         speedButton.showsMenuAsPrimaryAction = true
         speedButton.accessibilityLabel = "Velocidad de reproducción"
         speedButton.translatesAutoresizingMaskIntoConstraints = false
-        speedButton.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
         speedWidth.isActive = true
 
         elapsedLabel.accessibilityIdentifier = "reader.audio.elapsed"
         remainingLabel.accessibilityIdentifier = "reader.audio.remaining"
-        for label in [elapsedLabel, remainingLabel] { label.translatesAutoresizingMaskIntoConstraints = false }
         elapsedWidth.isActive = true
         remainingLabel.isHidden = true
+        remainingWidth.isActive = false
 
         skipBackButton.setImage(UIImage(systemName: "gobackward.15"), for: .normal)
         skipBackButton.accessibilityLabel = "Retroceder 15 segundos"
         skipBackButton.translatesAutoresizingMaskIntoConstraints = false
-        skipBackButton.heightAnchor.constraint(equalToConstant: 44).isActive = true
-        skipBackButton.widthAnchor.constraint(equalToConstant: 44).isActive = true
 
         playPauseButton.tintColor = MargenTheme.Companion.ink
         playPauseButton.accessibilityLabel = "Pausar"
@@ -3577,16 +3385,13 @@ final class ReaderPlayerBarView: UIView {
         skipForwardButton.setImage(UIImage(systemName: "goforward.15"), for: .normal)
         skipForwardButton.accessibilityLabel = "Avanzar 15 segundos"
         skipForwardButton.translatesAutoresizingMaskIntoConstraints = false
-        skipForwardButton.heightAnchor.constraint(equalToConstant: 44).isActive = true
-        skipForwardButton.widthAnchor.constraint(equalToConstant: 44).isActive = true
 
         stopButton.setImage(UIImage(systemName: "xmark"), for: .normal)
         stopButton.accessibilityLabel = "Detener"
         stopButton.translatesAutoresizingMaskIntoConstraints = false
-        stopButton.heightAnchor.constraint(equalToConstant: 44).isActive = true
-        stopButton.widthAnchor.constraint(equalToConstant: 44).isActive = true
 
-        for button in [skipBackButton, skipForwardButton, stopButton] {
+        let transportButtons: [UIButton] = [skipBackButton, skipForwardButton, stopButton]
+        for button in transportButtons {
             button.tintColor = MargenTheme.Companion.transportDetail
         }
         MargenTheme.TabContent.style(statusLabel, as: .caption1, weight: .bold)
@@ -3594,49 +3399,28 @@ final class ReaderPlayerBarView: UIView {
         statusLabel.accessibilityIdentifier = "reader.audio.status"
         statusLabel.lineBreakMode = .byWordWrapping
         statusLabel.setContentHuggingPriority(.defaultLow, for: .horizontal)
-        for view in [elapsedLabel, remainingLabel] {
-            timeline.addArrangedSubview(view)
+        let timeLabels: [UILabel] = [elapsedLabel, remainingLabel]
+        for label in timeLabels {
+            label.font = MargenTheme.TabContent.font(.caption1, weight: .regular)
+            label.textColor = MargenTheme.Companion.transportDetail
+            label.adjustsFontForContentSizeCategory = true
+            label.translatesAutoresizingMaskIntoConstraints = false
         }
-        let timelineRow = UIView()
-        timeline.translatesAutoresizingMaskIntoConstraints = false
-        timeline.translatesAutoresizingMaskIntoConstraints = false
-        timelineRow.addSubview(timeline)
-        NSLayoutConstraint.activate([
-            timeline.leadingAnchor.constraint(equalTo: timelineRow.leadingAnchor),
-            timeline.trailingAnchor.constraint(lessThanOrEqualTo: timelineRow.trailingAnchor),
-            timeline.topAnchor.constraint(equalTo: timelineRow.topAnchor),
-            timeline.bottomAnchor.constraint(equalTo: timelineRow.bottomAnchor),
-        ])
         timeline.alignment = .center
         timeline.spacing = 8
-        metadata.addArrangedSubview(timelineRow)
         metadata.axis = .vertical
         metadata.spacing = 2
-        for button in [skipBackButton, playPauseButton, skipForwardButton, stopButton] {
-            transport.addArrangedSubview(button)
-        }
         transport.alignment = .center
         transport.distribution = .equalSpacing
         transport.spacing = 4
-        details.addArrangedSubview(metadata)
-        details.addArrangedSubview(speedButton)
         details.alignment = .center
         details.spacing = 8
         speedRow.alignment = .center
-        speedRow.addArrangedSubview(UIView())
         speedRow.isHidden = true
-
-        stack.addArrangedSubview(details)
-        stack.addArrangedSubview(speedRow)
-        stack.addArrangedSubview(transport)
         stack.axis = .vertical
-        stack.translatesAutoresizingMaskIntoConstraints = false
         stack.isLayoutMarginsRelativeArrangement = true
         stack.directionalLayoutMargins = NSDirectionalEdgeInsets(top: 3, leading: 14, bottom: 8, trailing: 14)
         MargenTheme.Interface.card(stack, fill: MargenTheme.Companion.transport, radius: 20)
-        addSubview(stack)
-
-        metadata.insertArrangedSubview(statusLabel, at: 0)
         registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (player: ReaderPlayerBarView, _) in
             player.setNeedsLayout()
         }
@@ -3644,24 +3428,14 @@ final class ReaderPlayerBarView: UIView {
         playPauseButton.layer.cornerRadius = 24
         playPauseButton.layer.masksToBounds = true
 
-        cardLeading = stack.leadingAnchor.constraint(equalTo: safeAreaLayoutGuide.leadingAnchor, constant: 16)
-        cardTrailing = stack.trailingAnchor.constraint(equalTo: safeAreaLayoutGuide.trailingAnchor, constant: -16)
-        NSLayoutConstraint.activate([
-            stack.topAnchor.constraint(equalTo: topAnchor, constant: 6),
-            stack.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -2).withFallbackPriority(),
-            cardLeading, cardTrailing,
-        ])
-
         skipBackButton.addAction(UIAction { [weak self] _ in self?.state?.onSkipBack() }, for: .primaryActionTriggered)
         playPauseButton.addAction(UIAction { [weak self] _ in self?.state?.onPlayPause() }, for: .primaryActionTriggered)
         skipForwardButton.addAction(UIAction { [weak self] _ in self?.state?.onSkipForward() }, for: .primaryActionTriggered)
         stopButton.addAction(UIAction { [weak self] _ in self?.state?.onStop() }, for: .primaryActionTriggered)
     }
 
-    @available(*, unavailable)
-    required init?(coder: NSCoder) { fatalError("Programmatic UI only") }
-
     override func layoutSubviews() {
+        guard stack != nil else { super.layoutSubviews(); return }
         let width = safeAreaLayoutGuide.layoutFrame.width
         if width > 0 { updateMetadataLayout(width: width) }
         super.layoutSubviews()
@@ -3678,7 +3452,8 @@ final class ReaderPlayerBarView: UIView {
         statusLabel.textColor = style.text
         elapsedLabel.textColor = style.muted
         remainingLabel.textColor = style.muted
-        for button in [skipBackButton, skipForwardButton, stopButton] { button.tintColor = style.text }
+        let transportButtons: [UIButton] = [skipBackButton, skipForwardButton, stopButton]
+        for button in transportButtons { button.tintColor = style.text }
     }
 
     private func updateMetadataLayout(width: CGFloat) {
@@ -3736,7 +3511,7 @@ final class ReaderPlayerBarView: UIView {
         let statusWidth = statusLabel.sizeThatFits(CGSize(
             width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude
         )).width
-        let statusStack = accessible || statusWidth > metadataWidth ? stack : metadata
+        let statusStack: UIStackView = accessible || statusWidth > metadataWidth ? stack : metadata
         arrange(statusLabel, in: statusStack, at: 0)
         arrange(stopButton, in: stopByClocks ? timeline : transport, at: stopByClocks ? 2 : 3)
         if speedButton.superview !== speedStack {
@@ -3832,71 +3607,46 @@ final class ReaderPlayerBarView: UIView {
 /// The selected block's actions while reading in pages: they sit with the
 /// page indicator instead of pushing text out of the fixed page.
 final class ReaderSelectedActionsRow: UIView {
-    private let snippetLabel: UILabel = {
-        let label = UILabel()
-        label.font = MargenTheme.TabContent.font(.caption1)
-        label.textColor = .secondaryLabel
-        label.numberOfLines = 1
-        label.adjustsFontForContentSizeCategory = true
-        return label
-    }()
-    private let listenButton = UIButton(type: .system)
-    let understandButton = UIButton(type: .system)
+    @IBOutlet private var snippetLabel: UILabel!
+    @IBOutlet private var listenButton: UIButton!
+    @IBOutlet var understandButton: UIButton!
+    @IBOutlet private var buttonsStack: UIStackView!
+    @IBOutlet private var stack: UIStackView!
     private var actions: SelectedBlockActions?
 
     override init(frame: CGRect) {
         super.init(frame: frame)
+        loadReaderComponentNib("ReaderSelectedActionsRow", into: self)
+        configureLoadedViews()
+    }
+    required init?(coder: NSCoder) {
+        super.init(coder: coder)
+        loadReaderComponentNib("ReaderSelectedActionsRow", into: self)
+        configureLoadedViews()
+    }
 
-        listenButton.configuration = MargenTheme.Interface.action(
-            "Escuchar", symbol: "speaker.wave.2", fill: MargenTheme.Companion.inset, foreground: MargenTheme.Companion.text
-        )
-        listenButton.accessibilityLabel = "Escuchar este fragmento"
-        listenButton.accessibilityHint = "Elige la voz del iPhone o Deepgram"
-        understandButton.configuration = MargenTheme.Interface.action(
-            "Entender", symbol: "text.bubble", fill: MargenTheme.Companion.selection, foreground: MargenTheme.Companion.text
-        )
+    private func configureLoadedViews() {
+        snippetLabel.font = MargenTheme.TabContent.font(.caption1); snippetLabel.textColor = .secondaryLabel
+        snippetLabel.numberOfLines = 1; snippetLabel.adjustsFontForContentSizeCategory = true
+        snippetLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        snippetLabel.setContentHuggingPriority(.defaultLow, for: .horizontal)
+        listenButton.configuration = MargenTheme.Interface.action("Escuchar", symbol: "speaker.wave.2", fill: MargenTheme.Companion.inset, foreground: MargenTheme.Companion.text)
+        listenButton.accessibilityLabel = "Escuchar este fragmento"; listenButton.accessibilityHint = "Elige la voz del iPhone o Deepgram"
+        understandButton.configuration = MargenTheme.Interface.action("Entender", symbol: "text.bubble", fill: MargenTheme.Companion.selection, foreground: MargenTheme.Companion.text)
         understandButton.accessibilityLabel = "Entender este fragmento"
-        understandButton.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
-        let buttons = UIStackView(arrangedSubviews: [listenButton, understandButton])
-        buttons.distribution = .fillEqually
-        buttons.spacing = 8
-        registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (row: ReaderSelectedActionsRow, _) in
-            let stacked = row.traitCollection.preferredContentSizeCategory.isAccessibilityCategory
-            buttons.axis = stacked ? .vertical : .horizontal
-            buttons.distribution = stacked ? .fill : .fillEqually
-        }
-        let stack = UIStackView(arrangedSubviews: [snippetLabel, buttons])
-        stack.axis = .vertical
-        stack.spacing = 6
-        stack.translatesAutoresizingMaskIntoConstraints = false
         stack.isLayoutMarginsRelativeArrangement = true
         stack.layoutMargins = UIEdgeInsets(top: 6, left: 16, bottom: 6, right: 16)
-        addSubview(stack)
-
+        registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (row: ReaderSelectedActionsRow, _) in
+            let stacked = row.traitCollection.preferredContentSizeCategory.isAccessibilityCategory
+            row.buttonsStack.axis = stacked ? .vertical : .horizontal; row.buttonsStack.distribution = stacked ? .fill : .fillEqually
+        }
         listenButton.menu = UIMenu(children: [
-            UIAction(title: "Voz del iPhone", image: UIImage(systemName: "speaker.wave.2")) { [weak self] _ in
-                self?.actions?.onListenDevice()
-            },
-            UIAction(title: "Deepgram (nube)", image: UIImage(systemName: "waveform")) { [weak self] _ in
-                self?.actions?.onListenCloud()
-            },
+            UIAction(title: "Voz del iPhone", image: UIImage(systemName: "speaker.wave.2")) { [weak self] _ in self?.actions?.onListenDevice() },
+            UIAction(title: "Deepgram (nube)", image: UIImage(systemName: "waveform")) { [weak self] _ in self?.actions?.onListenCloud() },
         ])
         listenButton.showsMenuAsPrimaryAction = true
         understandButton.addAction(UIAction { [weak self] _ in self?.actions?.onUnderstand() }, for: .primaryActionTriggered)
-
-        NSLayoutConstraint.activate([
-            stack.topAnchor.constraint(equalTo: topAnchor),
-            stack.bottomAnchor.constraint(equalTo: bottomAnchor).withFallbackPriority(),
-            stack.leadingAnchor.constraint(equalTo: leadingAnchor),
-            stack.trailingAnchor.constraint(equalTo: trailingAnchor),
-            listenButton.heightAnchor.constraint(greaterThanOrEqualToConstant: 44),
-        ])
-        snippetLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-        snippetLabel.setContentHuggingPriority(.defaultLow, for: .horizontal)
     }
-
-    @available(*, unavailable)
-    required init?(coder: NSCoder) { fatalError("Programmatic UI only") }
 
     func configure(_ actions: SelectedBlockActions) {
         self.actions = actions
@@ -3924,64 +3674,32 @@ final class ReaderSelectedActionsRow: UIView {
 
 /// Section cue and page position for the paginated mode.
 final class ReaderPageIndicatorView: UIView {
-    private let cueIcon = UIImageView()
-    private let stack = UIStackView()
-    private let cueRow = UIStackView()
-    private let cueLabel: UILabel = {
-        let label = UILabel()
-        label.numberOfLines = 2
-        label.font = MargenTheme.TabContent.font(.caption1)
-        label.textColor = UIColor.secondaryLabel
-        label.adjustsFontForContentSizeCategory = true
-        return label
-    }()
-    private let pageLabel: UILabel = {
-        let label = UILabel()
-        label.numberOfLines = 0
-        label.font = MargenTheme.TabContent.font(.caption1, weight: .semibold)
-        label.textColor = UIColor.label
-        label.adjustsFontForContentSizeCategory = true
-        return label
-    }()
+    @IBOutlet private var cueIcon: UIImageView!
+    @IBOutlet private var stack: UIStackView!
+    @IBOutlet private var cueRow: UIStackView!
+    @IBOutlet private var cueLabel: UILabel!
+    @IBOutlet private var pageLabel: UILabel!
 
     override init(frame: CGRect) {
         super.init(frame: frame)
-
-        cueIcon.contentMode = .center
-        cueIcon.tintColor = UIColor.secondaryLabel
-        cueIcon.accessibilityElementsHidden = true
-
-        cueRow.addArrangedSubview(cueIcon)
-        cueRow.addArrangedSubview(cueLabel)
-        cueRow.alignment = .center
-        cueRow.spacing = 8
-        stack.addArrangedSubview(cueRow)
-        stack.addArrangedSubview(pageLabel)
-        pageLabel.textAlignment = .natural
-        stack.axis = .horizontal
-        stack.alignment = .center
-        stack.spacing = 8
-        stack.translatesAutoresizingMaskIntoConstraints = false
+        loadReaderComponentNib("ReaderPageIndicatorView", into: self)
+        configureLoadedViews()
+    }
+    required init?(coder: NSCoder) {
+        super.init(coder: coder)
+        loadReaderComponentNib("ReaderPageIndicatorView", into: self)
+        configureLoadedViews()
+    }
+    private func configureLoadedViews() {
+        cueIcon.contentMode = .center; cueIcon.tintColor = UIColor.secondaryLabel; cueIcon.accessibilityElementsHidden = true
+        cueLabel.numberOfLines = 2; cueLabel.font = MargenTheme.TabContent.font(.caption1); cueLabel.textColor = UIColor.secondaryLabel; cueLabel.adjustsFontForContentSizeCategory = true
+        pageLabel.numberOfLines = 0; pageLabel.font = MargenTheme.TabContent.font(.caption1, weight: .semibold); pageLabel.textColor = UIColor.label; pageLabel.adjustsFontForContentSizeCategory = true; pageLabel.textAlignment = .natural
+        pageLabel.setContentHuggingPriority(.required, for: .horizontal); pageLabel.setContentCompressionResistancePriority(.required, for: .horizontal)
+        cueLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         stack.isLayoutMarginsRelativeArrangement = true
         stack.layoutMargins = UIEdgeInsets(top: 8, left: 16, bottom: 8, right: 16)
-        addSubview(stack)
-
-        pageLabel.setContentHuggingPriority(.required, for: .horizontal)
-        pageLabel.setContentCompressionResistancePriority(.required, for: .horizontal)
-        cueLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-
-        NSLayoutConstraint.activate([
-            stack.topAnchor.constraint(equalTo: topAnchor),
-            stack.bottomAnchor.constraint(equalTo: bottomAnchor).withFallbackPriority(),
-            stack.leadingAnchor.constraint(equalTo: leadingAnchor),
-            stack.trailingAnchor.constraint(equalTo: trailingAnchor),
-            cueIcon.widthAnchor.constraint(equalToConstant: 18).withFallbackPriority(),
-        ])
         updateArrangement()
     }
-
-    @available(*, unavailable)
-    required init?(coder: NSCoder) { fatalError("Programmatic UI only") }
 
     override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
         super.traitCollectionDidChange(previousTraitCollection)
@@ -3989,6 +3707,7 @@ final class ReaderPageIndicatorView: UIView {
     }
 
     private func updateArrangement() {
+        guard let stack, let pageLabel else { return }
         let accessibilitySize = traitCollection.preferredContentSizeCategory.isAccessibilityCategory
         stack.axis = accessibilitySize ? .vertical : .horizontal
         stack.alignment = accessibilitySize ? .fill : .center

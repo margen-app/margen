@@ -24,31 +24,55 @@ final class ScannedPagesViewController: UIViewController {
     private var phase: Phase = .ready
     private var task: Task<Void, Never>?
 
-    private let scrollView = UIScrollView()
-    private let contentStack = UIStackView()
-    private let readyView = UIView()
-    private let workingView = UIView()
-    private let previewView = UIView()
-    private let savingView = UIView()
-    private let failedView = UIView()
-    private let workingScene = MargiSectionScene(context: .scanning)
-    private let workingProgress = UIProgressView(progressViewStyle: .default)
-    private let workingLabel = UILabel()
-    private let previewStack = UIStackView()
-    private let failedLabel = UILabel()
+    @IBOutlet private var contentStack: UIStackView!
+    @IBOutlet private var readyView: UIView!
+    @IBOutlet private var workingView: UIView!
+    @IBOutlet private var previewView: UIStackView!
+    @IBOutlet private var savingView: UIStackView!
+    @IBOutlet private var failedView: UIStackView!
+    @IBOutlet private var readyScene: MargiSectionScene!
+    @IBOutlet private var workingScene: MargiSectionScene!
+    @IBOutlet private var previewScene: MargiSectionScene!
+    @IBOutlet private var failedScene: MargiSectionScene!
+    @IBOutlet private var workingProgress: UIProgressView!
+    @IBOutlet private var workingLabel: UILabel!
+    @IBOutlet private var previewWarning: UIStackView!
+    @IBOutlet private var previewActions: UIStackView!
+    @IBOutlet private var savingSpinner: UIActivityIndicatorView!
+    @IBOutlet private var savingLabel: UILabel!
+    @IBOutlet private var readyNote: UILabel!
+    @IBOutlet private var readyWarning: UIStackView!
+    @IBOutlet private var readyWarningIcon: UIImageView!
+    @IBOutlet private var readyWarningLabel: UILabel!
+    @IBOutlet private var recognizeButton: UIButton!
+    @IBOutlet private var cancelButton: UIButton!
+    @IBOutlet private var saveButton: UIButton!
+    @IBOutlet private var discardButton: UIButton!
+    @IBOutlet private var retryButton: UIButton!
+    @IBOutlet private var closeButton: UIButton!
+    @IBOutlet private var failedIcon: UIImageView!
+    @IBOutlet private var previewWarningIcon: UIImageView!
+    @IBOutlet private var previewWarningLabel: UILabel!
+    @IBOutlet private var failedLabel: UILabel!
     private var phaseWidthConstraints: [NSLayoutConstraint] = []
 
-    init(documentID: UUID, pdfURL: URL, pages: [Int], context: NSManagedObjectContext) {
+    static func instantiate(documentID: UUID, pdfURL: URL, pages: [Int], context: NSManagedObjectContext) -> ScannedPagesViewController {
+        let storyboard = UIStoryboard(name: "OCR", bundle: .main)
+        return storyboard.instantiateViewController(identifier: "ScannedPagesViewController") { coder in
+            ScannedPagesViewController(coder: coder, documentID: documentID, pdfURL: pdfURL, pages: pages, context: context)
+        }
+    }
+
+    private init?(coder: NSCoder, documentID: UUID, pdfURL: URL, pages: [Int], context: NSManagedObjectContext) {
         self.documentID = documentID
         self.pdfURL = pdfURL
         self.pages = pages
         self.context = context
-        super.init(nibName: nil, bundle: nil)
+        super.init(coder: coder)
         title = "Reconocer páginas"
     }
 
-    @available(*, unavailable)
-    required init?(coder: NSCoder) { fatalError("Programmatic UI only") }
+    required init?(coder: NSCoder) { return nil }
 
     deinit {
         task?.cancel()
@@ -56,13 +80,8 @@ final class ScannedPagesViewController: UIViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        navigationItem.rightBarButtonItem = UIBarButtonItem(title: "Cerrar", primaryAction: UIAction { [weak self] _ in
-            guard let self else { return }
-            self.task?.cancel()
-            self.dismiss(animated: true)
-        })
         PageToolStyle.styleNavigation(navigationItem)
-        buildLayout()
+        configureStoryboardLayout()
         render()
     }
 
@@ -73,7 +92,7 @@ final class ScannedPagesViewController: UIViewController {
         }
     }
 
-    private func buildLayout() {
+    private func configureStoryboardLayout() {
         view.backgroundColor = PageToolStyle.canvas
         workingProgress.progressTintColor = PageToolStyle.olive
         workingProgress.trackTintColor = PageToolStyle.inset
@@ -81,141 +100,91 @@ final class ScannedPagesViewController: UIViewController {
         MargenTheme.TabContent.style(workingLabel, as: .subheadline, weight: .semibold)
         MargenTheme.TabContent.style(failedLabel, as: .subheadline)
         failedLabel.textColor = PageToolStyle.destructiveText
-
-        scrollView.alwaysBounceVertical = true
-        scrollView.translatesAutoresizingMaskIntoConstraints = false
-        view.addSubview(scrollView)
-
-        contentStack.axis = .vertical
-        contentStack.alignment = .fill
-        contentStack.spacing = 16
-        contentStack.translatesAutoresizingMaskIntoConstraints = false
-        scrollView.addSubview(contentStack)
-
-        // A page of recognized text is often taller than the phone, so the
-        // preview must scroll to keep "Guardar texto" reachable. The guide
-        // width is pinned to the frame to avoid sideways scrolling.
-        let preferredWidth = contentStack.widthAnchor.constraint(
-            equalTo: scrollView.frameLayoutGuide.widthAnchor,
-            constant: -44
-        )
-        preferredWidth.priority = UILayoutPriority(999)
-
-        NSLayoutConstraint.activate([
-            scrollView.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
-            scrollView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
-            scrollView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-            scrollView.bottomAnchor.constraint(equalTo: view.bottomAnchor),
-
-            scrollView.contentLayoutGuide.widthAnchor.constraint(equalTo: scrollView.frameLayoutGuide.widthAnchor),
-            contentStack.topAnchor.constraint(equalTo: scrollView.contentLayoutGuide.topAnchor, constant: 22),
-            contentStack.bottomAnchor.constraint(equalTo: scrollView.contentLayoutGuide.bottomAnchor, constant: -22),
-            contentStack.centerXAnchor.constraint(equalTo: scrollView.frameLayoutGuide.centerXAnchor),
-            contentStack.widthAnchor.constraint(lessThanOrEqualToConstant: 620),
-            preferredWidth,
-        ])
+        savingLabel.textColor = PageToolStyle.muted
+        MargenTheme.TabContent.style(savingLabel, as: .footnote)
+        styleIcon(failedIcon, symbol: "exclamationmark.circle", color: PageToolStyle.destructiveText)
+        styleIcon(readyWarningIcon, symbol: "exclamationmark.triangle", color: PageToolStyle.warningText)
+        MargenTheme.TabContent.style(readyNote, as: .footnote)
+        readyNote.textColor = PageToolStyle.muted
+        savingLabel.text = "Guardando el texto reconocido…"
+        let warnings: [(UIStackView, UILabel)] = [(readyWarning, readyWarningLabel), (previewWarning, previewWarningLabel)]
+        for (row, label) in warnings {
+            MargenTheme.TabContent.style(label, as: .footnote)
+            label.textColor = PageToolStyle.warningText
+            row.isLayoutMarginsRelativeArrangement = true
+            row.directionalLayoutMargins = NSDirectionalEdgeInsets(top: 11, leading: 12, bottom: 11, trailing: 12)
+            MargenTheme.Interface.card(row, fill: PageToolStyle.warningFill, radius: 14)
+        }
+        styleIcon(previewWarningIcon, symbol: "exclamationmark.triangle", color: PageToolStyle.warningText)
+        for (button, title, prominent, destructive, symbol) in [
+            (recognizeButton, "Reconocer texto", true, false, "text.viewfinder"),
+            (cancelButton, "Cancelar", false, false, nil),
+            (saveButton, "Guardar texto", true, false, nil),
+            (discardButton, "Descartar", false, true, nil),
+            (retryButton, "Reintentar", false, false, nil),
+            (closeButton, "Cerrar", false, false, nil),
+        ] as [(UIButton, String, Bool, Bool, String?)] {
+            styleButton(button, title: title, prominent: prominent, destructive: destructive, symbol: symbol)
+            button.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
+        }
     }
 
     private func render() {
         NSLayoutConstraint.deactivate(phaseWidthConstraints)
         phaseWidthConstraints.removeAll()
-        contentStack.arrangedSubviews.forEach {
-            contentStack.removeArrangedSubview($0)
-            $0.removeFromSuperview()
+        savingSpinner.stopAnimating()
+        contentStack.arrangedSubviews.forEach { view in
+            contentStack.removeArrangedSubview(view)
+            view.removeFromSuperview()
         }
-
+        let current: UIView
         switch phase {
-        case .ready:
-            contentStack.addArrangedSubview(readyContent())
-        case let .working(done, total):
-            contentStack.addArrangedSubview(workingContent(done: done, total: total))
-        case let .preview(results):
-            contentStack.addArrangedSubview(previewContent(results))
+        case .ready: current = readyStoryboardContent()
+        case let .working(done, total): current = workingStoryboardContent(done: done, total: total)
+        case let .preview(results): current = previewStoryboardContent(results)
         case .saving:
-            let spinner = UIActivityIndicatorView(style: .medium)
-            spinner.startAnimating()
-            let label = noteLabel("Guardando el texto reconocido…")
-            let row = UIStackView(arrangedSubviews: [spinner, label])
-            row.axis = .horizontal
-            row.spacing = 8
-            contentStack.addArrangedSubview(row)
-        case let .failed(message):
-            contentStack.addArrangedSubview(failedContent(message))
+            savingSpinner.startAnimating()
+            current = savingView
+        case let .failed(message): current = failedStoryboardContent(message)
         }
-
-        // Phase content must share an ancestor with contentStack before activating widths.
+        contentStack.addArrangedSubview(current)
         NSLayoutConstraint.activate(phaseWidthConstraints)
     }
 
     // MARK: - Phases
 
-    private func readyContent() -> UIView {
-        let stack = UIStackView()
-        stack.axis = .vertical
-        stack.alignment = .fill
-        stack.spacing = 14
-
+    private func readyStoryboardContent() -> UIView {
         let list = pages.map { String($0 + 1) }.joined(separator: ", ")
         let detail = pages.count == 1 ? "Página pendiente: \(list)" : "Páginas pendientes: \(list)"
-        stack.addArrangedSubview(scanScene(
-            "Reconocimiento en el dispositivo", detail: detail, context: .scanning
-        ))
-
-        stack.addArrangedSubview(noteLabel(
-            "El iPhone reconoce el texto sin conexión. Las imágenes se quedan en el dispositivo."
-        ))
-        let recognize = prominentButton("Reconocer texto") { [weak self] in self?.recognize() }
-        recognize.configuration?.image = UIImage(systemName: "text.viewfinder")
-        recognize.heightAnchor.constraint(greaterThanOrEqualToConstant: 50).isActive = true
-        stack.addArrangedSubview(recognize)
-        stack.addArrangedSubview(warning("El reconocimiento puede contener errores. Revisa el resultado antes de guardar."))
-        return stack
+        readyScene.update(title: "Reconocimiento en el dispositivo", detail: detail, context: .scanning, fill: PageToolStyle.inset)
+        readyNote.text = "El iPhone reconoce el texto sin conexión. Las imágenes se quedan en el dispositivo."
+        readyWarningLabel.text = "El reconocimiento puede contener errores. Revisa el resultado antes de guardar."
+        phaseWidthConstraints += [readyScene.widthAnchor.constraint(equalTo: contentStack.widthAnchor), readyNote.widthAnchor.constraint(lessThanOrEqualTo: contentStack.widthAnchor), readyWarning.widthAnchor.constraint(equalTo: contentStack.widthAnchor), recognizeButton.widthAnchor.constraint(lessThanOrEqualTo: contentStack.widthAnchor)]
+        return readyView
     }
 
-    private func workingContent(done: Int, total: Int) -> UIView {
-        let stack = UIStackView()
-        stack.axis = .vertical
-        stack.alignment = .leading
-        stack.spacing = 12
-
-        workingProgress.setProgress(
-            total > 0 ? Float(done) / Float(max(total, 1)) : 0,
-            animated: !UIAccessibility.isReduceMotionEnabled
-        )
+    private func workingStoryboardContent(done: Int, total: Int) -> UIView {
+        workingProgress.setProgress(total > 0 ? Float(done) / Float(max(total, 1)) : 0, animated: !UIAccessibility.isReduceMotionEnabled)
         workingScene.update(title: "Reconociendo el texto…", detail: nil, context: .scanning, fill: PageToolStyle.inset)
-        stack.addArrangedSubview(workingScene)
-        phaseWidthConstraints.append(workingScene.widthAnchor.constraint(equalTo: contentStack.widthAnchor))
-        workingLabel.text = total == 1 ? "Reconociendo la página…"
-            : "Página \(min(done + 1, total)) de \(total)…"
-        phaseWidthConstraints.append(workingProgress.widthAnchor.constraint(equalTo: contentStack.widthAnchor))
-        stack.addArrangedSubview(workingProgress)
-        stack.addArrangedSubview(workingLabel)
-        stack.addArrangedSubview(borderButton("Cancelar", destructive: false) { [weak self] in
-            guard let self else { return }
-            self.task?.cancel()
-            self.task = nil
-            self.phase = .ready
-            self.render()
-        })
-        return stack
+        workingLabel.text = total == 1 ? "Reconociendo la página…" : "Página \(min(done + 1, total)) de \(total)…"
+        phaseWidthConstraints += [workingScene.widthAnchor.constraint(equalTo: contentStack.widthAnchor), workingProgress.widthAnchor.constraint(equalTo: contentStack.widthAnchor), workingLabel.widthAnchor.constraint(lessThanOrEqualTo: contentStack.widthAnchor), cancelButton.widthAnchor.constraint(lessThanOrEqualTo: contentStack.widthAnchor)]
+        return workingView
     }
 
-    private func previewContent(_ results: [Int: [String]]) -> UIView {
-        let stack = UIStackView()
-        stack.axis = .vertical
-        stack.alignment = .leading
-        stack.spacing = 16
-
-        stack.addArrangedSubview(scanScene(
-            "Texto reconocido", detail: "Vista previa",
-            context: .reviewResult(hasMistakes: false), fill: PageToolStyle.successFill
-        ))
+    private func previewStoryboardContent(_ results: [Int: [String]]) -> UIView {
+        for view in previewView.arrangedSubviews where view !== previewScene && view !== previewWarning && view !== previewActions {
+            previewView.removeArrangedSubview(view)
+            view.removeFromSuperview()
+        }
+        previewScene.update(title: "Texto reconocido", detail: "Vista previa", context: .reviewResult(hasMistakes: false), fill: PageToolStyle.successFill)
+        previewWarningLabel.text = "Revisa el texto antes de añadirlo al documento."
+        phaseWidthConstraints += [previewScene.widthAnchor.constraint(equalTo: previewView.widthAnchor), previewWarning.widthAnchor.constraint(equalTo: previewView.widthAnchor), contentsWidthLimit(for: saveButton), contentsWidthLimit(for: discardButton)]
+        var insertion = previewView.arrangedSubviews.firstIndex(where: { $0 === previewWarning }) ?? previewView.arrangedSubviews.count
         for page in results.keys.sorted() {
             let column = UIStackView()
             column.axis = .vertical
             column.alignment = .leading
             column.spacing = 6
-
             let title = UILabel()
             title.text = "Página \(page + 1)"
             title.font = MargenTheme.TabContent.font(.caption1, weight: .semibold)
@@ -223,63 +192,51 @@ final class ScannedPagesViewController: UIViewController {
             title.accessibilityTraits = .header
             title.adjustsFontForContentSizeCategory = true
             column.addArrangedSubview(title)
-
-            for paragraph in results[page] ?? [] {
-                column.addArrangedSubview(serifLabel(paragraph))
-            }
-            stack.addArrangedSubview(column)
+            for paragraph in results[page] ?? [] { column.addArrangedSubview(serifLabel(paragraph)) }
+            previewView.insertArrangedSubview(column, at: insertion)
+            phaseWidthConstraints.append(column.widthAnchor.constraint(equalTo: previewView.widthAnchor))
+            insertion += 1
         }
-
         let silentPages = pages.filter { (results[$0] ?? []).isEmpty }
         if !silentPages.isEmpty {
             let list = silentPages.map { String($0 + 1) }.joined(separator: ", ")
-            stack.addArrangedSubview(noteLabel(silentPages.count == 1
-                ? "Página sin texto reconocido: \(list)" : "Páginas sin texto reconocido: \(list)"))
+            let note = noteLabel(silentPages.count == 1 ? "Página sin texto reconocido: \(list)" : "Páginas sin texto reconocido: \(list)")
+            previewView.insertArrangedSubview(note, at: insertion)
+            phaseWidthConstraints.append(note.widthAnchor.constraint(lessThanOrEqualTo: previewView.widthAnchor))
         }
-
-        stack.addArrangedSubview(warning("Revisa el texto antes de añadirlo al documento."))
-        let actions = UIStackView()
-        actions.axis = .vertical
-        actions.spacing = MargenTheme.Spacing.l
-        actions.addArrangedSubview(prominentButton("Guardar texto") { [weak self] in
-            self?.save(results)
-        })
-        actions.addArrangedSubview(borderButton("Descartar", destructive: true) { [weak self] in
-            self?.phase = .ready
-            self?.render()
-        })
-        stack.addArrangedSubview(actions)
-        return stack
+        return previewView
     }
 
-    private func failedContent(_ message: String) -> UIView {
-        let stack = UIStackView()
-        stack.axis = .vertical
-        stack.alignment = .leading
-        stack.spacing = 12
-
-        stack.addArrangedSubview(scanScene(
-            "Revisa el reconocimiento", context: .reviewResult(hasMistakes: true), fill: PageToolStyle.warningFill
-        ))
+    private func failedStoryboardContent(_ message: String) -> UIView {
+        failedScene.update(title: "Revisa el reconocimiento", detail: nil, context: .reviewResult(hasMistakes: true), fill: PageToolStyle.warningFill)
         failedLabel.text = message
-        let row = UIStackView(arrangedSubviews: [icon("exclamationmark.circle", 14, PageToolStyle.destructiveText), failedLabel])
-        row.axis = .horizontal
-        row.alignment = .top
-        row.spacing = 6
-        stack.addArrangedSubview(row)
-        phaseWidthConstraints.append(failedLabel.widthAnchor.constraint(
-            lessThanOrEqualTo: contentStack.widthAnchor, constant: -22
-        ))
-        stack.addArrangedSubview(borderButton("Reintentar", destructive: false) { [weak self] in self?.recognize() })
-        stack.addArrangedSubview(borderButton("Cerrar", destructive: false) { [weak self] in
-            self?.dismiss(animated: true)
-        })
-        return stack
+        phaseWidthConstraints += [failedScene.widthAnchor.constraint(equalTo: failedView.widthAnchor), failedLabel.widthAnchor.constraint(lessThanOrEqualTo: failedView.widthAnchor, constant: -22), contentsWidthLimit(for: retryButton), contentsWidthLimit(for: closeButton)]
+        return failedView
+    }
+
+    private func contentsWidthLimit(for control: UIView) -> NSLayoutConstraint {
+        control.widthAnchor.constraint(lessThanOrEqualTo: contentStack.widthAnchor)
     }
 
     // MARK: - Actions
 
-    private func recognize() {
+    @IBAction private func closeOCR() {
+        task?.cancel()
+        dismiss(animated: true)
+    }
+
+    @IBAction private func cancelRecognition() {
+        task?.cancel(); task = nil; phase = .ready; render()
+    }
+
+    @IBAction private func savePreview() {
+        guard case let .preview(results) = phase else { return }
+        save(results)
+    }
+
+    @IBAction private func discardPreview() { phase = .ready; render() }
+    @IBAction private func closeFailure() { dismiss(animated: true) }
+    @IBAction private func recognize() {
         task?.cancel()
         guard !pages.isEmpty else { return }
         phase = .working(done: 0, total: pages.count)
@@ -346,33 +303,6 @@ final class ScannedPagesViewController: UIViewController {
 
     // MARK: - Builders
 
-    private func warning(_ message: String) -> UIView {
-        let label = UILabel()
-        MargenTheme.TabContent.style(label, as: .footnote)
-        label.text = message
-        label.textColor = PageToolStyle.warningText
-        let row = UIStackView(arrangedSubviews: [
-            icon("exclamationmark.triangle", 14, PageToolStyle.warningText), label,
-        ])
-        row.alignment = .top
-        row.spacing = 8
-        row.isLayoutMarginsRelativeArrangement = true
-        row.directionalLayoutMargins = NSDirectionalEdgeInsets(top: 11, leading: 12, bottom: 11, trailing: 12)
-        MargenTheme.Interface.card(row, fill: PageToolStyle.warningFill, radius: 14)
-        phaseWidthConstraints.append(row.widthAnchor.constraint(equalTo: contentStack.widthAnchor))
-        return row
-    }
-
-    private func scanScene(
-        _ title: String, detail: String? = nil,
-        context: MargiContext, fill: UIColor? = nil
-    ) -> MargiSectionScene {
-        let scene = MargiSectionScene(context: context)
-        scene.update(title: title, detail: detail, context: context, fill: fill ?? PageToolStyle.inset)
-        phaseWidthConstraints.append(scene.widthAnchor.constraint(equalTo: contentStack.widthAnchor))
-        return scene
-    }
-
     private func noteLabel(_ text: String, style: UIFont.TextStyle = .footnote) -> UILabel {
         let label = UILabel()
         label.text = text
@@ -405,39 +335,18 @@ final class ScannedPagesViewController: UIViewController {
         return view
     }
 
-    private func icon(_ symbol: String, _ size: CGFloat, _ color: UIColor) -> UIImageView {
-        let view = UIImageView(image: UIImage(
-            systemName: symbol,
-            withConfiguration: UIImage.SymbolConfiguration(pointSize: size)
-        ))
+    private func styleIcon(_ view: UIImageView, symbol: String, color: UIColor) {
+        view.image = UIImage(systemName: symbol, withConfiguration: UIImage.SymbolConfiguration(pointSize: 14))
         view.tintColor = color
         view.contentMode = .center
         view.accessibilityElementsHidden = true
-        return view
     }
 
-    private func prominentButton(_ title: String, action: @escaping () -> Void) -> UIButton {
-        let button = UIButton(type: .system)
-        button.configuration = MargenTheme.Interface.action(
-            title, fill: PageToolStyle.marker, foreground: PageToolStyle.ink
-        )
-        phaseWidthConstraints.append(button.widthAnchor.constraint(lessThanOrEqualTo: contentStack.widthAnchor))
-        button.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
-        button.addAction(UIAction { _ in action() }, for: .primaryActionTriggered)
-        return button
+    private func styleButton(_ button: UIButton, title: String, prominent: Bool = false, destructive: Bool = false, symbol: String? = nil) {
+        button.setTitle(nil, for: .normal)
+        button.backgroundColor = .clear
+        button.configuration = MargenTheme.Interface.action(title, fill: prominent ? PageToolStyle.marker : PageToolStyle.inset, foreground: prominent ? PageToolStyle.ink : (destructive ? PageToolStyle.destructiveText : PageToolStyle.text))
+        if let symbol { button.configuration?.image = UIImage(systemName: symbol) }
     }
 
-    private func borderButton(_ title: String, destructive: Bool, action: @escaping () -> Void) -> UIButton {
-        let button = UIButton(type: .system)
-        button.configuration = MargenTheme.Interface.action(
-            title, fill: PageToolStyle.inset,
-            foreground: destructive ? PageToolStyle.destructiveText : PageToolStyle.text
-        )
-        phaseWidthConstraints.append(button.widthAnchor.constraint(lessThanOrEqualTo: contentStack.widthAnchor))
-        button.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
-        button.addAction(UIAction { _ in action() }, for: .primaryActionTriggered)
-        return button
-    }
 }
-
-/// One rendered PDF page in a zoomable, pannable preview sheet.

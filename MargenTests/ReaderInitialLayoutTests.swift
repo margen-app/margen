@@ -949,7 +949,7 @@ final class ReaderInitialLayoutTests: XCTestCase {
         client: ReaderAPI = ReaderAPI(),
         from source: UIViewController? = nil
     ) throws -> ReaderViewController {
-        let reader = ReaderViewController(documentID: documentID, client: client)
+        let reader = ReaderViewController.instantiate(documentID: documentID, client: client)
         reader.hidesBottomBarWhenPushed = true
         let navigation = UINavigationController(rootViewController: source ?? reader)
 

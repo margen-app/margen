@@ -71,6 +71,11 @@ V8_2 = {"MargenOffline-v8-2-" + suffix for suffix in (
 V8_3 = {f"MargenOffline-v8-3-{screen}-{appearance}"
         for screen in ("umbral", "historial", "estante", "navegacion", "folio")
         for appearance in ("claro", "oscuro")}
+IMPORT_STORYBOARD = {f"MargenOffline-importacion-{screen}-{variant}"
+                     for screen in ("opciones", "progreso")
+                     for variant in ("claro", "oscuro", "texto-grande")} | {
+    "MargenOffline-importacion-opciones-texto-grande-acciones",
+}
 DIAGNOSTIC_MODES = {"reader-regressions", "reader-experience"}
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 CAPTURE_CAPTION = re.compile(
@@ -214,10 +219,10 @@ def expected_evidence(mode):
     if mode == "ocr":
         return {OCR}
     if mode == "visual":
-        return INTEGRATED | V5 | V5_1 | V5_2 | V5_3 | V6 | V6_1 | V6_2 | V7 | V8 | V8_1_NARRATION | V8_1_REPASO | V8_2 | V8_3
+        return INTEGRATED | V5 | V5_1 | V5_2 | V5_3 | V6 | V6_1 | V6_2 | V7 | V8 | V8_1_NARRATION | V8_1_REPASO | V8_2 | V8_3 | IMPORT_STORYBOARD
     if mode == "inspect":
         return HANDOFF | INTEGRATED
-    return HANDOFF | INTEGRATED | V5 | V5_1 | V5_2 | V5_3 | V6 | V6_1 | V6_2 | V7 | V8 | V8_1_NARRATION | V8_1_REPASO | V8_2 | V8_3
+    return HANDOFF | INTEGRATED | V5 | V5_1 | V5_2 | V5_3 | V6 | V6_1 | V6_2 | V7 | V8 | V8_1_NARRATION | V8_1_REPASO | V8_2 | V8_3 | IMPORT_STORYBOARD
 
 
 def main():

@@ -1,0 +1,287 @@
+{
+  "status": "local_implementation_static_review_complete_native_pending",
+  "base": "d3a3abad93c93ed1e93a2505f9d9fe3aa6144385",
+  "native_status": {
+    "build_executed": false,
+    "xctest_executed": false,
+    "visual_comparison_executed": false,
+    "mac_link": "reachable; approval-required; thread handoff required before execution"
+  },
+  "final_static_audit": {
+    "base": "d3a3abad93c93ed1e93a2505f9d9fe3aa6144385",
+    "mode": "static_only",
+    "native_build_run": false,
+    "xctest_run": false,
+    "visual_comparison_run": false,
+    "interfaces": [
+      {
+        "resource": "Ajustes.storyboard",
+        "ids": 83,
+        "outlets": 16,
+        "actions": 3,
+        "resource_registration_count": 1
+      },
+      {
+        "resource": "Audio.storyboard",
+        "ids": 80,
+        "outlets": 21,
+        "actions": 6,
+        "resource_registration_count": 1
+      },
+      {
+        "resource": "AyudaIA.storyboard",
+        "ids": 172,
+        "outlets": 50,
+        "actions": 10,
+        "resource_registration_count": 1
+      },
+      {
+        "resource": "Biblioteca.storyboard",
+        "ids": 63,
+        "outlets": 14,
+        "actions": 2,
+        "resource_registration_count": 1
+      },
+      {
+        "resource": "Cuenta.storyboard",
+        "ids": 77,
+        "outlets": 21,
+        "actions": 2,
+        "resource_registration_count": 1
+      },
+      {
+        "resource": "Inicio.storyboard",
+        "ids": 78,
+        "outlets": 23,
+        "actions": 6,
+        "resource_registration_count": 1
+      },
+      {
+        "resource": "Lector.storyboard",
+        "ids": 57,
+        "outlets": 13,
+        "actions": 2,
+        "resource_registration_count": 1
+      },
+      {
+        "resource": "Main.storyboard",
+        "ids": 63,
+        "outlets": 6,
+        "actions": 0,
+        "resource_registration_count": 1
+      },
+      {
+        "resource": "OCR.storyboard",
+        "ids": 158,
+        "outlets": 50,
+        "actions": 7,
+        "resource_registration_count": 1
+      },
+      {
+        "resource": "Repaso.storyboard",
+        "ids": 57,
+        "outlets": 13,
+        "actions": 1,
+        "resource_registration_count": 1
+      },
+      {
+        "resource": "LaunchOverlayView.xib",
+        "ids": 17,
+        "outlets": 2,
+        "actions": 0,
+        "resource_registration_count": 1
+      },
+      {
+        "resource": "LibraryDocumentCell.xib",
+        "ids": 49,
+        "outlets": 11,
+        "actions": 2,
+        "resource_registration_count": 1
+      },
+      {
+        "resource": "ReaderBottomBarView.xib",
+        "ids": 18,
+        "outlets": 5,
+        "actions": 0,
+        "resource_registration_count": 1
+      },
+      {
+        "resource": "ReaderFolioCompactView.xib",
+        "ids": 37,
+        "outlets": 10,
+        "actions": 0,
+        "resource_registration_count": 1
+      },
+      {
+        "resource": "ReaderFooterView.xib",
+        "ids": 51,
+        "outlets": 18,
+        "actions": 0,
+        "resource_registration_count": 1
+      },
+      {
+        "resource": "ReaderPageIndicatorView.xib",
+        "ids": 19,
+        "outlets": 5,
+        "actions": 0,
+        "resource_registration_count": 1
+      },
+      {
+        "resource": "ReaderPlayerBarView.xib",
+        "ids": 63,
+        "outlets": 22,
+        "actions": 0,
+        "resource_registration_count": 1
+      },
+      {
+        "resource": "ReaderSelectedActionsRow.xib",
+        "ids": 20,
+        "outlets": 5,
+        "actions": 0,
+        "resource_registration_count": 1
+      },
+      {
+        "resource": "ReaderSpeechErrorRow.xib",
+        "ids": 29,
+        "outlets": 8,
+        "actions": 0,
+        "resource_registration_count": 1
+      },
+      {
+        "resource": "SelectionActionsBar.xib",
+        "ids": 33,
+        "outlets": 7,
+        "actions": 0,
+        "resource_registration_count": 1
+      }
+    ],
+    "logic_bodies_identical": [
+      "ParagraphHelpViewController.selectTool",
+      "ParagraphHelpViewController.layoutExplanationConsent",
+      "ParagraphHelpViewController.renderSectionContent",
+      "ParagraphHelpViewController.renderActionRow",
+      "ParagraphHelpViewController.renderHintContent",
+      "ParagraphHelpViewController.renderClaroContent",
+      "ParagraphHelpViewController.renderExplainContent",
+      "ParagraphHelpViewController.requestWithConsent",
+      "ParagraphHelpViewController.perform",
+      "ParagraphHelpViewController.expandForEditor",
+      "ParagraphHelpViewController.scrollToSection",
+      "ParagraphHelpViewController.consentChanged",
+      "ParagraphHelpViewController.updateExplanationForm",
+      "ParagraphHelpViewController.submitExplanation",
+      "ScannedPagesViewController.recognize",
+      "ScannedPagesViewController.save",
+      "ScannedPagesViewController.noteLabel",
+      "ScannedPagesViewController.serifLabel"
+    ],
+    "audio_state_projection_identical": true,
+    "existing_tests_only_factory_replacements": {
+      "TabGeometryTests.swift": 17,
+      "ReaderInitialLayoutTests.swift": 1,
+      "ReaderFlowTests.swift": 2,
+      "RepasoViewTests.swift": 1,
+      "MainStoryboardTests.swift": 1
+    },
+    "factory_test_call_replacements": 22,
+    "new_native_test": "MainStoryboardTests.testToolStoryboardsBindActionsToTheirInjectedControllers (not run)",
+    "original_main_scenes_preserved": 9,
+    "decode_and_tab_controller_code_preserved": true,
+    "protected_files_byte_identical": 103,
+    "collaborator_extractions_unchanged_and_registered": 8,
+    "diff_check_exit_code": 0,
+    "storyboard_count": 10,
+    "xib_count": 10,
+    "checked_at": "2026-12-15T23:28:45.496523+00:00"
+  },
+  "reader_component_audit": {
+    "mode": "static only",
+    "native_run": false,
+    "components": [
+      {
+        "class": "ReaderFooterView",
+        "owner_outlets_resolved": 18,
+        "resource_registration_count": 1,
+        "ids_unique": 51,
+        "plain_root_and_subviews_schema": true
+      },
+      {
+        "class": "ReaderBottomBarView",
+        "owner_outlets_resolved": 5,
+        "resource_registration_count": 1,
+        "ids_unique": 18,
+        "plain_root_and_subviews_schema": true
+      },
+      {
+        "class": "ReaderFolioCompactView",
+        "owner_outlets_resolved": 10,
+        "resource_registration_count": 1,
+        "ids_unique": 37,
+        "plain_root_and_subviews_schema": true
+      },
+      {
+        "class": "ReaderSpeechErrorRow",
+        "owner_outlets_resolved": 8,
+        "resource_registration_count": 1,
+        "ids_unique": 29,
+        "plain_root_and_subviews_schema": true
+      },
+      {
+        "class": "ReaderPlayerBarView",
+        "owner_outlets_resolved": 22,
+        "resource_registration_count": 1,
+        "ids_unique": 63,
+        "plain_root_and_subviews_schema": true
+      },
+      {
+        "class": "ReaderSelectedActionsRow",
+        "owner_outlets_resolved": 5,
+        "resource_registration_count": 1,
+        "ids_unique": 20,
+        "plain_root_and_subviews_schema": true
+      },
+      {
+        "class": "ReaderPageIndicatorView",
+        "owner_outlets_resolved": 5,
+        "resource_registration_count": 1,
+        "ids_unique": 19,
+        "plain_root_and_subviews_schema": true
+      }
+    ],
+    "logic_bodies_preserved": [
+      "ReaderFooterView.configure",
+      "ReaderBottomBarView.configure",
+      "ReaderBottomBarView.updatePlayback",
+      "ReaderBottomBarView.playListeningGesture",
+      "ReaderBottomBarView.stopListeningGesture",
+      "ReaderBottomBarView.setSelectedActions",
+      "ReaderFolioCompactView.updateLayout",
+      "ReaderFolioCompactView.configure",
+      "ReaderFolioCompactView.playListeningGesture",
+      "ReaderFolioCompactView.stopListeningGesture",
+      "ReaderSpeechErrorRow.updateActionsLayout",
+      "ReaderSpeechErrorRow.configure",
+      "ReaderPlayerBarView.updateMetadataLayout",
+      "ReaderPlayerBarView.timeWidth",
+      "ReaderPlayerBarView.arrange",
+      "ReaderPlayerBarView.configure",
+      "ReaderPlayerBarView.updatePlayback",
+      "ReaderPlayerBarView.speedLabel",
+      "ReaderPlayerBarView.timeLabel",
+      "ReaderSelectedActionsRow.configure",
+      "ReaderPageIndicatorView.traitCollectionDidChange",
+      "ReaderPageIndicatorView.configure"
+    ],
+    "nested_component_load_graph_acyclic": true,
+    "pre_outlet_lifecycle_guards": [
+      "ReaderPlayerBarView.layoutSubviews",
+      "ReaderPageIndicatorView.updateArrangement"
+    ],
+    "reader_scene_outlets_resolved": 13,
+    "legacy_reader_mount_removed": true,
+    "existing_test_assertions_preserved": true,
+    "diff_check_exit_code": 0,
+    "checked_at": "2026-12-15T23:28:44.989853+00:00"
+  },
+  "git_commit_or_publication_performed": false
+}
