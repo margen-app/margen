@@ -43,6 +43,7 @@ final class PDFPageImageViewController: UIViewController, UIScrollViewDelegate {
         super.viewDidLoad()
         view.backgroundColor = PageToolStyle.inset
         PageToolStyle.styleNavigation(navigationItem)
+        closeButton.accessibilityLabel = "Cerrar vista previa"
         navigationItem.rightBarButtonItem = closeButton
 
         scrollView.minimumZoomScale = 1

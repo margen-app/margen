@@ -15,7 +15,6 @@
                 <outlet property="table" destination="mgn-xib-010" id="mgn-xib-013" />
                 <outlet property="tablePreviewBottom" destination="mgn-xib-017" id="mgn-xib-018" />
                 <outlet property="emptyState" destination="mgn-xib-019" id="mgn-xib-033" />
-                <outlet property="closeButton" destination="close-BookSearchViewController-button" id="close-BookSearchViewController-outlet" />
             </connections>
         </placeholder>
         <placeholder placeholderIdentifier="IBFirstResponder" id="-2" customClass="UIResponder" />
@@ -93,11 +92,6 @@
                 <constraint firstItem="mgn-xib-019" firstAttribute="trailing" secondItem="mgn-xib-010" secondAttribute="trailing" id="mgn-xib-023" />
             </constraints>
         </view>
-        <barButtonItem title="Cerrar" id="close-BookSearchViewController-button">
-            <connections>
-                <action selector="closeSearch" destination="-1" id="close-BookSearchViewController-action" />
-            </connections>
-        </barButtonItem>
     </objects>
     <resources>
         <image name="magnifyingglass" width="128" height="96" catalog="system" />

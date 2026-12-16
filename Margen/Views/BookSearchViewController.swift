@@ -16,7 +16,6 @@ final class BookSearchViewController: UIViewController, UISearchBarDelegate, UIT
     private let context: NSManagedObjectContext
     var onJump: ((UUID, NSRange) -> Void)?
 
-    @IBOutlet private var closeButton: UIBarButtonItem!
     @IBOutlet private var searchBar: UISearchBar!
     @IBOutlet private var table: UITableView!
     @IBOutlet private var emptyState: ReaderListEmptyStateView!
@@ -57,7 +56,6 @@ final class BookSearchViewController: UIViewController, UISearchBarDelegate, UIT
     override func viewDidLoad() {
         super.viewDidLoad()
         navigationItem.largeTitleDisplayMode = .never
-        navigationItem.rightBarButtonItem = closeButton
         view.backgroundColor = MargenTheme.Companion.canvas
         MargenTheme.Companion.styleNavigation(navigationItem)
 
@@ -83,8 +81,6 @@ final class BookSearchViewController: UIViewController, UISearchBarDelegate, UIT
             search(for: "")
         }
     }
-
-    @IBAction private func closeSearch() { dismiss(animated: true) }
 
     func searchBarSearchButtonClicked(_ searchBar: UISearchBar) {
         searchBar.resignFirstResponder()

@@ -86,18 +86,12 @@
                         </constraints>
                     </view>
                     <navigationItem key="navigationItem" title="Buscar en el libro" id="close-BookSearchViewController-nav">
-                        <barButtonItem title="Cerrar" id="close-BookSearchViewController-button" key="rightBarButtonItem">
-                            <connections>
-                                <action selector="closeSearch" destination="villa-4-controller" id="close-BookSearchViewController-action" />
-                            </connections>
-                        </barButtonItem>
-                    </navigationItem>
+                        </navigationItem>
                     <connections>
                         <outlet property="searchBar" destination="villa-4-mgn-xib-004" id="villa-4-mgn-xib-005" />
                         <outlet property="table" destination="villa-4-mgn-xib-010" id="villa-4-mgn-xib-013" />
                         <outlet property="tablePreviewBottom" destination="villa-4-mgn-xib-017" id="villa-4-mgn-xib-018" />
                         <outlet property="emptyState" destination="villa-4-mgn-xib-019" id="villa-4-mgn-xib-033" />
-                        <outlet property="closeButton" destination="close-BookSearchViewController-button" id="close-BookSearchViewController-outlet" />
                     </connections>
                 </viewController>
                 <placeholder placeholderIdentifier="IBFirstResponder" id="villa-4-responder" customClass="UIResponder" sceneMemberID="firstResponder" />
