@@ -5,6 +5,7 @@
         <deployment identifier="iOS" />
         <plugIn identifier="com.apple.InterfaceBuilder.IBCocoaTouchPlugin" version="23085" />
         <capability name="documents saved in the Xcode 8 format" minToolsVersion="8.0" />
+        <capability name="Safe area layout guides" minToolsVersion="9.0" />
     </dependencies>
     <scenes>
         <scene sceneID="main-tab-scene">
@@ -116,10 +117,76 @@
             </objects>
             <point key="canvasLocation" x="920" y="860" />
         </scene>
+        <scene sceneID="root-container-scene">
+            <objects>
+                <viewController storyboardIdentifier="RootContainerViewController" customClass="RootContainerViewController" customModule="Margen" customModuleProvider="target" id="root-container-vc" sceneMemberID="viewController">
+                    <view key="view" contentMode="scaleToFill" id="root-container-view">
+                        <rect key="frame" x="0" y="0" width="393" height="852" />
+                        <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES" />
+                        <subviews>
+                            <view contentMode="scaleToFill" translatesAutoresizingMaskIntoConstraints="NO" userLabel="Contenido principal" id="root-content-host">
+                                <rect key="frame" x="0" y="0" width="393" height="852" />
+                            </view>
+                            <stackView hidden="YES" opaque="NO" axis="vertical" alignment="center" spacing="12" translatesAutoresizingMaskIntoConstraints="NO" userLabel="Biblioteca no disponible" id="root-unavailable-stack">
+                                <rect key="frame" x="24" y="350" width="345" height="152" />
+                                <subviews>
+                                    <imageView opaque="NO" contentMode="center" image="externaldrive.badge.exclamationmark" catalog="system" translatesAutoresizingMaskIntoConstraints="NO" id="root-unavailable-icon">
+                                        <rect key="frame" x="150" y="0" width="45" height="44" />
+                                        <constraints>
+                                            <constraint firstAttribute="height" constant="44" id="root-unavailable-icon-height" />
+                                        </constraints>
+                                    </imageView>
+                                    <label opaque="NO" text="No se pudo abrir la biblioteca" textAlignment="center" numberOfLines="0" adjustsFontForContentSizeCategory="YES" translatesAutoresizingMaskIntoConstraints="NO" id="root-unavailable-title">
+                                        <rect key="frame" x="0" y="56" width="345" height="48" />
+                                        <fontDescription key="fontDescription" type="system" weight="semibold" pointSize="20" />
+                                    </label>
+                                    <label opaque="NO" text="El contenido local no está disponible." textAlignment="center" numberOfLines="0" adjustsFontForContentSizeCategory="YES" translatesAutoresizingMaskIntoConstraints="NO" id="root-unavailable-message">
+                                        <rect key="frame" x="0" y="116" width="345" height="36" />
+                                        <fontDescription key="fontDescription" type="system" pointSize="17" />
+                                    </label>
+                                </subviews>
+                            </stackView>
+                            <view contentMode="scaleToFill" translatesAutoresizingMaskIntoConstraints="NO" userLabel="Lanzamiento · LaunchOverlayView.xib" customClass="LaunchOverlayView" customModule="Margen" customModuleProvider="target" id="root-launch-overlay">
+                                <rect key="frame" x="0" y="0" width="393" height="852" />
+                            </view>
+                        </subviews>
+                        <color key="backgroundColor" systemColor="systemBackgroundColor" />
+                        <viewLayoutGuide key="safeArea" id="root-container-safe" />
+                        <constraints>
+                            <constraint firstItem="root-content-host" firstAttribute="top" secondItem="root-container-view" secondAttribute="top" id="root-host-top" />
+                            <constraint firstItem="root-content-host" firstAttribute="leading" secondItem="root-container-view" secondAttribute="leading" id="root-host-leading" />
+                            <constraint firstItem="root-content-host" firstAttribute="trailing" secondItem="root-container-view" secondAttribute="trailing" id="root-host-trailing" />
+                            <constraint firstItem="root-content-host" firstAttribute="bottom" secondItem="root-container-view" secondAttribute="bottom" id="root-host-bottom" />
+                            <constraint firstItem="root-unavailable-stack" firstAttribute="leading" secondItem="root-container-view" secondAttribute="leading" constant="24" id="root-error-leading" />
+                            <constraint firstItem="root-unavailable-stack" firstAttribute="trailing" secondItem="root-container-view" secondAttribute="trailing" constant="-24" id="root-error-trailing" />
+                            <constraint firstItem="root-unavailable-stack" firstAttribute="centerY" secondItem="root-container-view" secondAttribute="centerY" id="root-error-center" />
+                            <constraint firstItem="root-launch-overlay" firstAttribute="top" secondItem="root-container-view" secondAttribute="top" id="root-launch-top" />
+                            <constraint firstItem="root-launch-overlay" firstAttribute="leading" secondItem="root-container-view" secondAttribute="leading" id="root-launch-leading" />
+                            <constraint firstItem="root-launch-overlay" firstAttribute="trailing" secondItem="root-container-view" secondAttribute="trailing" id="root-launch-trailing" />
+                            <constraint firstItem="root-launch-overlay" firstAttribute="bottom" secondItem="root-container-view" secondAttribute="bottom" id="root-launch-bottom" />
+                        </constraints>
+                    </view>
+                    <connections>
+                        <outlet property="contentHost" destination="root-content-host" id="root-outlet-host" />
+                        <outlet property="launchOverlay" destination="root-launch-overlay" id="root-outlet-launch" />
+                        <outlet property="unavailableStack" destination="root-unavailable-stack" id="root-outlet-error" />
+                        <outlet property="unavailableIcon" destination="root-unavailable-icon" id="root-outlet-icon" />
+                        <outlet property="unavailableTitle" destination="root-unavailable-title" id="root-outlet-title" />
+                        <outlet property="unavailableMessage" destination="root-unavailable-message" id="root-outlet-message" />
+                    </connections>
+                </viewController>
+                <placeholder placeholderIdentifier="IBFirstResponder" id="root-container-first" userLabel="First Responder" customClass="UIResponder" sceneMemberID="firstResponder" />
+            </objects>
+            <point key="canvasLocation" x="-1390" y="28" />
+        </scene>
     </scenes>
     <resources>
         <image name="house" catalog="system" width="128" height="128" />
         <image name="books.vertical" catalog="system" width="128" height="128" />
         <image name="checkmark.square" catalog="system" width="128" height="128" />
+        <image name="externaldrive.badge.exclamationmark" catalog="system" width="128" height="128" />
+        <systemColor name="systemBackgroundColor">
+            <color white="1" alpha="1" colorSpace="custom" customColorSpace="genericGamma22GrayColorSpace" />
+        </systemColor>
     </resources>
 </document>
