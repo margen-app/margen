@@ -1,0 +1,105 @@
+<?xml version='1.0' encoding='utf-8'?>
+<document type="com.apple.InterfaceBuilder3.CocoaTouch.XIB" version="3.0" toolsVersion="23094" targetRuntime="iOS.CocoaTouch" propertyAccessControl="none" useAutolayout="YES" useTraitCollections="YES" useSafeAreas="YES" colorMatched="YES">
+    <device id="retina6_12" orientation="portrait" appearance="light" />
+    <dependencies>
+        <deployment identifier="iOS" />
+        <plugIn identifier="com.apple.InterfaceBuilder.IBCocoaTouchPlugin" version="23085" />
+        <capability name="Safe area layout guides" minToolsVersion="9.0" />
+    </dependencies>
+    <objects>
+        <placeholder placeholderIdentifier="IBFilesOwner" id="-1" userLabel="File's Owner" customClass="SelectionActionsBar" customModule="Margen">
+            <connections>
+                <outlet property="highlightButton" destination="selection-highlightButton" id="selection-outlet-highlightButton" />
+                <outlet property="removeButton" destination="selection-removeButton" id="selection-outlet-removeButton" />
+                <outlet property="noteButton" destination="selection-noteButton" id="selection-outlet-noteButton" />
+                <outlet property="listenButton" destination="selection-listenButton" id="selection-outlet-listenButton" />
+                <outlet property="closeButton" destination="selection-closeButton" id="selection-outlet-closeButton" />
+                <outlet property="understandButton" destination="selection-understandButton" id="selection-outlet-understandButton" />
+                <outlet property="utilityButton" destination="selection-utilityButton" id="selection-outlet-utilityButton" />
+            </connections>
+        </placeholder>
+        <placeholder placeholderIdentifier="IBFirstResponder" id="-2" userLabel="First Responder" customClass="UIResponder" />
+        <view contentMode="scaleToFill" id="SelectionActionsBar-root">
+            <rect key="frame" x="0" y="0" width="393" height="148" />
+            <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES" />
+            <subviews>
+                <stackView opaque="NO" axis="vertical" spacing="4" layoutMarginsRelativeArrangement="YES" translatesAutoresizingMaskIntoConstraints="NO" id="selection-stack">
+                    <rect key="frame" x="0" y="0" width="393" height="148" />
+                    <edgeInsets key="layoutMargins" top="4" left="12" bottom="4" right="12" />
+                    <subviews>
+                        <stackView opaque="NO" distribution="fillEqually" spacing="4" translatesAutoresizingMaskIntoConstraints="NO" id="selection-row-0">
+                            <rect key="frame" x="12" y="4" width="369" height="44" />
+                            <subviews>
+                                <button buttonType="system" translatesAutoresizingMaskIntoConstraints="NO" id="selection-highlightButton">
+                                    <rect key="frame" x="0.0" y="0" width="119.0" height="44" />
+                                    <state key="normal" title="Resaltar" />
+                                    <constraints>
+                                        <constraint firstAttribute="height" relation="greaterThanOrEqual" constant="44" id="selection-min-highlightButton" />
+                                    </constraints>
+                                </button>
+                                <button buttonType="system" translatesAutoresizingMaskIntoConstraints="NO" id="selection-removeButton">
+                                    <rect key="frame" x="123.0" y="0" width="119.0" height="44" />
+                                    <state key="normal" title="Quitar" />
+                                    <constraints>
+                                        <constraint firstAttribute="height" relation="greaterThanOrEqual" constant="44" id="selection-min-removeButton" />
+                                    </constraints>
+                                </button>
+                                <button buttonType="system" translatesAutoresizingMaskIntoConstraints="NO" id="selection-noteButton">
+                                    <rect key="frame" x="246.0" y="0" width="119.0" height="44" />
+                                    <state key="normal" title="Nota" />
+                                    <constraints>
+                                        <constraint firstAttribute="height" relation="greaterThanOrEqual" constant="44" id="selection-min-noteButton" />
+                                    </constraints>
+                                </button>
+                            </subviews>
+                        </stackView>
+                        <stackView opaque="NO" distribution="fillEqually" spacing="4" translatesAutoresizingMaskIntoConstraints="NO" id="selection-row-1">
+                            <rect key="frame" x="12" y="52" width="369" height="44" />
+                            <subviews>
+                                <button buttonType="system" translatesAutoresizingMaskIntoConstraints="NO" id="selection-listenButton">
+                                    <rect key="frame" x="0.0" y="0" width="180.5" height="44" />
+                                    <state key="normal" title="Escuchar" />
+                                    <constraints>
+                                        <constraint firstAttribute="height" relation="greaterThanOrEqual" constant="44" id="selection-min-listenButton" />
+                                    </constraints>
+                                </button>
+                                <button buttonType="system" translatesAutoresizingMaskIntoConstraints="NO" id="selection-closeButton">
+                                    <rect key="frame" x="184.5" y="0" width="180.5" height="44" />
+                                    <state key="normal" title="Cerrar" />
+                                    <constraints>
+                                        <constraint firstAttribute="height" relation="greaterThanOrEqual" constant="44" id="selection-min-closeButton" />
+                                    </constraints>
+                                </button>
+                            </subviews>
+                        </stackView>
+                        <stackView opaque="NO" distribution="fillEqually" spacing="4" translatesAutoresizingMaskIntoConstraints="NO" id="selection-row-2">
+                            <rect key="frame" x="12" y="100" width="369" height="44" />
+                            <subviews>
+                                <button buttonType="system" translatesAutoresizingMaskIntoConstraints="NO" id="selection-understandButton">
+                                    <rect key="frame" x="0.0" y="0" width="180.5" height="44" />
+                                    <state key="normal" title="Entender" />
+                                    <constraints>
+                                        <constraint firstAttribute="height" relation="greaterThanOrEqual" constant="44" id="selection-min-understandButton" />
+                                    </constraints>
+                                </button>
+                                <button buttonType="system" translatesAutoresizingMaskIntoConstraints="NO" id="selection-utilityButton">
+                                    <rect key="frame" x="184.5" y="0" width="180.5" height="44" />
+                                    <state key="normal" title="Más" />
+                                    <constraints>
+                                        <constraint firstAttribute="height" relation="greaterThanOrEqual" constant="44" id="selection-min-utilityButton" />
+                                    </constraints>
+                                </button>
+                            </subviews>
+                        </stackView>
+                    </subviews>
+                </stackView>
+            </subviews>
+            <constraints>
+                <constraint firstItem="selection-stack" firstAttribute="top" secondItem="SelectionActionsBar-root" secondAttribute="top" id="selection-stack-top" />
+                <constraint firstItem="selection-stack" firstAttribute="leading" secondItem="SelectionActionsBar-root" secondAttribute="leading" id="selection-stack-leading" />
+                <constraint firstItem="selection-stack" firstAttribute="trailing" secondItem="SelectionActionsBar-root" secondAttribute="trailing" id="selection-stack-trailing" />
+                <constraint firstItem="selection-stack" firstAttribute="bottom" secondItem="SelectionActionsBar-root" secondAttribute="bottom" id="selection-stack-bottom" />
+            </constraints>
+        </view>
+    </objects>
+</document>
