@@ -5,6 +5,16 @@ import XCTest
 
 @MainActor
 final class MainStoryboardTests: XCTestCase {
+    func testAcademicStoryboardResourcesReplaceTheStandaloneScreens() {
+        for scene in ["Main", "Importacion", "Repaso", "Lector", "Herramientas"] {
+            XCTAssertNotNil(Bundle.main.url(forResource: scene, withExtension: "storyboardc"), scene)
+        }
+        for scene in ["Inicio", "Biblioteca", "Cuenta", "Ajustes", "AyudaIA", "Audio", "OCR",
+                      "Notas", "Visualizadores", "Busqueda", "Contenidos", "Narracion"] {
+            XCTAssertNil(Bundle.main.url(forResource: scene, withExtension: "storyboardc"), scene)
+        }
+    }
+
     func testMainLoadsProductionRootsAndReturnsFromCuentaAndLector() async throws {
         let previousContext = AppServices.context
         let previousImporter = AppServices.importer

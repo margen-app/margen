@@ -1,10 +1,12 @@
 # Sebas · Inicio, Biblioteca, importación, cuenta y Repaso
 
+> La estructura actual en la rama V9 consolida las escenas en cinco Storyboards. Consulta [la guía V9](../docs/v9-academico.md). Las versiones y estados de entrega que siguen registran la etapa de integración anterior.
+
 [Plan general](README.md) · [Preparación y entrega](integracion.md)
 
 Inicio, Biblioteca, Cuenta y Mi Repaso se conservan desde el PR #23.
-Cuestionario ahora usa las escenas declaradas en [Repaso.storyboard](../Margen/Views/Repaso.storyboard).
-[Importacion.storyboard](../Margen/Views/Importacion.storyboard) contiene las
+Cuestionario ahora usa las escenas declaradas en [Repaso.storyboard](../Margen/Storyboards/Repaso.storyboard).
+[Importacion.storyboard](../Margen/Storyboards/Importacion.storyboard) contiene las
 escenas de Opciones y Progreso. El PR #27 de Cristopher separó la clase de
 Opciones y registró su fuente. Los originales recuperados siguen disponibles
 en el [paquete de Sebas](recuperacion.md#procedencia-y-descarga).
@@ -38,31 +40,31 @@ incluida la revisión gráfica.
 
 El nombre de cada clase es también el Storyboard ID propuesto. Los enlaces apuntan al código de partida.
 
-- [ ] **1. Inicio** en `Inicio.storyboard` · [`HomeViewController`](../Margen/Views/HomeViewController.swift)
+- [ ] **1. Inicio** en `Inicio.storyboard` · [`HomeViewController`](../Margen/Controladores/Inicio/HomeViewController.swift)
 
-  Revisar el scroll, encabezado, Margi, tarjeta de lectura o biblioteca vacía, accesos rápidos, aviso de importación y [racha](../Margen/Views/StreakCardView.swift). Conservar contexto, importador, racha y acciones para abrir Biblioteca, lector, Repaso, cuenta e importación. Probar con y sin documento reciente.
+  Revisar el scroll, encabezado, Margi, tarjeta de lectura o biblioteca vacía, accesos rápidos, aviso de importación y [racha](../Margen/Componentes/StreakCardView.swift). Conservar contexto, importador, racha y acciones para abrir Biblioteca, lector, Repaso, cuenta e importación. Probar con y sin documento reciente.
 
-- [ ] **2. Biblioteca** en `Biblioteca.storyboard` · [`LibraryViewController`](../Margen/Views/LibraryViewController.swift)
+- [ ] **2. Biblioteca** en `Biblioteca.storyboard` · [`LibraryViewController`](../Margen/Controladores/Biblioteca/LibraryViewController.swift)
 
   Revisar la tabla, encabezado, resumen, importación, estado vacío y celdas de lista y estantería existentes. Revisar portadas, menú, reanudación y eliminación. Mantener contexto, importador, cliente y onOpenReader con el ID elegido. Comprobar que la última fila no queda tapada por las pestañas.
 
-- [ ] **3. Opciones de importación** en `Importacion.storyboard` · [`ImportOptionsViewController`](../Margen/Views/ImportOptionsViewController.swift)
+- [ ] **3. Opciones de importación** en `Importacion.storyboard` · [`ImportOptionsViewController`](../Margen/Controladores/Importacion/ImportViewControllers.swift)
 
   Usar la clase extraída. Recibir fileName después del selector de iOS. Mostrar la explicación del audio del libro y el interruptor apagado. onCancel descarta y onConfirm devuelve wantsBookAudio. Comprobar que rechazar audio permite importar.
 
-- [ ] **4. Progreso** en `Importacion.storyboard` · [`ImportProgressViewController`](../Margen/Views/LibraryViewController.swift)
+- [ ] **4. Progreso** en `Importacion.storyboard` · [`ImportProgressViewController`](../Margen/Controladores/Biblioteca/LibraryViewController.swift)
 
   Conservar importer, context, consumeFirstAnimation y onOpen. Representar avance, interrupción, recuperación y finalización. Abrir el documento correcto sin iniciar otra importación al volver.
 
-- [ ] **5. Cuenta** en `Cuenta.storyboard` · [`AccountViewController`](../Margen/Views/AccountViewController.swift)
+- [ ] **5. Cuenta** en `Cuenta.storyboard` · [`AccountViewController`](../Margen/Controladores/Cuenta/AccountViewController.swift)
 
   Recibir auth y analytics del contenedor. Conservar acceso, registro, sesión, gestión de cuenta y consentimiento de estadísticas. Revisar errores y teclado. Cerrar sin iniciar sesión debe permitir seguir leyendo.
 
-- [ ] **6. Mi Repaso** en `Repaso.storyboard` · [`RepasoHomeViewController`](../Margen/Views/RepasoHomeView.swift)
+- [ ] **6. Mi Repaso** en `Repaso.storyboard` · [`RepasoHomeViewController`](../Margen/Controladores/Repaso/RepasoHomeView.swift)
 
   Usar context, onOpenLibrary, onOpenRepaso y onOpenReader. Mostrar documento reciente, selección, intentos guardados y estado vacío. Distinguir iniciar un repaso de reabrir una sesión existente.
 
-- [ ] **7. Cuestionario** en `Repaso.storyboard` · [`RepasoViewController`](../Margen/Views/RepasoView.swift)
+- [ ] **7. Cuestionario** en `Repaso.storyboard` · [`RepasoViewController`](../Margen/Controladores/Repaso/RepasoView.swift)
 
   Diseñar selección, consentimiento, generación, preguntas, error y resultados dentro de la escena. Conservar context, documentID, client, currentParagraphID, initialSessionID, analytics y onOpenCitation. Respetar showsCloseButton y usesCompanionResults según la entrada. Mantener la validación de citas y el puntaje local.
 

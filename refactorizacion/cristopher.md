@@ -1,11 +1,13 @@
 # Cristopher · Integración, lector y servicios de lectura
 
+> La estructura actual en la rama V9 consolida las escenas en cinco Storyboards. Consulta [la guía V9](../docs/v9-academico.md). Las versiones y estados de entrega que siguen registran la etapa de integración anterior.
+
 > Estado al 2026-12-15: suite XCTest actual 219/219 y galería 95/95. La captura integrada usa un párrafo TXT acotado en memoria; su comparación con la referencia no es equivalente. Ver [validación nativa y límites](validacion-nativa-cristopher.md).
 
 [Plan general](README.md) · [Preparación y entrega](integracion.md)
 
 Conserva el Tab Bar y los Navigation Controllers de
-[Main.storyboard](../Margen/Views/Main.storyboard), ya integrados en
+[Main.storyboard](../Margen/Storyboards/Main.storyboard), ya integrados en
 `9a91be3`. El diff local sobre `d3a3aba` integra ahora contenedor, lanzamiento,
 Lector, Ajustes, Ayuda, Audio y OCR. La validación nativa y sus límites están en la [entrega de integración](entrega-cristopher.md).
 Las referencias de los borradores están en el
@@ -51,37 +53,37 @@ completo, incluida la revisión de las escenas ya implementadas.
 
 El nombre de cada clase es también el Storyboard ID propuesto. Los enlaces apuntan al código de partida.
 
-- [ ] **1. Contenedor y lanzamiento** en `Main.storyboard` · [`RootContainerViewController`](../Margen/App/AppDelegate.swift)
+- [ ] **1. Contenedor y lanzamiento** en `Main.storyboard` · [`RootContainerViewController`](../Margen/AppDelegate.swift)
 
-  Revisar la estructura visual pendiente del contenedor conservando la creación de la ventana en SceneDelegate y sus dependencias. Evitar un segundo arranque automático desde Info.plist. Conservar persistence, importer, client, defaultLibrary, auth y analytics. Mostrar [lanzamiento](../Margen/Views/LaunchView.swift), error de apertura y contenido cuando haya contexto. Evitar duplicar observadores e importaciones.
+  Revisar la estructura visual pendiente del contenedor conservando la creación de la ventana en SceneDelegate y sus dependencias. Evitar un segundo arranque automático desde Info.plist. Conservar persistence, importer, client, defaultLibrary, auth y analytics. Mostrar [lanzamiento](../Margen/Componentes/LaunchView.swift), error de apertura y contenido cuando haya contexto. Evitar duplicar observadores e importaciones.
 
-- [ ] **2. Pestañas** en `Main.storyboard` · [`MargenTabBarController`](../Margen/App/AppDelegate.swift)
+- [ ] **2. Pestañas** en `Main.storyboard` · [`MargenTabBarController`](../Margen/AppDelegate.swift)
 
-  Conservar [orden y rutas](../Margen/App/AppNavigation.swift) de Inicio, Biblioteca y Repaso con un UINavigationController independiente por pestaña. Conservar las referencias a las raíces de Sebas y MainStoryboardDependencies con sus dependencias. Verificar selección, retorno y ocultación de la barra al leer.
+  Conservar [orden y rutas](../Margen/Modelos/AppNavigation.swift) de Inicio, Biblioteca y Repaso con un UINavigationController independiente por pestaña. Conservar las referencias a las raíces de Sebas y MainStoryboardDependencies con sus dependencias. Verificar selección, retorno y ocultación de la barra al leer.
 
-- [ ] **3. Lector** en `Lector.storyboard` · [`ReaderViewController`](../Margen/Views/ReaderViewController.swift)
+- [ ] **3. Lector** en `Lector.storyboard` · [`ReaderViewController`](../Margen/Controladores/Lector/ReaderViewController.swift)
 
   Recibir documentID, initialParagraphID, client, showsRepasoShortcut, analytics y speech. Migrar primero contenedor, tabla y barras, luego páginas, indicador, pie, acciones de selección, guía y reproductor. Mantener composición dinámica, rangos, bloque activo y posición persistida. Para citas, desactivar el acceso recursivo a Repaso. Conectar las escenas de Villa.
 
-- [ ] **4. Temas y ajustes** en `Ajustes.storyboard` · [`ReaderSettingsViewController`](../Margen/Views/ReaderSettingsViewController.swift)
+- [ ] **4. Temas y ajustes** en `Ajustes.storyboard` · [`ReaderSettingsViewController`](../Margen/Controladores/Lector/ReaderSettingsViewController.swift)
 
   Conservar settings, defaults y onChange. Revisar tipografía, tamaño, espaciado, márgenes, tema, transición y limpieza de caché. Cambiar el tamaño debe mantener el ancla de lectura.
 
-- [ ] **5. Ayuda del fragmento** en `AyudaIA.storyboard` · [`ParagraphHelpViewController`](../Margen/Views/ParagraphHelpViewController.swift)
+- [ ] **5. Ayuda del fragmento** en `AyudaIA.storyboard` · [`ParagraphHelpViewController`](../Margen/Controladores/Lector/ParagraphHelpViewController.swift)
 
   Recibir paragraph, client y analytics. Diseñar hoja compacta y expandida, original, Pista, Claro, editor opcional, consentimiento, carga, respuesta y error. Preservar alertas de números y citas. Enviar solo el fragmento elegido y, cuando corresponda, la explicación autorizada.
 
-- [ ] **6. Audio del libro** en `Audio.storyboard` · [`BookAudioSheetViewController`](../Margen/Views/BookAudioSheetViewController.swift)
+- [ ] **6. Audio del libro** en `Audio.storyboard` · [`BookAudioSheetViewController`](../Margen/Controladores/Lector/BookAudioSheetViewController.swift)
 
   Conservar documentID, context, client y preparation. Mostrar consentimiento, avance, pausa, continuación, reintento y borrado. La preparación completa requiere autorización independiente de la voz de un fragmento. Mantener la voz local disponible sin red.
 
-- [ ] **7. Páginas escaneadas** en `OCR.storyboard` · [`ScannedPagesViewController`](../Margen/Views/PDFSupportControllers.swift)
+- [ ] **7. Páginas escaneadas** en `OCR.storyboard` · [`ScannedPagesViewController`](../Margen/Controladores/Lector/PDFSupportControllers.swift)
 
   Recibir documentID, pdfURL, pages y context. Representar preparación, trabajo, vista previa, guardado y fallo. Conservar reconocimiento local acotado y la opción de descartar. Coordinar con Villa el retorno a la página original.
 
 ## Cierre técnico
 
-Revisar [bloques](../Margen/Views/ReaderBlockViews.swift), [composición de páginas](../Margen/Views/ReaderPageLayout.swift), [guía de línea](../Margen/Views/LineGuideView.swift) y [modelo del lector](../Margen/Views/ReaderViewModel.swift). Comprobar que los nuevos inicializadores respetan las dependencias de las pruebas y que AppServices conserva el mismo contexto, importador y preparación de audio.
+Revisar [bloques](../Margen/Componentes/ReaderBlockViews.swift), [composición de páginas](../Margen/Modelos/ReaderPageLayout.swift), [guía de línea](../Margen/Componentes/LineGuideView.swift) y [modelo del lector](../Margen/Modelos/ReaderViewModel.swift). Comprobar que los nuevos inicializadores respetan las dependencias de las pruebas y que AppServices conserva el mismo contexto, importador y preparación de audio.
 
 Consultar [primer diseño del lector](../MargenTests/ReaderInitialLayoutTests.swift), [paginación](../MargenTests/ReaderPageLayoutTests.swift) y [flujo de lectura](../MargenTests/ReaderFlowTests.swift). Coordinar los [recorridos conjuntos](integracion.md#recorridos-conjuntos-pendientes) y actualizar el estado de la documentación cuando se integren las escenas.
 

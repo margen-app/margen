@@ -1,5 +1,7 @@
 # Villa · entrega de las siete herramientas del lector
 
+> La estructura actual en la rama V9 consolida las escenas en cinco Storyboards. Consulta [la guía V9](../docs/v9-academico.md). Las versiones y estados de entrega que siguen registran la etapa de integración anterior.
+
 [Plan general](README.md) · [Validación](villa-validacion.md) · [Fidelidad](villa-fidelidad.md) · [Guía de estudio](villa-estudio.md)
 
 Las siete vistas están implementadas con UIKit y cinco Storyboards editables.
@@ -14,13 +16,13 @@ dependencias explícitas y super.init(coder:).
 
 | Pantalla | Storyboard | Controlador | Implementación | Validación comprobada | Commit |
 | --- | --- | --- | --- | --- | --- |
-| Editor de notas | [Notas.storyboard](../Margen/Views/Notas.storyboard) | [NoteEditorViewController](../Margen/Views/NoteEditorViewController.swift) | Implementada y conectada | 17/17 Villa y 44/44 enfocadas, iOS18.5 | 20ebcfd |
-| Detalle de nota | [Notas.storyboard](../Margen/Views/Notas.storyboard) | [ReaderNoteDetailViewController](../Margen/Views/ReaderNoteDetailViewController.swift) | Implementada y conectada | 17/17 Villa y 44/44 enfocadas, iOS18.5 | 20ebcfd |
-| Vista previa de imagen | [Visualizadores.storyboard](../Margen/Views/Visualizadores.storyboard) | [ImagePreviewViewController](../Margen/Views/ImagePreviewViewController.swift) | Implementada y conectada | 17/17 Villa y 44/44 enfocadas, iOS18.5 | 20ebcfd |
-| Página PDF | [Visualizadores.storyboard](../Margen/Views/Visualizadores.storyboard) | [PDFPageImageViewController](../Margen/Views/PDFPageImageViewController.swift) | Implementada y conectada | 17/17 Villa y 44/44 enfocadas, iOS18.5 | 20ebcfd |
-| Buscar en el libro | [Busqueda.storyboard](../Margen/Views/Busqueda.storyboard) | [BookSearchViewController](../Margen/Views/BookSearchViewController.swift) | Implementada y conectada | 17/17 Villa y 44/44 enfocadas, iOS18.5 | 20ebcfd |
-| Contenidos y marcadores | [Contenidos.storyboard](../Margen/Views/Contenidos.storyboard) | [ReaderContentsViewController](../Margen/Views/ReaderContentsViewController.swift) | Implementada y conectada | 17/17 Villa y 44/44 enfocadas, iOS18.5 | 20ebcfd |
-| Narración | [Narracion.storyboard](../Margen/Views/Narracion.storyboard) | [ReaderFolioViewController](../Margen/Views/ReaderFolioViewController.swift) | Implementada y conectada | 17/17 Villa y 44/44 enfocadas, iOS18.5 | 20ebcfd |
+| Editor de notas | [Notas.storyboard](../Margen/Storyboards/Herramientas.storyboard) | [NoteEditorViewController](../Margen/Controladores/Herramientas/NoteEditorViewController.swift) | Implementada y conectada | 17/17 Villa y 44/44 enfocadas, iOS18.5 | 20ebcfd |
+| Detalle de nota | [Notas.storyboard](../Margen/Storyboards/Herramientas.storyboard) | [ReaderNoteDetailViewController](../Margen/Controladores/Herramientas/ReaderNoteDetailViewController.swift) | Implementada y conectada | 17/17 Villa y 44/44 enfocadas, iOS18.5 | 20ebcfd |
+| Vista previa de imagen | [Visualizadores.storyboard](../Margen/Storyboards/Herramientas.storyboard) | [ImagePreviewViewController](../Margen/Controladores/Herramientas/ImagePreviewViewController.swift) | Implementada y conectada | 17/17 Villa y 44/44 enfocadas, iOS18.5 | 20ebcfd |
+| Página PDF | [Visualizadores.storyboard](../Margen/Storyboards/Herramientas.storyboard) | [PDFPageImageViewController](../Margen/Controladores/Herramientas/PDFPageImageViewController.swift) | Implementada y conectada | 17/17 Villa y 44/44 enfocadas, iOS18.5 | 20ebcfd |
+| Buscar en el libro | [Busqueda.storyboard](../Margen/Storyboards/Herramientas.storyboard) | [BookSearchViewController](../Margen/Controladores/Herramientas/BookSearchViewController.swift) | Implementada y conectada | 17/17 Villa y 44/44 enfocadas, iOS18.5 | 20ebcfd |
+| Contenidos y marcadores | [Contenidos.storyboard](../Margen/Storyboards/Herramientas.storyboard) | [ReaderContentsViewController](../Margen/Controladores/Herramientas/ReaderContentsViewController.swift) | Implementada y conectada | 17/17 Villa y 44/44 enfocadas, iOS18.5 | 20ebcfd |
+| Narración | [Narracion.storyboard](../Margen/Storyboards/Herramientas.storyboard) | [ReaderFolioViewController](../Margen/Controladores/Herramientas/ReaderFolioViewController.swift) | Implementada y conectada | 17/17 Villa y 44/44 enfocadas, iOS18.5 | 20ebcfd |
 
 ## Dependencias y callbacks
 

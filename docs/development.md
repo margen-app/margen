@@ -5,12 +5,9 @@ interface, and a local REST server. Use Xcode 16 or later on macOS and an iOS 17
 or later simulator. The REST server uses Node.js 22 or later and only its
 built-in HTTP and fetch APIs.
 
-> **Interface:** Inicio, Biblioteca, Cuenta, and Mi Repaso use Storyboard
-> scenes. Main defines tabs and navigation controllers. See the
-> [migration plan](../refactorizacion/README.md) for the remaining work. The UIKit page records the simulator build and test
-> result from its integration baseline; run the checks below for evidence about
-> the checkout you intend to ship. Device smoke checks remain separate.
-> [Programmatic UIKit interface](uikit-migration.md)
+> **Interface:** The five Storyboards are under `Margen/Storyboards`. `Main.storyboard`
+> contains the app shell, tabs, and their root screens. The other resources
+> group import, review, reading, and reader tools. [Academic project map](v9-academico.md)
 >
 > For the system view, read [Architecture and data flow](architecture.md).
 
@@ -147,23 +144,23 @@ The table maps the files that hold each responsibility.
 
 | Location | Responsibility |
 | --- | --- |
-| [App](../Margen/App/AppDelegate.swift) | Launch transition, the three-tab shell, and one navigation stack per tab. |
-| [Theme](../Margen/App/AppTheme.swift) | Single owner of the shared warm accent, the reading-paper color, and the spacing scale. |
-| [Views](../Margen/Views) | **Inicio**, **Biblioteca** (with a confirm-then-commit deletion), the **Repaso** tab root, reader, paragraph help, imported-page OCR, and a single-page PDF preview. |
-| [Reader view model](../Margen/Views/ReaderViewModel.swift) | Bounded paragraph windows, saved position, section jumps, display-block segmentation, and import refresh. |
-| [Persistence](../Margen/Data/Persistence.swift) | Current Core Data model v3; explicit detection and migration flow with inferred mappings from reproduced v1 and v2 schemas; document/paragraph identity, annotations, reviews, and prepared-audio state. |
-| [Document importer](../Margen/Data/DocumentImporter.swift) | TXT decoding, PDF page text extraction, paragraph splitting, and legacy import helper. |
-| [Import engine](../Margen/Data/ImportEngine.swift) | Progressive TXT/PDF/EPUB import, per-batch saves, cursor/resume, and cancellation. |
-| [EPUB extraction](../Margen/Data/EPUBExtraction.swift) | Readium opening and one-reading-order-resource-at-a-time text extraction. |
-| [OCR](../Margen/Data/ScannedPageOCR.swift) | Bounded, on-device Vision recognition for PDF pages without selectable text. |
-| [Review models](../Margen/Data/ReviewModels.swift) | Review/answer payloads, question and citation validation, saved-review validation, and number audit. |
-| [Reader API](../Margen/Services/ReaderAPI.swift) | App-side REST client with request limits, consent-bound payloads, and response validation. |
-| [Speech](../Margen/Services/ParagraphSpeech.swift) | Deepgram MP3 chunks, pause/resume/speed/cancel, and native speech with word highlighting inside the selected display block. |
-| [Whole-book audio](../Margen/Services/BookAudioPreparation.swift) | Separate per-document opt-in, bounded cancellable Deepgram queue, persisted chunk state, resume, retry, and local cleanup. |
-| [Auth](../Margen/Services/SupabaseAuth.swift) | Supabase email/password client, Keychain-backed session, refresh, and the optional account entry point for provider attribution. |
-| [Analytics](../Margen/Services/Analytics.swift) | Consent per account, durable outbox, interval events, and opt-in upload to the Node backend. |
-| [Account screen](../Margen/Views/AccountViewController.swift) | Sign-in, sign-up, optional username, statistics consent, and sign-out. |
-| [Reminders](../Margen/Services/ReadingReminder.swift) | Optional local notification to return to the document in 24 hours. |
+| [App](../Margen/AppDelegate.swift) | Launch transition, the three-tab shell, and one navigation stack per tab. |
+| [Theme](../Margen/Componentes/AppTheme.swift) | Single owner of the shared warm accent, the reading-paper color, and the spacing scale. |
+| [Views](../Margen/Controladores) | **Inicio**, **Biblioteca** (with a confirm-then-commit deletion), the **Repaso** tab root, reader, paragraph help, imported-page OCR, and a single-page PDF preview. |
+| [Reader view model](../Margen/Modelos/ReaderViewModel.swift) | Bounded paragraph windows, saved position, section jumps, display-block segmentation, and import refresh. |
+| [Persistence](../Margen/CoreData/Persistence.swift) | Current Core Data model v3; explicit detection and migration flow with inferred mappings from reproduced v1 and v2 schemas; document/paragraph identity, annotations, reviews, and prepared-audio state. |
+| [Document importer](../Margen/Servicios/DocumentImporter.swift) | TXT decoding, PDF page text extraction, paragraph splitting, and legacy import helper. |
+| [Import engine](../Margen/Servicios/ImportEngine.swift) | Progressive TXT/PDF/EPUB import, per-batch saves, cursor/resume, and cancellation. |
+| [EPUB extraction](../Margen/Servicios/EPUBExtraction.swift) | Readium opening and one-reading-order-resource-at-a-time text extraction. |
+| [OCR](../Margen/Servicios/ScannedPageOCR.swift) | Bounded, on-device Vision recognition for PDF pages without selectable text. |
+| [Review models](../Margen/Modelos/ReviewModels.swift) | Review/answer payloads, question and citation validation, saved-review validation, and number audit. |
+| [Reader API](../Margen/Servicios/ReaderAPI.swift) | App-side REST client with request limits, consent-bound payloads, and response validation. |
+| [Speech](../Margen/Servicios/ParagraphSpeech.swift) | Deepgram MP3 chunks, pause/resume/speed/cancel, and native speech with word highlighting inside the selected display block. |
+| [Whole-book audio](../Margen/Servicios/BookAudioPreparation.swift) | Separate per-document opt-in, bounded cancellable Deepgram queue, persisted chunk state, resume, retry, and local cleanup. |
+| [Auth](../Margen/Servicios/SupabaseAuth.swift) | Supabase email/password client, Keychain-backed session, refresh, and the optional account entry point for provider attribution. |
+| [Analytics](../Margen/Servicios/Analytics.swift) | Consent per account, durable outbox, interval events, and opt-in upload to the Node backend. |
+| [Account screen](../Margen/Controladores/Cuenta/AccountViewController.swift) | Sign-in, sign-up, optional username, statistics consent, and sign-out. |
+| [Reminders](../Margen/Servicios/ReadingReminder.swift) | Optional local notification to return to the document in 24 hours. |
 | [REST server](../backend/server.mjs) | Node entry point. |
 | [REST routes](../backend/app.mjs) | Validation, provider adapters, timeouts, response checks, and audio forwarding. |
 

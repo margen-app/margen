@@ -1,5 +1,7 @@
 # Margen · Plan de migración a Storyboard
 
+> La estructura actual en la rama V9 consolida las escenas en cinco Storyboards. Consulta [la guía V9](../docs/v9-academico.md). Las versiones y estados de entrega que siguen registran la etapa de integración anterior.
+
 > **Cierre nativo de Cristopher, 2026-12-15:** suite XCTest 219/219 y galería actual 95/95 en iOS 27.2. El fixture integrado acota el TXT en memoria a un párrafo y la referencia visual de esa captura no es equivalente. Consulte la [validación nativa y sus límites](validacion-nativa-cristopher.md).
 
 Este plan conserva las siete responsabilidades de cada integrante y aprovecha
