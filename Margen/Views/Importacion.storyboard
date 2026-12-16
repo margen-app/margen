@@ -1,0 +1,356 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<document type="com.apple.InterfaceBuilder3.CocoaTouch.Storyboard.XIB" version="3.0" toolsVersion="23094" targetRuntime="iOS.CocoaTouch" propertyAccessControl="none" useAutolayout="YES" useTraitCollections="YES" useSafeAreas="YES" colorMatched="YES" initialViewController="import-options-controller">
+    <device id="retina6_12" orientation="portrait" appearance="light" />
+    <dependencies>
+        <deployment identifier="iOS" />
+        <plugIn identifier="com.apple.InterfaceBuilder.IBCocoaTouchPlugin" version="23084" />
+        <capability name="Safe area layout guides" minToolsVersion="9.0" />
+        <capability name="Named colors" minToolsVersion="9.0" />
+        <capability name="documents saved in the Xcode 8 format" minToolsVersion="8.0" />
+    </dependencies>
+    <customFonts>
+        <array key="PlusJakartaSans-Bold.ttf">
+            <string>PlusJakartaSans-Bold</string>
+        </array>
+        <array key="PlusJakartaSans-Regular.ttf">
+            <string>PlusJakartaSans-Regular</string>
+        </array>
+        <array key="PlusJakartaSans-SemiBold.ttf">
+            <string>PlusJakartaSans-SemiBold</string>
+        </array>
+    </customFonts>
+    <scenes>
+        <scene sceneID="import-options-scene">
+            <objects>
+                <viewController id="import-options-controller" customClass="ImportOptionsViewController" storyboardIdentifier="ImportOptionsViewController" customModule="Margen" customModuleProvider="target" sceneMemberID="viewController">
+                    <view id="mgn-xib-001" key="view">
+                        <rect key="frame" x="0" y="0" width="393" height="852" />
+                        <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES" />
+                        <color key="backgroundColor" name="FlowCanvas" />
+                        <viewLayoutGuide key="safeArea" id="mgn-xib-002" />
+                        <subviews>
+                            <scrollView clipsSubviews="YES" alwaysBounceVertical="YES" translatesAutoresizingMaskIntoConstraints="NO" id="mgn-xib-004">
+                                <rect key="frame" x="0" y="59" width="393" height="759" />
+                                <viewLayoutGuide key="contentLayoutGuide" id="mgn-xib-009" />
+                                <viewLayoutGuide key="frameLayoutGuide" id="mgn-xib-010" />
+                                <subviews>
+                                    <stackView opaque="NO" axis="vertical" spacing="12" translatesAutoresizingMaskIntoConstraints="NO" id="mgn-xib-011">
+                                        <rect key="frame" x="20" y="24" width="353" height="403" />
+                                        <constraints>
+                                            <constraint firstAttribute="width" constant="600" relation="lessThanOrEqual" id="mgn-xib-016" />
+                                        </constraints>
+                                        <subviews>
+                                            <stackView opaque="NO" axis="horizontal" spacing="12" alignment="center" userLabel="Archivo elegido" translatesAutoresizingMaskIntoConstraints="NO" id="mgn-xib-019">
+                                                <rect key="frame" x="0" y="0" width="353" height="113" />
+                                                <subviews>
+                                                    <stackView opaque="NO" axis="vertical" spacing="6" translatesAutoresizingMaskIntoConstraints="NO" id="mgn-xib-020">
+                                                        <rect key="frame" x="0" y="0" width="271" height="113" />
+                                                        <subviews>
+                                                            <label opaque="NO" text="Don Quijote.epub" lineBreakMode="wordWrap" numberOfLines="0" textAlignment="natural" translatesAutoresizingMaskIntoConstraints="NO" id="mgn-xib-021">
+                                                                <rect key="frame" x="0" y="0" width="271" height="25" />
+                                                                <fontDescription key="fontDescription" pointSize="22" name="PlusJakartaSans-Bold" family="Plus Jakarta Sans" />
+                                                                <color key="textColor" name="FlowText" />
+                                                            </label>
+                                                            <label opaque="NO" text="El archivo se copiará a este iPhone. El texto se queda en el dispositivo salvo lo que apruebes a continuación." lineBreakMode="wordWrap" numberOfLines="0" textAlignment="natural" translatesAutoresizingMaskIntoConstraints="NO" id="mgn-xib-022">
+                                                                <rect key="frame" x="0" y="31" width="271" height="82" />
+                                                                <fontDescription key="fontDescription" pointSize="15" name="PlusJakartaSans-Regular" family="Plus Jakarta Sans" />
+                                                                <color key="textColor" name="FlowMuted" />
+                                                            </label>
+                                                        </subviews>
+                                                    </stackView>
+                                                    <imageView opaque="NO" contentMode="scaleAspectFit" image="MargiImporting" translatesAutoresizingMaskIntoConstraints="NO" id="mgn-xib-023">
+                                                        <rect key="frame" x="283" y="21" width="70" height="70" />
+                                                        <constraints>
+                                                            <constraint firstAttribute="width" constant="70" id="mgn-xib-024" />
+                                                            <constraint firstAttribute="height" constant="70" id="mgn-xib-025" />
+                                                        </constraints>
+                                                    </imageView>
+                                                </subviews>
+                                            </stackView>
+                                            <view opaque="NO" translatesAutoresizingMaskIntoConstraints="NO" id="mgn-xib-026">
+                                                <rect key="frame" x="0" y="125" width="353" height="1" />
+                                                <color key="backgroundColor" name="FlowRule" />
+                                                <constraints>
+                                                    <constraint firstAttribute="height" constant="1" id="mgn-xib-027" />
+                                                </constraints>
+                                            </view>
+                                            <stackView opaque="NO" axis="horizontal" spacing="12" alignment="center" userLabel="Consentimiento opcional" translatesAutoresizingMaskIntoConstraints="NO" id="mgn-xib-028">
+                                                <rect key="frame" x="0" y="138" width="353" height="31" />
+                                                <subviews>
+                                                    <label opaque="NO" text="Preparar audio de todo el libro" lineBreakMode="wordWrap" numberOfLines="0" textAlignment="natural" translatesAutoresizingMaskIntoConstraints="NO" id="mgn-xib-029">
+                                                        <rect key="frame" x="0" y="6" width="290" height="19" />
+                                                        <fontDescription key="fontDescription" pointSize="15" name="PlusJakartaSans-Bold" family="Plus Jakarta Sans" />
+                                                        <color key="textColor" name="FlowText" />
+                                                    </label>
+                                                    <switch opaque="NO" contentMode="scaleToFill" horizontalHuggingPriority="1000" horizontalCompressionResistancePriority="1000" translatesAutoresizingMaskIntoConstraints="NO" id="mgn-xib-030">
+                                                        <rect key="frame" x="302" y="0" width="51" height="31" />
+                                                        <color key="onTintColor" red="0.40392157" green="0.38039216" blue="0.20000000" alpha="1" colorSpace="custom" customColorSpace="sRGB" />
+                                                    </switch>
+                                                </subviews>
+                                            </stackView>
+                                            <label opaque="NO" text="Desactivado de forma predeterminada. Si lo activas, el texto del documento se enviará a Deepgram, por fragmentos, para generar el audio. La importación y la lectura funcionan igual sin esta opción." lineBreakMode="wordWrap" numberOfLines="0" textAlignment="natural" translatesAutoresizingMaskIntoConstraints="NO" id="mgn-xib-031">
+                                                <rect key="frame" x="0" y="181" width="353" height="75" />
+                                                <fontDescription key="fontDescription" pointSize="13" name="PlusJakartaSans-Regular" family="Plus Jakarta Sans" />
+                                                <color key="textColor" name="FlowMuted" />
+                                            </label>
+                                            <button buttonType="system" opaque="NO" translatesAutoresizingMaskIntoConstraints="NO" id="mgn-xib-032">
+                                                <rect key="frame" x="0" y="272" width="353" height="44" />
+                                                <color key="backgroundColor" name="MargenMarker" />
+                                                <state key="normal" title="Importar">
+                                                    <color key="titleColor" red="0.18039216" green="0.08627451" blue="0.22745098" alpha="1" colorSpace="custom" customColorSpace="sRGB" />
+                                                </state>
+                                                <constraints>
+                                                    <constraint firstAttribute="height" constant="44" relation="greaterThanOrEqual" id="mgn-xib-033" />
+                                                </constraints>
+                                                <connections>
+                                                    <action selector="confirmImport" destination="import-options-controller" eventType="primaryActionTriggered" id="mgn-xib-034" />
+                                                </connections>
+                                            </button>
+                                            <button buttonType="system" opaque="NO" translatesAutoresizingMaskIntoConstraints="NO" id="mgn-xib-035">
+                                                <rect key="frame" x="0" y="328" width="353" height="44" />
+                                                <state key="normal" title="Cancelar">
+                                                    <color key="titleColor" red="0.14901961" green="0.12941176" blue="0.12549020" alpha="1" colorSpace="custom" customColorSpace="sRGB" />
+                                                </state>
+                                                <constraints>
+                                                    <constraint firstAttribute="height" constant="44" relation="greaterThanOrEqual" id="mgn-xib-036" />
+                                                </constraints>
+                                                <connections>
+                                                    <action selector="cancelImport" destination="import-options-controller" eventType="primaryActionTriggered" id="mgn-xib-037" />
+                                                </connections>
+                                            </button>
+                                        </subviews>
+                                    </stackView>
+                                </subviews>
+                                <constraints>
+                                    <constraint firstItem="mgn-xib-009" firstAttribute="width" secondItem="mgn-xib-010" secondAttribute="width" id="mgn-xib-012" />
+                                    <constraint firstItem="mgn-xib-011" firstAttribute="centerX" secondItem="mgn-xib-010" secondAttribute="centerX" id="mgn-xib-013" />
+                                    <constraint firstItem="mgn-xib-011" firstAttribute="top" secondItem="mgn-xib-009" secondAttribute="top" constant="24" id="mgn-xib-014" />
+                                    <constraint firstItem="mgn-xib-011" firstAttribute="bottom" secondItem="mgn-xib-009" secondAttribute="bottom" constant="-24" id="mgn-xib-015" />
+                                    <constraint firstItem="mgn-xib-011" firstAttribute="width" secondItem="mgn-xib-010" secondAttribute="width" constant="-40" priority="999" id="mgn-xib-017" />
+                                </constraints>
+                            </scrollView>
+                        </subviews>
+                        <constraints>
+                            <constraint firstItem="mgn-xib-004" firstAttribute="top" secondItem="mgn-xib-002" secondAttribute="top" id="mgn-xib-005" />
+                            <constraint firstItem="mgn-xib-004" firstAttribute="bottom" secondItem="mgn-xib-002" secondAttribute="bottom" id="mgn-xib-006" />
+                            <constraint firstItem="mgn-xib-004" firstAttribute="leading" secondItem="mgn-xib-002" secondAttribute="leading" id="mgn-xib-007" />
+                            <constraint firstItem="mgn-xib-004" firstAttribute="trailing" secondItem="mgn-xib-002" secondAttribute="trailing" id="mgn-xib-008" />
+                        </constraints>
+                    </view>
+                    <connections>
+                        <outlet property="stack" destination="mgn-xib-011" id="mgn-xib-018" />
+                        <outlet property="titleLabel" destination="mgn-xib-021" id="mgn-xib-038" />
+                        <outlet property="baseLabel" destination="mgn-xib-022" id="mgn-xib-039" />
+                        <outlet property="artworkHost" destination="mgn-xib-023" id="mgn-xib-040" />
+                        <outlet property="divider" destination="mgn-xib-026" id="mgn-xib-041" />
+                        <outlet property="toggleRow" destination="mgn-xib-028" id="mgn-xib-042" />
+                        <outlet property="audioTitleLabel" destination="mgn-xib-029" id="mgn-xib-043" />
+                        <outlet property="audioToggle" destination="mgn-xib-030" id="mgn-xib-044" />
+                        <outlet property="audioDetailLabel" destination="mgn-xib-031" id="mgn-xib-045" />
+                        <outlet property="importButton" destination="mgn-xib-032" id="mgn-xib-046" />
+                        <outlet property="cancelButton" destination="mgn-xib-035" id="mgn-xib-047" />
+                    </connections>
+                </viewController>
+                <placeholder placeholderIdentifier="IBFirstResponder" id="import-options-first-responder" userLabel="First Responder" sceneMemberID="firstResponder" />
+            </objects>
+            <point key="canvasLocation" x="50" y="0" />
+        </scene>
+        <scene sceneID="import-progress-scene">
+            <objects>
+                <viewController id="import-progress-controller" customClass="ImportProgressViewController" storyboardIdentifier="ImportProgressViewController" customModule="Margen" customModuleProvider="target" sceneMemberID="viewController">
+                    <view id="IMP-000-001" contentMode="scaleToFill" key="view">
+                        <rect key="frame" x="0" y="0" width="393" height="750" />
+                        <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES" />
+                        <subviews>
+                            <scrollView id="IMP-000-004" translatesAutoresizingMaskIntoConstraints="NO" clipsSubviews="YES">
+                                <rect key="frame" x="0" y="59" width="393" height="657" />
+                                <subviews>
+                                    <stackView id="IMP-000-011" translatesAutoresizingMaskIntoConstraints="NO" axis="vertical" spacing="12">
+                                        <rect key="frame" x="20" y="16" width="353" height="385" />
+                                        <subviews>
+                                            <stackView id="IMP-000-017" translatesAutoresizingMaskIntoConstraints="NO" axis="horizontal" alignment="center" spacing="10" userLabel="Tarjeta de importación">
+                                                <rect key="frame" x="0" y="0" width="353" height="150" />
+                                                <subviews>
+                                                    <stackView id="IMP-000-018" translatesAutoresizingMaskIntoConstraints="NO" axis="vertical" spacing="5">
+                                                        <rect key="frame" x="16" y="41" width="190" height="60" />
+                                                        <subviews>
+                                                            <stackView id="IMP-000-019" translatesAutoresizingMaskIntoConstraints="NO" axis="horizontal" alignment="center" spacing="8">
+                                                                <rect key="frame" x="0" y="0" width="190" height="20" />
+                                                                <subviews>
+                                                                    <imageView id="IMP-000-020" translatesAutoresizingMaskIntoConstraints="NO" image="arrow.down.circle" contentMode="center" opaque="NO" userInteractionEnabled="NO">
+                                                                        <rect key="frame" x="0" y="0" width="18" height="18" />
+                                                                    </imageView>
+                                                                    <label id="IMP-000-021" translatesAutoresizingMaskIntoConstraints="NO" text="Importando" opaque="NO" numberOfLines="0" lineBreakMode="wordWrap">
+                                                                        <rect key="frame" x="26" y="0" width="164" height="20" />
+                                                                        <fontDescription key="fontDescription" name="PlusJakartaSans-SemiBold" family="Plus Jakarta Sans" pointSize="13" />
+                                                                        <color key="textColor" name="FlowText" />
+                                                                    </label>
+                                                                </subviews>
+                                                            </stackView>
+                                                            <label id="IMP-000-022" translatesAutoresizingMaskIntoConstraints="NO" text="Don Quijote" opaque="NO" numberOfLines="0" lineBreakMode="wordWrap">
+                                                                <rect key="frame" x="0" y="25" width="190" height="35" />
+                                                                <fontDescription key="fontDescription" name="PlusJakartaSans-Bold" family="Plus Jakarta Sans" pointSize="22" />
+                                                                <color key="textColor" name="FlowText" />
+                                                            </label>
+                                                        </subviews>
+                                                    </stackView>
+                                                    <view id="IMP-000-023" translatesAutoresizingMaskIntoConstraints="NO" opaque="NO" userLabel="Margi · importación">
+                                                        <rect key="frame" x="225" y="14" width="112" height="122" />
+                                                        <subviews>
+                                                            <imageView id="IMP-000-026" translatesAutoresizingMaskIntoConstraints="NO" image="MargiImporting" contentMode="scaleAspectFit" opaque="NO" userInteractionEnabled="NO">
+                                                                <rect key="frame" x="0" y="0" width="112" height="122" />
+                                                            </imageView>
+                                                        </subviews>
+                                                        <constraints>
+                                                            <constraint id="IMP-000-024" firstAttribute="width" constant="112" />
+                                                            <constraint id="IMP-000-025" firstAttribute="height" constant="122" priority="999" />
+                                                            <constraint id="IMP-000-027" firstItem="IMP-000-026" firstAttribute="top" secondItem="IMP-000-023" secondAttribute="top" />
+                                                            <constraint id="IMP-000-028" firstItem="IMP-000-026" firstAttribute="leading" secondItem="IMP-000-023" secondAttribute="leading" />
+                                                            <constraint id="IMP-000-029" firstItem="IMP-000-026" firstAttribute="trailing" secondItem="IMP-000-023" secondAttribute="trailing" />
+                                                            <constraint id="IMP-000-030" firstItem="IMP-000-026" firstAttribute="bottom" secondItem="IMP-000-023" secondAttribute="bottom" />
+                                                        </constraints>
+                                                    </view>
+                                                </subviews>
+                                                <color key="backgroundColor" name="FlowLearningFill" />
+                                            </stackView>
+                                            <progressView id="IMP-000-031" translatesAutoresizingMaskIntoConstraints="NO" progress="0.45">
+                                                <rect key="frame" x="0" y="162" width="353" height="4" />
+                                                <color key="progressTintColor" name="FlowMarginal" />
+                                            </progressView>
+                                            <activityIndicatorView id="IMP-000-032" translatesAutoresizingMaskIntoConstraints="NO" style="medium" opaque="NO" hidden="YES">
+                                                <rect key="frame" x="0" y="172" width="353" height="20" />
+                                                <color key="color" name="FlowMarginal" />
+                                            </activityIndicatorView>
+                                            <label id="IMP-000-033" translatesAutoresizingMaskIntoConstraints="NO" text="Procesando 4 de 9…" opaque="NO" numberOfLines="0" lineBreakMode="wordWrap">
+                                                <rect key="frame" x="0" y="172" width="353" height="20" />
+                                                <fontDescription key="fontDescription" name="PlusJakartaSans-Regular" family="Plus Jakarta Sans" pointSize="13" />
+                                                <color key="textColor" name="FlowMuted" />
+                                            </label>
+                                            <label id="IMP-000-034" translatesAutoresizingMaskIntoConstraints="NO" text="La primera parte aparece en Biblioteca mientras continúa la importación." opaque="NO" numberOfLines="0" lineBreakMode="wordWrap">
+                                                <rect key="frame" x="0" y="204" width="353" height="39" />
+                                                <fontDescription key="fontDescription" name="PlusJakartaSans-Regular" family="Plus Jakarta Sans" pointSize="15" />
+                                                <color key="textColor" name="FlowMuted" />
+                                            </label>
+                                            <button id="IMP-000-035" translatesAutoresizingMaskIntoConstraints="NO" buttonType="system" opaque="NO">
+                                                <rect key="frame" x="0" y="255" width="353" height="44" />
+                                                <fontDescription key="fontDescription" type="system" weight="semibold" pointSize="15" />
+                                                <color key="backgroundColor" name="FlowSelection" />
+                                                <constraints>
+                                                    <constraint id="IMP-000-036" firstAttribute="height" constant="44" relation="greaterThanOrEqual" priority="999" />
+                                                </constraints>
+                                                <state key="normal" title="Abrir ahora">
+                                                    <color key="titleColor" name="FlowText" />
+                                                </state>
+                                                <connections>
+                                                    <action selector="primaryTapped" destination="import-progress-controller" eventType="primaryActionTriggered" id="IMP-000-056" />
+                                                </connections>
+                                            </button>
+                                            <button id="IMP-000-037" translatesAutoresizingMaskIntoConstraints="NO" buttonType="system" opaque="NO" hidden="YES">
+                                                <rect key="frame" x="0" y="311" width="353" height="44" />
+                                                <fontDescription key="fontDescription" type="system" weight="semibold" pointSize="15" />
+                                                <color key="backgroundColor" name="FlowInset" />
+                                                <constraints>
+                                                    <constraint id="IMP-000-038" firstAttribute="height" constant="44" relation="greaterThanOrEqual" priority="999" />
+                                                </constraints>
+                                                <state key="normal" title="Cerrar">
+                                                    <color key="titleColor" name="FlowText" />
+                                                </state>
+                                                <connections>
+                                                    <action selector="secondaryTapped" destination="import-progress-controller" eventType="primaryActionTriggered" id="IMP-000-057" />
+                                                </connections>
+                                            </button>
+                                            <button id="IMP-000-039" translatesAutoresizingMaskIntoConstraints="NO" buttonType="system" opaque="NO">
+                                                <rect key="frame" x="0" y="311" width="353" height="44" />
+                                                <fontDescription key="fontDescription" type="system" weight="semibold" pointSize="15" />
+                                                <color key="backgroundColor" name="FlowInset" />
+                                                <constraints>
+                                                    <constraint id="IMP-000-040" firstAttribute="height" constant="44" relation="greaterThanOrEqual" priority="999" />
+                                                </constraints>
+                                                <state key="normal" title="Cancelar importación">
+                                                    <color key="titleColor" name="FlowWarning" />
+                                                </state>
+                                                <connections>
+                                                    <action selector="cancelTapped" destination="import-progress-controller" eventType="primaryActionTriggered" id="IMP-000-058" />
+                                                </connections>
+                                            </button>
+                                        </subviews>
+                                    </stackView>
+                                </subviews>
+                                <viewLayoutGuide key="contentLayoutGuide" id="IMP-000-009" />
+                                <viewLayoutGuide key="frameLayoutGuide" id="IMP-000-010" />
+                                <constraints>
+                                    <constraint id="IMP-000-012" firstItem="IMP-000-009" firstAttribute="width" secondItem="IMP-000-010" secondAttribute="width" />
+                                    <constraint id="IMP-000-013" firstItem="IMP-000-011" firstAttribute="top" secondItem="IMP-000-009" secondAttribute="top" constant="16" />
+                                    <constraint id="IMP-000-014" firstItem="IMP-000-011" firstAttribute="leading" secondItem="IMP-000-009" secondAttribute="leading" constant="20" />
+                                    <constraint id="IMP-000-015" firstItem="IMP-000-011" firstAttribute="trailing" secondItem="IMP-000-009" secondAttribute="trailing" constant="-20" />
+                                    <constraint id="IMP-000-016" firstItem="IMP-000-011" firstAttribute="bottom" secondItem="IMP-000-009" secondAttribute="bottom" constant="-24" />
+                                </constraints>
+                            </scrollView>
+                        </subviews>
+                        <viewLayoutGuide key="safeArea" id="IMP-000-002" />
+                        <color key="backgroundColor" name="FlowCanvas" />
+                        <constraints>
+                            <constraint id="IMP-000-005" firstItem="IMP-000-004" firstAttribute="top" secondItem="IMP-000-002" secondAttribute="top" />
+                            <constraint id="IMP-000-006" firstItem="IMP-000-004" firstAttribute="leading" secondItem="IMP-000-002" secondAttribute="leading" />
+                            <constraint id="IMP-000-007" firstItem="IMP-000-004" firstAttribute="trailing" secondItem="IMP-000-002" secondAttribute="trailing" />
+                            <constraint id="IMP-000-008" firstItem="IMP-000-004" firstAttribute="bottom" secondItem="IMP-000-002" secondAttribute="bottom" />
+                        </constraints>
+                    </view>
+                    <connections>
+                        <outlet property="contentStack" destination="IMP-000-011" id="IMP-000-041" />
+                        <outlet property="previewCopy" destination="IMP-000-018" id="IMP-000-042" />
+                        <outlet property="previewCard" destination="IMP-000-017" id="IMP-000-043" />
+                        <outlet property="stateIcon" destination="IMP-000-020" id="IMP-000-044" />
+                        <outlet property="stateLabel" destination="IMP-000-021" id="IMP-000-045" />
+                        <outlet property="titleLabel" destination="IMP-000-022" id="IMP-000-046" />
+                        <outlet property="progressBar" destination="IMP-000-031" id="IMP-000-047" />
+                        <outlet property="spinner" destination="IMP-000-032" id="IMP-000-048" />
+                        <outlet property="progressLabel" destination="IMP-000-033" id="IMP-000-049" />
+                        <outlet property="detailLabel" destination="IMP-000-034" id="IMP-000-050" />
+                        <outlet property="primaryButton" destination="IMP-000-035" id="IMP-000-051" />
+                        <outlet property="secondaryButton" destination="IMP-000-037" id="IMP-000-052" />
+                        <outlet property="cancelButton" destination="IMP-000-039" id="IMP-000-053" />
+                        <outlet property="artworkHost" destination="IMP-000-023" id="IMP-000-054" />
+                        <outlet property="previewArtwork" destination="IMP-000-026" id="IMP-000-055" />
+                    </connections>
+                </viewController>
+                <placeholder placeholderIdentifier="IBFirstResponder" id="import-progress-first-responder" userLabel="First Responder" sceneMemberID="firstResponder" />
+            </objects>
+            <point key="canvasLocation" x="630" y="0" />
+        </scene>
+    </scenes>
+    <resources>
+        <namedColor name="FlowCanvas">
+            <color red="1.00000000" green="0.98431373" blue="0.95294118" alpha="1" colorSpace="custom" customColorSpace="sRGB" />
+        </namedColor>
+        <namedColor name="FlowText">
+            <color red="0.14901961" green="0.12941176" blue="0.12549020" alpha="1" colorSpace="custom" customColorSpace="sRGB" />
+        </namedColor>
+        <namedColor name="FlowMuted">
+            <color red="0.38431373" green="0.33725490" blue="0.30588235" alpha="1" colorSpace="custom" customColorSpace="sRGB" />
+        </namedColor>
+        <namedColor name="FlowRule">
+            <color red="0.85098039" green="0.78431373" blue="0.85882353" alpha="1" colorSpace="custom" customColorSpace="sRGB" />
+        </namedColor>
+        <namedColor name="MargenMarker">
+            <color red="0.96078431" green="0.74117647" blue="0.40784314" alpha="1" colorSpace="custom" customColorSpace="sRGB" />
+        </namedColor>
+        <image name="MargiImporting" width="640" height="640" />
+        <image name="arrow.down.circle" catalog="system" width="240" height="240" />
+        <namedColor name="FlowInset">
+            <color red="0.9568627450980393" green="0.9294117647058824" blue="0.8941176470588236" alpha="1" colorSpace="custom" customColorSpace="sRGB" />
+        </namedColor>
+        <namedColor name="FlowLearningFill">
+            <color red="0.9333333333333333" green="0.8823529411764706" blue="0.9647058823529412" alpha="1" colorSpace="custom" customColorSpace="sRGB" />
+        </namedColor>
+        <namedColor name="FlowMarginal">
+            <color red="0.4549019607843137" green="0.3137254901960784" blue="0.5019607843137255" alpha="1" colorSpace="custom" customColorSpace="sRGB" />
+        </namedColor>
+        <namedColor name="FlowSelection">
+            <color red="0.9254901960784314" green="0.8745098039215686" blue="0.9568627450980393" alpha="1" colorSpace="custom" customColorSpace="sRGB" />
+        </namedColor>
+        <namedColor name="FlowWarning">
+            <color red="0.4666666666666667" green="0.3254901960784314" blue="0.07450980392156863" alpha="1" colorSpace="custom" customColorSpace="sRGB" />
+        </namedColor>
+    </resources>
+</document>

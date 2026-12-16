@@ -2,36 +2,37 @@
 
 [Plan general](README.md) · [Preparación y entrega](integracion.md)
 
-Inicio, Biblioteca, Cuenta y Mi Repaso ya están implementadas en la base
-`9a91be3`. Conserva ese avance y revisa sus acabados en los recorridos de
-entrega. Tus tres pantallas restantes tienen borradores publicados en el
-[paquete de Sebas](recuperacion.md#procedencia-y-descarga).
-
-La [preparación local de Cristopher](plan-cristopher.md#entrega-0-separación-realizada)
-ya separa `ImportOptionsViewController.swift` y registra su fuente. La
-compilación nativa sigue pendiente; adapta su hunk en el archivo nuevo.
+Inicio, Biblioteca, Cuenta y Mi Repaso se conservan desde el PR #23.
+Cuestionario ahora usa las escenas declaradas en [Repaso.storyboard](../Margen/Views/Repaso.storyboard).
+[Importacion.storyboard](../Margen/Views/Importacion.storyboard) contiene las
+escenas de Opciones y Progreso. El PR #27 de Cristopher separó la clase de
+Opciones y registró su fuente. Los originales recuperados siguen disponibles
+en el [paquete de Sebas](recuperacion.md#procedencia-y-descarga).
 
 ## Material y primera entrega
 
-El paquete incluye tres grupos de cambios Swift sobre ReaderSheets,
-LibraryViewController y RepasoView. Lee el [mapa de adaptación](recuperacion.md#mapa-de-adaptación)
-y su `Abrir-primero.md`. Comienza por Opciones y Progreso mientras preparas
-los estados del cuestionario.
+Biblioteca crea Opciones y Progreso desde `Importacion.storyboard`, registrado
+en el target Margen. Los controladores reciben sus dependencias en sus
+inicializadores con `NSCoder`. Las pruebas comprueban el recurso compilado,
+el interruptor inicialmente apagado, las dos decisiones de audio, la
+cancelación, la reanudación y la apertura por UUID. Las capturas de ambas
+hojas se generan en claro, oscuro y texto grande. Opciones incluye el final
+del desplazamiento para comprobar el acceso a Importar y Cancelar.
 
 | Responsabilidad | Estado en la base | Trabajo concreto |
 | --- | --- | --- |
-| Inicio | Implementada | Revisar scroll, racha y acabados con datos reales |
-| Biblioteca | Implementada, LibraryDocumentCell.xib registrada | Revisar celdas, estado vacío e importación |
-| Opciones | Borrador ImportOptionsView.xib | Adaptar a Importacion.storyboard tras extraer la clase |
-| Progreso | Borrador ImportProgressView.xib | Adaptar la segunda escena de Importacion |
-| Cuenta | Implementada | Revisar formulario, sesión y estados opcionales |
-| Mi Repaso | Implementada | Revisar documento reciente e intentos guardados |
-| Cuestionario | RepasoFlujo.storyboard y seis XIB | Añadir la escena sin reemplazar Mi Repaso |
+| Inicio | Implementada | Revisar el canvas, los estados vacíos y la racha con datos reales |
+| Biblioteca | Implementada, LibraryDocumentCell.xib registrada | Revisar el canvas del XIB y la importación |
+| Opciones | Storyboard registrado y controlador cargado desde Biblioteca | Confirmar ambos valores de audio y cancelar antes de importar |
+| Progreso | Storyboard registrado y controlador cargado desde Biblioteca | Cancelar, reanudar y abrir el UUID que quedó guardado |
+| Cuenta | Implementada | Revisar el canvas y probar sesión con configuración de equipo |
+| Mi Repaso | Implementada | Revisar el canvas y reabrir un intento guardado |
+| Cuestionario | Selección, consentimiento, generación, preguntas, error y resultados declarados | Validar ejecución, capturas y canvas |
 
-Los colores Flow del paquete requieren revisar su uso junto con los Assets
-ya integrados. RepasoPregunta y RepasoRespuesta requieren comprobar clases
-y conexiones antes de registrarse. Las casillas siguientes registran la
-aceptación completa, incluyendo revisión visual.
+Las vistas reutilizables de pregunta y resultado proceden de los XIB
+recuperados y están declaradas como escenas reutilizables en el storyboard
+que ya se copia al target. Las siete casillas marcan la aceptación completa,
+incluida la revisión gráfica.
 
 ## Orden de trabajo
 
@@ -67,13 +68,26 @@ El nombre de cada clase es también el Storyboard ID propuesto. Los enlaces apun
 
 ## Integración con Cristopher
 
-Entregar los identificadores y los inicializadores de las pantallas raíz. Cristopher conecta la pestaña y la hoja de Repaso. Probar ambas entradas con el mismo documento. Al tocar una cita, devolver el ID de párrafo al flujo que conserva el documento. Atrás debe recuperar el resultado anterior. El consentimiento de Repaso cubre únicamente una sección acotada ya alcanzada.
+- El [parche de registro](sebas-registro-importacion.patch) quedó aplicado en el target Margen con autorización de Cristopher. Sus IDs y clases son `ImportOptionsViewController` e `ImportProgressViewController`. Opciones recibe `fileName` y expone `onCancel` y `onConfirm(Bool)`. Progreso usa el importador y contexto vigentes y devuelve el UUID del documento. El PR #27 registra el Swift de Opciones.
+- El cuestionario ofrece `RepasoViewController.instantiate(context:documentID:client:currentParagraphID:initialSessionID:showsCloseButton:usesCompanionResults:analytics:onOpenCitation:)`. Los puntos de entrada actuales conservan sus inicializadores y cargan la misma selección declarada. Cristopher puede conectar la factory en la pestaña y en la hoja. Al abrir una cita, devuelve el UUID de párrafo al flujo que conserva el documento. Atrás recupera el resultado anterior.
 
 Referencias de comportamiento en [importación](../MargenTests/ImportAndMigrationTests.swift), [eliminación](../MargenTests/LibraryDeletionTests.swift) y [Repaso](../MargenTests/RepasoViewTests.swift).
 
 ## Registro de entrega
 
-Cuatro escenas implementadas y tres borradores disponibles. Registrar la revisión pendiente de cada una.
-
 | Escena | Revisión Git y entorno | Recorrido | Resultado y evidencia |
 | --- | --- | --- | --- |
+| Inicio, Biblioteca, Cuenta y Mi Repaso | `0a93584` · Xcode 26.6, iPhone 17 Pro, iOS 26.5 | Arranque, navegación, Cuenta, estados vacíos y texto grande | 216 XCTest y 72 pruebas de backend aprobadas. Canvas pendiente. [Full de referencia](https://github.com/margen-app/margen/actions/runs/49613737978) |
+| Opciones y Progreso | Integración final del PR #26 | Registro en el target, carga desde Biblioteca, selección de audio, cancelación, reanudación y apertura por UUID | XCTest y galería de simulador por revisión en los [checks del PR #26](https://github.com/margen-app/margen/pull/26/checks). Revisión gráfica del canvas pendiente. |
+| Opciones y Progreso | `207310c` · iOS 26.5 | Ambas hojas cargaron desde el Storyboard compilado. Pasaron los recorridos de Biblioteca, consentimiento, cancelación, reanudación y apertura. | La revisión detectó dos aserciones de geometría del interruptor en tamaño de texto normal. El ajuste posterior reserva el espacio que el marco nativo extiende fuera de su rectángulo de alineación. [Ejecución de diagnóstico](https://github.com/margen-app/margen/actions/runs/49714300974) |
+| Cuestionario | `a833511` · Xcode 16.4, iOS 18.5 | Selección, cambio de fase y consentimiento | Compiló y ejecutó 216 XCTest. Se reprodujo un exceso del marco del interruptor por redondeo y se detectó que la selección anterior seguía montada al mostrar Consentimiento. La revisión posterior corrige ambos puntos y mantiene las aserciones. [Ejecución](https://github.com/margen-app/margen/actions/runs/49664782246) |
+| Cuestionario | `cfe4b80` · Xcode 16.4, iOS 18.5 y Xcode 26.6, iOS 26.5 | Selección, consentimiento, preguntas, resultado y retorno desde cita | 216/216 en iOS 18.5. En iOS 26 pasó Repaso y hubo un caso fallido en la guía de línea del lector. La galería permitió detectar un símbolo ausente en la tarjeta de cita y corregirlo en una revisión posterior. [iOS 18.5](https://github.com/margen-app/margen/actions/runs/49666931947) · [iOS 26](https://github.com/margen-app/margen/actions/runs/49670528646) |
+| Cinco vistas activas de Sebas | `ebc6dbe` · Xcode 26.6, iOS 26.5 | Repaso, símbolo de cita, Inicio, Biblioteca, Cuenta y Mi Repaso | 216 XCTest, 72 pruebas backend y 95 capturas. También aprobó la captura de la guía de línea. [Full iOS 26](https://github.com/margen-app/margen/actions/runs/49707966282) |
+
+## Sustentación individual
+
+1. Abre los cinco Storyboards en Xcode y usa Document Outline y Connections Inspector para señalar el controlador, los outlets, las acciones, el arte y las restricciones. En Biblioteca abre también el XIB de la celda y señala el identificador de reutilización.
+2. Explica que Inicio obtiene la última lectura y la racha de datos locales. Biblioteca usa el contexto de Core Data para mantener tabla, selección y apertura por UUID. En Cuenta muestra el formulario y la validación de los campos con y sin sesión.
+3. En Importación, señala el interruptor de audio apagado, el `Bool` del callback y el UUID que devuelve Progreso. El controlador observa la tarea existente y decide el estado, el mensaje y la acción disponible.
+4. En Repaso, muestra documento e intentos guardados, las escenas del cuestionario y las filas reutilizables. Explica que el consentimiento se pide para la sección alcanzada, el servicio devuelve las preguntas y el modelo calcula y guarda localmente el resultado con la validación de citas.
+5. Para el cotejo, usa iPhone 17 Pro con iOS 26.5 y el mismo tema, categoría de texto, documento y estado que la galería de referencia. Captura Interface Builder desde Xcode y el recorrido desde el simulador. Prueba modo oscuro, texto grande y retorno con la misma posición. [Galería de referencia](https://github.com/margen-app/margen/actions/runs/49613737978/artifacts/16916146596)

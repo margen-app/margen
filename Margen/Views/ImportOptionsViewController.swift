@@ -1,70 +1,47 @@
-import Combine
-import CoreData
 import UIKit
 
-// MARK: - Import options
-
-/// The choice the reader makes before an import runs: preparing whole-book
-/// audio is opt-in and off by default, with a plain statement that the text
-/// will be sent to Deepgram.
+/// The audio choice before an import starts. Preparing the full book is optional.
 final class ImportOptionsViewController: UIViewController {
     private typealias Style = MargenTheme.Companion
-    var onConfirm: ((_ wantsBookAudio: Bool) -> Void)?
-    /// Runs when the sheet closes without confirming, so the import
-    /// coordinator can release its manual-presentation hold.
-    var onCancel: (() -> Void)?
+    private let fileName: String
     private var didConfirm = false
+    private var didCancel = false
 
-    private let titleLabel: UILabel = {
-        let label = UILabel()
-        Style.Typography.style(label, as: .title2, weight: .bold)
-        label.textColor = Style.text
-        label.accessibilityTraits = .header
-        return label
-    }()
+    var onConfirm: ((_ wantsBookAudio: Bool) -> Void)?
+    var onCancel: (() -> Void)?
 
-    private let baseLabel: UILabel = {
-        let label = UILabel()
-        Style.Typography.style(label, as: .subheadline)
-        label.textColor = Style.muted
-        label.text = "El archivo se copiará a este iPhone. El texto se queda en el dispositivo salvo lo que apruebes a continuación."
-        return label
-    }()
+    @IBOutlet private var titleLabel: UILabel!
+    @IBOutlet private var baseLabel: UILabel!
+    @IBOutlet private var audioTitleLabel: UILabel!
+    @IBOutlet private var audioDetailLabel: UILabel!
+    @IBOutlet private var audioToggle: UISwitch!
+    @IBOutlet private var importButton: UIButton!
+    @IBOutlet private var cancelButton: UIButton!
+    @IBOutlet private var artworkHost: UIImageView!
+    @IBOutlet private var divider: UIView!
+    @IBOutlet private var toggleRow: UIStackView!
+    @IBOutlet private var stack: UIStackView!
 
-    private let audioToggle = UISwitch()
-    private let audioTitleLabel: UILabel = {
-        let label = UILabel()
-        Style.Typography.style(label, as: .subheadline, weight: .semibold)
-        label.textColor = Style.text
-        label.isAccessibilityElement = false
-        label.text = "Preparar audio de todo el libro"
-        return label
-    }()
+    static func instantiate(fileName: String) -> ImportOptionsViewController {
+        UIStoryboard(name: "Importacion", bundle: nil)
+            .instantiateViewController(identifier: "ImportOptionsViewController") { coder in
+                ImportOptionsViewController(coder: coder, fileName: fileName)
+            }
+    }
 
-    private let audioDetailLabel: UILabel = {
-        let label = UILabel()
-        Style.Typography.style(label, as: .footnote)
-        label.textColor = Style.muted
-        label.text = "Desactivado de forma predeterminada. Si lo activas, el texto del documento se enviará a Deepgram, "
-            + "por fragmentos, para generar el audio. La importación y la lectura funcionan igual sin esta opción."
-        return label
-    }()
-
-    private let importButton = UIButton(type: .system)
-    private let cancelButton = UIButton(type: .system)
-
-    init(fileName: String) {
-        super.init(nibName: nil, bundle: nil)
+    private init?(coder: NSCoder, fileName: String) {
+        self.fileName = fileName
+        super.init(coder: coder)
         title = "Importar"
-        titleLabel.text = fileName
     }
 
     @available(*, unavailable)
-    required init?(coder: NSCoder) { fatalError("Programmatic UI only") }
+    required init?(coder: NSCoder) { fatalError("Use the initializer that receives the selected file.") }
 
     override func viewDidDisappear(_ animated: Bool) {
         super.viewDidDisappear(animated)
-        guard !didConfirm else { return }
+        guard !didConfirm, !didCancel else { return }
+        didCancel = true
         onCancel?()
     }
 
@@ -76,86 +53,82 @@ final class ImportOptionsViewController: UIViewController {
             self?.dismiss(animated: true)
         })
 
+        Style.Typography.style(titleLabel, as: .title2, weight: .bold)
+        titleLabel.text = fileName
+        titleLabel.accessibilityIdentifier = "Importacion.Opciones.Archivo"
+        titleLabel.textColor = Style.text
+        titleLabel.accessibilityTraits = .header
+        Style.Typography.style(baseLabel, as: .subheadline)
+        baseLabel.textColor = Style.muted
+        Style.Typography.style(audioTitleLabel, as: .subheadline, weight: .semibold)
+        audioTitleLabel.textColor = Style.text
+        audioTitleLabel.isAccessibilityElement = false
+        Style.Typography.style(audioDetailLabel, as: .footnote)
+        audioDetailLabel.textColor = Style.muted
+
         audioToggle.isOn = false
+        audioToggle.accessibilityIdentifier = "Importacion.Opciones.Audio"
         audioToggle.accessibilityLabel = "Preparar audio de todo el libro"
         audioToggle.onTintColor = Style.olive
         audioToggle.setContentCompressionResistancePriority(.required, for: .horizontal)
         audioToggle.setContentHuggingPriority(.required, for: .horizontal)
 
+        importButton.setTitle(nil, for: .normal)
+        importButton.backgroundColor = .clear
         importButton.configuration = Style.primary("Importar", symbol: "arrow.down.doc")
-        importButton.translatesAutoresizingMaskIntoConstraints = false
-        importButton.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
+        importButton.accessibilityIdentifier = "Importacion.Opciones.Confirmar"
+        cancelButton.setTitle(nil, for: .normal)
+        cancelButton.backgroundColor = .clear
         cancelButton.configuration = Style.link("Cancelar")
-        cancelButton.translatesAutoresizingMaskIntoConstraints = false
-        cancelButton.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
+        cancelButton.accessibilityIdentifier = "Importacion.Opciones.Cancelar"
 
-        let toggleRow = UIStackView(arrangedSubviews: [audioTitleLabel, audioToggle])
-        toggleRow.axis = .horizontal
-        toggleRow.alignment = .center
-        toggleRow.spacing = MargenTheme.Spacing.m
+        artworkHost.mountMargi(.importing)
+        divider.backgroundColor = Style.rule
+        divider.isAccessibilityElement = false
+        configureReflow(stack: stack, toggleRow: toggleRow)
+    }
 
-        let stackedAudioTitle = audioTitleLabel.widthAnchor.constraint(equalTo: toggleRow.widthAnchor)
-        let layoutToggle = { (category: UIContentSizeCategory) in
+    override func viewWillLayoutSubviews() {
+        super.viewWillLayoutSubviews()
+        // UIStackView lays out the alignment rect, which can be smaller than the native switch frame.
+        let alignment = CGRect(origin: .zero, size: audioToggle.intrinsicContentSize)
+        let frame = audioToggle.frame(forAlignmentRect: alignment)
+        let horizontal = max(0, alignment.minX - frame.minX, frame.maxX - alignment.maxX)
+        let vertical = max(0, alignment.minY - frame.minY, frame.maxY - alignment.maxY)
+        let scale = max(traitCollection.displayScale, 1)
+        let horizontalInset = (ceil(horizontal * scale) + 1) / scale
+        let verticalInset = (ceil(vertical * scale) + 1) / scale
+        let margins = UIEdgeInsets(top: verticalInset, left: horizontalInset, bottom: verticalInset, right: horizontalInset)
+        if toggleRow.layoutMargins != margins { toggleRow.layoutMargins = margins }
+    }
+
+    private func configureReflow(stack: UIStackView, toggleRow: UIStackView) {
+        stack.setCustomSpacing(MargenTheme.Spacing.l, after: audioDetailLabel)
+        toggleRow.insetsLayoutMarginsFromSafeArea = false
+        toggleRow.isLayoutMarginsRelativeArrangement = true
+        let stackedTitle = audioTitleLabel.widthAnchor.constraint(equalTo: toggleRow.layoutMarginsGuide.widthAnchor)
+        let update = { (category: UIContentSizeCategory) in
             let stacked = category.isAccessibilityCategory
             toggleRow.axis = stacked ? .vertical : .horizontal
             toggleRow.alignment = stacked ? .leading : .center
-            stackedAudioTitle.isActive = stacked
+            stackedTitle.isActive = stacked
         }
-        layoutToggle(traitCollection.preferredContentSizeCategory)
+        update(traitCollection.preferredContentSizeCategory)
         registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (controller: ImportOptionsViewController, _) in
-            layoutToggle(controller.traitCollection.preferredContentSizeCategory)
+            update(controller.traitCollection.preferredContentSizeCategory)
         }
+    }
 
-        let file = UIStackView(arrangedSubviews: [titleLabel, baseLabel])
-        file.axis = .vertical
-        file.spacing = 6
-        let artwork = MargiView(context: .importing)
-        artwork.heightAnchor.constraint(equalToConstant: 70).isActive = true
-        artwork.widthAnchor.constraint(equalToConstant: 70).isActive = true
-        let introduction = UIStackView(arrangedSubviews: [file, artwork])
-        introduction.alignment = .center
-        introduction.spacing = 12
+    @IBAction private func confirmImport() {
+        guard !didConfirm, !didCancel else { return }
+        didConfirm = true
+        let wantsAudio = audioToggle.isOn
+        dismiss(animated: true) {
+            self.onConfirm?(wantsAudio)
+        }
+    }
 
-        let stack = UIStackView(arrangedSubviews: [
-            introduction, Style.divider(), toggleRow, audioDetailLabel, importButton, cancelButton,
-        ])
-        stack.axis = .vertical
-        stack.alignment = .fill
-        stack.spacing = MargenTheme.Spacing.m
-        stack.setCustomSpacing(MargenTheme.Spacing.l, after: audioDetailLabel)
-        stack.translatesAutoresizingMaskIntoConstraints = false
-        let scroll = UIScrollView()
-        scroll.alwaysBounceVertical = true
-        scroll.translatesAutoresizingMaskIntoConstraints = false
-        view.addSubview(scroll)
-        scroll.addSubview(stack)
-
-        let preferredWidth = stack.widthAnchor.constraint(equalTo: scroll.frameLayoutGuide.widthAnchor, constant: -40)
-        preferredWidth.priority = UILayoutPriority(999)
-
-        NSLayoutConstraint.activate([
-            scroll.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
-            scroll.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor),
-            scroll.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor),
-            scroll.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor),
-            scroll.contentLayoutGuide.widthAnchor.constraint(equalTo: scroll.frameLayoutGuide.widthAnchor),
-            stack.centerXAnchor.constraint(equalTo: scroll.frameLayoutGuide.centerXAnchor),
-            stack.topAnchor.constraint(equalTo: scroll.contentLayoutGuide.topAnchor, constant: MargenTheme.Spacing.xl),
-            stack.bottomAnchor.constraint(equalTo: scroll.contentLayoutGuide.bottomAnchor, constant: -MargenTheme.Spacing.xl),
-            stack.widthAnchor.constraint(lessThanOrEqualToConstant: 600),
-            preferredWidth,
-        ])
-
-        importButton.addAction(UIAction { [weak self] _ in
-            guard let self else { return }
-            let wantsAudio = self.audioToggle.isOn
-            self.didConfirm = true
-            self.dismiss(animated: true) {
-                self.onConfirm?(wantsAudio)
-            }
-        }, for: .primaryActionTriggered)
-        cancelButton.addAction(UIAction { [weak self] _ in
-            self?.dismiss(animated: true)
-        }, for: .primaryActionTriggered)
+    @IBAction private func cancelImport() {
+        dismiss(animated: true)
     }
 }
