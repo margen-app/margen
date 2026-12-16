@@ -47,7 +47,7 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         Task { await auth.restore() }
 
         let window = UIWindow(windowScene: windowScene)
-        window.rootViewController = RootContainerViewController(
+        window.rootViewController = RootContainerViewController.instantiate(
             persistence: persistence,
             importer: importer,
             client: client,
@@ -79,10 +79,32 @@ final class RootContainerViewController: UIViewController {
     private static let launchTiming = OSLog(subsystem: "Margen", category: .pointsOfInterest)
     private var launchTrace: OSSignpostID?
     private var tabController: MargenTabBarController?
-    private var launchOverlay: LaunchOverlayView?
+    @IBOutlet private var contentHost: UIView!
+    @IBOutlet private var launchOverlay: LaunchOverlayView?
+    @IBOutlet private var unavailableStack: UIStackView!
+    @IBOutlet private var unavailableIcon: UIImageView!
+    @IBOutlet private var unavailableTitle: UILabel!
+    @IBOutlet private var unavailableMessage: UILabel!
     private var cancellables: Set<AnyCancellable> = []
 
-    init(
+    static func instantiate(
+        persistence: Persistence,
+        importer: ImportCoordinator,
+        client: ReaderAPI,
+        defaultLibrary: DefaultLibraryImporter,
+        auth: SupabaseAuthController,
+        analytics: AnalyticsService
+    ) -> RootContainerViewController {
+        UIStoryboard(name: "Main", bundle: nil).instantiateViewController(identifier: "RootContainerViewController") { coder in
+            RootContainerViewController(
+                coder: coder, persistence: persistence, importer: importer,
+                client: client, defaultLibrary: defaultLibrary, auth: auth, analytics: analytics
+            )
+        }
+    }
+
+    private init?(
+        coder: NSCoder,
         persistence: Persistence,
         importer: ImportCoordinator,
         client: ReaderAPI,
@@ -96,15 +118,20 @@ final class RootContainerViewController: UIViewController {
         self.defaultLibrary = defaultLibrary
         self.auth = auth
         self.analytics = analytics
-        super.init(nibName: nil, bundle: nil)
+        super.init(coder: coder)
     }
 
     @available(*, unavailable)
-    required init?(coder: NSCoder) { fatalError("Programmatic UI only") }
+    required init?(coder: NSCoder) { return nil }
 
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = .systemBackground
+        unavailableIcon.tintColor = .secondaryLabel
+        unavailableIcon.accessibilityElementsHidden = true
+        unavailableTitle.font = MargenTheme.sans(.title3, weight: .semibold)
+        unavailableMessage.font = MargenTheme.sans(.subheadline)
+        unavailableMessage.textColor = .secondaryLabel
         let trace = OSSignpostID(log: Self.launchTiming)
         launchTrace = trace
         os_signpost(.begin, log: Self.launchTiming, name: "Root to tabs ready", signpostID: trace)
@@ -175,37 +202,9 @@ final class RootContainerViewController: UIViewController {
         finishLaunchTrace()
         launchOverlay?.removeFromSuperview()
         launchOverlay = nil
-        view.subviews.forEach { $0.removeFromSuperview() }
-
-        let icon = UIImageView(image: UIImage(systemName: "externaldrive.badge.exclamationmark"))
-        icon.tintColor = .secondaryLabel
-        icon.contentMode = .center
-        icon.accessibilityElementsHidden = true
-        let title = UILabel()
-        title.text = "No se pudo abrir la biblioteca"
-        title.font = MargenTheme.sans(.title3, weight: .semibold)
-        title.textAlignment = .center
-        title.adjustsFontForContentSizeCategory = true
-        let detail = UILabel()
-        detail.text = message
-        detail.font = MargenTheme.sans(.subheadline)
-        detail.textColor = .secondaryLabel
-        detail.textAlignment = .center
-        detail.numberOfLines = 0
-        detail.adjustsFontForContentSizeCategory = true
-
-        let stack = UIStackView(arrangedSubviews: [icon, title, detail])
-        stack.axis = .vertical
-        stack.alignment = .center
-        stack.spacing = MargenTheme.Spacing.m
-        stack.translatesAutoresizingMaskIntoConstraints = false
-        view.addSubview(stack)
-        NSLayoutConstraint.activate([
-            icon.heightAnchor.constraint(equalToConstant: 44),
-            stack.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: MargenTheme.Spacing.xl),
-            stack.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -MargenTheme.Spacing.xl),
-            stack.centerYAnchor.constraint(equalTo: view.centerYAnchor),
-        ])
+        contentHost.isHidden = true
+        unavailableMessage.text = message
+        unavailableStack.isHidden = false
     }
 
     private func installTabs(context: NSManagedObjectContext) {
@@ -247,9 +246,11 @@ final class RootContainerViewController: UIViewController {
                     navigation.setNavigationBarHidden(true, animated: false)
                 }
             }
+            unavailableStack.isHidden = true
+            contentHost.isHidden = false
             addChild(tabs)
-            view.addSubview(tabs.view)
-            tabs.view.frame = view.bounds
+            contentHost.addSubview(tabs.view)
+            tabs.view.frame = contentHost.bounds
             tabs.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
             tabs.didMove(toParent: self)
             tabController = tabs
@@ -269,7 +270,7 @@ final class RootContainerViewController: UIViewController {
         guard AppServices.importer?.isRemovingDocument(documentID) != true else { return }
         selectTab(tab)
         guard let navigation = tabController?.viewControllers?[tab.index] as? UINavigationController else { return }
-        let reader = ReaderViewController(documentID: documentID, client: client, analytics: analytics)
+        let reader = ReaderViewController.instantiate(documentID: documentID, client: client, analytics: analytics)
         reader.hidesBottomBarWhenPushed = true
         navigation.pushViewController(reader, animated: !UIAccessibility.isReduceMotionEnabled)
     }
@@ -278,7 +279,7 @@ final class RootContainerViewController: UIViewController {
         guard AppServices.importer?.isRemovingDocument(documentID) != true else { return }
         selectTab(.repaso)
         guard let navigation = tabController?.viewControllers?[AppTab.repaso.index] as? UINavigationController else { return }
-        let reader = ReaderViewController(
+        let reader = ReaderViewController.instantiate(
             documentID: documentID,
             initialParagraphID: paragraphID,
             client: client,
@@ -329,10 +330,8 @@ final class RootContainerViewController: UIViewController {
     }
 
     private func presentLaunchOverlay() {
-        let overlay = LaunchOverlayView(frame: view.bounds)
-        overlay.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-        view.addSubview(overlay)
-        launchOverlay = overlay
+        guard let launchOverlay else { return }
+        view.bringSubviewToFront(launchOverlay)
     }
 
     private func dismissLaunch() {
